@@ -16,15 +16,22 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 - Il desktop resta attivo col telefono in standby; focus separato (OWN_FOCUS).
 - Finestre freeform ok (`am start --display N --windowingMode 5`, `am task resize`), ma **Samsung non disegna la barra
   del titolo** sul display virtuale → la disegna l'app (fase 2, fatta e provata il 2026-12-18, vedi sotto).
-- Fase 2 (barre delle finestre), provata sul telefono con `input mouse -d <display>`: sposta 4/4, ridimensiona 4/4,
-  massimizza/ripristina e chiudi ok, la finestra resta dentro lo schermo. Come funziona: `DesktopWindows` legge le
-  finestre ogni 400 ms (`IActivityTaskManager.getAllRootTaskInfosOnDisplay` via Shizuku, ripiego su dumpsys) e mette
-  sopra ognuna finestre overlay dell'app (`TYPE_APPLICATION_OVERLAY` con `createWindowContext` sul display virtuale;
-  permesso dato con `appops set ... SYSTEM_ALERT_WINDOW allow` via Shizuku). Barra = trascina/doppio clic/☐/✕,
-  maniglia 30 px in basso a destra; la finestra vera si muove al rilascio (`resizeTask`), durante si vede un contorno.
-  Il display è messo in freeform (`IWindowManager.setWindowingMode`); le app aperte a tutto schermo vengono portate a
-  misura normale a cascata. App a schermo intero: striscia in alto → comandi "In finestra"/"Chiudi" (non ancora provati).
-  Nelle prime prove 2 clic su 6 si erano persi subito dopo un'altra azione; nella prova ripetuta 8/8 ok.
+- Fase 2 (gestione finestre come su Windows), provata sul telefono con `input mouse -d <display>` (2026-12-18):
+  sposta, ridimensiona da tutti i bordi e angoli, massimizza/ripristina, chiudi, **riduci a icona**
+  (`com.samsung.android.multiwindow.MultiWindowManager.minimizeTaskById` via Shizuku, ok), **aggancio ai bordi**
+  (sinistra/destra = metà, angoli = quarti, in alto = massimizza; staccandola torna alla misura di prima),
+  **riempimento automatico** dell'altra metà con la finestra successiva, **bordo in comune** tra finestre affiancate che
+  si sposta insieme, pulsante **Affianca** (1 = max, 2 = metà, 3 = metà + quarti, 4 = quarti, poi griglia). Tutto ok.
+  Come funziona: `DesktopWindows` legge le finestre ogni 400 ms (`IActivityTaskManager.getAllRootTaskInfosOnDisplay`
+  via Shizuku, ripiego su dumpsys) e mette sopra ognuna finestre overlay dell'app (`TYPE_APPLICATION_OVERLAY` con
+  `createWindowContext` sul display virtuale; permesso dato con `appops set ... SYSTEM_ALERT_WINDOW allow`): barra del
+  titolo + 8 bordi/angoli invisibili (`ResizeEdgeView`). La finestra vera si muove al rilascio (`resizeTask`), durante
+  si vede un contorno. L'aggancio si calcola anche con la posizione del rilascio (l'ultimo MOVE può fermarsi a 11 px dal
+  bordo). Il display è in freeform (`IWindowManager.setWindowingMode`); le app che arrivano a tutto schermo o più grandi
+  dello schermo (es. Impostazioni in verticale dal telefono) vengono riportate dentro o a cascata.
+  **Limite**: finché le Impostazioni di Android sono visibili il sistema nasconde tutte le overlay delle app
+  (`mPolicyVisibility=false`, protezione HIDE_NON_SYSTEM_OVERLAY_WINDOWS): niente barre in quel momento.
+  App a schermo intero: striscia in alto → "In finestra"/"Chiudi" (non ancora provati).
 - Anteprima sul telefono (senza occhiali): rendering 3D, touchpad, clic e apertura app su DeX funzionano.
 - `force_desktop_mode_on_external_displays` **non serve**: rimesso a 0 (2026-12-18), DeX parte lo stesso sul display
   dell'app e le finestre freeform funzionano. Tenerlo a 0, perché forzerebbe il desktop sugli occhiali.
@@ -61,7 +68,7 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 
 ## Prossime fasi
 1. Prova con gli occhiali e correzione degli assi.
-2. ~~Barre del titolo~~ fatte. Da fare: bordi su tutti i lati per ridimensionare, scatto ai bordi (metà schermo).
+2. ~~Gestione finestre~~ fatta. Idee: scelta della finestra per l'altra metà (Snap Assist con miniature), scorciatoie da tastiera.
 3. Mouse col giroscopio del telefono (relativo, One Euro, "frizione" col pollice) + activity nera OLED
    (NOT_FOCUSABLE; tasti volume via MediaSession o AccessibilityService; niente swipe dal bordo basso).
 4. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili, più schermi, "segui la testa".
