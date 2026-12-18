@@ -111,6 +111,11 @@ class HeadPose : PoseSource {
      * proiettata nel piano Y/Z. Le due inversioni correggono segni diversi da quelli attesi.
      */
     fun rebuildMount(recenterAfter: Boolean = true) {
+        Prefs.autoMount?.let { auto ->
+            mount = auto.copyOf()
+            if (recenterAfter) recenter()
+            return
+        }
         var up = Vec3.normalized(floatArrayOf(0f, upBody[1], upBody[2]))
         if (Prefs.flipUp) up = floatArrayOf(-up[0], -up[1], -up[2])
         val right = floatArrayOf(if (Prefs.flipX) -1f else 1f, 0f, 0f)

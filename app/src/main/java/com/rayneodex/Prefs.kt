@@ -26,6 +26,8 @@ object Prefs {
     @Volatile var smoothFollow = false
     /** Blocca rollio: mantiene lo schermo sempre orizzontale quando si inclina la testa. */
     @Volatile var lockRoll = false
+    /** Montaggio del sensore trovato dal test guidato (righe destra, su, dietro); null = assi manuali. */
+    @Volatile var autoMount: FloatArray? = null
 
     fun init(context: Context) {
         if (sp != null) return
@@ -45,6 +47,8 @@ object Prefs {
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
         smoothFollow = p.getBoolean("smoothFollow", smoothFollow)
         lockRoll = p.getBoolean("lockRoll", lockRoll)
+        autoMount = p.getString("autoMount", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
+            ?.takeIf { it.size == 9 }?.toFloatArray()
     }
 
     fun save() {
@@ -63,6 +67,7 @@ object Prefs {
             ?.putBoolean("secondFingerClick", secondFingerClick)
             ?.putBoolean("smoothFollow", smoothFollow)
             ?.putBoolean("lockRoll", lockRoll)
+            ?.putString("autoMount", autoMount?.joinToString(","))
             ?.apply()
     }
 }

@@ -37,6 +37,11 @@
                 android:resource="@xml/device_filter" />
         </activity>
 
+        <activity
+            android:name=".ui.GlassesTestActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

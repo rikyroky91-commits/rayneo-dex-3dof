@@ -34,6 +34,9 @@ object GlassesImu {
     @Volatile var rateHz = 0f
     @Volatile var temperature = 0f
     @Volatile var packets = 0L
+
+    /** Campioni grezzi per il test guidato (acc m/s², giro gradi/s, t ns); chiamato dal thread USB. */
+    @Volatile var probe: ((Float, Float, Float, Float, Float, Float, Long) -> Unit)? = null
     @Volatile private var lastPacketNanos = 0L
     @Volatile private var running = false
     private var thread: Thread? = null
@@ -158,11 +161,10 @@ object GlassesImu {
                 lastPacketNanos = now
                 packets++
                 count++
-                pose.onSample(
-                    bb.getFloat(4), bb.getFloat(8), bb.getFloat(12),
-                    bb.getFloat(16), bb.getFloat(20), bb.getFloat(24),
-                    now,
-                )
+                val ax = bb.getFloat(4); val ay = bb.getFloat(8); val az = bb.getFloat(12)
+                val gx = bb.getFloat(16); val gy = bb.getFloat(20); val gz = bb.getFloat(24)
+                pose.onSample(ax, ay, az, gx, gy, gz, now)
+                probe?.invoke(ax, ay, az, gx, gy, gz, now)
                 temperature = bb.getFloat(28)
                 if (now - rateStart >= 1_000_000_000L) {
                     rateHz = count * 1e9f / (now - rateStart)

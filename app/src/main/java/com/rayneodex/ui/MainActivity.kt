@@ -264,16 +264,19 @@ class MainActivity : Activity() {
         ))
 
         section(page, "Occhiali (taratura)")
+        page.addView(bigButton("Prova occhiali · test guidato", BUTTON) {
+            startActivity(Intent(this, GlassesTestActivity::class.java))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
         page.addView(row(
             button("Ricalibra") { GlassesImu.pose.recalibrate() },
-            toggle({ "Assi A" + if (Prefs.flipX) " ✓" else "" }) {
-                Prefs.flipX = !Prefs.flipX; GlassesImu.pose.rebuildMount()
+            toggle({ if (Prefs.autoMount != null) "Assi A · auto" else "Assi A" + if (Prefs.flipX) " ✓" else "" }) {
+                Prefs.autoMount = null; Prefs.flipX = !Prefs.flipX; GlassesImu.pose.rebuildMount()
             },
-            toggle({ "Assi B" + if (Prefs.flipUp) " ✓" else "" }) {
-                Prefs.flipUp = !Prefs.flipUp; GlassesImu.pose.rebuildMount()
+            toggle({ if (Prefs.autoMount != null) "Assi B · auto" else "Assi B" + if (Prefs.flipUp) " ✓" else "" }) {
+                Prefs.autoMount = null; Prefs.flipUp = !Prefs.flipUp; GlassesImu.pose.rebuildMount()
             },
             toggle({ "Giro inv." + if (Prefs.invertGyro) " ✓" else "" }) {
-                Prefs.invertGyro = !Prefs.invertGyro; GlassesImu.pose.recalibrate()
+                Prefs.autoMount = null; Prefs.invertGyro = !Prefs.invertGyro; GlassesImu.pose.recalibrate()
             },
         ))
         page.addView(row(
@@ -778,13 +781,7 @@ class MainActivity : Activity() {
         scheduleTickIfNeeded()
     }
 
-    private fun findGlassesDisplay(): Display? =
-        displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull {
-            it.displayId != Display.DEFAULT_DISPLAY &&
-                it.displayId != DesktopSession.displayId &&
-                !it.name.contains(DesktopSession.NAME) &&
-                !it.name.contains("scrcpy")
-        }
+    private fun findGlassesDisplay(): Display? = GlassesDisplay.find(displays)
 
     private fun showRenderer() {
         hideRenderer()
