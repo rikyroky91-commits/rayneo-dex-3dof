@@ -43,6 +43,17 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   superficie. Provato via adb: Volume + apre il menu di DeX, tocco = clic, touchpad muove il cursore, Indietro esce.
   **Non provato**: il movimento col giroscopio (serve muovere il telefono a mano), la sensibilità, lo schermo nero con
   gli occhiali. Nota: `adb shell input keyevent BACK` va al display con il focus (il desktop): usare `input -d 0`.
+- Clic opzionali (2026-12-18, sezione Mouse): **colpetto sul retro** (accelerometro a ~400 Hz con passa-alto: picco
+  verso lo schermo +Z = clic; i tocchi sullo schermo spingono in -Z e sono ignorati, come i picchi entro 200 ms da un
+  tocco o da un tasto; il cursore torna dov'era 70 ms prima; livelli spento/leggero/medio/forte = 3,5/5,5/8 m/s²) e
+  **secondo dito** (pollice giù da 200 ms + secondo dito = tasto sinistro giù, tenuto = trascina). Il sensore Samsung
+  "Back Tap" esiste ma è riservato alle app Samsung; niente sensore di stretta sull'S26 Plus (il "pressure" è il barometro).
+  **Non provati a mano.**
+- HDR (2026-12-18): il telefono dichiara HDR10, HLG, HDR10+ (450 nit); il display virtuale **non dichiara HDR**
+  (hdrCapabilities null). Interruttore sperimentale "HDR alle app": via Shizuku `DisplayManagerGlobal.overrideHdrTypes`
+  (la shell ha ACCESS_SURFACE_FLINGER) fa dichiarare HDR10/HLG/HDR10+ al desktop. Controllo da shell:
+  `cmd display get-reported-hdr-types <id>`. Il percorso del renderer (SurfaceTexture → GLES 8 bit → occhiali) resta SDR:
+  per vedere davvero HDR servirebbero superficie 10 bit/PQ e occhiali che lo accettano (lo stato li mostra). **Non provato.**
 - Interfaccia rifatta (2026-12-18): pulsante Avvia/Ferma, stato a pallini colorati, anteprima 16:9, pulsanti grandi
   Mouse aereo / Touchpad, sezioni Desktop / Schermo virtuale / Mouse / Occhiali, dettagli tecnici a scomparsa.
 - Anteprima sul telefono (senza occhiali): rendering 3D, touchpad, clic e apertura app su DeX funzionano.
@@ -83,5 +94,5 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 1. Prova con gli occhiali e correzione degli assi.
 2. ~~Gestione finestre~~ fatta. Idee: scelta della finestra per l'altra metà (Snap Assist con miniature), scorciatoie da tastiera.
 3. ~~Mouse aereo + schermo nero~~ fatto. Da tarare a mano: sensibilità, zona morta, filtro. Idea offerta all'utente:
-   clic con un secondo dito mentre il pollice resta appoggiato (non ancora fatto, in attesa di risposta).
+   ~~clic col secondo dito e colpetto sul retro~~ fatti, opzionali, da provare a mano. HDR: vedi sopra.
 4. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili, più schermi, "segui la testa".
