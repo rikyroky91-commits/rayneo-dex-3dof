@@ -82,7 +82,14 @@ object AirMouse : SensorEventListener {
         sm = m
         m.registerListener(this, gyro, 5000) // ~200 Hz
         m.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { m.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { m.registerListener(this, it, 2500) } // ~400 Hz
+        m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
+            // ~400 Hz (serve HIGH_SAMPLING_RATE_SENSORS); se il sistema rifiuta, 200 Hz
+            try {
+                m.registerListener(this, it, 2500)
+            } catch (_: SecurityException) {
+                m.registerListener(this, it, 5000)
+            }
+        }
         lpReady = false
         histN = 0
         lastTs = 0L

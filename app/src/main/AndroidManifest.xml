@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Barre del titolo sul desktop virtuale (concesso via Shizuku con appops). -->
+    <!-- accelerometro a 400 Hz per il colpetto sul retro -->
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Nome delle app nelle barre del titolo. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
