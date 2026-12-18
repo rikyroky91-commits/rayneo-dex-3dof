@@ -218,6 +218,14 @@ class MainActivity : Activity() {
             button("Touch −") { Prefs.touchSensitivity = (Prefs.touchSensitivity / 1.2f).coerceAtLeast(0.5f); Prefs.save() },
             button("Touch +") { Prefs.touchSensitivity = (Prefs.touchSensitivity * 1.2f).coerceAtMost(6f); Prefs.save() },
         ))
+        page.addView(row(
+            toggle({
+                "Colpetto sul retro: " + when (Prefs.backTapLevel) { 0 -> "spento"; 1 -> "leggero"; 2 -> "medio"; else -> "forte" }
+            }) { Prefs.backTapLevel = (Prefs.backTapLevel + 1) % 4 },
+            toggle({ "Secondo dito = clic: " + if (Prefs.secondFingerClick) "sì" else "no" }) {
+                Prefs.secondFingerClick = !Prefs.secondFingerClick
+            },
+        ))
 
         section(page, "Occhiali (taratura)")
         page.addView(row(
@@ -423,7 +431,7 @@ class MainActivity : Activity() {
             d.append("Posa da: ${PoseHub.sourceName()}")
             if (ang != null) d.append("  imb ${fmt(ang[0])}° becc ${fmt(ang[1])}° roll ${fmt(ang[2])}°")
             d.append("\nSchermo ${Prefs.panelDeg.toInt()}°, campo visivo ${Prefs.hfovDeg.toInt()}°, previsione ${Prefs.predictionMs.toInt()} ms\n")
-            d.append("Mouse aereo: ${fmt(Prefs.airGain)} px/°, giroscopio ${fmt(AirMouse.rateHz)} Hz, touchpad ×${fmt(Prefs.touchSensitivity)}\n")
+            d.append("Mouse aereo: ${fmt(Prefs.airGain)} px/°, giroscopio ${fmt(AirMouse.rateHz)} Hz, touchpad ×${fmt(Prefs.touchSensitivity)}, colpetti sul retro ${AirMouse.backTaps}\n")
             d.append("Cursore: ${Cursor.x.toInt()}, ${Cursor.y.toInt()}")
             detailsView.text = d
         }
@@ -476,6 +484,9 @@ class MainActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (padOpen && (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)) {
             val down = event.action == KeyEvent.ACTION_DOWN
+            // il dito sul tasto fa sobbalzare il telefono: cursore fermo un attimo, e non è un colpetto sul retro
+            AirMouse.noteInput()
+            if (event.repeatCount == 0) AirMouse.freeze(120)
             if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
                 if (down && event.repeatCount == 0) {
                     AirMouse.buttonHeld = true

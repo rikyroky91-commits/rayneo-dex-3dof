@@ -66,6 +66,8 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
     private var lastTapX = 0f
     private var lastTapY = 0f
     private var dragByTap = false
+    /** Mouse aereo: secondo dito premuto col pollice già appoggiato = tasto sinistro giù. */
+    private var secondPress = false
 
     /** Mouse aereo: la frizione si innesta dopo un attimo, così un tocco veloce non sposta il cursore. */
     private val engage = Runnable {
@@ -85,6 +87,7 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
     init {
         setBackgroundColor(Color.BLACK)
         isHapticFeedbackEnabled = true
+        AirMouse.onBackTap = { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -104,9 +107,10 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
             "2 dita = rotella · tocco con 2 dita = clic destro",
             "Volume − = clic (tienilo = trascina)",
             "Volume + = clic destro",
-            "",
-            "3 dita o Indietro = esci",
-        ) else listOf(
+        ) + (if (Prefs.secondFingerClick) listOf("pollice giù + secondo dito = clic (tienilo = trascina)") else emptyList()) +
+            (if (Prefs.backTapLevel > 0) listOf("colpetto sul retro del telefono = clic") else emptyList()) +
+            listOf("", "3 dita o Indietro = esci")
+        else listOf(
             "Un dito muove il cursore.",
             "",
             "tocco = clic · tieni premuto e muovi = trascina",
@@ -132,6 +136,7 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked != MotionEvent.ACTION_MOVE) AirMouse.noteInput()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 lastX = e.x; lastY = e.y; downX = e.x; downY = e.y
@@ -141,6 +146,7 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
                 maxPointers = 1
                 scrollAccum = 0f
                 dragByTap = false
+                secondPress = false
                 // doppio tocco e tieni = trascina
                 if (e.eventTime - lastTapUp < 300 && hypot(e.x - lastTapX, e.y - lastTapY) < slop * 4) {
                     dragByTap = true
@@ -151,6 +157,19 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
                 else postDelayed(longPress, 450)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                // pollice appoggiato da un po' + secondo dito = tasto sinistro (clic, o trascina se lo tieni)
+                if (airMode && Prefs.secondFingerClick && e.pointerCount == 2 && maxPointers == 1 &&
+                    e.eventTime - downAt > 200 && !InputSender.dragging
+                ) {
+                    secondPress = true
+                    removeCallbacks(engage)
+                    AirMouse.freeze(120)
+                    AirMouse.touching = true
+                    InputSender.dragStart()
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    return true
+                }
+                if (secondPress) return true
                 maxPointers = max(maxPointers, e.pointerCount)
                 removeCallbacks(longPress)
                 removeCallbacks(engage)
@@ -158,6 +177,7 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
                 lastTwoY = avgY(e)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (secondPress) return true
                 if (e.pointerCount >= 2) {
                     val y = avgY(e)
                     val dy = y - lastTwoY
@@ -185,6 +205,13 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> {
+                if (secondPress) {
+                    // rilascio del tasto; il dito rimasto continua a fare da frizione
+                    secondPress = false
+                    AirMouse.freeze(100)
+                    InputSender.dragEnd()
+                    AirMouse.touching = true
+                }
                 // evita salti quando si alza un dito
                 val idx = if (e.actionIndex == 0) 1 else 0
                 lastX = e.getX(idx); lastY = e.getY(idx)
@@ -193,6 +220,7 @@ class PadView(context: Context, private val onExit: () -> Unit) : View(context) 
                 removeCallbacks(longPress)
                 removeCallbacks(engage)
                 AirMouse.touching = false
+                secondPress = false
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 val tap = up && !moved && e.eventTime - downAt < 250
                 if (InputSender.dragging) {
