@@ -426,6 +426,28 @@ class DesktopService : IDesktopService.Stub {
         return error
     }
 
+    override fun moveAppToDisplay(pkg: String?, displayId: Int): String {
+        if (pkg.isNullOrEmpty()) return "pacchetto vuoto"
+        return try {
+            val list = atmCall("getAllRootTaskInfos") as List<*>
+            var found: Any? = null
+            for (info in list) {
+                if (info == null) continue
+                val top = (readField(info, "topActivity") ?: readField(info, "baseActivity")) as? ComponentName
+                if (top?.packageName == pkg) { found = info; break }
+            }
+            val info = found ?: return "nessuna finestra di $pkg"
+            val taskId = readField(info, "taskId") as Int
+            val onDisplay = (readField(info, "displayId") ?: callGetter(info, "getDisplayId")) as? Int ?: -1
+            if (onDisplay != displayId) atmCall("moveRootTaskToDisplay", taskId, displayId)
+            try { atmCall("setTaskWindowingMode", taskId, 1, true) } catch (_: Throwable) {}
+            try { atmCall("setFocusedTask", taskId) } catch (_: Throwable) {}
+            "ok $taskId (era sul display $onDisplay)"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}".also { error = it }
+        }
+    }
+
     override fun setDisplayWindowingMode(displayId: Int, mode: Int): String {
         return try {
             val sm = Class.forName("android.os.ServiceManager")

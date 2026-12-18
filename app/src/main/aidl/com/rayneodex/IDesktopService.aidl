@@ -30,4 +30,6 @@ interface IDesktopService {
     String setDisplayWindowingMode(int displayId, int mode) = 15;
     // Riduci a icona (API Samsung MultiWindowManager.minimizeTaskById). "ok" oppure l'errore.
     String minimizeTask(int taskId) = 16;
+    // Modalità cinema: porta l'app (pacchetto) sul display indicato, a tutto schermo. "ok <taskId>" o l'errore.
+    String moveAppToDisplay(String pkg, int displayId) = 17;
 }

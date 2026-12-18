@@ -1,0 +1,177 @@
+package com.rayneodex.desktop
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.os.Handler
+import android.os.Looper
+import android.view.Display
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import com.rayneodex.shizuku.ShizukuBridge
+import java.util.concurrent.Executors
+
+/**
+ * Modalità cinema: l'app video (YouTube, Netflix, Prime...) si apre direttamente sullo schermo fisico degli occhiali,
+ * senza passare dal desktop virtuale. Così l'app vede le caratteristiche vere degli occhiali: HDR e protezione
+ * anticopia (che sul desktop virtuale non ci sono). Lo schermo resta fisso davanti agli occhi (niente 3DoF).
+ * Il telefono fa da telecomando: il cursore si muove sugli occhiali, i clic e i tasti vanno a quel display.
+ *
+ * Senza occhiali (per provare) l'app si apre a tutto schermo sul desktop virtuale: niente HDR.
+ */
+object Cinema {
+    @Volatile var displayId = -1
+        private set
+    val active get() = displayId >= 0
+    /** true = sullo schermo fisico degli occhiali; false = ripiego sul desktop virtuale. */
+    @Volatile var onGlasses = false
+        private set
+    @Volatile var appName = ""
+        private set
+    @Volatile var status = ""
+        private set
+
+    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "cinema") }
+    private val main = Handler(Looper.getMainLooper())
+    private var cursorView: CursorView? = null
+    private var cursorWm: WindowManager? = null
+
+    /**
+     * Apre [component] ("pacchetto/attività") sul display [target]. [glasses] = è il display fisico degli occhiali
+     * (serve il cursore disegnato in sovrimpressione; sul desktop virtuale lo disegna già il renderer).
+     */
+    fun start(context: Context, target: Display, glasses: Boolean, pkg: String, component: String, name: String) {
+        val id = target.displayId
+        displayId = id
+        onGlasses = glasses
+        appName = name
+        status = "apertura di $name..."
+        Cursor.setArea(target.mode.physicalWidth.coerceAtLeast(1), target.mode.physicalHeight.coerceAtLeast(1))
+        if (glasses) {
+            // le dimensioni logiche del display (quelle che usano gli eventi) possono differire dal modo fisico
+            val m = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            target.getRealMetrics(m)
+            Cursor.setArea(m.widthPixels, m.heightPixels)
+            showCursor(context, target)
+        } else {
+            Cursor.setArea(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+        }
+        worker.execute {
+            val svc = ShizukuBridge.service ?: run { status = "Shizuku non collegato"; return@execute }
+            try {
+                val out = svc.exec("am start --display $id --windowingMode 1 -n $component").trim()
+                Thread.sleep(700)
+                // se l'app era già aperta altrove (telefono o desktop) la porta qui, a tutto schermo
+                val moved = svc.moveAppToDisplay(pkg, id)
+                status = if (moved.startsWith("ok")) "$name aperto" else "$name: $moved ${out.lines().lastOrNull() ?: ""}"
+            } catch (t: Throwable) {
+                status = "errore: $t"
+            }
+        }
+    }
+
+    /** Mette in pausa e chiude la modalità cinema (l'app resta aperta sotto). */
+    fun stop() {
+        if (!active) return
+        key(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        val wm = cursorWm
+        val v = cursorView
+        cursorView = null
+        cursorWm = null
+        if (wm != null && v != null) main.post { try { wm.removeView(v) } catch (_: Throwable) {} }
+        worker.execute {
+            displayId = -1
+            onGlasses = false
+            status = ""
+            Cursor.setArea(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+        }
+    }
+
+    fun key(keyCode: Int) {
+        val id = displayId
+        if (id < 0) return
+        worker.execute {
+            val svc = ShizukuBridge.service ?: return@execute
+            try {
+                svc.injectKey(id, KeyEvent.ACTION_DOWN, keyCode, 0)
+                svc.injectKey(id, KeyEvent.ACTION_UP, keyCode, 0)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Chiamato a ogni movimento del cursore. */
+    fun cursorMoved() {
+        cursorView?.let { v -> main.post { v.poke() } }
+    }
+
+    private fun showCursor(context: Context, display: Display) {
+        try {
+            val ctx = context.createDisplayContext(display)
+                .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+            val wm = ctx.getSystemService(WindowManager::class.java)
+            val v = CursorView(ctx)
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                title = "RayNeoCinemaCursor"
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+            wm.addView(v, lp)
+            cursorView = v
+            cursorWm = wm
+        } catch (t: Throwable) {
+            status = "cursore: $t"
+        }
+    }
+
+    /**
+     * Freccia del cursore sugli occhiali. Sparisce dopo 2,5 s fermo (e la finestra diventa invisibile,
+     * così sopra il video HDR non resta nessuno strato).
+     */
+    private class CursorView(context: Context) : View(context) {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 2.5f
+        }
+        private val arrow = Path().apply {
+            moveTo(0f, 0f); lineTo(0f, 34f); lineTo(9f, 26f); lineTo(15f, 40f)
+            lineTo(21f, 37f); lineTo(15f, 24f); lineTo(27f, 24f); close()
+        }
+        private val hide = Runnable { visibility = INVISIBLE }
+
+        init {
+            visibility = INVISIBLE
+        }
+
+        fun poke() {
+            visibility = VISIBLE
+            invalidate()
+            removeCallbacks(hide)
+            postDelayed(hide, 2500)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            // la finestra può non partire da 0,0 (ritagli): porta le coordinate del display in quelle della vista
+            val loc = IntArray(2)
+            getLocationOnScreen(loc)
+            canvas.save()
+            canvas.translate(Cursor.x - loc[0], Cursor.y - loc[1])
+            canvas.drawPath(arrow, fill)
+            canvas.drawPath(arrow, edge)
+            canvas.restore()
+        }
+    }
+}

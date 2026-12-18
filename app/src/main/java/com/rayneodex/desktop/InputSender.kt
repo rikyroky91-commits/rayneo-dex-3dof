@@ -6,19 +6,29 @@ import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Posizione del cursore sul desktop virtuale (in pixel del desktop). */
+/** Posizione del cursore (in pixel del display che si sta comandando: il desktop o, in modalità cinema, gli occhiali). */
 object Cursor {
+    @Volatile var width = DesktopSession.WIDTH.toFloat()
+        private set
+    @Volatile var height = DesktopSession.HEIGHT.toFloat()
+        private set
     @Volatile var x = DesktopSession.WIDTH / 2f
     @Volatile var y = DesktopSession.HEIGHT / 2f
 
     fun moveBy(dx: Float, dy: Float) {
-        x = (x + dx).coerceIn(0f, DesktopSession.WIDTH - 1f)
-        y = (y + dy).coerceIn(0f, DesktopSession.HEIGHT - 1f)
+        x = (x + dx).coerceIn(0f, width - 1f)
+        y = (y + dy).coerceIn(0f, height - 1f)
+    }
+
+    fun setArea(w: Int, h: Int) {
+        width = w.toFloat()
+        height = h.toFloat()
+        center()
     }
 
     fun center() {
-        x = DesktopSession.WIDTH / 2f
-        y = DesktopSession.HEIGHT / 2f
+        x = width / 2f
+        y = height / 2f
     }
 }
 
@@ -31,7 +41,7 @@ object InputSender {
 
     private fun send(action: Int, buttonState: Int, actionButton: Int, v: Float = 0f, h: Float = 0f) {
         val svc = ShizukuBridge.service ?: return
-        val id = DesktopSession.displayId
+        val id = if (Cinema.active) Cinema.displayId else DesktopSession.displayId
         if (id < 0) return
         try {
             svc.injectMouse(id, action, Cursor.x, Cursor.y, buttonState, actionButton, v, h, downTime)
@@ -47,6 +57,7 @@ object InputSender {
         worker.execute {
             hoverPending.set(false)
             sendHover()
+            Cinema.cursorMoved()
         }
     }
 

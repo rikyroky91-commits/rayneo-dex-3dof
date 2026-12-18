@@ -1,6 +1,7 @@
 package com.rayneodex.ui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -38,6 +39,7 @@ import android.widget.TextView
 import com.rayneodex.BuildConfig
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.AirMouse
+import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
@@ -77,6 +79,9 @@ class MainActivity : Activity() {
     private lateinit var padPreview: FrameLayout
     private lateinit var pad: PadView
     private var padOpen = false
+    private lateinit var cinemaBar: LinearLayout
+    /** Modalità cinema attiva (l'app video è sugli occhiali o, senza occhiali, sul desktop). */
+    private var cinemaOn = false
 
     private var running = false
     private var renderer: SpatialRenderer? = null
@@ -192,6 +197,14 @@ class MainActivity : Activity() {
             bigButton("Mouse aereo", ACCENT) { openPad(air = true) },
             bigButton("Touchpad", BUTTON) { openPad(air = false) },
         ), marginTop(LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)), 12))
+        page.addView(bigButton("Cinema · video HDR", CINEMA) { chooseCinemaApp() },
+            marginTop(LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)), 8))
+        page.addView(TextView(this).apply {
+            text = "YouTube, Netflix, Prime... direttamente sugli occhiali: HDR e protezione anticopia veri, schermo fisso."
+            textSize = 12f
+            setTextColor(GREY)
+            setPadding(dp(4), dp(4), dp(4), 0)
+        })
 
         section(page, "Desktop")
         page.addView(row(
@@ -288,12 +301,29 @@ class MainActivity : Activity() {
             }
         }
         pad = PadView(this) { closePad() }
+        // telecomando della modalità cinema (tasti scuri: con gli occhiali lo schermo è al minimo)
+        cinemaBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+            setPadding(dp(6), dp(6), dp(6), dp(10))
+            fun b(t: String, a: () -> Unit) = addView(button(t, a).apply {
+                backgroundTintList = ColorStateList.valueOf(Color.rgb(30, 30, 34))
+                setTextColor(Color.rgb(170, 170, 170))
+                textSize = 15f
+            }, LinearLayout.LayoutParams(0, dp(58), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+            b("−10 s") { Cinema.key(KeyEvent.KEYCODE_DPAD_LEFT) }
+            b("⏯") { Cinema.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
+            b("+10 s") { Cinema.key(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            b("Indietro") { Cinema.key(KeyEvent.KEYCODE_BACK) }
+            b("Esci") { exitCinema() }
+        }
         padLayer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
             addView(padPreview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(pad, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(cinemaBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             // non lascia passare i tocchi alla pagina sotto
             setOnTouchListener { _, _ -> true }
         }
@@ -394,6 +424,7 @@ class MainActivity : Activity() {
         } else {
             sb.line(OFF, "Occhiali", "non collegati")
         }
+        if (cinemaOn) sb.line(GOOD, "Cinema", "${Cinema.appName} ${if (Cinema.onGlasses) "sugli occhiali" else "sul desktop (senza occhiali: niente HDR)"} · ${Cinema.status}")
         val imu = GlassesImu.isStreaming()
         sb.line(
             if (imu && GlassesImu.pose.calibrated) GOOD else if (imu) WARN else OFF,
@@ -469,11 +500,12 @@ class MainActivity : Activity() {
         window.attributes = window.attributes.apply {
             screenBrightness = if (black) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
-        if (running && presentation == null) showRenderer()
+        if (wantRenderer()) showRenderer()
     }
 
     private fun closePad() {
         if (!padOpen) return
+        if (cinemaOn) { exitCinema(); return }
         padOpen = false
         AirMouse.stop()
         if (InputSender.dragging) InputSender.dragEnd()
@@ -482,7 +514,76 @@ class MainActivity : Activity() {
         window.attributes = window.attributes.apply {
             screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
-        if (running && presentation == null) showRenderer()
+        if (wantRenderer()) showRenderer()
+    }
+
+    /** Il renderer 3DoF serve, tranne quando la modalità cinema occupa gli occhiali. */
+    private fun wantRenderer() = running && presentation == null && !(cinemaOn && Cinema.onGlasses)
+
+    // ------------------------------------------------------------------ modalità cinema
+
+    private fun chooseCinemaApp() {
+        val pm = packageManager
+        val known = listOf(
+            "com.google.android.youtube" to "YouTube",
+            "com.netflix.mediaclient" to "Netflix",
+            "com.amazon.avod.thirdpartyclient" to "Prime Video",
+            "com.disney.disneyplus" to "Disney+",
+            "com.apple.atve.androidtv.appletv" to "Apple TV",
+            "it.rainet.playrai" to "RaiPlay",
+            "it.mediaset.lab.player.mediasetplay" to "Mediaset Infinity",
+            "com.dazn" to "DAZN",
+            "it.sky.anywhere" to "NOW",
+            "com.plexapp.android" to "Plex",
+            "org.videolan.vlc" to "VLC",
+        ).filter { pm.getLaunchIntentForPackage(it.first) != null }
+        val labels = known.map { it.second } + "Altra app…"
+        AlertDialog.Builder(this)
+            .setTitle("Cosa vuoi guardare?")
+            .setItems(labels.toTypedArray()) { _, i ->
+                if (i < known.size) startCinema(known[i].first, known[i].second) else chooseAnyApp()
+            }
+            .show()
+    }
+
+    private fun chooseAnyApp() {
+        val pm = packageManager
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase(Locale.ROOT) }
+        AlertDialog.Builder(this)
+            .setTitle("Scegli l'app")
+            .setItems(apps.map { it.second }.toTypedArray()) { _, i -> startCinema(apps[i].first, apps[i].second) }
+            .show()
+    }
+
+    private fun startCinema(pkg: String, name: String) {
+        val component = packageManager.getLaunchIntentForPackage(pkg)?.component?.flattenToShortString() ?: return
+        if (!running) startAll()
+        val glasses = findGlassesDisplay()
+        val target = glasses ?: DesktopSession.displayId.takeIf { it >= 0 }?.let { displays.getDisplay(it) }
+        if (target == null) {
+            // il desktop sta ancora partendo: riprova tra poco
+            ui.postDelayed({ startCinema(pkg, name) }, 800)
+            return
+        }
+        cinemaOn = true
+        // con gli occhiali la Presentation 3DoF lascia il posto all'app video
+        if (glasses != null) hideRenderer()
+        Cinema.start(this, target, glasses != null, pkg, component, name)
+        openPad(air = true)
+        cinemaBar.visibility = View.VISIBLE
+    }
+
+    private fun exitCinema() {
+        if (!cinemaOn) return
+        Cinema.stop()
+        cinemaOn = false
+        cinemaBar.visibility = View.GONE
+        closePad()
+        if (wantRenderer()) showRenderer()
     }
 
     @Deprecated("Deprecated in Java")
@@ -493,7 +594,8 @@ class MainActivity : Activity() {
 
     /** Con il mouse aperto: Volume − = clic sinistro (tenuto = trascina), Volume + = clic destro. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (padOpen && (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)) {
+        // in modalità cinema i tasti volume restano il volume
+        if (padOpen && !cinemaOn && (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)) {
             val down = event.action == KeyEvent.ACTION_DOWN
             // il dito sul tasto fa sobbalzare il telefono: cursore fermo un attimo, e non è un colpetto sul retro
             AirMouse.noteInput()
@@ -528,6 +630,7 @@ class MainActivity : Activity() {
 
     private fun stopAll() {
         if (!running) return
+        exitCinema()
         running = false
         closePad()
         hideRenderer()
@@ -587,7 +690,7 @@ class MainActivity : Activity() {
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
             // Occhiali collegati mentre l'anteprima è sul telefono: passa agli occhiali.
-            if (running && presentation == null && findGlassesDisplay() != null) {
+            if (wantRenderer() && findGlassesDisplay() != null && !cinemaOn) {
                 showRenderer()
                 if (padOpen) openPad(pad.airMode)
             }
@@ -595,6 +698,8 @@ class MainActivity : Activity() {
 
         // Occhiali scollegati: la Presentation si chiude da sola e il suo listener torna all'anteprima.
         override fun onDisplayRemoved(displayId: Int) {
+            // occhiali scollegati durante il film
+            if (cinemaOn && Cinema.onGlasses && displayId == Cinema.displayId) exitCinema()
             if (padOpen) ui.postDelayed({ if (padOpen) openPad(pad.airMode) }, 300)
         }
 
@@ -655,6 +760,7 @@ class MainActivity : Activity() {
     companion object {
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"
         private val ACCENT = Color.rgb(46, 110, 230)
+        private val CINEMA = Color.rgb(150, 60, 200)
         private val STOP = Color.rgb(170, 50, 45)
         private val BUTTON = Color.rgb(44, 46, 54)
         private val GREY = Color.rgb(140, 140, 150)
