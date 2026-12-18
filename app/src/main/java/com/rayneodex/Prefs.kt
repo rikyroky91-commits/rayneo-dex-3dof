@@ -22,8 +22,6 @@ object Prefs {
     @Volatile var backTapLevel = 2
     /** Mouse aereo: col pollice appoggiato, un secondo dito fa clic (tenuto = trascina). */
     @Volatile var secondFingerClick = true
-    /** Sperimentale: il desktop virtuale dichiara HDR alle app (HDR10, HLG, HDR10+). */
-    @Volatile var hdrToApps = false
 
     fun init(context: Context) {
         if (sp != null) return
@@ -41,7 +39,6 @@ object Prefs {
         airGain = p.getFloat("airGain", airGain)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
-        hdrToApps = p.getBoolean("hdrToApps", hdrToApps)
     }
 
     fun save() {
@@ -58,7 +55,6 @@ object Prefs {
             ?.putFloat("airGain", airGain)
             ?.putInt("backTapLevel", backTapLevel)
             ?.putBoolean("secondFingerClick", secondFingerClick)
-            ?.putBoolean("hdrToApps", hdrToApps)
             ?.apply()
     }
 }

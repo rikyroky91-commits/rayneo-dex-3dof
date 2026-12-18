@@ -211,13 +211,6 @@ class MainActivity : Activity() {
             },
         ))
 
-        page.addView(row(
-            toggle({ "HDR alle app (sperimentale): " + if (Prefs.hdrToApps) "sì" else "no" }) {
-                Prefs.hdrToApps = !Prefs.hdrToApps
-                DesktopSession.applyHdr()
-            },
-        ))
-
         section(page, "Mouse")
         page.addView(row(
             button("Aereo −") { Prefs.airGain = (Prefs.airGain / 1.2f).coerceAtLeast(8f); Prefs.save() },
@@ -433,7 +426,7 @@ class MainActivity : Activity() {
             }
             d.append("Display occhiali: ${glasses?.let { "${it.displayId} ${it.name}, HDR ${hdrTypes(it)}" } ?: "-"}\n")
             val desk = if (deskId >= 0) displays.getDisplay(deskId) else null
-            d.append("HDR desktop: ${desk?.let { hdrTypes(it) } ?: "-"}${if (DesktopSession.hdrStatus.isNotEmpty()) " (richiesta: ${DesktopSession.hdrStatus})" else ""}; telefono ${hdrTypes(displays.getDisplay(Display.DEFAULT_DISPLAY))}\n")
+            d.append("HDR desktop: ${desk?.let { hdrTypes(it) } ?: "-"}; telefono ${hdrTypes(displays.getDisplay(Display.DEFAULT_DISPLAY))}\n")
             d.append("IMU occhiali: ${GlassesImu.status}, ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
             d.append("Calibrazione: ${p.status}\n")
             d.append("acc ${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])}  giro ${fmt(g[0])} ${fmt(g[1])} ${fmt(g[2])}\n")

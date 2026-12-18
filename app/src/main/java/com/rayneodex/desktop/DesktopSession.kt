@@ -3,7 +3,6 @@ package com.rayneodex.desktop
 import android.view.KeyEvent
 import android.view.Surface
 import com.rayneodex.BuildConfig
-import com.rayneodex.Prefs
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.Executors
 
@@ -45,26 +44,6 @@ object DesktopSession {
         status = "servizio perso"
     }
 
-    /** Esito dell'ultima richiesta HDR. */
-    @Volatile var hdrStatus = ""
-        private set
-
-    /** HDR sperimentale: il desktop dichiara (o smette di dichiarare) HDR alle app. */
-    fun applyHdr() {
-        worker.execute {
-            val svc = ShizukuBridge.service ?: return@execute
-            val id = displayId
-            if (id < 0) return@execute
-            hdrStatus = try {
-                svc.overrideHdrTypes(id, if (Prefs.hdrToApps) HDR_TYPES else IntArray(0))
-            } catch (t: Throwable) {
-                t.toString()
-            }
-        }
-    }
-
-    private val HDR_TYPES = intArrayOf(2, 3, 4) // HDR10, HLG, HDR10+
-
     private fun attach() {
         if (!wanted) return
         val s = surface ?: run { status = "in attesa del renderer"; return }
@@ -87,7 +66,6 @@ object DesktopSession {
             val win = svc.setDisplayWindowingMode(id, DesktopWindows.MODE_FREEFORM)
             // Permesso per le barre del titolo (finestre overlay dell'app sul desktop).
             svc.exec("appops set ${BuildConfig.APPLICATION_ID} SYSTEM_ALERT_WINDOW allow")
-            if (Prefs.hdrToApps) hdrStatus = svc.overrideHdrTypes(id, HDR_TYPES)
             status = "desktop $id attivo (tastiera: $ime, finestre: $win)" + if (warn.isNotEmpty()) " — $warn" else ""
             DesktopWindows.start(id)
         } catch (t: Throwable) {
