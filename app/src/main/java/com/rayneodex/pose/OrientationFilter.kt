@@ -16,13 +16,13 @@ class OrientationFilter {
 
     private val integral = FloatArray(3)
     private val r = FloatArray(9)
-    private var rejected = 0
+    private var rejectedSec = 0f
     private val gateCos = cos(Math.toRadians(12.0)).toFloat()
 
     fun reset(upBody: FloatArray) {
         q.set(Quat.fromTwoVectors(upBody, floatArrayOf(0f, 0f, 1f)))
         integral.fill(0f)
-        rejected = 0
+        rejectedSec = 0f
     }
 
     /** Giroscopio in rad/s (già senza bias), accelerometro in m/s², dt in secondi. */
@@ -37,24 +37,33 @@ class OrientationFilter {
             // "su" del mondo visto dal corpo = terza riga di R
             val vx = r[6]; val vy = r[7]; val vz = r[8]
             val dot = nx * vx + ny * vy + nz * vz
-            // Accetta la gravità solo se vicina alla stima, salvo un errore persistente (recupero).
-            val accept = dot > gateCos || rejected > 240
+            // Accetta la gravità solo se vicina alla stima, salvo un errore persistente (recupero dopo 1,5 s).
+            val accept = dot > gateCos || rejectedSec >= RECOVER_SEC
             if (accept) {
                 val boost = if (dot > gateCos) 1f else 4f
                 val ex = ny * vz - nz * vy
                 val ey = nz * vx - nx * vz
                 val ez = nx * vy - ny * vx
-                integral[0] += ki * ex * dt
-                integral[1] += ki * ey * dt
-                integral[2] += ki * ez * dt
+                if (dot > gateCos) {
+                    integral[0] = (integral[0] + ki * ex * dt).coerceIn(-MAX_INTEGRAL, MAX_INTEGRAL)
+                    integral[1] = (integral[1] + ki * ey * dt).coerceIn(-MAX_INTEGRAL, MAX_INTEGRAL)
+                    integral[2] = (integral[2] + ki * ez * dt).coerceIn(-MAX_INTEGRAL, MAX_INTEGRAL)
+                    rejectedSec = 0f
+                }
                 wx += kp * boost * ex + integral[0]
                 wy += kp * boost * ey + integral[1]
                 wz += kp * boost * ez + integral[2]
-                if (dot > gateCos) rejected = 0
             } else {
-                rejected++
+                rejectedSec += dt
             }
+        } else {
+            rejectedSec = 0f
         }
         q.set(q * Quat.fromRotationVector(wx * dt, wy * dt, wz * dt)).normalize()
+    }
+
+    companion object {
+        private const val RECOVER_SEC = 1.5f
+        private const val MAX_INTEGRAL = 0.06981317f // ±4°/s in rad/s, evita wind-up dell'integrale
     }
 }

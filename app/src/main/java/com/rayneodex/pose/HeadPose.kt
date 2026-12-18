@@ -13,11 +13,20 @@ import kotlin.math.sqrt
 class HeadPose : PoseSource {
     class Snapshot(val q: Quat, val wx: Float, val wy: Float, val wz: Float, val t: Long)
 
+    private class Scratch {
+        val r = FloatArray(9)
+        val r0 = FloatArray(9)
+        val a = FloatArray(9)
+        val t = FloatArray(9)
+    }
+
+    private val scratch = ThreadLocal.withInitial { Scratch() }
+
     @Volatile var snapshot: Snapshot? = null
     @Volatile var calibrated = false
     @Volatile var status = "in attesa dei dati"
-    @Volatile var accel = FloatArray(3)
-    @Volatile var gyroDeg = FloatArray(3)
+    val accel = FloatArray(3)
+    val gyroDeg = FloatArray(3)
 
     private val calib = StillCalibration()
     private val filter = OrientationFilter()
@@ -40,8 +49,8 @@ class HeadPose : PoseSource {
 
     /** Accelerometro in m/s², giroscopio in gradi/s, t in nanosecondi (arrivo del pacchetto). */
     fun onSample(ax: Float, ay: Float, az: Float, gxDeg: Float, gyDeg: Float, gzDeg: Float, t: Long) {
-        accel = floatArrayOf(ax, ay, az)
-        gyroDeg = floatArrayOf(gxDeg, gyDeg, gzDeg)
+        accel[0] = ax; accel[1] = ay; accel[2] = az
+        gyroDeg[0] = gxDeg; gyroDeg[1] = gyDeg; gyroDeg[2] = gzDeg
         val sign = if (Prefs.invertGyro) -1f else 1f
         val gx = Math.toRadians(gxDeg.toDouble()).toFloat() * sign
         val gy = Math.toRadians(gyDeg.toDouble()).toFloat() * sign
@@ -53,6 +62,7 @@ class HeadPose : PoseSource {
             recalibrateRequested = false
             calibrated = false
             snapshot = null
+            stillSince = 0L
             calib.reset()
         }
 
@@ -62,7 +72,7 @@ class HeadPose : PoseSource {
             bias = res.bias
             upBody = res.gravity
             filter.reset(upBody)
-            rebuildMount()
+            rebuildMount(recenterAfter = false)
             ref = filter.q.copy()
             calibrated = true
             status = "pronto"
@@ -100,7 +110,7 @@ class HeadPose : PoseSource {
      * Montaggio del sensore: X = asse del beccheggio (destra), "su" = gravità a riposo
      * proiettata nel piano Y/Z. Le due inversioni correggono segni diversi da quelli attesi.
      */
-    fun rebuildMount() {
+    fun rebuildMount(recenterAfter: Boolean = true) {
         var up = Vec3.normalized(floatArrayOf(0f, upBody[1], upBody[2]))
         if (Prefs.flipUp) up = floatArrayOf(-up[0], -up[1], -up[2])
         val right = floatArrayOf(if (Prefs.flipX) -1f else 1f, 0f, 0f)
@@ -110,6 +120,7 @@ class HeadPose : PoseSource {
             up[0], up[1], up[2],
             back[0], back[1], back[2],
         )
+        if (recenterAfter) recenter()
     }
 
     override fun computeHead(nowNanos: Long, out: FloatArray): Boolean {
@@ -118,12 +129,12 @@ class HeadPose : PoseSource {
         val r0q = ref
         val dt = ((nowNanos - s.t) / 1e9f + Prefs.predictionMs / 1000f).coerceIn(0f, 0.06f)
         val qp = s.q * Quat.fromRotationVector(s.wx * dt, s.wy * dt, s.wz * dt)
-        val r = FloatArray(9); val r0 = FloatArray(9); val a = FloatArray(9); val t = FloatArray(9)
-        qp.toMatrix(r)
-        r0q.toMatrix(r0)
-        Mat3.mulAtB(r0, r, a)   // corpo(t) -> corpo(riferimento)
-        Mat3.mul(h, a, t)
-        Mat3.mulABt(t, h, out)  // espresso negli assi della testa
+        val w = scratch.get()!!
+        qp.toMatrix(w.r)
+        r0q.toMatrix(w.r0)
+        Mat3.mulAtB(w.r0, w.r, w.a)   // corpo(t) -> corpo(riferimento)
+        Mat3.mul(h, w.a, w.t)
+        Mat3.mulABt(w.t, h, out)      // espresso negli assi della testa
         return true
     }
 }

@@ -38,7 +38,10 @@ class SpatialPresentation(
     }
 
     override fun onStop() {
-        glView?.onPause()
+        val v = glView
+        glView = null
+        v?.queueEvent { renderer.release() }
+        v?.onPause()
         renderer.release()
         super.onStop()
     }

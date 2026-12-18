@@ -32,4 +32,6 @@ interface IDesktopService {
     String minimizeTask(int taskId) = 16;
     // Modalità cinema: porta l'app (pacchetto) sul display indicato, a tutto schermo. "ok <taskId>" o l'errore.
     String moveAppToDisplay(String pkg, int displayId) = 17;
+    // Avvia un'attività su un display senza passare da sh -c (sicuro con $ e caratteri speciali).
+    String launchComponent(int displayId, String component, int windowingMode) = 18;
 }

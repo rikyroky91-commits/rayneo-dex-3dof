@@ -91,17 +91,17 @@ object DesktopSession {
         worker.execute {
             val id = displayId
             if (id < 0) return@execute
-            ShizukuBridge.service?.exec("am start --display $id --windowingMode 5 -n '$component'")
+            ShizukuBridge.service?.launchComponent(id, component, DesktopWindows.MODE_FREEFORM)
         }
     }
 
-    fun key(keyCode: Int) {
+    fun key(keyCode: Int, metaState: Int = 0) {
         worker.execute {
             val id = displayId
             val svc = ShizukuBridge.service ?: return@execute
             if (id < 0) return@execute
-            svc.injectKey(id, KeyEvent.ACTION_DOWN, keyCode, 0)
-            svc.injectKey(id, KeyEvent.ACTION_UP, keyCode, 0)
+            svc.injectKey(id, KeyEvent.ACTION_DOWN, keyCode, metaState)
+            svc.injectKey(id, KeyEvent.ACTION_UP, keyCode, metaState)
         }
     }
 }

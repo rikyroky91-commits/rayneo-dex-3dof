@@ -5,6 +5,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.rayneodex.Prefs
 import com.rayneodex.math.OneEuro
@@ -27,15 +29,27 @@ object AirMouse : SensorEventListener {
     private const val RAD2DEG = 57.29578f
     private const val DEAD_ZONE = 0.7f // gradi/s: sotto non si muove (tremolio della mano)
 
+    private val main = Handler(Looper.getMainLooper())
     private var sm: SensorManager? = null
     @Volatile var running = false
         private set
+
+    /** In pausa (es. mentre la tastiera a schermo è aperta: evita movimenti e falsi colpetti). */
+    @Volatile var paused = false
+        set(value) {
+            field = value
+            if (value) {
+                touching = false
+                buttonHeld = false
+                lpReady = false
+            }
+        }
 
     /** Pollice sullo schermo. */
     @Volatile var touching = false
     /** Tasto volume tenuto (clic o trascinamento in corso). */
     @Volatile var buttonHeld = false
-    val engaged get() = touching || buttonHeld
+    val engaged get() = !paused && (touching || buttonHeld)
 
     @Volatile var rateHz = 0f
         private set
@@ -48,7 +62,7 @@ object AirMouse : SensorEventListener {
     private val fPitch = OneEuro(minCutoff = 1.5f, beta = 0.02f)
     private var wasEngaged = false
 
-    // ferma il cursore per un attimo (pressione di un tasto o di un dito: il telefono sobbalza)
+    // tutti i clock di confronto usano SystemClock.elapsedRealtimeNanos() per coerenza tra sensori e UI
     @Volatile private var freezeUntilNs = 0L
 
     // colpetto sul retro
@@ -58,8 +72,8 @@ object AirMouse : SensorEventListener {
     @Volatile private var lastInputNs = 0L
     @Volatile var backTaps = 0
         private set
-    /** Per la vibrazione di conferma. */
-    var onBackTap: (() -> Unit)? = null
+    /** Per la vibrazione di conferma (invocato sempre sul thread principale). */
+    @Volatile var onBackTap: (() -> Unit)? = null
     // posizioni recenti del cursore, per annullare lo scatto dovuto al colpetto
     private val histT = LongArray(64)
     private val histX = FloatArray(64)
@@ -93,6 +107,8 @@ object AirMouse : SensorEventListener {
         lpReady = false
         histN = 0
         lastTs = 0L
+        countTs = 0L
+        count = 0
         running = true
     }
 
@@ -120,7 +136,8 @@ object AirMouse : SensorEventListener {
     }
 
     private fun onAccel(e: SensorEvent) {
-        val ts = e.timestamp
+        if (paused) return
+        val nowNs = SystemClock.elapsedRealtimeNanos()
         if (!lpReady) {
             for (i in 0..2) lowPass[i] = e.values[i]
             lpReady = true
@@ -133,24 +150,25 @@ object AirMouse : SensorEventListener {
         for (i in 0..2) lowPass[i] += 0.04f * (e.values[i] - lowPass[i])
 
         val level = Prefs.backTapLevel
-        if (level <= 0 || ts < tapQuietUntilNs) return
+        if (level <= 0 || nowNs < tapQuietUntilNs) return
         val thr = when (level) { 1 -> 3.5f; 2 -> 5.5f; else -> 8f }
         val az = abs(hz)
         if (az < thr || abs(hx) > 0.7f * az || abs(hy) > 0.7f * az) return
         // dopo il primo picco ignora il rimbalzo
-        tapQuietUntilNs = ts + 300_000_000L
+        tapQuietUntilNs = nowNs + 300_000_000L
         if (hz < 0) return // spinta dal lato dello schermo: è un tocco, non un colpetto sul retro
-        if (abs(ts - lastInputNs) < 200_000_000L) return // vicino a un tocco o a un tasto
+        if (abs(nowNs - lastInputNs) < 200_000_000L) return // vicino a un tocco o a un tasto
         backTaps++
-        restoreBefore(ts - 70_000_000L)
+        // Congela subito il giroscopio prima di riportare il cursore indietro, evitando corse con onGyro.
         freeze(150)
+        restoreBefore(nowNs - 70_000_000L)
         InputSender.click()
-        onBackTap?.invoke()
+        onBackTap?.let { cb -> main.post { cb() } }
     }
 
-    private fun remember(ts: Long) {
+    private fun remember(nowNs: Long) {
         val i = histN % histT.size
-        histT[i] = ts; histX[i] = Cursor.x; histY[i] = Cursor.y
+        histT[i] = nowNs; histX[i] = Cursor.x; histY[i] = Cursor.y
         histN++
     }
 
@@ -223,8 +241,9 @@ object AirMouse : SensorEventListener {
         val sYaw = deadZone(fYaw.filter(yaw, dt))
         val sPitch = deadZone(fPitch.filter(pitch, dt))
         if (sYaw == 0f && sPitch == 0f) return
-        if (ts < freezeUntilNs) return
-        remember(ts)
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        if (nowNs < freezeUntilNs) return
+        remember(nowNs)
 
         // accelerazione del puntatore: lento = preciso, veloce = attraversa lo schermo
         val speed = hypot(sYaw, sPitch)
@@ -232,7 +251,6 @@ object AirMouse : SensorEventListener {
         val gain = Prefs.airGain * mult * dt
         Cursor.moveBy(-sYaw * gain, -sPitch * gain)
         InputSender.hover()
-        remember(ts)
     }
 
     private fun deadZone(v: Float): Float {

@@ -27,8 +27,15 @@ import kotlin.math.tan
  * direttamente in GPU (SurfaceTexture, nessuna copia).
  */
 class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableListener {
+    private val surfaceLock = Any()
+
     private var panelProgram = 0
     private var cursorProgram = 0
+    private var uPanelMvp = -1
+    private var uPanelTex = -1
+    private var uPanelTexture = -1
+    private var uCursorMvp = -1
+
     private var texture = 0
     private var surfaceTexture: SurfaceTexture? = null
     private var surface: Surface? = null
@@ -43,7 +50,8 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
 
     private var mesh: FloatBuffer? = null
     private var meshVertices = 0
-    private var meshKey = ""
+    private var meshCurved = false
+    private var meshPanelDeg = -1f
     private var panelWidth = 1f
     private var panelHeight = 1f
     private val cursorBuffer: FloatBuffer =
@@ -52,6 +60,10 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         panelProgram = GlUtil.program(PANEL_VS, PANEL_FS)
         cursorProgram = GlUtil.program(CURSOR_VS, CURSOR_FS)
+        uPanelMvp = GLES30.glGetUniformLocation(panelProgram, "uMvp")
+        uPanelTex = GLES30.glGetUniformLocation(panelProgram, "uTex")
+        uPanelTexture = GLES30.glGetUniformLocation(panelProgram, "uTexture")
+        uCursorMvp = GLES30.glGetUniformLocation(cursorProgram, "uMvp")
 
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0)
@@ -62,15 +74,19 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
 
-        surfaceTexture?.release()
-        val st = SurfaceTexture(texture)
-        st.setDefaultBufferSize(DesktopSession.WIDTH, DesktopSession.HEIGHT)
-        st.setOnFrameAvailableListener(this)
-        surfaceTexture = st
-        val s = Surface(st)
-        surface = s
-        meshKey = ""
-        DesktopSession.onRendererSurface(s)
+        val newSurface: Surface
+        synchronized(surfaceLock) {
+            releaseLocked()
+            val st = SurfaceTexture(texture)
+            st.setDefaultBufferSize(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+            st.setOnFrameAvailableListener(this)
+            surfaceTexture = st
+            newSurface = Surface(st)
+            surface = newSurface
+            frameAvailable = false
+        }
+        meshPanelDeg = -1f
+        DesktopSession.onRendererSurface(newSurface)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -83,13 +99,15 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        val st = surfaceTexture ?: return
-        if (frameAvailable) {
-            frameAvailable = false
-            try {
-                st.updateTexImage()
-                st.getTransformMatrix(texMatrix)
-            } catch (_: Throwable) {
+        synchronized(surfaceLock) {
+            val st = surfaceTexture ?: return
+            if (frameAvailable) {
+                frameAvailable = false
+                try {
+                    st.updateTexImage()
+                    st.getTransformMatrix(texMatrix)
+                } catch (_: Throwable) {
+                }
             }
         }
 
@@ -111,11 +129,12 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
 
     /** Ricostruisce la geometria se cambiano dimensione o curvatura. */
     private fun ensureMesh() {
-        val key = "${Prefs.curved}/${Prefs.panelDeg}"
-        if (key == meshKey && mesh != null) return
-        meshKey = key
-        val theta = Math.toRadians(Prefs.panelDeg.toDouble()).toFloat()
         val curved = Prefs.curved
+        val deg = Prefs.panelDeg
+        if (mesh != null && curved == meshCurved && deg == meshPanelDeg) return
+        meshCurved = curved
+        meshPanelDeg = deg
+        val theta = Math.toRadians(deg.toDouble()).toFloat()
         val columns = if (curved) 64 else 1
         panelWidth = if (curved) DISTANCE * theta else 2f * DISTANCE * tan(theta / 2f)
         panelHeight = panelWidth * DesktopSession.HEIGHT / DesktopSession.WIDTH
@@ -146,11 +165,11 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
     private fun drawPanel() {
         val fb = mesh ?: return
         GLES30.glUseProgram(panelProgram)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(panelProgram, "uMvp"), 1, false, mvp, 0)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(panelProgram, "uTex"), 1, false, texMatrix, 0)
+        GLES30.glUniformMatrix4fv(uPanelMvp, 1, false, mvp, 0)
+        GLES30.glUniformMatrix4fv(uPanelTex, 1, false, texMatrix, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(panelProgram, "uTexture"), 0)
+        GLES30.glUniform1i(uPanelTexture, 0)
         fb.position(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, fb)
         GLES30.glEnableVertexAttribArray(0)
@@ -162,8 +181,10 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
 
     private fun drawCursor() {
         if (DesktopSession.displayId < 0) return
-        val u = Cursor.x / DesktopSession.WIDTH
-        val vTop = Cursor.y / DesktopSession.HEIGHT
+        val w = Cursor.width.coerceAtLeast(1f)
+        val h = Cursor.height.coerceAtLeast(1f)
+        val u = (Cursor.x / w).coerceIn(0f, 1f)
+        val vTop = (Cursor.y / h).coerceIn(0f, 1f)
         val y = panelHeight / 2f - vTop * panelHeight
         val cx: Float
         val cz: Float
@@ -180,11 +201,10 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
             rx = 1f; rz = 0f
         }
         val s = panelWidth * 0.007f
-        val corners = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
         cursorBuffer.position(0)
         for (i in 0 until 4) {
-            val lx = corners[i * 2]
-            val ly = corners[i * 2 + 1]
+            val lx = CURSOR_CORNERS[i * 2]
+            val ly = CURSOR_CORNERS[i * 2 + 1]
             cursorBuffer.put(cx + rx * lx * s)
             cursorBuffer.put(y + ly * s)
             cursorBuffer.put(cz + rz * lx * s)
@@ -194,7 +214,7 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(cursorProgram)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(cursorProgram, "uMvp"), 1, false, mvp, 0)
+        GLES30.glUniformMatrix4fv(uCursorMvp, 1, false, mvp, 0)
         cursorBuffer.position(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, cursorBuffer)
         GLES30.glEnableVertexAttribArray(0)
@@ -205,16 +225,32 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
+    /** Idempotente e sicuro rispetto al thread OpenGL. */
     fun release() {
-        surfaceTexture?.release()
+        synchronized(surfaceLock) {
+            releaseLocked()
+        }
+    }
+
+    private fun releaseLocked() {
+        try {
+            surfaceTexture?.setOnFrameAvailableListener(null)
+            surfaceTexture?.release()
+        } catch (_: Throwable) {
+        }
         surfaceTexture = null
-        surface?.release()
+        try {
+            surface?.release()
+        } catch (_: Throwable) {
+        }
         surface = null
+        frameAvailable = false
     }
 
     companion object {
         /** Distanza virtuale dello schermo (metri). La dimensione apparente dipende solo dall'angolo. */
         private const val DISTANCE = 2f
+        private val CURSOR_CORNERS = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
         private const val PANEL_VS = """#version 300 es
 uniform mat4 uMvp;
@@ -268,6 +304,8 @@ object GlUtil {
         GLES30.glAttachShader(p, v)
         GLES30.glAttachShader(p, f)
         GLES30.glLinkProgram(p)
+        GLES30.glDeleteShader(v)
+        GLES30.glDeleteShader(f)
         val status = IntArray(1)
         GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, status, 0)
         if (status[0] == 0) throw RuntimeException("link: " + GLES30.glGetProgramInfoLog(p))

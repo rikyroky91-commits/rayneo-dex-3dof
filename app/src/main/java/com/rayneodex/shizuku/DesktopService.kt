@@ -466,8 +466,24 @@ class DesktopService : IDesktopService.Stub {
 
     override fun exec(command: String?): String {
         if (command.isNullOrBlank()) return ""
+        return runProcess(listOf("sh", "-c", command))
+    }
+
+    override fun launchComponent(displayId: Int, component: String?, windowingMode: Int): String {
+        if (displayId < 0 || component.isNullOrBlank()) return "errore: parametri non validi"
+        return runProcess(
+            listOf(
+                "am", "start",
+                "--display", displayId.toString(),
+                "--windowingMode", windowingMode.toString(),
+                "-n", component,
+            ),
+        )
+    }
+
+    private fun runProcess(argv: List<String>): String {
         return try {
-            val p = ProcessBuilder("sh", "-c", command).redirectErrorStream(true).start()
+            val p = ProcessBuilder(argv).redirectErrorStream(true).start()
             val out = p.inputStream.bufferedReader().readText()
             p.waitFor()
             out

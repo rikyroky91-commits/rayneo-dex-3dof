@@ -13,6 +13,8 @@ class Quat(
 ) {
     fun copy() = Quat(w, x, y, z)
 
+    fun conjugate() = Quat(w, -x, -y, -z)
+
     fun set(o: Quat): Quat {
         w = o.w; x = o.x; y = o.y; z = o.z
         return this
@@ -66,6 +68,53 @@ class Quat(
             }
             val c = Vec3.cross(an, bn)
             return Quat(1f + d, c[0], c[1], c[2]).normalize()
+        }
+
+        /** Converte una matrice di rotazione 3x3 (righe) in quaternione unitario. */
+        fun fromMatrix(m: FloatArray): Quat {
+            val tr = m[0] + m[4] + m[8]
+            val q = if (tr > 0f) {
+                val s = sqrt(tr + 1f) * 2f
+                Quat(0.25f * s, (m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s)
+            } else if (m[0] > m[4] && m[0] > m[8]) {
+                val s = sqrt(1f + m[0] - m[4] - m[8]) * 2f
+                Quat((m[7] - m[5]) / s, 0.25f * s, (m[1] + m[3]) / s, (m[2] + m[6]) / s)
+            } else if (m[4] > m[8]) {
+                val s = sqrt(1f + m[4] - m[0] - m[8]) * 2f
+                Quat((m[2] - m[6]) / s, (m[1] + m[3]) / s, 0.25f * s, (m[5] + m[7]) / s)
+            } else {
+                val s = sqrt(1f + m[8] - m[0] - m[4]) * 2f
+                Quat((m[3] - m[1]) / s, (m[2] + m[6]) / s, (m[5] + m[7]) / s, 0.25f * s)
+            }
+            return q.normalize()
+        }
+
+        /** Interpolazione sferica (SLERP) tra due quaternioni unitari lungo l'arco più breve. */
+        fun slerp(a: Quat, b: Quat, t: Float): Quat {
+            var dot = a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z
+            var bw = b.w; var bx = b.x; var by = b.y; var bz = b.z
+            if (dot < 0f) {
+                dot = -dot
+                bw = -bw; bx = -bx; by = -by; bz = -bz
+            }
+            if (dot > 0.9995f) {
+                return Quat(
+                    a.w + t * (bw - a.w),
+                    a.x + t * (bx - a.x),
+                    a.y + t * (by - a.y),
+                    a.z + t * (bz - a.z),
+                ).normalize()
+            }
+            val theta = kotlin.math.acos(dot.coerceIn(-1f, 1f))
+            val sinTheta = sin(theta)
+            val w0 = sin((1f - t) * theta) / sinTheta
+            val w1 = sin(t * theta) / sinTheta
+            return Quat(
+                w0 * a.w + w1 * bw,
+                w0 * a.x + w1 * bx,
+                w0 * a.y + w1 * by,
+                w0 * a.z + w1 * bz,
+            ).normalize()
         }
     }
 }

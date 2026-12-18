@@ -79,11 +79,15 @@ class MainActivity : Activity() {
     private lateinit var padPreview: FrameLayout
     private lateinit var pad: PadView
     private var padOpen = false
+    private lateinit var imeBar: LinearLayout
+    private var imeVisible = false
     private lateinit var cinemaBar: LinearLayout
     /** Modalità cinema attiva (l'app video è sugli occhiali o, senza occhiali, sul desktop). */
     private var cinemaOn = false
+    private var pendingCinemaRetry: Runnable? = null
 
     private var running = false
+    private var resumed = false
     private var renderer: SpatialRenderer? = null
     private var presentation: SpatialPresentation? = null
     private var previewView: GLSurfaceView? = null
@@ -98,7 +102,6 @@ class MainActivity : Activity() {
         displays = getSystemService(DisplayManager::class.java)
         phonePose = PhonePose(this)
         PoseHub.phone = phonePose
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buildUi()
 
         val filter = IntentFilter().apply {
@@ -107,7 +110,6 @@ class MainActivity : Activity() {
         }
         registerUsbReceiver(filter)
         displays.registerDisplayListener(displayListener, ui)
-        ui.post(tick)
         ShizukuBridge.connect()
     }
 
@@ -117,15 +119,27 @@ class MainActivity : Activity() {
         if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED && running) startImu()
     }
 
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        scheduleTickIfNeeded()
+        updatePhonePoseState()
+    }
+
     override fun onPause() {
         super.onPause()
+        resumed = false
+        ui.removeCallbacks(tick)
         AirMouse.touching = false
         AirMouse.buttonHeld = false
         if (InputSender.dragging) InputSender.dragEnd()
     }
 
     override fun onDestroy() {
+        cancelPendingCinema()
         ui.removeCallbacksAndMessages(null)
+        AirMouse.onBackTap = null
+        AirMouse.paused = false
         AirMouse.stop()
         stopAll()
         try {
@@ -182,7 +196,7 @@ class MainActivity : Activity() {
                 val h = w * 9 / 16
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
             }
-        }.apply { background = card() ; clipToOutline = true }
+        }.apply { background = card(); clipToOutline = true }
         previewNote = TextView(this).apply {
             textSize = 14f
             setTextColor(GREY)
@@ -223,6 +237,15 @@ class MainActivity : Activity() {
                 Prefs.predictionMs = when (Prefs.predictionMs) { 0f -> 8f; 8f -> 12f; 12f -> 18f; 18f -> 25f; else -> 0f }
             },
         ))
+        page.addView(row(
+            toggle({ "Segui la testa: " + if (Prefs.smoothFollow) "sì" else "no" }) {
+                Prefs.smoothFollow = !Prefs.smoothFollow
+                PoseHub.recenter()
+            },
+            toggle({ "Blocca rollio: " + if (Prefs.lockRoll) "sì" else "no" }) {
+                Prefs.lockRoll = !Prefs.lockRoll
+            },
+        ))
 
         section(page, "Mouse")
         page.addView(row(
@@ -256,6 +279,7 @@ class MainActivity : Activity() {
         page.addView(row(
             toggle({ if (Prefs.phoneFallback) "Senza occhiali: segui il telefono" else "Senza occhiali: schermo fermo" }) {
                 Prefs.phoneFallback = !Prefs.phoneFallback
+                updatePhonePoseState()
             },
             button("Ricollega Shizuku") { ShizukuBridge.connect() },
         ))
@@ -300,7 +324,40 @@ class MainActivity : Activity() {
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(w * 9 / 16, MeasureSpec.EXACTLY))
             }
         }
-        pad = PadView(this) { closePad() }
+        pad = PadView(
+            this,
+            onExit = { closePad() },
+            onRecenter = { PoseHub.recenter(); Cursor.center() },
+        )
+
+        // barra tasti rapidi sopra la tastiera (compare solo quando la tastiera Samsung si apre sul telefono)
+        imeBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+            setBackgroundColor(Color.rgb(18, 18, 22))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            fun k(t: String, a: () -> Unit) = addView(button(t, a).apply {
+                backgroundTintList = ColorStateList.valueOf(Color.rgb(38, 40, 48))
+                setTextColor(Color.rgb(220, 220, 225))
+                textSize = 12f
+                isAllCaps = false
+                maxLines = 1
+                setPadding(0, 0, 0, 0)
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = dp(42)
+            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(2); marginEnd = dp(2) })
+            k("Esc") { DesktopSession.key(KeyEvent.KEYCODE_ESCAPE) }
+            k("Tab") { DesktopSession.key(KeyEvent.KEYCODE_TAB) }
+            k("←") { DesktopSession.key(KeyEvent.KEYCODE_DPAD_LEFT) }
+            k("↑") { DesktopSession.key(KeyEvent.KEYCODE_DPAD_UP) }
+            k("↓") { DesktopSession.key(KeyEvent.KEYCODE_DPAD_DOWN) }
+            k("→") { DesktopSession.key(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            k("Copia") { DesktopSession.key(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON) }
+            k("Inc.") { DesktopSession.key(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON) }
+            k("✕") { window.insetsController?.hide(WindowInsets.Type.ime()) }
+        }
+
         // telecomando della modalità cinema (tasti scuri: con gli occhiali lo schermo è al minimo)
         cinemaBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -328,6 +385,7 @@ class MainActivity : Activity() {
             visibility = View.GONE
             addView(padPreview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(pad, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(imeBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(cinemaBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             // non lascia passare i tocchi alla pagina sotto
             setOnTouchListener { _, _ -> true }
@@ -340,7 +398,49 @@ class MainActivity : Activity() {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+        // Rileva apertura/chiusura della tastiera Samsung per illuminare lo schermo solo quando serve scrivere.
+        padLayer.setOnApplyWindowInsetsListener { v, insets ->
+            val visible = insets.isVisible(WindowInsets.Type.ime())
+            val imeBottom = if (visible) insets.getInsets(WindowInsets.Type.ime()).bottom else 0
+            v.setPadding(0, 0, 0, imeBottom)
+            if (visible != imeVisible) {
+                imeVisible = visible
+                onImeVisibilityChanged()
+            }
+            insets
+        }
         setContentView(root)
+    }
+
+    private fun onImeVisibilityChanged() {
+        AirMouse.paused = imeVisible
+        imeBar.visibility = if (padOpen && !cinemaOn && imeVisible) View.VISIBLE else View.GONE
+        applyPhoneScreenPowerMode()
+    }
+
+    /** Luminosità e frequenza schermo telefono: minimo assoluto su OLED nero, normali con tastiera o pagina principale. */
+    private fun applyPhoneScreenPowerMode() {
+        val blackIdle = padOpen && pad.blackScreen && !imeVisible
+        window.insetsController?.let {
+            if (padOpen && !imeVisible) {
+                it.hide(WindowInsets.Type.systemBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                it.show(WindowInsets.Type.systemBars())
+            }
+        }
+        val attrs = window.attributes
+        attrs.screenBrightness = if (blackIdle) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        attrs.preferredRefreshRate = if (blackIdle) minPhoneRefreshRate() else 0f
+        window.attributes = attrs
+    }
+
+    private fun minPhoneRefreshRate(): Float {
+        val d = displays.getDisplay(Display.DEFAULT_DISPLAY) ?: return 60f
+        val cur = d.mode
+        return d.supportedModes
+            .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+            .minOfOrNull { it.refreshRate } ?: 60f
     }
 
     private fun card() = GradientDrawable().apply {
@@ -396,9 +496,22 @@ class MainActivity : Activity() {
 
     private val tick = object : Runnable {
         override fun run() {
+            if (!resumed || padOpen) return
+            updatePhonePoseState()
             updateStatus()
             ui.postDelayed(this, 250)
         }
+    }
+
+    private fun scheduleTickIfNeeded() {
+        ui.removeCallbacks(tick)
+        if (resumed && !padOpen) ui.post(tick)
+    }
+
+    /** Spegne i sensori di posa del telefono quando l'IMU degli occhiali sta già trasmettendo. */
+    private fun updatePhonePoseState() {
+        val wantPhonePose = running && Prefs.phoneFallback && !GlassesImu.isStreaming()
+        if (wantPhonePose) phonePose.start() else phonePose.stop()
     }
 
     private fun SpannableStringBuilder.line(color: Int, label: String, value: String) {
@@ -463,13 +576,15 @@ class MainActivity : Activity() {
             d.append("Display occhiali: ${glasses?.let { "${it.displayId} ${it.name}, HDR ${hdrTypes(it)}" } ?: "-"}\n")
             val desk = if (deskId >= 0) displays.getDisplay(deskId) else null
             d.append("HDR desktop: ${desk?.let { hdrTypes(it) } ?: "-"}; telefono ${hdrTypes(displays.getDisplay(Display.DEFAULT_DISPLAY))}\n")
-            d.append("IMU occhiali: ${GlassesImu.status}, ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
+            d.append("IMU occhiali: ${GlassesImu.status} [${GlassesImu.transportMode}], ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
             d.append("Calibrazione: ${p.status}\n")
             d.append("acc ${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])}  giro ${fmt(g[0])} ${fmt(g[1])} ${fmt(g[2])}\n")
             d.append("Posa da: ${PoseHub.sourceName()}")
             if (ang != null) d.append("  imb ${fmt(ang[0])}° becc ${fmt(ang[1])}° roll ${fmt(ang[2])}°")
-            d.append("\nSchermo ${Prefs.panelDeg.toInt()}°, campo visivo ${Prefs.hfovDeg.toInt()}°, previsione ${Prefs.predictionMs.toInt()} ms\n")
-            d.append("Mouse aereo: ${fmt(Prefs.airGain)} px/°, giroscopio ${fmt(AirMouse.rateHz)} Hz, touchpad ×${fmt(Prefs.touchSensitivity)}, colpetti sul retro ${AirMouse.backTaps}\n")
+            d.append("\nSchermo ${Prefs.panelDeg.toInt()}°, campo visivo ${Prefs.hfovDeg.toInt()}°, previsione ${Prefs.predictionMs.toInt()} ms")
+            if (Prefs.smoothFollow) d.append(", segui testa")
+            if (Prefs.lockRoll) d.append(", rollio bloccato")
+            d.append("\nMouse aereo: ${fmt(Prefs.airGain)} px/°, giroscopio ${fmt(AirMouse.rateHz)} Hz, touchpad ×${fmt(Prefs.touchSensitivity)}, colpetti sul retro ${AirMouse.backTaps}\n")
             d.append("Cursore: ${Cursor.x.toInt()}, ${Cursor.y.toInt()}")
             detailsView.text = d
         }
@@ -491,20 +606,17 @@ class MainActivity : Activity() {
     private fun openPad(air: Boolean) {
         if (!running) startAll()
         padOpen = true
+        ui.removeCallbacks(tick)
         pad.airMode = air
         val black = findGlassesDisplay() != null
         pad.blackScreen = black
         padPreview.visibility = if (black) View.GONE else View.VISIBLE
         padLayer.visibility = View.VISIBLE
+        imeBar.visibility = if (!cinemaOn && imeVisible) View.VISIBLE else View.GONE
+        AirMouse.paused = imeVisible
         if (air) AirMouse.start(this) else AirMouse.stop()
-        // schermo nero OLED: barre di sistema nascoste e luminosità al minimo (con gli occhiali)
-        window.insetsController?.let {
-            it.hide(WindowInsets.Type.systemBars())
-            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-        window.attributes = window.attributes.apply {
-            screenBrightness = if (black) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
+        padLayer.requestApplyInsets()
+        applyPhoneScreenPowerMode()
         if (wantRenderer()) showRenderer()
     }
 
@@ -512,14 +624,14 @@ class MainActivity : Activity() {
         if (!padOpen) return
         if (cinemaOn) { exitCinema(); return }
         padOpen = false
+        AirMouse.paused = false
         AirMouse.stop()
         if (InputSender.dragging) InputSender.dragEnd()
+        imeBar.visibility = View.GONE
         padLayer.visibility = View.GONE
-        window.insetsController?.show(WindowInsets.Type.systemBars())
-        window.attributes = window.attributes.apply {
-            screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
+        applyPhoneScreenPowerMode()
         if (wantRenderer()) showRenderer()
+        scheduleTickIfNeeded()
     }
 
     /** Il renderer 3DoF serve, tranne quando la modalità cinema occupa gli occhiali. */
@@ -564,14 +676,28 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun startCinema(pkg: String, name: String) {
+    private fun cancelPendingCinema() {
+        pendingCinemaRetry?.let { ui.removeCallbacks(it) }
+        pendingCinemaRetry = null
+    }
+
+    private fun startCinema(pkg: String, name: String, attempt: Int = 0) {
+        cancelPendingCinema()
         val component = packageManager.getLaunchIntentForPackage(pkg)?.component?.flattenToShortString() ?: return
-        if (!running) startAll()
+        if (!running) {
+            if (attempt > 0) return // l'utente ha fermato il desktop mentre aspettava
+            startAll()
+        }
         val glasses = findGlassesDisplay()
         val target = glasses ?: DesktopSession.displayId.takeIf { it >= 0 }?.let { displays.getDisplay(it) }
         if (target == null) {
-            // il desktop sta ancora partendo: riprova tra poco
-            ui.postDelayed({ startCinema(pkg, name) }, 800)
+            if (attempt >= MAX_CINEMA_RETRIES) {
+                updateStatus()
+                return
+            }
+            val retry = Runnable { startCinema(pkg, name, attempt + 1) }
+            pendingCinemaRetry = retry
+            ui.postDelayed(retry, 800)
             return
         }
         cinemaOn = true
@@ -583,6 +709,7 @@ class MainActivity : Activity() {
     }
 
     private fun exitCinema() {
+        cancelPendingCinema()
         if (!cinemaOn) return
         Cinema.stop()
         cinemaOn = false
@@ -599,8 +726,10 @@ class MainActivity : Activity() {
 
     /** Con il mouse aperto: Volume − = clic sinistro (tenuto = trascina), Volume + = clic destro. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // in modalità cinema i tasti volume restano il volume
-        if (padOpen && !cinemaOn && (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)) {
+        // in modalità cinema o con tastiera aperta i tasti volume restano il volume
+        if (padOpen && !cinemaOn && !imeVisible &&
+            (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)
+        ) {
             val down = event.action == KeyEvent.ACTION_DOWN
             // il dito sul tasto fa sobbalzare il telefono: cursore fermo un attimo, e non è un colpetto sul retro
             AirMouse.noteInput()
@@ -627,13 +756,16 @@ class MainActivity : Activity() {
     private fun startAll() {
         if (running) return
         running = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ShizukuBridge.connect()
         startImu()
-        phonePose.start()
+        updatePhonePoseState()
         showRenderer()
+        scheduleTickIfNeeded()
     }
 
     private fun stopAll() {
+        cancelPendingCinema()
         if (!running) return
         exitCinema()
         running = false
@@ -642,6 +774,8 @@ class MainActivity : Activity() {
         DesktopSession.stop()
         GlassesImu.stop()
         phonePose.stop()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        scheduleTickIfNeeded()
     }
 
     private fun findGlassesDisplay(): Display? =
@@ -679,21 +813,27 @@ class MainActivity : Activity() {
     }
 
     private fun hideRenderer() {
+        val r = renderer
+        renderer = null
         presentation?.let {
             presentation = null
             it.dismiss()
         }
-        previewView?.let {
-            it.onPause()
-            (it.parent as? ViewGroup)?.removeView(it)
+        previewView?.let { v ->
+            if (r != null) v.queueEvent { r.release() }
+            v.onPause()
+            (v.parent as? ViewGroup)?.removeView(v)
         }
         previewView = null
-        renderer?.release()
-        renderer = null
+        r?.release()
     }
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
+            if (!running) return
+            // Occhiali collegati mentre il desktop è già attivo: avvia subito anche l'IMU USB.
+            if (!GlassesImu.isRunning()) startImu()
+            updatePhonePoseState()
             // Occhiali collegati mentre l'anteprima è sul telefono: passa agli occhiali.
             if (wantRenderer() && findGlassesDisplay() != null && !cinemaOn) {
                 showRenderer()
@@ -703,9 +843,18 @@ class MainActivity : Activity() {
 
         // Occhiali scollegati: la Presentation si chiude da sola e il suo listener torna all'anteprima.
         override fun onDisplayRemoved(displayId: Int) {
-            // occhiali scollegati durante il film
             if (cinemaOn && Cinema.onGlasses && displayId == Cinema.displayId) exitCinema()
-            if (padOpen) ui.postDelayed({ if (padOpen) openPad(pad.airMode) }, 300)
+            updatePhonePoseState()
+            if (padOpen) {
+                ui.postDelayed({
+                    if (!padOpen) return@postDelayed
+                    val black = findGlassesDisplay() != null
+                    pad.blackScreen = black
+                    padPreview.visibility = if (black) View.GONE else View.VISIBLE
+                    applyPhoneScreenPowerMode()
+                    if (wantRenderer() && previewView == null) showRenderer()
+                }, 300)
+            }
         }
 
         override fun onDisplayChanged(displayId: Int) {}
@@ -721,6 +870,8 @@ class MainActivity : Activity() {
         }
         if (usb.hasPermission(dev)) {
             GlassesImu.start(this, dev)
+            updatePhonePoseState()
+            ui.postDelayed({ updatePhonePoseState() }, 1500)
         } else {
             val pi = PendingIntent.getBroadcast(
                 this, 0, Intent(ACTION_USB_PERMISSION).setPackage(packageName), PendingIntent.FLAG_MUTABLE,
@@ -745,6 +896,7 @@ class MainActivity : Activity() {
                     if (dev != null && dev.vendorId == GlassesImu.VID && dev.productId == GlassesImu.PID) {
                         GlassesImu.stop()
                         GlassesImu.status = "occhiali scollegati"
+                        updatePhonePoseState()
                     }
                 }
             }
@@ -764,6 +916,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"
+        private const val MAX_CINEMA_RETRIES = 10
         private val ACCENT = Color.rgb(46, 110, 230)
         private val CINEMA = Color.rgb(150, 60, 200)
         private val STOP = Color.rgb(170, 50, 45)

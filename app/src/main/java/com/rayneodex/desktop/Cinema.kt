@@ -14,6 +14,7 @@ import android.view.View
 import android.view.WindowManager
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Modalità cinema: l'app video (YouTube, Netflix, Prime...) si apre direttamente sullo schermo fisico degli occhiali,
@@ -37,7 +38,8 @@ object Cinema {
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "cinema") }
     private val main = Handler(Looper.getMainLooper())
-    private var cursorView: CursorView? = null
+    private val pokePending = AtomicBoolean(false)
+    @Volatile private var cursorView: CursorView? = null
     private var cursorWm: WindowManager? = null
 
     /**
@@ -50,6 +52,7 @@ object Cinema {
         onGlasses = glasses
         appName = name
         status = "apertura di $name..."
+        if (glasses) DesktopWindows.setPaused(true)
         Cursor.setArea(target.mode.physicalWidth.coerceAtLeast(1), target.mode.physicalHeight.coerceAtLeast(1))
         if (glasses) {
             // le dimensioni logiche del display (quelle che usano gli eventi) possono differire dal modo fisico
@@ -64,7 +67,7 @@ object Cinema {
         worker.execute {
             val svc = ShizukuBridge.service ?: run { status = "Shizuku non collegato"; return@execute }
             try {
-                val out = svc.exec("am start --display $id --windowingMode 1 -n '$component'") // tra apici: i nomi possono contenere $.trim()
+                val out = svc.launchComponent(id, component, DesktopWindows.MODE_FULLSCREEN).trim()
                 Thread.sleep(700)
                 // se l'app era già aperta altrove (telefono o desktop) la porta qui, a tutto schermo
                 val moved = svc.moveAppToDisplay(pkg, id)
@@ -77,18 +80,28 @@ object Cinema {
 
     /** Mette in pausa e chiude la modalità cinema (l'app resta aperta sotto). */
     fun stop() {
-        if (!active) return
-        key(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        val oldId = displayId
+        if (oldId < 0) return
+        // Stato azzerato subito sul chiamante: evita corse con wantRenderer() in MainActivity.exitCinema().
+        displayId = -1
+        onGlasses = false
+        status = ""
+        DesktopWindows.setPaused(false)
+        Cursor.setArea(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+
         val wm = cursorWm
         val v = cursorView
         cursorView = null
         cursorWm = null
         if (wm != null && v != null) main.post { try { wm.removeView(v) } catch (_: Throwable) {} }
+
         worker.execute {
-            displayId = -1
-            onGlasses = false
-            status = ""
-            Cursor.setArea(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+            val svc = ShizukuBridge.service ?: return@execute
+            try {
+                svc.injectKey(oldId, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE, 0)
+                svc.injectKey(oldId, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE, 0)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -105,9 +118,14 @@ object Cinema {
         }
     }
 
-    /** Chiamato a ogni movimento del cursore. */
+    /** Chiamato a ogni movimento del cursore (accorpato sul thread principale). */
     fun cursorMoved() {
-        cursorView?.let { v -> main.post { v.poke() } }
+        if (cursorView == null) return
+        if (!pokePending.compareAndSet(false, true)) return
+        main.post {
+            pokePending.set(false)
+            cursorView?.poke()
+        }
     }
 
     private fun showCursor(context: Context, display: Display) {
@@ -142,6 +160,7 @@ object Cinema {
      * così sopra il video HDR non resta nessuno strato).
      */
     private class CursorView(context: Context) : View(context) {
+        private val loc = IntArray(2)
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
         private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 2.5f
@@ -165,7 +184,6 @@ object Cinema {
 
         override fun onDraw(canvas: Canvas) {
             // la finestra può non partire da 0,0 (ritagli): porta le coordinate del display in quelle della vista
-            val loc = IntArray(2)
             getLocationOnScreen(loc)
             canvas.save()
             canvas.translate(Cursor.x - loc[0], Cursor.y - loc[1])

@@ -95,12 +95,30 @@ object DesktopWindows {
     private val seen = HashSet<Int>()
     private var cascade = 0
     private var running = false
+    private var paused = false
+    private var pendingStartId = -1
     private var settleUntil = 0L
+
+    private val retryStart = Runnable {
+        val id = pendingStartId
+        if (id >= 0) start(id)
+    }
 
     // ------------------------------------------------------------------ ciclo di vita
 
     fun init(context: Context) {
         app = context.applicationContext
+    }
+
+    /** Mette in pausa il polling quando il desktop non è visibile (es. modalità cinema sugli occhiali). */
+    fun setPaused(pause: Boolean) {
+        main.post {
+            if (paused == pause) return@post
+            paused = pause
+            if (!running) return@post
+            main.removeCallbacks(poll)
+            if (!paused) main.post(poll)
+        }
     }
 
     /** Chiamato quando il desktop virtuale è pronto. */
@@ -116,16 +134,19 @@ object DesktopWindows {
             }
             if (!Settings.canDrawOverlays(a)) {
                 status = "manca il permesso \"mostra sopra le altre app\" (riprovo)"
-                main.postDelayed({ start(id) }, 1500)
+                pendingStartId = id
+                main.removeCallbacks(retryStart)
+                main.postDelayed(retryStart, 1500)
                 return@post
             }
+            pendingStartId = -1
             val c = a.createWindowContext(display, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
             wctx = c
             wm = c.getSystemService(WindowManager::class.java)
             displayId = id
             running = true
             status = "attivo"
-            main.post(poll)
+            if (!paused) main.post(poll)
         }
     }
 
@@ -135,8 +156,12 @@ object DesktopWindows {
 
     private fun stopNow() {
         running = false
+        paused = false
+        pendingStartId = -1
         drag = null
         main.removeCallbacks(poll)
+        main.removeCallbacks(retryStart)
+        main.removeCallbacks(autoHidePill)
         val w = wm
         if (w != null) {
             for (p in overlays.values) safeRemove(w, p.view)
@@ -161,7 +186,7 @@ object DesktopWindows {
 
     private val poll = object : Runnable {
         override fun run() {
-            if (!running) return
+            if (!running || paused) return
             refreshNow()
             main.postDelayed(this, 400)
         }
@@ -254,8 +279,8 @@ object DesktopWindows {
                 if (above.none { Rect.intersects(it, bar) }) {
                     val k = key(win.taskId, 0)
                     keep += k
-                    val v = place(w, k, bar) { TitleBarView(c, win.taskId) } as TitleBarView
-                    v.update(win.pkg, first, win.bounds == maxRect())
+                    val v = place(w, k, bar) { TitleBarView(c, win.taskId) } as? TitleBarView
+                    v?.update(win.pkg, first, win.bounds == maxRect())
                 }
                 for ((mask, r) in edgeRects(win.bounds)) {
                     if (above.any { Rect.intersects(it, r) }) continue
@@ -277,7 +302,8 @@ object DesktopWindows {
         val fs = topStandard?.takeIf { it.mode == MODE_FULLSCREEN }
         if (fs != null) {
             if (topStrip == null) {
-                topStrip = TopStripView(c).also { w.addView(it, params(Rect(0, 0, W, 4))) }
+                val strip = TopStripView(c)
+                if (safeAdd(w, strip, params(Rect(0, 0, W, 4)))) topStrip = strip
             }
             pill?.taskId = fs.taskId
         } else {
@@ -289,16 +315,33 @@ object DesktopWindows {
 
     private fun key(taskId: Int, mask: Int) = taskId * 16 + mask
 
-    private fun place(w: WindowManager, k: Int, r: Rect, make: () -> View): View {
+    private fun safeAdd(w: WindowManager, v: View, lp: WindowManager.LayoutParams): Boolean {
+        return try {
+            w.addView(v, lp)
+            true
+        } catch (t: Throwable) {
+            status = "overlay non aggiunto: ${t.message ?: t.javaClass.simpleName}"
+            false
+        }
+    }
+
+    private fun safeUpdate(w: WindowManager, v: View, lp: WindowManager.LayoutParams) {
+        try {
+            w.updateViewLayout(v, lp)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun place(w: WindowManager, k: Int, r: Rect, make: () -> View): View? {
         val p = overlays[k]
         if (p == null) {
             val v = make()
-            w.addView(v, params(r))
+            if (!safeAdd(w, v, params(r))) return null
             overlays[k] = Placed(v, Rect(r))
             return v
         }
         if (p.rect != r) {
-            w.updateViewLayout(p.view, params(r))
+            safeUpdate(w, p.view, params(r))
             p.rect.set(r)
         }
         return p.view
@@ -311,7 +354,7 @@ object DesktopWindows {
         for ((mask, r) in all) {
             val p = overlays[key(taskId, mask)] ?: continue
             if (p.rect == r) continue
-            w.updateViewLayout(p.view, params(r))
+            safeUpdate(w, p.view, params(r))
             p.rect.set(r)
         }
     }
@@ -342,8 +385,8 @@ object DesktopWindows {
             EDGE_R to Rect(r - i, t + c, r + o, bt - c),
             EDGE_B to Rect(l + c, bt - i, r - c, bt + o),
             EDGE_T to Rect(l + c, t - o, r - c, t + 3),
-            (EDGE_L or EDGE_B) to Rect(l - o, bt - c, l + c - o, bt + o),
-            (EDGE_R or EDGE_B) to Rect(r - c + o, bt - c, r + o, bt + o),
+            (EDGE_L or EDGE_B) to Rect(l - o, bt - c, l + c, bt + o),
+            (EDGE_R or EDGE_B) to Rect(r - c, bt - c, r + o, bt + o),
             // angoli in alto piccoli, per non coprire i pulsanti della barra
             (EDGE_L or EDGE_T) to Rect(l - o, t - o, l + 6, t + 6),
             (EDGE_R or EDGE_T) to Rect(r - 6, t - o, r + o, t + 6),
@@ -465,7 +508,6 @@ object DesktopWindows {
 
     fun dragEnd(commit: Boolean, rawX: Float = Float.NaN, rawY: Float = Float.NaN) {
         val d = drag ?: return
-        android.util.Log.d("RayNeoDesk", "dragEnd commit=$commit $rawX,$rawY snap=${d.snap}")
         // l'ultimo spostamento può non essere arrivato: usa la posizione del rilascio
         if (commit && !rawX.isNaN()) dragMove(rawX, rawY)
         drag = null
@@ -581,10 +623,10 @@ object DesktopWindows {
         val w = wm ?: return
         val c = wctx ?: return
         val o = outline ?: OutlineView(c).also {
+            if (!safeAdd(w, it, params(r, touchable = false))) return
             outline = it
-            w.addView(it, params(r, touchable = false))
         }
-        w.updateViewLayout(o, params(r, touchable = false))
+        safeUpdate(w, o, params(r, touchable = false))
     }
 
     private fun hideOutline() {
@@ -667,8 +709,8 @@ object DesktopWindows {
         if (fs.mode != MODE_FULLSCREEN) return
         val r = Rect(W / 2 - 170, 6, W / 2 + 170, 6 + BAR_H)
         val p = pill ?: FullscreenPillView(c).also {
+            if (!safeAdd(w, it, params(r))) return
             pill = it
-            w.addView(it, params(r))
         }
         p.taskId = fs.taskId
         p.update(fs.pkg)

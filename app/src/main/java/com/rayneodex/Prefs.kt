@@ -22,6 +22,10 @@ object Prefs {
     @Volatile var backTapLevel = 2
     /** Mouse aereo: col pollice appoggiato, un secondo dito fa clic (tenuto = trascina). */
     @Volatile var secondFingerClick = true
+    /** Segui la testa: lo schermo segue dolcemente lo sguardo invece di restare fisso. */
+    @Volatile var smoothFollow = false
+    /** Blocca rollio: mantiene lo schermo sempre orizzontale quando si inclina la testa. */
+    @Volatile var lockRoll = false
 
     fun init(context: Context) {
         if (sp != null) return
@@ -39,6 +43,8 @@ object Prefs {
         airGain = p.getFloat("airGain", airGain)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
+        smoothFollow = p.getBoolean("smoothFollow", smoothFollow)
+        lockRoll = p.getBoolean("lockRoll", lockRoll)
     }
 
     fun save() {
@@ -55,6 +61,8 @@ object Prefs {
             ?.putFloat("airGain", airGain)
             ?.putInt("backTapLevel", backTapLevel)
             ?.putBoolean("secondFingerClick", secondFingerClick)
+            ?.putBoolean("smoothFollow", smoothFollow)
+            ?.putBoolean("lockRoll", lockRoll)
             ?.apply()
     }
 }

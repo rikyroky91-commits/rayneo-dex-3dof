@@ -7,6 +7,7 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import android.hardware.usb.UsbRequest
 import android.os.Process
 import com.rayneodex.pose.HeadPose
 import java.nio.ByteBuffer
@@ -14,9 +15,12 @@ import java.nio.ByteOrder
 
 /**
  * Lettura dell'IMU dei RayNeo Air 4 Pro via USB HID (senza root).
- * Protocollo: comando 66 01 (avvio) / 66 02 (stop) con SET_REPORT; pacchetti da 64 byte
+ * Protocollo: comando 66 01 (avvio / polling) e 66 02 (stop) con SET_REPORT; pacchetti da 64 byte
  * con intestazione 99 65 e 7 float little-endian dall'offset 4:
  * accelerometro X,Y,Z (m/s²), giroscopio X,Y,Z (gradi/s), temperatura (°C).
+ *
+ * Usa trasferimento interrupt nativo (UsbRequest) con ripiego su bulkTransfer, e riconosce da solo
+ * se il firmware invia i dati in streaming continuo oppure richiede il comando 66 01 a ogni campione.
  */
 object GlassesImu {
     const val VID = 0x1BBB
@@ -25,6 +29,7 @@ object GlassesImu {
     val pose = HeadPose()
 
     @Volatile var status = "occhiali non collegati"
+    @Volatile var transportMode = "-"
     @Volatile var rateHz = 0f
     @Volatile var temperature = 0f
     @Volatile var packets = 0L
@@ -33,7 +38,7 @@ object GlassesImu {
     private var thread: Thread? = null
 
     fun isRunning() = running
-    fun isStreaming() = running && System.nanoTime() - lastPacketNanos < 500_000_000L
+    fun isStreaming() = running && lastPacketNanos != 0L && System.nanoTime() - lastPacketNanos < 500_000_000L
 
     fun find(um: UsbManager): UsbDevice? =
         um.deviceList.values.firstOrNull { it.vendorId == VID && it.productId == PID }
@@ -42,6 +47,10 @@ object GlassesImu {
     fun start(context: Context, device: UsbDevice) {
         if (running) return
         running = true
+        lastPacketNanos = 0L
+        rateHz = 0f
+        transportMode = "-"
+        pose.recalibrate()
         val app = context.applicationContext
         thread = Thread({ loop(app, device) }, "rayneo-imu").also { it.start() }
     }
@@ -51,8 +60,10 @@ object GlassesImu {
         running = false
         thread?.join(800)
         thread = null
-        status = "occhiali fermi"
+        lastPacketNanos = 0L
         rateHz = 0f
+        transportMode = "-"
+        status = "occhiali fermi"
     }
 
     private fun loop(context: Context, device: UsbDevice) {
@@ -96,19 +107,51 @@ object GlassesImu {
             return
         }
 
-        val buf = ByteArray(64)
-        val bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN)
+        // Trasferimento interrupt nativo con UsbRequest; ripiego su bulkTransfer se non supportato.
+        var usbReq: UsbRequest? = UsbRequest()
+        if (usbReq?.initialize(conn, ep) != true) {
+            try { usbReq?.close() } catch (_: Throwable) {}
+            usbReq = null
+        }
+
+        val directBuf = ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN)
+        val bulkBuf = ByteArray(64)
+        val bulkBb = ByteBuffer.wrap(bulkBuf).order(ByteOrder.LITTLE_ENDIAN)
+
         var index = iface.id
-        sendCommand(conn, index, 0x01)
-        var lastEnable = System.nanoTime()
+        var pollEachFrame = false
+        var modeDetected = false
+        var gotFirst = false
+        var lastEnable = 0L
         var count = 0
         var rateStart = System.nanoTime()
+
+        sendCommand(conn, index, 0x01)
+        lastEnable = System.nanoTime()
         status = "in attesa dei dati IMU (interfaccia ${iface.id})"
 
         while (running) {
-            val n = conn.bulkTransfer(ep, buf, buf.size, 200)
+            if (pollEachFrame) {
+                sendCommand(conn, index, 0x01)
+            }
+
+            val timeoutMs = when {
+                gotFirst && !modeDetected -> 35 // verifica breve: arriva un secondo pacchetto da solo?
+                pollEachFrame -> 100
+                else -> 150
+            }
+
+            val bb = readPacket(conn, ep, usbReq, directBuf, bulkBuf, bulkBb, timeoutMs)
             val now = System.nanoTime()
-            if (n >= 32 && buf[0] == 0x99.toByte() && buf[1] == 0x65.toByte()) {
+
+            if (bb != null && bb.get(0) == 0x99.toByte() && bb.get(1) == 0x65.toByte()) {
+                if (!gotFirst) {
+                    gotFirst = true
+                } else if (!modeDetected) {
+                    modeDetected = true
+                    pollEachFrame = false
+                    transportMode = if (usbReq != null) "streaming (interrupt)" else "streaming (bulk)"
+                }
                 lastPacketNanos = now
                 packets++
                 count++
@@ -124,15 +167,31 @@ object GlassesImu {
                     rateStart = now
                 }
                 status = "occhiali collegati"
-            } else if (now - lastPacketNanos > 1_500_000_000L && now - lastEnable > 1_500_000_000L) {
+            } else if (gotFirst && !modeDetected) {
+                // Il primo pacchetto è arrivato, il secondo no entro 35 ms → firmware a polling per-frame.
+                modeDetected = true
+                pollEachFrame = true
+                transportMode = if (usbReq != null) "polling (interrupt)" else "polling (bulk)"
+            } else if (!pollEachFrame && now - lastPacketNanos > 600_000_000L && now - lastEnable > 600_000_000L) {
                 // Nessun dato: riprova l'avvio, alternando l'indice dell'interfaccia e 0.
                 index = if (index == iface.id) 0 else iface.id
+                gotFirst = false
+                modeDetected = false
                 sendCommand(conn, index, 0x01)
                 lastEnable = now
                 status = "in attesa dei dati IMU (riprovo, indice $index)"
+            } else if (pollEachFrame && lastPacketNanos != 0L && now - lastPacketNanos > 1_200_000_000L) {
+                // In polling ma non arrivano più pacchetti: prova l'altro indice di interfaccia.
+                index = if (index == iface.id) 0 else iface.id
+                lastEnable = now
+                status = "in attesa dei dati IMU (polling, indice $index)"
             }
         }
 
+        try {
+            usbReq?.close()
+        } catch (_: Throwable) {
+        }
         try {
             sendCommand(conn, index, 0x02)
             conn.releaseInterface(iface)
@@ -141,9 +200,36 @@ object GlassesImu {
         conn.close()
     }
 
+    private fun readPacket(
+        conn: UsbDeviceConnection,
+        ep: UsbEndpoint,
+        req: UsbRequest?,
+        directBuf: ByteBuffer,
+        bulkBuf: ByteArray,
+        bulkBb: ByteBuffer,
+        timeoutMs: Int,
+    ): ByteBuffer? {
+        if (req != null) {
+            return try {
+                directBuf.clear()
+                if (!req.queue(directBuf)) return null
+                val done = conn.requestWait(timeoutMs.toLong())
+                if (done !== req) {
+                    try { req.cancel() } catch (_: Throwable) {}
+                    return null
+                }
+                if (directBuf.position() >= 32) directBuf else null
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        val n = conn.bulkTransfer(ep, bulkBuf, bulkBuf.size, timeoutMs)
+        return if (n >= 32) bulkBb else null
+    }
+
     private fun sendCommand(conn: UsbDeviceConnection, index: Int, cmd: Int) {
         val payload = byteArrayOf(0x66, cmd.toByte())
-        // HID SET_REPORT, report di output con ID 0x01
+        // HID SET_REPORT, report feature/output con ID 0x01
         conn.controlTransfer(0x21, 0x09, 0x0301, index, payload, payload.size, 600)
     }
 }
