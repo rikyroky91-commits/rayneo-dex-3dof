@@ -12,6 +12,7 @@ import android.os.Process
 import com.rayneodex.pose.HeadPose
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.TimeoutException
 
 /**
  * Lettura dell'IMU dei RayNeo Air 4 Pro via USB HID (senza root).
@@ -108,6 +109,8 @@ object GlassesImu {
         }
 
         // Trasferimento interrupt nativo con UsbRequest; ripiego su bulkTransfer se non supportato.
+        reqPending = false
+        reqBroken = false
         var usbReq: UsbRequest? = UsbRequest()
         if (usbReq?.initialize(conn, ep) != true) {
             try { usbReq?.close() } catch (_: Throwable) {}
@@ -150,7 +153,7 @@ object GlassesImu {
                 } else if (!modeDetected) {
                     modeDetected = true
                     pollEachFrame = false
-                    transportMode = if (usbReq != null) "streaming (interrupt)" else "streaming (bulk)"
+                    transportMode = if (usbReq != null && !reqBroken) "streaming (interrupt)" else "streaming (bulk)"
                 }
                 lastPacketNanos = now
                 packets++
@@ -171,7 +174,7 @@ object GlassesImu {
                 // Il primo pacchetto è arrivato, il secondo no entro 35 ms → firmware a polling per-frame.
                 modeDetected = true
                 pollEachFrame = true
-                transportMode = if (usbReq != null) "polling (interrupt)" else "polling (bulk)"
+                transportMode = if (usbReq != null && !reqBroken) "polling (interrupt)" else "polling (bulk)"
             } else if (!pollEachFrame && now - lastPacketNanos > 600_000_000L && now - lastEnable > 600_000_000L) {
                 // Nessun dato: riprova l'avvio, alternando l'indice dell'interfaccia e 0.
                 index = if (index == iface.id) 0 else iface.id
@@ -188,6 +191,7 @@ object GlassesImu {
             }
         }
 
+        usbReq?.let { cancelPending(conn, it) }
         try {
             usbReq?.close()
         } catch (_: Throwable) {
@@ -200,6 +204,11 @@ object GlassesImu {
         conn.close()
     }
 
+    /** Lettura con UsbRequest: la richiesta resta in coda finché non arriva un pacchetto (anche dopo un timeout). */
+    private var reqPending = false
+    /** UsbRequest inutilizzabile su questo dispositivo: si passa a bulkTransfer. */
+    private var reqBroken = false
+
     private fun readPacket(
         conn: UsbDeviceConnection,
         ep: UsbEndpoint,
@@ -209,22 +218,45 @@ object GlassesImu {
         bulkBb: ByteBuffer,
         timeoutMs: Int,
     ): ByteBuffer? {
-        if (req != null) {
-            return try {
-                directBuf.clear()
-                if (!req.queue(directBuf)) return null
-                val done = conn.requestWait(timeoutMs.toLong())
-                if (done !== req) {
-                    try { req.cancel() } catch (_: Throwable) {}
-                    return null
+        if (req != null && !reqBroken) {
+            try {
+                // Non rimettere in coda una richiesta ancora in sospeso: queue() lancerebbe IllegalStateException
+                // ("this request is currently queued") e la lettura resterebbe bloccata per sempre.
+                if (!reqPending) {
+                    directBuf.clear()
+                    if (!req.queue(directBuf)) {
+                        reqBroken = true
+                        return null
+                    }
+                    reqPending = true
                 }
-                if (directBuf.position() >= 32) directBuf else null
+                val done = try {
+                    conn.requestWait(timeoutMs.toLong())
+                } catch (_: TimeoutException) {
+                    return null // la richiesta resta in coda: la si riprende al giro dopo
+                }
+                if (done !== req) return null
+                reqPending = false
+                return if (directBuf.position() >= 32) directBuf else null
             } catch (_: Throwable) {
-                null
+                // stato incoerente: libera la richiesta e passa a bulkTransfer
+                cancelPending(conn, req)
+                reqBroken = true
+                return null
             }
         }
         val n = conn.bulkTransfer(ep, bulkBuf, bulkBuf.size, timeoutMs)
         return if (n >= 32) bulkBb else null
+    }
+
+    private fun cancelPending(conn: UsbDeviceConnection, req: UsbRequest) {
+        if (!reqPending) return
+        try {
+            req.cancel()
+            conn.requestWait(100) // raccoglie la richiesta annullata
+        } catch (_: Throwable) {
+        }
+        reqPending = false
     }
 
     private fun sendCommand(conn: UsbDeviceConnection, index: Int, cmd: Int) {

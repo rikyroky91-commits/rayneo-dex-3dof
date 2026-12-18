@@ -77,14 +77,21 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   `external_display_*` (es. `external_display_type=0`). Cosa succede collegando gli occhiali è ancora da vedere.
 - Lasciate attive: `enable_freeform_support=1`, `enable_non_resizable_multi_window=1`, `force_resizable_activities=1`.
 
+- IMU con `UsbRequest` (2026-12-18): dopo un timeout di `requestWait` la richiesta resta in coda e un nuovo `queue()`
+  lancia IllegalStateException → la lettura si bloccava per sempre (in modalità polling subito). Ora la richiesta
+  in sospeso si riprende al giro dopo; in caso di errore si passa a `bulkTransfer`. Non provato con gli occhiali.
+
 ## Non ancora verificato
 - Occhiali: lettura IMU (protocollo da `william2535/ray-neo-fix`, che **non ha licenza**: non copiarne il codice),
   segni degli assi (pulsanti Assi A / Assi B / Giro inv.), Presentation sul display degli occhiali con DeX disattivato
   per l'USB-C.
 
 ## Build e prova
-- Niente JDK/SDK in locale: l'APK lo compila GitHub Actions a ogni push su `main` (artefatto `rayneo-desk-apk`).
+- Niente JDK/SDK in locale: l'APK lo compila GitHub Actions a ogni push su `main` (artefatto `rayneo-desk-apk`) e lo
+  pubblica come **Release** `v0.1.<run>` con `RayNeoDesk.apk`; link fisso
+  `releases/latest/download/RayNeoDesk.apk` (usato nel README). I push che toccano solo `*.md`/`docs/` non compilano.
   Non aggiungere `android-actions/setup-android` (fallisce: l'SDK è già sul runner).
+- README in **inglese** per il pubblico; l'interfaccia dell'app è in italiano (il README dà i nomi italiani tradotti).
 - Chiave di debug fissa in `keystore/debug.keystore`: `adb install -r` aggiorna senza disinstallare.
 - Telefono via adb **senza cavo** (porta USB-C libera per gli occhiali):
   `adb mdns services` → `adb connect <ip>:<porta>` del servizio `_adb-tls-connect`. Serve il debug wireless attivo;
