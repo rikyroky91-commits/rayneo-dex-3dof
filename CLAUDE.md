@@ -17,6 +17,11 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 - Finestre freeform ok (`am start --display N --windowingMode 5`, `am task resize`), ma **Samsung non disegna la barra
   del titolo** sul display virtuale: spostare/ridimensionare col mouse non funziona → lo farà l'app (fase 2).
 - Anteprima sul telefono (senza occhiali): rendering 3D, touchpad, clic e apertura app su DeX funzionano.
+- `force_desktop_mode_on_external_displays` **non serve**: rimesso a 0 (2026-12-18), DeX parte lo stesso sul display
+  dell'app e le finestre freeform funzionano. Tenerlo a 0, perché forzerebbe il desktop sugli occhiali.
+- One UI 8.5 non ha più l'interruttore "avvia DeX automaticamente" per USB-C; ci sono solo le impostazioni
+  `external_display_*` (es. `external_display_type=0`). Cosa succede collegando gli occhiali è ancora da vedere.
+- Lasciate attive: `enable_freeform_support=1`, `enable_non_resizable_multi_window=1`, `force_resizable_activities=1`.
 
 ## Non ancora verificato
 - Occhiali: lettura IMU (protocollo da `william2535/ray-neo-fix`, che **non ha licenza**: non copiarne il codice),
