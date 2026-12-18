@@ -92,7 +92,12 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   `releases/latest/download/RayNeoDesk.apk` (usato nel README). I push che toccano solo `*.md`/`docs/` non compilano.
   Non aggiungere `android-actions/setup-android` (fallisce: l'SDK è già sul runner).
 - README in **inglese** per il pubblico; l'interfaccia dell'app è in italiano (il README dà i nomi italiani tradotti).
-- Chiave di debug fissa in `keystore/debug.keystore`: `adb install -r` aggiorna senza disinstallare.
+- **Firma (dal 2026-12-18, v0.1.30)**: le Release sono `assembleRelease` firmate con una chiave privata (alias
+  `rayneodesk`, PKCS12) nei segreti della repo `RELEASE_KEYSTORE_B64` / `RELEASE_KEYSTORE_PASSWORD` /
+  `RELEASE_KEY_ALIAS`; la CI controlla con apksigner che il certificato non sia quello di debug, altrimenti niente
+  Release. Copia della chiave **fuori dalle repo** sul PC dove è stata creata. Chi aveva ≤ v0.1.29 (chiave di debug)
+  deve disinstallare una volta. La chiave di debug in `keystore/` resta solo per le build locali `assembleDebug`.
+- Test JVM in `app/src/test` (JUnit 4): la CI esegue `testReleaseUnitTest` prima di compilare.
 - Telefono via adb **senza cavo** (porta USB-C libera per gli occhiali):
   `adb mdns services` → `adb connect <ip>:<porta>` del servizio `_adb-tls-connect`. Serve il debug wireless attivo;
   se il PC non è mai stato autorizzato, prima `adb pair` col codice di associazione.
@@ -101,6 +106,19 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 - Shizuku deve essere avviato (debug wireless) dopo ogni riavvio del telefono.
 - Diagnostica: la schermata dell'app mostra stato Shizuku, desktop, display occhiali, IMU (Hz, acc, giro), posa.
   `adb exec-out screencap -p` per vederla; `adb shell dumpsys activity activities` per le app sul display virtuale.
+
+## Test guidato degli occhiali (2026-12-18, `ui/GlassesTestActivity.kt`, non ancora provato dal vivo)
+Pulsante «Prova occhiali · test guidato» nella sezione Occhiali. Istruzioni anche a voce (TTS italiano). Passi:
+sensore (8 s per i dati) → testa ferma 2 s (gravità, bias, tremolio) → gira a destra / guarda in alto / inclina a
+destra (picco dell'integrale del giroscopio, `GlassesImu.probe` riceve i campioni grezzi) → `pose/AxisSolver` →
+applica (`Prefs.autoMount` + `Prefs.invertGyro`, poi ricalibra) → deriva a testa ferma 10 s → prova finale con
+`HeadPose.computeHead` (destra > +20°, in alto > +15°) → rapporto di testo (telefono, Shizuku, USB con endpoint,
+schermi con modi/HDR/flag, righe `DisplayDeviceInfo` di `dumpsys display` senza uniqueId, impostazioni globali
+desktop/freeform/external_display) da condividere, copiare o trovare in `Android/data/com.rayneodex/files/`.
+AxisSolver: segno +1 → su = −asse(gira a destra), destra = asse(guarda in alto); il segno −1 capovolge entrambi ma non
+"dietro", quindi lo decide il rollio (orecchio destro giù = rotazione negativa attorno a +dietro). "Su" finale dalla
+gravità (verso dal movimento). Simulato su 2000 montaggi a caso + test JUnit su 400. I pulsanti Assi A/B/Giro inv.
+azzerano `autoMount` (tornano agli assi manuali).
 
 ## Struttura
 - `usb/GlassesImu.kt` — driver HID (VID 0x1BBB, PID 0xAF50, endpoint 0x81, comando 66 01/66 02, pacchetti 99 65).

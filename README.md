@@ -52,15 +52,28 @@ Work, browse and watch films from the glasses, with the phone in your hand.
    The app's interface is in Italian; this guide gives the Italian button names with a translation. Shizuku must be started again after every reboot.
 2. On the phone, download [**RayNeoDesk.apk**](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest/download/RayNeoDesk.apk)
    and open it (allow installs from your browser). New versions install over the old one.
+   **Coming from v0.1.29 or older?** Uninstall the old app once: releases are now signed with a private key.
 3. Open **RayNeo Desk**, allow Shizuku, plug in the glasses (allow USB access) and tap **Avvia desktop** (Start desktop).
-4. Keep your head still for about 2 seconds (sensor calibration), look straight ahead and tap **Ricentra** (Recenter)
+4. First time: run the **guided glasses test** (below). It sets up the sensor axes for you.
+5. Keep your head still for about 2 seconds (sensor calibration), look straight ahead and tap **Ricentra** (Recenter)
    (or hold two fingers still on the black pad).
 
 Without the glasses, **Avvia desktop** shows a 3D preview on the phone, moved by the phone's own sensors.
 
+### Guided glasses test
+
+In the *Occhiali (taratura)* section tap **Prova occhiali · test guidato** (glasses test). Wear the glasses and follow
+the spoken instructions (in Italian): keep still, turn your head right, look up, tilt your head to the right shoulder.
+The app then:
+
+- works out how the motion sensor is mounted and sets the axes automatically (no guessing which way is up);
+- measures how much the screen drifts while you keep still, and checks the new axes with two quick moves;
+- writes a plain-text report (phone, USB sensor, connected screens with resolutions, refresh rates and HDR support)
+  that you can share or copy. It is also saved in `Android/data/com.rayneodex/files/`.
+
 ### If the screen moves the wrong way
 
-The glasses' sensor axes are not verified yet. Fix them live from the *Occhiali (taratura)* (glasses calibration) section:
+Run the guided test again, or fix the axes by hand from the same section:
 
 - up/down or tilt reversed → **Assi A**
 - left/right reversed → **Assi B**
@@ -80,6 +93,7 @@ Tap **Ferma desktop** (Stop desktop) or close the app: the virtual screen is rel
 | Cinema mode with YouTube (on the virtual desktop, without glasses) | ✅ tested on the phone |
 | Air mouse with the gyroscope, back-tap and second-finger clicks | ⚠️ built, tuning by hand still to do |
 | Head tracking from the glasses (USB sensor), axes | ⏳ needs the glasses |
+| Guided glasses test with automatic axes | ⏳ needs the glasses (axis maths covered by automated tests) |
 | Cinema mode on the glasses with HDR | ⏳ needs the glasses |
 | Games through Cinema mode | ⏳ not tested |
 
@@ -98,9 +112,10 @@ Photos and a video of the app running with the glasses will be added after the f
 
 ## Build
 
-Every push to `main` is built by GitHub Actions and published as a
-[release](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases) with `RayNeoDesk.apk`.
-Local build: JDK 17 + Android SDK 35, then `gradle assembleDebug`.
+Every push to `main` runs the unit tests, builds the app with GitHub Actions and publishes a
+[release](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases) with `RayNeoDesk.apk`, signed with a
+private key kept in the repository secrets (the CI refuses to publish an APK signed with the debug key).
+Local build: JDK 17 + Android SDK 35, then `gradle testDebugUnitTest assembleDebug` (signed with the debug key).
 
 ## Credits
 
