@@ -50,10 +50,11 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   "Back Tap" esiste ma è riservato alle app Samsung; niente sensore di stretta sull'S26 Plus (il "pressure" è il barometro).
   **Non provati a mano.**
 - HDR (2026-12-18): il telefono dichiara HDR10, HLG, HDR10+ (450 nit); il display virtuale **non dichiara HDR**
-  (hdrCapabilities null). Interruttore sperimentale "HDR alle app": via Shizuku `DisplayManagerGlobal.overrideHdrTypes`
-  (la shell ha ACCESS_SURFACE_FLINGER) fa dichiarare HDR10/HLG/HDR10+ al desktop. Controllo da shell:
-  `cmd display get-reported-hdr-types <id>`. Il percorso del renderer (SurfaceTexture → GLES 8 bit → occhiali) resta SDR:
-  per vedere davvero HDR servirebbero superficie 10 bit/PQ e occhiali che lo accettano (lo stato li mostra). **Non provato.**
+  (hdrCapabilities null), quindi le app sul desktop mandano solo SDR. Provato `DisplayManagerGlobal.overrideHdrTypes`
+  via Shizuku: risponde senza errori ma `cmd display get-reported-hdr-types <id>` resta `[]` (vale solo per i display
+  fisici). **Senza root l'HDR non passa dal desktop di DeX**: interruttore tolto. I dettagli tecnici mostrano l'HDR di
+  telefono, desktop e occhiali. Unica strada possibile: un video riprodotto dall'app direttamente sul display degli
+  occhiali con superficie 10 bit, se gli occhiali lo accettano (non fatto).
 - Interfaccia rifatta (2026-12-18): pulsante Avvia/Ferma, stato a pallini colorati, anteprima 16:9, pulsanti grandi
   Mouse aereo / Touchpad, sezioni Desktop / Schermo virtuale / Mouse / Occhiali, dettagli tecnici a scomparsa.
 - Anteprima sul telefono (senza occhiali): rendering 3D, touchpad, clic e apertura app su DeX funzionano.
@@ -94,5 +95,5 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 1. Prova con gli occhiali e correzione degli assi.
 2. ~~Gestione finestre~~ fatta. Idee: scelta della finestra per l'altra metà (Snap Assist con miniature), scorciatoie da tastiera.
 3. ~~Mouse aereo + schermo nero~~ fatto. Da tarare a mano: sensibilità, zona morta, filtro. Idea offerta all'utente:
-   ~~clic col secondo dito e colpetto sul retro~~ fatti, opzionali, da provare a mano. HDR: vedi sopra.
+   ~~clic col secondo dito e colpetto sul retro~~ fatti, opzionali, da provare a mano. HDR: non possibile sul desktop (vedi sopra).
 4. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili, più schermi, "segui la testa".
