@@ -55,6 +55,19 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   fisici). **Senza root l'HDR non passa dal desktop di DeX**: interruttore tolto. I dettagli tecnici mostrano l'HDR di
   telefono, desktop e occhiali. Unica strada possibile: un video riprodotto dall'app direttamente sul display degli
   occhiali con superficie 10 bit, se gli occhiali lo accettano (non fatto).
+- **Modalità cinema** (2026-12-18, `desktop/Cinema.kt`, pulsante viola «Cinema · video HDR»): per l'HDR e la
+  protezione anticopia (Netflix/Prime sul display virtuale darebbero nero) l'app video si apre **direttamente sul
+  display fisico degli occhiali**, a tutto schermo, senza 3DoF. `am start --display <id> --windowingMode 1 -n '<comp>'`
+  (componente **tra apici**: YouTube è `.app.honeycomb.Shell$HomeActivity` e `sh` mangiava il `$`) e poi
+  `moveAppToDisplay` (Shizuku: `getAllRootTaskInfos` + `moveRootTaskToDisplay` + fullscreen) se l'app era già aperta
+  altrove. La Presentation 3DoF si chiude durante il film. Telecomando: mouse aereo verso quel display, cursore
+  disegnato in sovrimpressione (TYPE_APPLICATION_OVERLAY) che sparisce dopo 2,5 s, tasti −10 (DPAD_LEFT), ⏯
+  (MEDIA_PLAY_PAUSE), +10 (DPAD_RIGHT), ↩ (BACK), Esci (pausa + torna); tasti volume = volume. Senza occhiali l'app si
+  apre a tutto schermo sul desktop virtuale (per provare). Provato senza occhiali con YouTube: apertura (anche
+  spostandolo dal telefono), ⏯, ±10, Esci con pausa: ok. **Da provare con gli occhiali**: che il display degli occhiali
+  sia separato (non in mirroring), che YouTube offra la qualità HDR, il cursore in sovrimpressione.
+- Errore corretto (2026-12-18): l'accelerometro a 2500 µs (colpetto sul retro) senza `HIGH_SAMPLING_RATE_SENSORS`
+  faceva chiudere l'app all'apertura del mouse aereo (v0.1.16–0.1.22). Ora c'è il permesso e un ripiego a 200 Hz.
 - Interfaccia rifatta (2026-12-18): pulsante Avvia/Ferma, stato a pallini colorati, anteprima 16:9, pulsanti grandi
   Mouse aereo / Touchpad, sezioni Desktop / Schermo virtuale / Mouse / Occhiali, dettagli tecnici a scomparsa.
 - Anteprima sul telefono (senza occhiali): rendering 3D, touchpad, clic e apertura app su DeX funzionano.
@@ -96,4 +109,5 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 2. ~~Gestione finestre~~ fatta. Idee: scelta della finestra per l'altra metà (Snap Assist con miniature), scorciatoie da tastiera.
 3. ~~Mouse aereo + schermo nero~~ fatto. Da tarare a mano: sensibilità, zona morta, filtro. Idea offerta all'utente:
    ~~clic col secondo dito e colpetto sul retro~~ fatti, opzionali, da provare a mano. HDR: non possibile sul desktop (vedi sopra).
-4. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili, più schermi, "segui la testa".
+4. Modalità cinema: prova con gli occhiali (HDR, mirroring, cursore).
+5. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili, più schermi, "segui la testa".
