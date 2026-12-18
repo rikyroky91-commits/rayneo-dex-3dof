@@ -1,0 +1,53 @@
+# RayNeo Desk — istruzioni per Claude
+
+Rispondi in italiano.
+
+## Obiettivo
+App Android senza root per Galaxy S26 Plus (SM-S947B, Android 17, One UI 8.5) + occhiali RayNeo Air 4 Pro:
+il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3DoF**; il telefono fa da mouse
+(giroscopio) e da tastiera; lo schermo del telefono resta nero OLED quando non serve la tastiera.
+
+## Cose già verificate sul dispositivo (2026-12-18)
+- Un display virtuale creato come utente shell con i flag di scrcpy (PUBLIC, PRESENTATION, OWN_CONTENT_ONLY,
+  SUPPORTS_TOUCH, ROTATES_WITH_CONTENT, SHOULD_SHOW_SYSTEM_DECORATIONS, TRUSTED, OWN_DISPLAY_GROUP, ALWAYS_UNLOCKED,
+  TOUCH_FEEDBACK_DISABLED, OWN_FOCUS) fa partire **DeX da solo** (`com.honeyspace.dexservice.SecondaryLauncher` +
+  `DexTaskbarWindow`). Funziona anche creato da questa app via Shizuku.
+- IME policy FALLBACK (1) sul display virtuale → la tastiera Samsung compare sul telefono e scrive nell'app del desktop.
+- Il desktop resta attivo col telefono in standby; focus separato (OWN_FOCUS).
+- Finestre freeform ok (`am start --display N --windowingMode 5`, `am task resize`), ma **Samsung non disegna la barra
+  del titolo** sul display virtuale: spostare/ridimensionare col mouse non funziona → lo farà l'app (fase 2).
+- Anteprima sul telefono (senza occhiali): rendering 3D, touchpad, clic e apertura app su DeX funzionano.
+
+## Non ancora verificato
+- Occhiali: lettura IMU (protocollo da `william2535/ray-neo-fix`, che **non ha licenza**: non copiarne il codice),
+  segni degli assi (pulsanti Assi A / Assi B / Giro inv.), Presentation sul display degli occhiali con DeX disattivato
+  per l'USB-C.
+
+## Build e prova
+- Niente JDK/SDK in locale: l'APK lo compila GitHub Actions a ogni push su `main` (artefatto `rayneo-desk-apk`).
+  Non aggiungere `android-actions/setup-android` (fallisce: l'SDK è già sul runner).
+- Chiave di debug fissa in `keystore/debug.keystore`: `adb install -r` aggiorna senza disinstallare.
+- Telefono via adb **senza cavo** (porta USB-C libera per gli occhiali):
+  `adb mdns services` → `adb connect <ip>:<porta>` del servizio `_adb-tls-connect`. Serve il debug wireless attivo;
+  se il PC non è mai stato autorizzato, prima `adb pair` col codice di associazione.
+- Scaricare e installare l'ultima build:
+  `gh run download <id> -n rayneo-desk-apk -D <cartella>` poi `adb install -r <cartella>/app-debug.apk`.
+- Shizuku deve essere avviato (debug wireless) dopo ogni riavvio del telefono.
+- Diagnostica: la schermata dell'app mostra stato Shizuku, desktop, display occhiali, IMU (Hz, acc, giro), posa.
+  `adb exec-out screencap -p` per vederla; `adb shell dumpsys activity activities` per le app sul display virtuale.
+
+## Struttura
+- `usb/GlassesImu.kt` — driver HID (VID 0x1BBB, PID 0xAF50, endpoint 0x81, comando 66 01/66 02, pacchetti 99 65).
+- `pose/` — StillCalibration, OrientationFilter (Mahony 6 assi), HeadPose (montaggio, ricentro, predizione),
+  PhonePose (anteprima), PoseHub.
+- `shizuku/DesktopService.kt` — gira in Shizuku come shell: display virtuale (senza DESTROY_CONTENT_ON_REMOVAL, così le
+  app tornano sul telefono), IME policy, `injectInputEvent` con displayId, `exec`.
+- `desktop/` — DesktopSession, InputSender, Cursor. `render/` — SpatialRenderer (GLES 3, texture OES, pannello
+  curvo/piatto, cursore), SpatialPresentation. `ui/` — MainActivity, TouchpadView provvisorio.
+
+## Prossime fasi
+1. Prova con gli occhiali e correzione degli assi.
+2. Barre del titolo e gestione finestre disegnate dall'app (sposta, ridimensiona, massimizza, chiudi via Shizuku).
+3. Mouse col giroscopio del telefono (relativo, One Euro, "frizione" col pollice) + activity nera OLED
+   (NOT_FOCUSABLE; tasti volume via MediaSession o AccessibilityService; niente swipe dal bordo basso).
+4. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili, più schermi, "segui la testa".
