@@ -64,7 +64,7 @@ object Cinema {
         worker.execute {
             val svc = ShizukuBridge.service ?: run { status = "Shizuku non collegato"; return@execute }
             try {
-                val out = svc.exec("am start --display $id --windowingMode 1 -n $component").trim()
+                val out = svc.exec("am start --display $id --windowingMode 1 -n '$component'") // tra apici: i nomi possono contenere $.trim()
                 Thread.sleep(700)
                 // se l'app era già aperta altrove (telefono o desktop) la porta qui, a tutto schermo
                 val moved = svc.moveAppToDisplay(pkg, id)

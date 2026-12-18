@@ -91,7 +91,7 @@ object DesktopSession {
         worker.execute {
             val id = displayId
             if (id < 0) return@execute
-            ShizukuBridge.service?.exec("am start --display $id --windowingMode 5 -n $component")
+            ShizukuBridge.service?.exec("am start --display $id --windowingMode 5 -n '$component'")
         }
     }
 

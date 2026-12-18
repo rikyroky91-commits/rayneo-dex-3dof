@@ -309,12 +309,17 @@ class MainActivity : Activity() {
             fun b(t: String, a: () -> Unit) = addView(button(t, a).apply {
                 backgroundTintList = ColorStateList.valueOf(Color.rgb(30, 30, 34))
                 setTextColor(Color.rgb(170, 170, 170))
-                textSize = 15f
+                textSize = 14f
+                isAllCaps = false
+                maxLines = 1
+                setPadding(0, 0, 0, 0)
+                minWidth = 0
+                minimumWidth = 0
             }, LinearLayout.LayoutParams(0, dp(58), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
-            b("−10 s") { Cinema.key(KeyEvent.KEYCODE_DPAD_LEFT) }
+            b("−10") { Cinema.key(KeyEvent.KEYCODE_DPAD_LEFT) }
             b("⏯") { Cinema.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
-            b("+10 s") { Cinema.key(KeyEvent.KEYCODE_DPAD_RIGHT) }
-            b("Indietro") { Cinema.key(KeyEvent.KEYCODE_BACK) }
+            b("+10") { Cinema.key(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            b("↩") { Cinema.key(KeyEvent.KEYCODE_BACK) }
             b("Esci") { exitCinema() }
         }
         padLayer = LinearLayout(this).apply {
