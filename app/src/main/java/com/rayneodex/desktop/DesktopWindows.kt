@@ -57,6 +57,8 @@ object DesktopWindows {
     private var topStrip: View? = null
     private var pill: FullscreenPillView? = null
     private val restoreBounds = HashMap<Int, Rect>()
+    private val seen = HashSet<Int>()
+    private var cascade = 0
     private var dragging = false
     private var running = false
 
@@ -105,7 +107,7 @@ object DesktopWindows {
             topStrip?.let { safeRemove(w, it) }
             pill?.let { safeRemove(w, it) }
         }
-        bars.clear(); grips.clear()
+        bars.clear(); grips.clear(); seen.clear(); restoreBounds.clear()
         outline = null; topStrip = null; pill = null
         wm = null; wctx = null
         displayId = -1
@@ -175,6 +177,23 @@ object DesktopWindows {
         val w = wm ?: return
         val c = wctx ?: return
 
+        // Le app nuove su questo display si aprono grandi quanto lo schermo: portale a una finestra normale,
+        // a cascata, come fa DeX.
+        var resized = false
+        for (win in list) {
+            if (win.type != TYPE_STANDARD || !seen.add(win.taskId)) continue
+            if (win.mode == MODE_FREEFORM && isFullSize(win.bounds)) {
+                val k = cascade++ % 6
+                applyBounds(win.taskId, Rect(240 + 40 * k, 100 + 40 * k, 1600 + 40 * k, 880 + 40 * k))
+                resized = true
+            }
+        }
+        seen.retainAll(list.map { it.taskId }.toSet())
+        if (resized) {
+            refreshSoon()
+            return
+        }
+
         val above = ArrayList<Rect>()
         val keepBars = HashSet<Int>()
         val keepGrips = HashSet<Int>()
@@ -226,6 +245,9 @@ object DesktopWindows {
             hidePill()
         }
     }
+
+    private fun isFullSize(b: Rect) =
+        b.width() >= DesktopSession.WIDTH * 0.95f && b.height() >= (DesktopSession.HEIGHT - TASKBAR_H) * 0.85f
 
     fun barRect(b: Rect): Rect {
         val top = (b.top - BAR_H).coerceAtLeast(0)
@@ -297,6 +319,9 @@ object DesktopWindows {
         val out = Rect(r)
         if (out.width() < MIN_W) out.right = out.left + MIN_W
         if (out.height() < MIN_H) out.bottom = out.top + MIN_H
+        // non più grande dell'area utile (sotto la barra del titolo, sopra la barra di DeX)
+        if (out.width() > DesktopSession.WIDTH) out.right = out.left + DesktopSession.WIDTH
+        if (out.height() > maxBottom - BAR_H) out.bottom = out.top + (maxBottom - BAR_H)
         // la barra deve restare raggiungibile
         if (out.top < BAR_H) out.offset(0, BAR_H - out.top)
         if (out.top > maxBottom - BAR_H) out.offset(0, maxBottom - BAR_H - out.top)
