@@ -1,0 +1,286 @@
+package com.rayneodex.render
+
+import android.graphics.SurfaceTexture
+import android.opengl.GLES11Ext
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import android.view.Surface
+import com.rayneodex.Prefs
+import com.rayneodex.desktop.Cursor
+import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.math.Mat3
+import com.rayneodex.pose.PoseHub
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tan
+
+/**
+ * Disegna il desktop virtuale come uno schermo fermo nello spazio (piatto o curvo),
+ * con la rotazione della testa e il cursore. La texture arriva dal display virtuale
+ * direttamente in GPU (SurfaceTexture, nessuna copia).
+ */
+class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableListener {
+    private var panelProgram = 0
+    private var cursorProgram = 0
+    private var texture = 0
+    private var surfaceTexture: SurfaceTexture? = null
+    private var surface: Surface? = null
+    @Volatile private var frameAvailable = false
+
+    private val texMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+    private val proj = FloatArray(16)
+    private val view = FloatArray(16)
+    private val mvp = FloatArray(16)
+    private val head = FloatArray(9)
+    private var aspect = 16f / 9f
+
+    private var mesh: FloatBuffer? = null
+    private var meshVertices = 0
+    private var meshKey = ""
+    private var panelWidth = 1f
+    private var panelHeight = 1f
+    private val cursorBuffer: FloatBuffer =
+        ByteBuffer.allocateDirect(4 * 5 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        panelProgram = GlUtil.program(PANEL_VS, PANEL_FS)
+        cursorProgram = GlUtil.program(CURSOR_VS, CURSOR_FS)
+
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0)
+        texture = ids[0]
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
+        GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+
+        surfaceTexture?.release()
+        val st = SurfaceTexture(texture)
+        st.setDefaultBufferSize(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+        st.setOnFrameAvailableListener(this)
+        surfaceTexture = st
+        val s = Surface(st)
+        surface = s
+        meshKey = ""
+        DesktopSession.onRendererSurface(s)
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        GLES30.glViewport(0, 0, width, height)
+        aspect = if (height > 0) width.toFloat() / height else 16f / 9f
+    }
+
+    override fun onFrameAvailable(st: SurfaceTexture?) {
+        frameAvailable = true
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        val st = surfaceTexture ?: return
+        if (frameAvailable) {
+            frameAvailable = false
+            try {
+                st.updateTexImage()
+                st.getTransformMatrix(texMatrix)
+            } catch (_: Throwable) {
+            }
+        }
+
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+
+        ensureMesh()
+
+        val hfov = Math.toRadians(Prefs.hfovDeg.toDouble())
+        val vfovDeg = Math.toDegrees(2.0 * atan(tan(hfov / 2.0) / aspect)).toFloat()
+        Matrix.perspectiveM(proj, 0, vfovDeg, aspect, 0.05f, 50f)
+        if (PoseHub.computeHead(System.nanoTime(), head)) Mat3.toView(head, view)
+        else Matrix.setIdentityM(view, 0)
+        Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
+
+        drawPanel()
+        drawCursor()
+    }
+
+    /** Ricostruisce la geometria se cambiano dimensione o curvatura. */
+    private fun ensureMesh() {
+        val key = "${Prefs.curved}/${Prefs.panelDeg}"
+        if (key == meshKey && mesh != null) return
+        meshKey = key
+        val theta = Math.toRadians(Prefs.panelDeg.toDouble()).toFloat()
+        val curved = Prefs.curved
+        val columns = if (curved) 64 else 1
+        panelWidth = if (curved) DISTANCE * theta else 2f * DISTANCE * tan(theta / 2f)
+        panelHeight = panelWidth * DesktopSession.HEIGHT / DesktopSession.WIDTH
+        val data = FloatArray((columns + 1) * 2 * 5)
+        var k = 0
+        for (i in 0..columns) {
+            val u = i.toFloat() / columns
+            val x: Float
+            val z: Float
+            if (curved) {
+                val a = (u - 0.5f) * theta
+                x = DISTANCE * sin(a)
+                z = -DISTANCE * cos(a)
+            } else {
+                x = (u - 0.5f) * panelWidth
+                z = -DISTANCE
+            }
+            // in basso (v = 0) e in alto (v = 1)
+            data[k++] = x; data[k++] = -panelHeight / 2f; data[k++] = z; data[k++] = u; data[k++] = 0f
+            data[k++] = x; data[k++] = panelHeight / 2f; data[k++] = z; data[k++] = u; data[k++] = 1f
+        }
+        val fb = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        fb.put(data).position(0)
+        mesh = fb
+        meshVertices = (columns + 1) * 2
+    }
+
+    private fun drawPanel() {
+        val fb = mesh ?: return
+        GLES30.glUseProgram(panelProgram)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(panelProgram, "uMvp"), 1, false, mvp, 0)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(panelProgram, "uTex"), 1, false, texMatrix, 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(panelProgram, "uTexture"), 0)
+        fb.position(0)
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, fb)
+        GLES30.glEnableVertexAttribArray(0)
+        fb.position(3)
+        GLES30.glVertexAttribPointer(1, 2, GLES30.GL_FLOAT, false, 20, fb)
+        GLES30.glEnableVertexAttribArray(1)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, meshVertices)
+    }
+
+    private fun drawCursor() {
+        if (DesktopSession.displayId < 0) return
+        val u = Cursor.x / DesktopSession.WIDTH
+        val vTop = Cursor.y / DesktopSession.HEIGHT
+        val y = panelHeight / 2f - vTop * panelHeight
+        val cx: Float
+        val cz: Float
+        val rx: Float
+        val rz: Float
+        if (Prefs.curved) {
+            val theta = Math.toRadians(Prefs.panelDeg.toDouble()).toFloat()
+            val a = (u - 0.5f) * theta
+            val r = DISTANCE - 0.01f
+            cx = r * sin(a); cz = -r * cos(a)
+            rx = cos(a); rz = sin(a)
+        } else {
+            cx = (u - 0.5f) * panelWidth; cz = -DISTANCE + 0.01f
+            rx = 1f; rz = 0f
+        }
+        val s = panelWidth * 0.007f
+        val corners = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
+        cursorBuffer.position(0)
+        for (i in 0 until 4) {
+            val lx = corners[i * 2]
+            val ly = corners[i * 2 + 1]
+            cursorBuffer.put(cx + rx * lx * s)
+            cursorBuffer.put(y + ly * s)
+            cursorBuffer.put(cz + rz * lx * s)
+            cursorBuffer.put(lx)
+            cursorBuffer.put(ly)
+        }
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(cursorProgram)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(cursorProgram, "uMvp"), 1, false, mvp, 0)
+        cursorBuffer.position(0)
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, cursorBuffer)
+        GLES30.glEnableVertexAttribArray(0)
+        cursorBuffer.position(3)
+        GLES30.glVertexAttribPointer(1, 2, GLES30.GL_FLOAT, false, 20, cursorBuffer)
+        GLES30.glEnableVertexAttribArray(1)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    fun release() {
+        surfaceTexture?.release()
+        surfaceTexture = null
+        surface?.release()
+        surface = null
+    }
+
+    companion object {
+        /** Distanza virtuale dello schermo (metri). La dimensione apparente dipende solo dall'angolo. */
+        private const val DISTANCE = 2f
+
+        private const val PANEL_VS = """#version 300 es
+uniform mat4 uMvp;
+uniform mat4 uTex;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec2 aUv;
+out vec2 vUv;
+void main() {
+    gl_Position = uMvp * vec4(aPos, 1.0);
+    vUv = (uTex * vec4(aUv, 0.0, 1.0)).xy;
+}"""
+
+        private const val PANEL_FS = """#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision mediump float;
+uniform samplerExternalOES uTexture;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+    fragColor = texture(uTexture, vUv);
+}"""
+
+        private const val CURSOR_VS = """#version 300 es
+uniform mat4 uMvp;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec2 aLocal;
+out vec2 vLocal;
+void main() {
+    gl_Position = uMvp * vec4(aPos, 1.0);
+    vLocal = aLocal;
+}"""
+
+        private const val CURSOR_FS = """#version 300 es
+precision mediump float;
+in vec2 vLocal;
+out vec4 fragColor;
+void main() {
+    float d = length(vLocal);
+    if (d > 1.0) discard;
+    vec3 c = d < 0.62 ? vec3(1.0) : vec3(0.05, 0.05, 0.05);
+    fragColor = vec4(c, 0.95);
+}"""
+    }
+}
+
+object GlUtil {
+    fun program(vs: String, fs: String): Int {
+        val v = shader(GLES30.GL_VERTEX_SHADER, vs)
+        val f = shader(GLES30.GL_FRAGMENT_SHADER, fs)
+        val p = GLES30.glCreateProgram()
+        GLES30.glAttachShader(p, v)
+        GLES30.glAttachShader(p, f)
+        GLES30.glLinkProgram(p)
+        val status = IntArray(1)
+        GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, status, 0)
+        if (status[0] == 0) throw RuntimeException("link: " + GLES30.glGetProgramInfoLog(p))
+        return p
+    }
+
+    private fun shader(type: Int, src: String): Int {
+        val s = GLES30.glCreateShader(type)
+        GLES30.glShaderSource(s, src)
+        GLES30.glCompileShader(s)
+        val status = IntArray(1)
+        GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, status, 0)
+        if (status[0] == 0) throw RuntimeException("shader: " + GLES30.glGetShaderInfoLog(s))
+        return s
+    }
+}

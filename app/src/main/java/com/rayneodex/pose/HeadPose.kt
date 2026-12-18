@@ -1,0 +1,129 @@
+package com.rayneodex.pose
+
+import com.rayneodex.Prefs
+import com.rayneodex.math.Mat3
+import com.rayneodex.math.Quat
+import com.rayneodex.math.Vec3
+import kotlin.math.sqrt
+
+/**
+ * Posa della testa dagli IMU degli occhiali: calibrazione, filtro, montaggio del sensore,
+ * ricentraggio e predizione. onSample gira nel thread USB, computeHead nel thread del renderer.
+ */
+class HeadPose : PoseSource {
+    class Snapshot(val q: Quat, val wx: Float, val wy: Float, val wz: Float, val t: Long)
+
+    @Volatile var snapshot: Snapshot? = null
+    @Volatile var calibrated = false
+    @Volatile var status = "in attesa dei dati"
+    @Volatile var accel = FloatArray(3)
+    @Volatile var gyroDeg = FloatArray(3)
+
+    private val calib = StillCalibration()
+    private val filter = OrientationFilter()
+    private var bias = FloatArray(3)
+    private var upBody = floatArrayOf(0f, 1f, 0f)
+    @Volatile private var ref = Quat()
+    @Volatile private var mount = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+    @Volatile private var recenterRequested = false
+    @Volatile private var recalibrateRequested = false
+    private var lastT = 0L
+    private var stillSince = 0L
+
+    override fun recenter() {
+        recenterRequested = true
+    }
+
+    fun recalibrate() {
+        recalibrateRequested = true
+    }
+
+    /** Accelerometro in m/s², giroscopio in gradi/s, t in nanosecondi (arrivo del pacchetto). */
+    fun onSample(ax: Float, ay: Float, az: Float, gxDeg: Float, gyDeg: Float, gzDeg: Float, t: Long) {
+        accel = floatArrayOf(ax, ay, az)
+        gyroDeg = floatArrayOf(gxDeg, gyDeg, gzDeg)
+        val sign = if (Prefs.invertGyro) -1f else 1f
+        val gx = Math.toRadians(gxDeg.toDouble()).toFloat() * sign
+        val gy = Math.toRadians(gyDeg.toDouble()).toFloat() * sign
+        val gz = Math.toRadians(gzDeg.toDouble()).toFloat() * sign
+        val dt = if (lastT == 0L) 0f else (t - lastT) / 1e9f
+        lastT = t
+
+        if (recalibrateRequested) {
+            recalibrateRequested = false
+            calibrated = false
+            snapshot = null
+            calib.reset()
+        }
+
+        if (!calibrated) {
+            status = "calibrazione: tieni fermi gli occhiali (${(calib.progress * 100).toInt()}%)"
+            val res = calib.add(ax, ay, az, gx, gy, gz, t) ?: return
+            bias = res.bias
+            upBody = res.gravity
+            filter.reset(upBody)
+            rebuildMount()
+            ref = filter.q.copy()
+            calibrated = true
+            status = "pronto"
+            return
+        }
+
+        if (dt <= 0f || dt > 0.1f) return
+
+        var wx = gx - bias[0]
+        var wy = gy - bias[1]
+        var wz = gz - bias[2]
+
+        // Adattamento lento del bias quando gli occhiali sono fermi (riduce la deriva dell'imbardata).
+        val wMagDeg = Math.toDegrees(sqrt(wx * wx + wy * wy + wz * wz).toDouble())
+        val aMag = sqrt(ax * ax + ay * ay + az * az)
+        if (wMagDeg < 0.8 && aMag in 9.5f..10.1f) {
+            if (stillSince == 0L) stillSince = t
+            if (t - stillSince > 2_000_000_000L) {
+                bias[0] += 0.005f * wx; bias[1] += 0.005f * wy; bias[2] += 0.005f * wz
+                wx = gx - bias[0]; wy = gy - bias[1]; wz = gz - bias[2]
+            }
+        } else {
+            stillSince = 0L
+        }
+
+        filter.update(wx, wy, wz, ax, ay, az, dt)
+        if (recenterRequested) {
+            recenterRequested = false
+            ref = filter.q.copy()
+        }
+        snapshot = Snapshot(filter.q.copy(), wx, wy, wz, t)
+    }
+
+    /**
+     * Montaggio del sensore: X = asse del beccheggio (destra), "su" = gravità a riposo
+     * proiettata nel piano Y/Z. Le due inversioni correggono segni diversi da quelli attesi.
+     */
+    fun rebuildMount() {
+        var up = Vec3.normalized(floatArrayOf(0f, upBody[1], upBody[2]))
+        if (Prefs.flipUp) up = floatArrayOf(-up[0], -up[1], -up[2])
+        val right = floatArrayOf(if (Prefs.flipX) -1f else 1f, 0f, 0f)
+        val back = Vec3.cross(right, up)
+        mount = floatArrayOf(
+            right[0], right[1], right[2],
+            up[0], up[1], up[2],
+            back[0], back[1], back[2],
+        )
+    }
+
+    override fun computeHead(nowNanos: Long, out: FloatArray): Boolean {
+        val s = snapshot ?: return false
+        val h = mount
+        val r0q = ref
+        val dt = ((nowNanos - s.t) / 1e9f + Prefs.predictionMs / 1000f).coerceIn(0f, 0.06f)
+        val qp = s.q * Quat.fromRotationVector(s.wx * dt, s.wy * dt, s.wz * dt)
+        val r = FloatArray(9); val r0 = FloatArray(9); val a = FloatArray(9); val t = FloatArray(9)
+        qp.toMatrix(r)
+        r0q.toMatrix(r0)
+        Mat3.mulAtB(r0, r, a)   // corpo(t) -> corpo(riferimento)
+        Mat3.mul(h, a, t)
+        Mat3.mulABt(t, h, out)  // espresso negli assi della testa
+        return true
+    }
+}
