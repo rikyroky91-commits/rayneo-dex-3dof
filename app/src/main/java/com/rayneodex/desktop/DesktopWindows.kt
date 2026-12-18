@@ -436,7 +436,6 @@ object DesktopWindows {
 
     fun dragMove(rawX: Float, rawY: Float) {
         val d = drag ?: return
-        android.util.Log.d("RayNeoDesk", "dragMove $rawX,$rawY")
         val dx = (rawX - d.downX).toInt()
         val dy = (rawY - d.downY).toInt()
         if (!d.moved && abs(dx) < 5 && abs(dy) < 5) return
