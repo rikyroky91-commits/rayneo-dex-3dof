@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
@@ -20,7 +19,7 @@ private fun appLabel(context: Context, pkg: String): String {
     }
 }
 
-/** Barra del titolo: nome dell'app, massimizza/ripristina, chiudi. Si trascina per spostare la finestra. */
+/** Barra del titolo: nome dell'app, riduci a icona, massimizza/ripristina, chiudi. Si trascina per spostare. */
 @SuppressLint("ViewConstructor")
 class TitleBarView(context: Context, private val taskId: Int) : View(context) {
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -35,25 +34,20 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
     private var focused = false
     private var maximized = false
     private var hoverZone = ZONE_NONE
-
     private var pressZone = ZONE_NONE
-    private var downRawX = 0f
-    private var downRawY = 0f
-    private var startBounds: Rect? = null
-    private var target: Rect? = null
-    private var moved = false
     private var lastTitleDown = 0L
 
     fun update(pkg: String, focused: Boolean, maximized: Boolean) {
         if (pkg != this.pkg) {
             this.pkg = pkg
             label = appLabel(context, pkg)
+            invalidate()
         }
         if (focused != this.focused || maximized != this.maximized) {
             this.focused = focused
             this.maximized = maximized
+            invalidate()
         }
-        invalidate()
     }
 
     private val btnW get() = DesktopWindows.BAR_H + 8
@@ -61,6 +55,7 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
     private fun zoneAt(x: Float): Int = when {
         x >= width - btnW -> ZONE_CLOSE
         x >= width - 2 * btnW -> ZONE_MAX
+        x >= width - 3 * btnW -> ZONE_MIN
         else -> ZONE_TITLE
     }
 
@@ -72,12 +67,17 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
 
         val closeL = w - btnW
         val maxL = w - 2 * btnW
-        if (hoverZone == ZONE_CLOSE) {
-            hoverPaint.color = Color.rgb(196, 43, 28)
-            canvas.drawRect(closeL, 0f, w, h, hoverPaint)
-        } else if (hoverZone == ZONE_MAX) {
-            hoverPaint.color = Color.argb(60, 255, 255, 255)
-            canvas.drawRect(maxL, 0f, closeL, h, hoverPaint)
+        val minL = w - 3 * btnW
+        when (hoverZone) {
+            ZONE_CLOSE -> {
+                hoverPaint.color = Color.rgb(196, 43, 28)
+                canvas.drawRect(closeL, 0f, w, h, hoverPaint)
+            }
+            ZONE_MAX, ZONE_MIN -> {
+                hoverPaint.color = Color.argb(60, 255, 255, 255)
+                val l = if (hoverZone == ZONE_MAX) maxL else minL
+                canvas.drawRect(l, 0f, l + btnW, h, hoverPaint)
+            }
         }
 
         val cy = h / 2f
@@ -94,8 +94,11 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
         } else {
             canvas.drawRect(mx - s, cy - s, mx + s, cy + s, icon)
         }
+        // riduci a icona: trattino
+        val nx = minL + btnW / 2f
+        canvas.drawLine(nx - s, cy + 1, nx + s, cy + 1, icon)
 
-        val maxText = maxL - 28f
+        val maxText = minL - 28f
         var t = label
         while (t.isNotEmpty() && text.measureText(t) > maxText) t = t.dropLast(1)
         canvas.drawText(t, 16f, cy + 7f, text)
@@ -115,11 +118,6 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 pressZone = zoneAt(e.x)
-                downRawX = e.rawX
-                downRawY = e.rawY
-                moved = false
-                target = null
-                DesktopWindows.focus(taskId)
                 if (pressZone == ZONE_TITLE) {
                     if (e.eventTime - lastTitleDown < 350) {
                         lastTitleDown = 0L
@@ -128,33 +126,21 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
                         return true
                     }
                     lastTitleDown = e.eventTime
-                    startBounds = DesktopWindows.boundsOf(taskId)
-                    if (startBounds != null) DesktopWindows.beginDrag()
+                    DesktopWindows.dragBegin(taskId, 0, e.rawX, e.rawY, e.x, e.y, width)
+                } else {
+                    DesktopWindows.focus(taskId)
                 }
             }
-            MotionEvent.ACTION_MOVE -> {
-                val sb = startBounds
-                if (pressZone == ZONE_TITLE && sb != null) {
-                    val dx = (e.rawX - downRawX).toInt()
-                    val dy = (e.rawY - downRawY).toInt()
-                    if (!moved && (kotlin.math.abs(dx) > 4 || kotlin.math.abs(dy) > 4)) moved = true
-                    if (moved) {
-                        val r = DesktopWindows.clampBounds(Rect(sb).apply { offset(dx, dy) })
-                        target = r
-                        DesktopWindows.showOutline(r)
-                        DesktopWindows.moveBar(taskId, r)
-                    }
-                }
-            }
+            MotionEvent.ACTION_MOVE -> if (pressZone == ZONE_TITLE) DesktopWindows.dragMove(e.rawX, e.rawY)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 when (pressZone) {
-                    ZONE_TITLE -> if (startBounds != null) DesktopWindows.endDrag(taskId, if (up && moved) target else null)
+                    ZONE_TITLE -> DesktopWindows.dragEnd(up)
                     ZONE_CLOSE -> if (up && zoneAt(e.x) == ZONE_CLOSE) DesktopWindows.close(taskId)
                     ZONE_MAX -> if (up && zoneAt(e.x) == ZONE_MAX) DesktopWindows.toggleMaximize(taskId)
+                    ZONE_MIN -> if (up && zoneAt(e.x) == ZONE_MIN) DesktopWindows.minimize(taskId)
                 }
                 pressZone = ZONE_NONE
-                startBounds = null
             }
         }
         return true
@@ -163,28 +149,32 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
     companion object {
         private const val ZONE_NONE = 0
         private const val ZONE_TITLE = 1
-        private const val ZONE_MAX = 2
-        private const val ZONE_CLOSE = 3
+        private const val ZONE_MIN = 2
+        private const val ZONE_MAX = 3
+        private const val ZONE_CLOSE = 4
     }
 }
 
-/** Maniglia in basso a destra per ridimensionare. */
+/** Bordo o angolo per ridimensionare. Invisibile, si illumina al passaggio del mouse; l'angolo in basso a destra ha le righine. */
 @SuppressLint("ViewConstructor")
-class ResizeGripView(context: Context, private val taskId: Int) : View(context) {
+class ResizeEdgeView(context: Context, private val taskId: Int, private val mask: Int) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2.5f }
+    private val glow = Paint().apply { color = Color.argb(110, 120, 180, 255) }
     private var hover = false
-    private var downRawX = 0f
-    private var downRawY = 0f
-    private var startBounds: Rect? = null
-    private var target: Rect? = null
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        paint.color = if (hover) Color.rgb(120, 180, 255) else Color.argb(170, 200, 200, 200)
-        for (i in 1..3) {
-            val o = i * 7f
-            canvas.drawLine(w - o, h - 3f, w - 3f, h - o, paint)
+        if (hover) canvas.drawRect(0f, 0f, w, h, glow)
+        if (mask == DesktopWindows.EDGE_R or DesktopWindows.EDGE_B) {
+            // righine nell'angolo della finestra (che finisce 10 px prima del bordo della vista)
+            paint.color = if (hover) Color.rgb(120, 180, 255) else Color.argb(170, 200, 200, 200)
+            val ex = w - 10f
+            val ey = h - 10f
+            for (i in 1..3) {
+                val o = i * 6f
+                canvas.drawLine(ex - o, ey - 2f, ex - 2f, ey - o, paint)
+            }
         }
     }
 
@@ -200,37 +190,16 @@ class ResizeGripView(context: Context, private val taskId: Int) : View(context) 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downRawX = e.rawX
-                downRawY = e.rawY
-                target = null
-                startBounds = DesktopWindows.boundsOf(taskId)
-                if (startBounds != null) {
-                    DesktopWindows.focus(taskId)
-                    DesktopWindows.beginDrag()
-                }
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val sb = startBounds ?: return true
-                val r = Rect(sb)
-                r.right = sb.right + (e.rawX - downRawX).toInt()
-                r.bottom = sb.bottom + (e.rawY - downRawY).toInt()
-                val c = DesktopWindows.clampBounds(r)
-                target = c
-                DesktopWindows.showOutline(c)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (startBounds != null) {
-                    DesktopWindows.endDrag(taskId, if (e.actionMasked == MotionEvent.ACTION_UP) target else null)
-                }
-                startBounds = null
-            }
+            MotionEvent.ACTION_DOWN -> DesktopWindows.dragBegin(taskId, mask, e.rawX, e.rawY, e.x, e.y, width)
+            MotionEvent.ACTION_MOVE -> DesktopWindows.dragMove(e.rawX, e.rawY)
+            MotionEvent.ACTION_UP -> DesktopWindows.dragEnd(true)
+            MotionEvent.ACTION_CANCEL -> DesktopWindows.dragEnd(false)
         }
         return true
     }
 }
 
-/** Contorno mostrato durante spostamento e ridimensionamento. */
+/** Contorno mostrato durante spostamento, ridimensionamento e aggancio. */
 class OutlineView(context: Context) : View(context) {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.rgb(120, 180, 255)

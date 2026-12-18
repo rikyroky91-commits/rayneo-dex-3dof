@@ -28,4 +28,6 @@ interface IDesktopService {
     boolean focusTask(int taskId) = 13;
     boolean removeTask(int taskId) = 14;
     String setDisplayWindowingMode(int displayId, int mode) = 15;
+    // Riduci a icona (API Samsung MultiWindowManager.minimizeTaskById). "ok" oppure l'errore.
+    String minimizeTask(int taskId) = 16;
 }

@@ -393,6 +393,39 @@ class DesktopService : IDesktopService.Stub {
         }
     }
 
+    override fun minimizeTask(taskId: Int): String {
+        val errors = ArrayList<String>()
+        // 1) com.samsung.android.multiwindow.MultiWindowManager (API usata da DeX)
+        try {
+            val cls = Class.forName("com.samsung.android.multiwindow.MultiWindowManager")
+            val inst = try {
+                cls.getMethod("getInstance").invoke(null)
+            } catch (_: NoSuchMethodException) {
+                cls.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+            }
+            val m = cls.methods.firstOrNull { it.name == "minimizeTaskById" && it.parameterTypes.size == 1 }
+                ?: throw NoSuchMethodException("minimizeTaskById")
+            m.invoke(inst, taskId)
+            return "ok"
+        } catch (t: Throwable) {
+            errors += "MultiWindowManager: ${t.cause ?: t}"
+        }
+        // 2) direttamente sul binder multitasking dell'ActivityTaskManager
+        try {
+            val getter = atm?.javaClass?.methods?.firstOrNull { it.name == "getMultiTaskingBinder" && it.parameterTypes.isEmpty() }
+                ?: throw NoSuchMethodException("getMultiTaskingBinder")
+            val binder = getter.invoke(atm) ?: throw IllegalStateException("binder nullo")
+            val m = binder.javaClass.methods.firstOrNull { it.name == "minimizeTaskById" && it.parameterTypes.size == 1 }
+                ?: throw NoSuchMethodException("IMultiTaskingBinder.minimizeTaskById")
+            m.invoke(binder, taskId)
+            return "ok"
+        } catch (t: Throwable) {
+            errors += "IMultiTaskingBinder: ${t.cause ?: t}"
+        }
+        error = errors.joinToString("; ")
+        return error
+    }
+
     override fun setDisplayWindowingMode(displayId: Int, mode: Int): String {
         return try {
             val sm = Class.forName("android.os.ServiceManager")

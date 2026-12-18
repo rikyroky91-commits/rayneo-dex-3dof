@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         controls.addView(row(
             button("Home") { DesktopSession.key(KeyEvent.KEYCODE_HOME) },
             button("Indietro") { DesktopSession.key(KeyEvent.KEYCODE_BACK) },
-            button("Chrome") { DesktopSession.launch("com.android.chrome/com.google.android.apps.chrome.Main") },
+            button("Affianca") { DesktopWindows.tileAll() },
             button("Shizuku") { ShizukuBridge.connect() },
         ))
         controls.addView(row(
