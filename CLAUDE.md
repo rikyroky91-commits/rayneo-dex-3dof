@@ -32,6 +32,19 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   **Limite**: finché le Impostazioni di Android sono visibili il sistema nasconde tutte le overlay delle app
   (`mPolicyVisibility=false`, protezione HIDE_NON_SYSTEM_OVERLAY_WINDOWS): niente barre in quel momento.
   App a schermo intero: striscia in alto → "In finestra"/"Chiudi" (non ancora provati).
+- Fase 3 (2026-12-18): **mouse aereo** (`desktop/AirMouse.kt`): giroscopio a ~200 Hz, compensato con la gravità
+  (destra/sinistra = rotazione attorno alla verticale, su/giù = attorno all'asse orizzontale perpendicolare a dove punta
+  il lato alto o il dorso del telefono, quindi funziona tenuto piatto o dritto), One Euro (`math/OneEuro.kt`), zona morta
+  0,7 °/s, accelerazione del puntatore, guadagno `Prefs.airGain` (30 px/°). Si muove solo con la "frizione": pollice
+  appoggiato (si innesta dopo 90 ms) o Volume − tenuto. Superficie `ui/PadView.kt` a tutto schermo, nera, barre di sistema
+  nascoste, luminosità 0,01 con gli occhiali (senza occhiali mostra l'anteprima in alto): tocco = clic nel punto in cui
+  era il cursore, doppio tocco e tieni = trascina, 2 dita = rotella / clic destro, 3 dita o Indietro = esci;
+  Volume − = clic (tenuto = trascina), Volume + = clic destro (il volume non cambia). Modalità Touchpad con la stessa
+  superficie. Provato via adb: Volume + apre il menu di DeX, tocco = clic, touchpad muove il cursore, Indietro esce.
+  **Non provato**: il movimento col giroscopio (serve muovere il telefono a mano), la sensibilità, lo schermo nero con
+  gli occhiali. Nota: `adb shell input keyevent BACK` va al display con il focus (il desktop): usare `input -d 0`.
+- Interfaccia rifatta (2026-12-18): pulsante Avvia/Ferma, stato a pallini colorati, anteprima 16:9, pulsanti grandi
+  Mouse aereo / Touchpad, sezioni Desktop / Schermo virtuale / Mouse / Occhiali, dettagli tecnici a scomparsa.
 - Anteprima sul telefono (senza occhiali): rendering 3D, touchpad, clic e apertura app su DeX funzionano.
 - `force_desktop_mode_on_external_displays` **non serve**: rimesso a 0 (2026-12-18), DeX parte lo stesso sul display
   dell'app e le finestre freeform funzionano. Tenerlo a 0, perché forzerebbe il desktop sugli occhiali.
@@ -63,12 +76,12 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   PhonePose (anteprima), PoseHub.
 - `shizuku/DesktopService.kt` — gira in Shizuku come shell: display virtuale (senza DESTROY_CONTENT_ON_REMOVAL, così le
   app tornano sul telefono), IME policy, `injectInputEvent` con displayId, `exec`.
-- `desktop/` — DesktopSession, InputSender, Cursor, DesktopWindows + WindowViews (barre del titolo). `render/` — SpatialRenderer (GLES 3, texture OES, pannello
-  curvo/piatto, cursore), SpatialPresentation. `ui/` — MainActivity, TouchpadView provvisorio.
+- `desktop/` — DesktopSession, InputSender (movimenti accorpati), Cursor, AirMouse, DesktopWindows + WindowViews. `render/` — SpatialRenderer (GLES 3, texture OES, pannello
+  curvo/piatto, cursore), SpatialPresentation. `ui/` — MainActivity (pagina + superficie del mouse), PadView.
 
 ## Prossime fasi
 1. Prova con gli occhiali e correzione degli assi.
 2. ~~Gestione finestre~~ fatta. Idee: scelta della finestra per l'altra metà (Snap Assist con miniature), scorciatoie da tastiera.
-3. Mouse col giroscopio del telefono (relativo, One Euro, "frizione" col pollice) + activity nera OLED
-   (NOT_FOCUSABLE; tasti volume via MediaSession o AccessibilityService; niente swipe dal bordo basso).
+3. ~~Mouse aereo + schermo nero~~ fatto. Da tarare a mano: sensibilità, zona morta, filtro. Idea offerta all'utente:
+   clic con un secondo dito mentre il pollice resta appoggiato (non ancora fatto, in attesa di risposta).
 4. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili, più schermi, "segui la testa".
