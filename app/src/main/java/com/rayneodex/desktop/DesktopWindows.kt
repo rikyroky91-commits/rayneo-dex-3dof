@@ -223,8 +223,15 @@ object DesktopWindows {
         var resized = false
         for (win in list) {
             if (win.type != TYPE_STANDARD || !seen.add(win.taskId)) continue
-            if (win.mode == MODE_FREEFORM && isFullSize(win.bounds)) {
+            if (win.mode != MODE_FREEFORM) continue
+            val b = win.bounds
+            if (isFullSize(b)) {
                 applyBounds(win.taskId, cascadeRect())
+                resized = true
+            } else if (b.left < 0 || b.right > W || b.top < BAR_H || b.bottom > workBottom) {
+                // arriva dal telefono (es. verticale) o esce dallo schermo: dentro lo schermo, o a cascata se non ci sta
+                val fits = b.width() <= W && b.height() <= workBottom - BAR_H
+                applyBounds(win.taskId, if (fits) clampBounds(b) else cascadeRect())
                 resized = true
             }
         }
@@ -429,6 +436,7 @@ object DesktopWindows {
 
     fun dragMove(rawX: Float, rawY: Float) {
         val d = drag ?: return
+        android.util.Log.d("RayNeoDesk", "dragMove $rawX,$rawY")
         val dx = (rawX - d.downX).toInt()
         val dy = (rawY - d.downY).toInt()
         if (!d.moved && abs(dx) < 5 && abs(dy) < 5) return
@@ -456,8 +464,11 @@ object DesktopWindows {
         }
     }
 
-    fun dragEnd(commit: Boolean) {
+    fun dragEnd(commit: Boolean, rawX: Float = Float.NaN, rawY: Float = Float.NaN) {
         val d = drag ?: return
+        android.util.Log.d("RayNeoDesk", "dragEnd commit=$commit $rawX,$rawY snap=${d.snap}")
+        // l'ultimo spostamento può non essere arrivato: usa la posizione del rilascio
+        if (commit && !rawX.isNaN()) dragMove(rawX, rawY)
         drag = null
         hideOutline()
         settleUntil = SystemClock.uptimeMillis() + 350

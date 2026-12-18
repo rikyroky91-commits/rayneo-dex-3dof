@@ -135,7 +135,7 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 when (pressZone) {
-                    ZONE_TITLE -> DesktopWindows.dragEnd(up)
+                    ZONE_TITLE -> DesktopWindows.dragEnd(up, e.rawX, e.rawY)
                     ZONE_CLOSE -> if (up && zoneAt(e.x) == ZONE_CLOSE) DesktopWindows.close(taskId)
                     ZONE_MAX -> if (up && zoneAt(e.x) == ZONE_MAX) DesktopWindows.toggleMaximize(taskId)
                     ZONE_MIN -> if (up && zoneAt(e.x) == ZONE_MIN) DesktopWindows.minimize(taskId)
@@ -192,7 +192,7 @@ class ResizeEdgeView(context: Context, private val taskId: Int, private val mask
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> DesktopWindows.dragBegin(taskId, mask, e.rawX, e.rawY, e.x, e.y, width)
             MotionEvent.ACTION_MOVE -> DesktopWindows.dragMove(e.rawX, e.rawY)
-            MotionEvent.ACTION_UP -> DesktopWindows.dragEnd(true)
+            MotionEvent.ACTION_UP -> DesktopWindows.dragEnd(true, e.rawX, e.rawY)
             MotionEvent.ACTION_CANCEL -> DesktopWindows.dragEnd(false)
         }
         return true
