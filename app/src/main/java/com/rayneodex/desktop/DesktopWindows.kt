@@ -322,6 +322,10 @@ object DesktopWindows {
         // non più grande dell'area utile (sotto la barra del titolo, sopra la barra di DeX)
         if (out.width() > DesktopSession.WIDTH) out.right = out.left + DesktopSession.WIDTH
         if (out.height() > maxBottom - BAR_H) out.bottom = out.top + (maxBottom - BAR_H)
+        // resta dentro lo schermo (così la maniglia si raggiunge sempre)
+        if (out.bottom > maxBottom) out.offset(0, -minOf(out.bottom - maxBottom, out.top - BAR_H).coerceAtLeast(0))
+        if (out.right > DesktopSession.WIDTH) out.offset(-minOf(out.right - DesktopSession.WIDTH, out.left).coerceAtLeast(0), 0)
+        if (out.left < 0) out.offset(-out.left, 0)
         // la barra deve restare raggiungibile
         if (out.top < BAR_H) out.offset(0, BAR_H - out.top)
         if (out.top > maxBottom - BAR_H) out.offset(0, maxBottom - BAR_H - out.top)
