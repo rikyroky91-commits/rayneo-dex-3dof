@@ -30,4 +30,6 @@ interface IDesktopService {
     String setDisplayWindowingMode(int displayId, int mode) = 15;
     // Riduci a icona (API Samsung MultiWindowManager.minimizeTaskById). "ok" oppure l'errore.
     String minimizeTask(int taskId) = 16;
+    // HDR sperimentale: tipi HDR dichiarati dal display (2 = HDR10, 3 = HLG, 4 = HDR10+); vuoto = come prima.
+    String overrideHdrTypes(int displayId, in int[] types) = 17;
 }

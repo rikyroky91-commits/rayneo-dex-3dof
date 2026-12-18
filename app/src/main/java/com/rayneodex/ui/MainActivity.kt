@@ -211,6 +211,13 @@ class MainActivity : Activity() {
             },
         ))
 
+        page.addView(row(
+            toggle({ "HDR alle app (sperimentale): " + if (Prefs.hdrToApps) "sì" else "no" }) {
+                Prefs.hdrToApps = !Prefs.hdrToApps
+                DesktopSession.applyHdr()
+            },
+        ))
+
         section(page, "Mouse")
         page.addView(row(
             button("Aereo −") { Prefs.airGain = (Prefs.airGain / 1.2f).coerceAtLeast(8f); Prefs.save() },
@@ -390,7 +397,7 @@ class MainActivity : Activity() {
             else -> sb.line(OFF, "Desktop", "fermo")
         }
         if (glasses != null) {
-            sb.line(GOOD, "Occhiali", "${glasses.mode.physicalWidth}×${glasses.mode.physicalHeight} a ${glasses.mode.refreshRate.toInt()} Hz")
+            sb.line(GOOD, "Occhiali", "${glasses.mode.physicalWidth}×${glasses.mode.physicalHeight} a ${glasses.mode.refreshRate.toInt()} Hz, HDR: ${hdrTypes(glasses)}")
         } else {
             sb.line(OFF, "Occhiali", "non collegati")
         }
@@ -424,7 +431,9 @@ class MainActivity : Activity() {
             for (w in DesktopWindows.windows.filter { it.visible && it.type == 1 }) {
                 d.append("  #${w.taskId} ${w.pkg} ${if (w.mode == 5) "finestra" else "schermo intero"} ${w.bounds.toShortString()}\n")
             }
-            d.append("Display occhiali: ${glasses?.let { "${it.displayId} ${it.name}" } ?: "-"}\n")
+            d.append("Display occhiali: ${glasses?.let { "${it.displayId} ${it.name}, HDR ${hdrTypes(it)}" } ?: "-"}\n")
+            val desk = if (deskId >= 0) displays.getDisplay(deskId) else null
+            d.append("HDR desktop: ${desk?.let { hdrTypes(it) } ?: "-"}${if (DesktopSession.hdrStatus.isNotEmpty()) " (richiesta: ${DesktopSession.hdrStatus})" else ""}; telefono ${hdrTypes(displays.getDisplay(Display.DEFAULT_DISPLAY))}\n")
             d.append("IMU occhiali: ${GlassesImu.status}, ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
             d.append("Calibrazione: ${p.status}\n")
             d.append("acc ${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])}  giro ${fmt(g[0])} ${fmt(g[1])} ${fmt(g[2])}\n")
@@ -438,6 +447,15 @@ class MainActivity : Activity() {
     }
 
     private fun fmt(v: Float) = String.format(Locale.ROOT, "%.1f", v)
+
+    @Suppress("DEPRECATION")
+    private fun hdrTypes(d: Display): String {
+        val t = d.hdrCapabilities?.supportedHdrTypes ?: intArrayOf()
+        if (t.isEmpty()) return "no"
+        return t.joinToString(" ") {
+            when (it) { 1 -> "Dolby Vision"; 2 -> "HDR10"; 3 -> "HLG"; 4 -> "HDR10+"; else -> "tipo $it" }
+        }
+    }
 
     // ------------------------------------------------------------------ mouse aereo / touchpad
 

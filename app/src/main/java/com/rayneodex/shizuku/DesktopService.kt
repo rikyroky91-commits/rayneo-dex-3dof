@@ -426,6 +426,16 @@ class DesktopService : IDesktopService.Stub {
         return error
     }
 
+    override fun overrideHdrTypes(displayId: Int, types: IntArray): String {
+        return try {
+            val dmg = Class.forName("android.hardware.display.DisplayManagerGlobal").getMethod("getInstance").invoke(null)
+            dmg!!.javaClass.getMethod("overrideHdrTypes", Int::class.java, IntArray::class.java).invoke(dmg, displayId, types)
+            "ok"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}".also { error = it }
+        }
+    }
+
     override fun setDisplayWindowingMode(displayId: Int, mode: Int): String {
         return try {
             val sm = Class.forName("android.os.ServiceManager")
