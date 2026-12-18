@@ -35,25 +35,51 @@ jobs:
             echo "NUOVA_CHIAVE=1" >> "$GITHUB_ENV"
           fi
 
+      - name: Chiave delle release (dai segreti)
+        env:
+          KS_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "FIRMA_RELEASE=1" >> "$GITHUB_ENV"
+          else
+            echo "Segreto RELEASE_KEYSTORE_B64 assente: APK firmato con la chiave di debug, niente Release."
+          fi
+
       - name: Compila
-        run: gradle assembleDebug --stacktrace
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          gradle assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk RayNeoDesk.apk
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Controlla la firma
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs RayNeoDesk.apk | tee firma.txt
+          if [ "$FIRMA_RELEASE" = "1" ] && grep -q "CN=Android Debug" firma.txt; then
+            echo "::error::L'APK delle release è firmato con la chiave di debug"; exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: rayneo-desk-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: RayNeoDesk.apk
 
       - name: "Release con l'APK (link fisso releases/latest/download/RayNeoDesk.apk)"
-        if: github.ref == 'refs/heads/main' && env.NUOVA_CHIAVE != '1'
+        if: github.ref == 'refs/heads/main' && env.FIRMA_RELEASE == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="0.1.${GITHUB_RUN_NUMBER}"
-          cp app/build/outputs/apk/debug/app-debug.apk RayNeoDesk.apk
           NOTES="Automatic build of commit ${GITHUB_SHA::7}: $(git log -1 --pretty=%s)
 
           Install: download **RayNeoDesk.apk** below on the phone and open it (allow installing from this source).
           Updates install over the previous version without uninstalling (same signing key).
+          Upgrading from v0.1.29 or older: uninstall the old app once (the signing key changed after v0.1.29).
           Needs [Shizuku](https://shizuku.rikka.app/) running. Experimental: test build, not tested on every device."
           gh release create "v${VERSION}" RayNeoDesk.apk \
             --target "${GITHUB_SHA}" --title "RayNeo Desk ${VERSION}" --notes "${NOTES}" --latest

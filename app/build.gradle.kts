@@ -29,6 +29,17 @@ android {
                 keyPassword = "android"
             }
         }
+        // Chiave vera delle release: solo in CI, dai segreti della repo (mai nella repo).
+        val releaseKs = System.getenv("RELEASE_KEYSTORE_FILE")
+        if (releaseKs != null && file(releaseKs).exists()) {
+            create("release") {
+                storeFile = file(releaseKs)
+                storeType = "pkcs12"
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -37,7 +48,8 @@ android {
         }
         getByName("release") {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // senza la chiave vera (build locali, fork) si firma con quella di debug
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
