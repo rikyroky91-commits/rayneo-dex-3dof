@@ -50,6 +50,7 @@ object InputSender {
         send(MotionEvent.ACTION_BUTTON_RELEASE, 0, button)
         send(MotionEvent.ACTION_UP, 0, 0)
         downTime = 0L
+        DesktopWindows.refreshSoon()
     }
 
     fun dragStart() = worker.execute {
@@ -65,6 +66,7 @@ object InputSender {
         send(MotionEvent.ACTION_UP, 0, 0)
         dragging = false
         downTime = 0L
+        DesktopWindows.refreshSoon()
     }
 
     /** Positivo = rotella verso l'alto. */

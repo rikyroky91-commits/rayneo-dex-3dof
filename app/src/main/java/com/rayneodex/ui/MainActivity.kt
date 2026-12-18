@@ -29,6 +29,7 @@ import com.rayneodex.BuildConfig
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.pose.PhonePose
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.render.SpatialPresentation
@@ -61,7 +62,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         ShizukuBridge.init()
-        usb = getSystemService(UsbManager::class.java)
+        DesktopWindows.init(this)
+        usb =getSystemService(UsbManager::class.java)
         displays = getSystemService(DisplayManager::class.java)
         phonePose = PhonePose(this)
         PoseHub.phone = phonePose
@@ -203,6 +205,10 @@ class MainActivity : Activity() {
         sb.append("RayNeo Desk ${BuildConfig.VERSION_NAME}  —  ${if (running) "IN FUNZIONE" else "fermo"}\n")
         sb.append("Shizuku: ${ShizukuBridge.status}\n")
         sb.append("Desktop: ${DesktopSession.status}\n")
+        val wins = DesktopWindows.windows.filter { it.visible && it.type == 1 }
+        sb.append("Finestre: ${DesktopWindows.status}, ${wins.size} aperte")
+        if (wins.isNotEmpty()) sb.append(" (").append(wins.joinToString { "${it.pkg.substringAfterLast('.')}:${if (it.mode == 5) "fin" else "full"}" }).append(")")
+        sb.append('\n')
         sb.append("Display occhiali: ${glasses?.let { "${it.displayId} ${it.name} ${it.mode.physicalWidth}x${it.mode.physicalHeight}@${it.mode.refreshRate.toInt()}Hz" } ?: "non trovato (anteprima sul telefono)"}\n")
         sb.append("IMU occhiali: ${GlassesImu.status}, ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
         sb.append("Calibrazione: ${p.status}\n")

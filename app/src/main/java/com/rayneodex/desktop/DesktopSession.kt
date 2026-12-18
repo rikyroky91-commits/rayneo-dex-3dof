@@ -2,6 +2,7 @@ package com.rayneodex.desktop
 
 import android.view.KeyEvent
 import android.view.Surface
+import com.rayneodex.BuildConfig
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.Executors
 
@@ -38,6 +39,7 @@ object DesktopSession {
     }
 
     fun onServiceLost() {
+        DesktopWindows.stop()
         displayId = -1
         status = "servizio perso"
     }
@@ -60,7 +62,12 @@ object DesktopSession {
             displayId = id
             val ime = svc.setImePolicy(id, IME_POLICY_FALLBACK)
             val warn = svc.lastError()
-            status = "desktop $id attivo (tastiera: $ime)" + if (warn.isNotEmpty()) " — $warn" else ""
+            // Le app si aprono in finestra, come in DeX.
+            val win = svc.setDisplayWindowingMode(id, DesktopWindows.MODE_FREEFORM)
+            // Permesso per le barre del titolo (finestre overlay dell'app sul desktop).
+            svc.exec("appops set ${BuildConfig.APPLICATION_ID} SYSTEM_ALERT_WINDOW allow")
+            status = "desktop $id attivo (tastiera: $ime, finestre: $win)" + if (warn.isNotEmpty()) " — $warn" else ""
+            DesktopWindows.start(id)
         } catch (t: Throwable) {
             status = "errore: $t"
         }
@@ -69,6 +76,7 @@ object DesktopSession {
     fun stop() {
         wanted = false
         surface = null
+        DesktopWindows.stop()
         worker.execute {
             try {
                 ShizukuBridge.service?.releaseDesktop()

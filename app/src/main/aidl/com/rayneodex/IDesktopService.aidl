@@ -19,4 +19,13 @@ interface IDesktopService {
     String setImePolicy(int displayId, int policy) = 7;
     int getUid() = 8;
     String lastError() = 9;
+
+    // Gestione finestre (Samsung non disegna la barra del titolo sul display virtuale).
+    // Una riga per task, dall'alto in basso: taskId|mode|activityType|visibile|l,t,r,b|pacchetto
+    String listWindows(int displayId) = 10;
+    boolean resizeTask(int taskId, int left, int top, int right, int bottom) = 11;
+    boolean setTaskWindowingMode(int taskId, int mode) = 12;
+    boolean focusTask(int taskId) = 13;
+    boolean removeTask(int taskId) = 14;
+    String setDisplayWindowingMode(int displayId, int mode) = 15;
 }

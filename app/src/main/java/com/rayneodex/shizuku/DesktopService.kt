@@ -1,7 +1,9 @@
 package com.rayneodex.shizuku
 
 import android.content.AttributionSource
+import android.content.ComponentName
 import android.content.Context
+import android.graphics.Rect
 import android.content.ContextWrapper
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -238,6 +240,171 @@ class DesktopService : IDesktopService.Stub {
             KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD,
         )
         return inject(ev, displayId)
+    }
+
+    // ---------------------------------------------------------------- finestre
+
+    private val atm: Any? by lazy {
+        try {
+            Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+        } catch (t: Throwable) {
+            error = "ActivityTaskManager: $t"
+            null
+        }
+    }
+
+    private fun atmCall(name: String, vararg args: Any?): Any? {
+        val service = atm ?: throw IllegalStateException("ActivityTaskManager non disponibile")
+        val m = service.javaClass.methods.firstOrNull { it.name == name && it.parameterTypes.size == args.size }
+            ?: throw NoSuchMethodException(name)
+        return m.invoke(service, *args)
+    }
+
+    private fun readField(o: Any, name: String): Any? {
+        var c: Class<*>? = o.javaClass
+        while (c != null) {
+            try {
+                val f = c.getDeclaredField(name)
+                f.isAccessible = true
+                return f.get(o)
+            } catch (_: NoSuchFieldException) {
+            }
+            c = c.superclass
+        }
+        return null
+    }
+
+    private fun callGetter(o: Any, name: String): Any? {
+        var c: Class<*>? = o.javaClass
+        while (c != null) {
+            try {
+                val m = c.getDeclaredMethod(name)
+                m.isAccessible = true
+                return m.invoke(o)
+            } catch (_: NoSuchMethodException) {
+            }
+            c = c.superclass
+        }
+        return null
+    }
+
+    override fun listWindows(displayId: Int): String {
+        try {
+            val list = atmCall("getAllRootTaskInfosOnDisplay", displayId) as List<*>
+            val sb = StringBuilder()
+            for (info in list) {
+                if (info == null) continue
+                val taskId = readField(info, "taskId") as? Int ?: continue
+                val bounds = readField(info, "bounds") as? Rect ?: Rect()
+                val visible = (readField(info, "visible") ?: readField(info, "isVisible")) as? Boolean ?: true
+                val mode = callGetter(info, "getWindowingMode") as? Int ?: 0
+                val type = callGetter(info, "getActivityType") as? Int ?: 0
+                val top = (readField(info, "topActivity") ?: readField(info, "baseActivity")) as? ComponentName
+                sb.append(taskId).append('|').append(mode).append('|').append(type).append('|')
+                    .append(if (visible) 1 else 0).append('|')
+                    .append(bounds.left).append(',').append(bounds.top).append(',')
+                    .append(bounds.right).append(',').append(bounds.bottom).append('|')
+                    .append(top?.packageName ?: "").append('\n')
+            }
+            return sb.toString()
+        } catch (t: Throwable) {
+            error = "listWindows (riflessione): ${t.cause ?: t}"
+            return listWindowsFromDumpsys(displayId)
+        }
+    }
+
+    /** Ripiego: legge "dumpsys activity activities". */
+    private fun listWindowsFromDumpsys(displayId: Int): String {
+        val text = exec("dumpsys activity activities")
+        val sb = StringBuilder()
+        var inDisplay = false
+        var pending: String? = null
+        var pkg = ""
+        val taskRe = Regex("""^ {2}\* Task\{\S+ #(\d+)(?: type=(\w+))?.*?visible=(true|false).*?mode=([\w-]+)""")
+        val pkgRe = Regex("""[AI]=(?:\d+:)?([\w.]+)""")
+        val boundsRe = Regex("""mBounds=Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)""")
+        for (line in text.lineSequence()) {
+            if (line.startsWith("Display #")) {
+                inDisplay = line.startsWith("Display #$displayId ")
+                pending = null
+                continue
+            }
+            if (!inDisplay) continue
+            val t = taskRe.find(line)
+            if (t != null) {
+                val mode = when (t.groupValues[4]) {
+                    "fullscreen" -> 1; "pinned" -> 2; "freeform" -> 5; "multi-window" -> 6; else -> 0
+                }
+                val type = when (t.groupValues[2]) {
+                    "standard" -> 1; "home" -> 2; "recents" -> 3; "assistant" -> 4; else -> 0
+                }
+                val vis = if (t.groupValues[3] == "true") 1 else 0
+                // la riga si completa quando si trovano i bounds (righe successive)
+                pending = "${t.groupValues[1]}|$mode|$type|$vis|"
+                pkg = pkgRe.find(line)?.groupValues?.get(1) ?: ""
+                continue
+            }
+            val p = pending ?: continue
+            val b = boundsRe.find(line) ?: continue
+            sb.append(p).append(b.groupValues[1]).append(',').append(b.groupValues[2]).append(',')
+                .append(b.groupValues[3]).append(',').append(b.groupValues[4]).append('|')
+                .append(pkg).append('\n')
+            pending = null
+        }
+        return sb.toString()
+    }
+
+    override fun resizeTask(taskId: Int, left: Int, top: Int, right: Int, bottom: Int): Boolean {
+        return try {
+            // 1 = RESIZE_MODE_USER (mantiene la finestra durante il ridimensionamento)
+            atmCall("resizeTask", taskId, Rect(left, top, right, bottom), 1) as? Boolean ?: true
+        } catch (t: Throwable) {
+            error = "resizeTask: ${t.cause ?: t}"
+            !exec("am task resize $taskId $left $top $right $bottom").contains("rror")
+        }
+    }
+
+    override fun setTaskWindowingMode(taskId: Int, mode: Int): Boolean {
+        return try {
+            atmCall("setTaskWindowingMode", taskId, mode, true)
+            true
+        } catch (t: Throwable) {
+            error = "setTaskWindowingMode: ${t.cause ?: t}"
+            false
+        }
+    }
+
+    override fun focusTask(taskId: Int): Boolean {
+        return try {
+            atmCall("setFocusedTask", taskId)
+            true
+        } catch (t: Throwable) {
+            error = "setFocusedTask: ${t.cause ?: t}"
+            false
+        }
+    }
+
+    override fun removeTask(taskId: Int): Boolean {
+        return try {
+            atmCall("removeTask", taskId) as? Boolean ?: true
+        } catch (t: Throwable) {
+            error = "removeTask: ${t.cause ?: t}"
+            false
+        }
+    }
+
+    override fun setDisplayWindowingMode(displayId: Int, mode: Int): String {
+        return try {
+            val sm = Class.forName("android.os.ServiceManager")
+            val binder = sm.getMethod("getService", String::class.java).invoke(null, "window") as IBinder
+            val stub = Class.forName("android.view.IWindowManager\$Stub")
+            val wm = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+            wm!!.javaClass.getMethod("setWindowingMode", Int::class.java, Int::class.java)
+                .invoke(wm, displayId, mode)
+            "ok"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}"
+        }
     }
 
     // ---------------------------------------------------------------- comandi shell
