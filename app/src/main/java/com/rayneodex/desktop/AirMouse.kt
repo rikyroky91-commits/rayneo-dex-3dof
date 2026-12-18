@@ -1,0 +1,146 @@
+package com.rayneodex.desktop
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import com.rayneodex.Prefs
+import com.rayneodex.math.OneEuro
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Mouse aereo: il giroscopio del telefono muove il cursore del desktop, come un puntatore laser.
+ * Funziona in qualunque modo si tenga il telefono (piatto, dritto, inclinato): la gravità dice dov'è "su",
+ * la rotazione attorno alla verticale muove il cursore a destra/sinistra, quella attorno all'asse orizzontale
+ * (perpendicolare a dove punta il telefono) lo muove su/giù.
+ * Il cursore si muove solo con la "frizione" innestata: pollice appoggiato sullo schermo o tasto volume tenuto.
+ */
+object AirMouse : SensorEventListener {
+    private const val RAD2DEG = 57.29578f
+    private const val DEAD_ZONE = 0.7f // gradi/s: sotto non si muove (tremolio della mano)
+
+    private var sm: SensorManager? = null
+    @Volatile var running = false
+        private set
+
+    /** Pollice sullo schermo. */
+    @Volatile var touching = false
+    /** Tasto volume tenuto (clic o trascinamento in corso). */
+    @Volatile var buttonHeld = false
+    val engaged get() = touching || buttonHeld
+
+    @Volatile var rateHz = 0f
+        private set
+
+    private val up = floatArrayOf(0f, 0f, 1f)
+    private var lastTs = 0L
+    private var countTs = 0L
+    private var count = 0
+    private val fYaw = OneEuro(minCutoff = 1.5f, beta = 0.02f)
+    private val fPitch = OneEuro(minCutoff = 1.5f, beta = 0.02f)
+    private var wasEngaged = false
+
+    fun start(context: Context) {
+        if (running) return
+        val m = context.getSystemService(SensorManager::class.java) ?: return
+        val gyro = m.getDefaultSensor(Sensor.TYPE_GYROSCOPE) ?: return
+        sm = m
+        m.registerListener(this, gyro, 5000) // ~200 Hz
+        m.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { m.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        lastTs = 0L
+        running = true
+    }
+
+    fun stop() {
+        if (!running) return
+        sm?.unregisterListener(this)
+        sm = null
+        running = false
+        touching = false
+        buttonHeld = false
+        rateHz = 0f
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    override fun onSensorChanged(e: SensorEvent) {
+        when (e.sensor.type) {
+            Sensor.TYPE_GRAVITY -> {
+                val n = sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2])
+                if (n > 1f) for (i in 0..2) up[i] = e.values[i] / n
+            }
+            Sensor.TYPE_GYROSCOPE -> onGyro(e)
+        }
+    }
+
+    private fun onGyro(e: SensorEvent) {
+        val ts = e.timestamp
+        // frequenza, per la diagnostica
+        count++
+        if (countTs == 0L) countTs = ts
+        if (ts - countTs >= 1_000_000_000L) {
+            rateHz = count * 1e9f / (ts - countTs)
+            count = 0
+            countTs = ts
+        }
+        val dt = if (lastTs == 0L) 0f else ((ts - lastTs) / 1e9f).coerceIn(0f, 0.05f)
+        lastTs = ts
+
+        val engagedNow = engaged
+        if (!engagedNow) {
+            if (wasEngaged) {
+                fYaw.reset(); fPitch.reset()
+            }
+            wasEngaged = false
+            return
+        }
+        wasEngaged = true
+        if (dt <= 0f) return
+
+        val wx = e.values[0] * RAD2DEG
+        val wy = e.values[1] * RAD2DEG
+        val wz = e.values[2] * RAD2DEG
+        val ux = up[0]; val uy = up[1]; val uz = up[2]
+
+        // rotazione attorno alla verticale = destra/sinistra
+        val yaw = wx * ux + wy * uy + wz * uz
+
+        // dove punta il telefono, in orizzontale: il lato alto (+Y) o il dorso (-Z), quello più orizzontale
+        val yDotU = uy
+        var fx = -yDotU * ux; var fy = 1f - yDotU * uy; var fz = -yDotU * uz
+        val zDotU = -uz
+        val gx = -zDotU * ux; val gy = -zDotU * uy; val gz = -1f - zDotU * uz
+        if (gx * gx + gy * gy + gz * gz > fx * fx + fy * fy + fz * fz) {
+            fx = gx; fy = gy; fz = gz
+        }
+        // asse orizzontale a destra = avanti × su
+        var rx = fy * uz - fz * uy
+        var ry = fz * ux - fx * uz
+        var rz = fx * uy - fy * ux
+        val rn = sqrt(rx * rx + ry * ry + rz * rz)
+        if (rn < 1e-3f) return
+        rx /= rn; ry /= rn; rz /= rn
+        // rotazione attorno all'asse destro = su/giù
+        val pitch = wx * rx + wy * ry + wz * rz
+
+        val sYaw = deadZone(fYaw.filter(yaw, dt))
+        val sPitch = deadZone(fPitch.filter(pitch, dt))
+        if (sYaw == 0f && sPitch == 0f) return
+
+        // accelerazione del puntatore: lento = preciso, veloce = attraversa lo schermo
+        val speed = hypot(sYaw, sPitch)
+        val mult = 0.55f + min(1f, speed / 90f)
+        val gain = Prefs.airGain * mult * dt
+        Cursor.moveBy(-sYaw * gain, -sPitch * gain)
+        InputSender.hover()
+    }
+
+    private fun deadZone(v: Float): Float {
+        val a = abs(v) - DEAD_ZONE
+        return if (a <= 0f) 0f else if (v > 0) a else -a
+    }
+}

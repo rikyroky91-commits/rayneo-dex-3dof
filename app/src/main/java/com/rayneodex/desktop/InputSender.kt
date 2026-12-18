@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Posizione del cursore sul desktop virtuale (in pixel del desktop). */
 object Cursor {
@@ -38,7 +39,18 @@ object InputSender {
         }
     }
 
-    fun hover() = worker.execute {
+    private val hoverPending = AtomicBoolean(false)
+
+    /** Muove il cursore. Le richieste si accorpano: col giroscopio arrivano a 200 al secondo. */
+    fun hover() {
+        if (!hoverPending.compareAndSet(false, true)) return
+        worker.execute {
+            hoverPending.set(false)
+            sendHover()
+        }
+    }
+
+    private fun sendHover() {
         if (dragging) send(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_PRIMARY, 0)
         else send(MotionEvent.ACTION_HOVER_MOVE, 0, 0)
     }

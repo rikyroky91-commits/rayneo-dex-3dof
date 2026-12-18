@@ -16,6 +16,8 @@ object Prefs {
     @Volatile var invertGyro = false
     @Volatile var phoneFallback = true
     @Volatile var touchSensitivity = 1.6f
+    /** Mouse aereo: pixel del desktop per grado di rotazione del telefono (a velocità media). */
+    @Volatile var airGain = 30f
 
     fun init(context: Context) {
         if (sp != null) return
@@ -30,6 +32,7 @@ object Prefs {
         invertGyro = p.getBoolean("invertGyro", invertGyro)
         phoneFallback = p.getBoolean("phoneFallback", phoneFallback)
         touchSensitivity = p.getFloat("touchSensitivity", touchSensitivity)
+        airGain = p.getFloat("airGain", airGain)
     }
 
     fun save() {
@@ -43,6 +46,7 @@ object Prefs {
             ?.putBoolean("invertGyro", invertGyro)
             ?.putBoolean("phoneFallback", phoneFallback)
             ?.putFloat("touchSensitivity", touchSensitivity)
+            ?.putFloat("airGain", airGain)
             ?.apply()
     }
 }
