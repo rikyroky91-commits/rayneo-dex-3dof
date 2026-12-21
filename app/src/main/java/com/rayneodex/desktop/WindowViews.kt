@@ -1,5 +1,6 @@
 package com.rayneodex.desktop
 
+import com.rayneodex.tr
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -299,8 +300,8 @@ class FullscreenPillView(context: Context, private val windows: ScreenWindows) :
             hl.color = Color.rgb(196, 43, 28)
             canvas.drawRoundRect(RectF(w * 0.62f, 0f, w, h), h / 2f, h / 2f, hl)
         }
-        canvas.drawText("⧉ In finestra", 22f, h / 2f + 6f, text)
-        canvas.drawText("✕ Chiudi", w * 0.62f + 20f, h / 2f + 6f, text)
+        canvas.drawText(tr("⧉ In finestra", "⧉ Window"), 22f, h / 2f + 6f, text)
+        canvas.drawText(tr("✕ Chiudi", "✕ Close"), w * 0.62f + 20f, h / 2f + 6f, text)
     }
 
     override fun onHoverEvent(e: MotionEvent): Boolean {

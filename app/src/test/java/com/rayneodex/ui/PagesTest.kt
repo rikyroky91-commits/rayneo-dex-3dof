@@ -34,6 +34,8 @@ class PagesTest {
         override fun reconnect() {}
         override fun startHands() {}
         override fun chooseCinema() {}
+        override fun videoApps() = listOf("a" to "YouTube", "b" to "Netflix", "c" to "Prime Video", "d" to "Plex")
+        override fun watch(pkg: String, name: String) {}
         override fun toggleScreen(p: Place) {}
         override fun hasScreen(p: Place) = p == Place.RIGHT
         override fun volume(up: Boolean) {}
@@ -107,7 +109,11 @@ class PagesTest {
         shoot("$lang-guide", GuidePage(k) {}.view {})
         HoloDesk.pages = menus.holo()
         HoloDesk.info = { "38 °C" }
-        save("$lang-holo", Bitmap.createBitmap(HoloDesk.W, HoloDesk.H, Bitmap.Config.ARGB_8888).also { HoloDesk.drawMenu(Canvas(it)) })
+        for (i in HoloDesk.pages.indices) {
+            HoloDesk.showPage(i)
+            save("$lang-holo-$i", Bitmap.createBitmap(HoloDesk.W, HoloDesk.H, Bitmap.Config.ARGB_8888).also { HoloDesk.drawMenu(Canvas(it)) })
+        }
+        HoloDesk.showPage(0)
     }
 
     @Test
@@ -125,7 +131,7 @@ class PagesTest {
         for (p in HoloDesk.pages) assertTrue(p.title, p.tiles.size <= 12)
         assertTrue(HoloDesk.at(170f, 200f) == 0)
         assertTrue(HoloDesk.at(1030f, 200f) == 3)
-        assertTrue(HoloDesk.at(600f, 720f) == 101)
+        assertTrue(HoloDesk.at(450f, 720f) == 101)
         assertTrue(HoloDesk.at(5f, 200f) == -1)
     }
 }

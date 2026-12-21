@@ -574,7 +574,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         val notify = "android.permission.POST_NOTIFICATIONS"
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(notify) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(notify), 1)
-            android.widget.Toast.makeText(this, "Consenti le notifiche: il codice si scrive lì. Poi tocca di nuovo «Associa»", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, tr("Consenti le notifiche: il codice si scrive lì. Poi tocca di nuovo «Attiva adesso»", "Allow notifications: that is where you type the code. Then tap “Turn on now” again"), android.widget.Toast.LENGTH_LONG).show()
             return
         }
         SelfStart.beginPairing(this)
@@ -780,9 +780,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     // ------------------------------------------------------------------ modalità cinema
 
-    private fun chooseCinemaApp() {
+    override fun watch(pkg: String, name: String) = startCinema(pkg, name)
+    override fun videoApps(): List<Pair<String, String>> {
         val pm = packageManager
-        val known = listOf(
+        return listOf(
             "com.google.android.youtube" to "YouTube",
             "com.netflix.mediaclient" to "Netflix",
             "com.amazon.avod.thirdpartyclient" to "Prime Video",
@@ -795,9 +796,13 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             "com.plexapp.android" to "Plex",
             "org.videolan.vlc" to "VLC",
         ).filter { pm.getLaunchIntentForPackage(it.first) != null }
-        val labels = known.map { it.second } + "Altra app…"
+    }
+
+    private fun chooseCinemaApp() {
+        val known = videoApps()
+        val labels = known.map { it.second } + tr("Altra app…", "Another app…")
         AlertDialog.Builder(this)
-            .setTitle("Cosa vuoi guardare?")
+            .setTitle(tr("Cosa vuoi guardare?", "What do you want to watch?"))
             .setItems(labels.toTypedArray()) { _, i ->
                 if (i < known.size) startCinema(known[i].first, known[i].second) else chooseAnyApp()
             }
@@ -812,7 +817,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             .distinctBy { it.first }
             .sortedBy { it.second.lowercase(Locale.ROOT) }
         AlertDialog.Builder(this)
-            .setTitle("Scegli l'app")
+            .setTitle(tr("Scegli l'app", "Choose the app"))
             .setItems(apps.map { it.second }.toTypedArray()) { _, i -> startCinema(apps[i].first, apps[i].second) }
             .show()
     }
@@ -904,7 +909,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             Prefs.cinemaAir = air
             Prefs.save()
         }
-        cinemaPad.text = if (air) "Touch" else "Aereo"
+        cinemaPad.text = if (air) "Touch" else tr("Aereo", "Air")
         openPad(air)
     }
 
@@ -1327,9 +1332,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         private const val TAG = "RayNeoDesk"
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"
         private const val MAX_CINEMA_RETRIES = 10
-        private val SIZES = listOf("grandi", "normali", "piccole (schermi in 4K)")
         private const val CAMERA_REQUEST = 2
-        private val SEAT = listOf("spento", "naturale", "accentuato")
         private val DEPTH = listOf("no", "naturale", "accentuata")
         private val ACCENT = Color.rgb(46, 110, 230)
         private val CINEMA = Color.rgb(150, 60, 200)

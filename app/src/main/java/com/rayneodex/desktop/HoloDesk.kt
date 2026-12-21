@@ -84,6 +84,8 @@ object HoloDesk {
         open = false
     }
 
+    internal fun showPage(i: Int) { page = i }
+
     /** Messaggio al centro, con un cerchio da puntare; null = toglilo. */
     fun hint(text: String?) {
         message = text

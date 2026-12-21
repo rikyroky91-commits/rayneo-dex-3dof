@@ -1,5 +1,6 @@
 package com.rayneodex.desktop
 
+import com.rayneodex.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -136,10 +137,10 @@ object ScreenButtons {
         } else {
             var x = BAR_X
             if (free.isNotEmpty()) {
-                out += Button(x, barY, BAR_W, BAR_H, "＋ Schermo", Pick(false))
+                out += Button(x, barY, BAR_W, BAR_H, tr("＋ Schermo", "＋ Screen"), Pick(false))
                 x += BAR_W + 10
             }
-            if (places.size > 1) out += Button(x, barY, BAR_W, BAR_H, "－ Schermo", remove)
+            if (places.size > 1) out += Button(x, barY, BAR_W, BAR_H, tr("－ Schermo", "－ Screen"), remove)
         }
         if (recents) {
             if (pick?.recents == true) {
@@ -148,9 +149,9 @@ object ScreenButtons {
                     out += Button(topX, topY + (i + 1) * (topH + 8), topW, topH, "${p.arrow} ${p.label}", Add(p))
                 }
             } else if (free.isNotEmpty()) {
-                out += Button(topX, topY, topW, topH, "＋ Schermo", Pick(true))
+                out += Button(topX, topY, topW, topH, tr("＋ Schermo", "＋ Screen"), Pick(true))
             } else {
-                out += Button(topX, topY, topW, topH, "－ Schermo", remove)
+                out += Button(topX, topY, topW, topH, tr("－ Schermo", "－ Screen"), remove)
             }
         }
         return out

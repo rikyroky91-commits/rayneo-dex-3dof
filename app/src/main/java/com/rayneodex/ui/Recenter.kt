@@ -1,5 +1,6 @@
 package com.rayneodex.ui
 
+import com.rayneodex.tr
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -74,7 +75,7 @@ object Recenter {
         val temps = Temps.text()
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Desktop acceso", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL, tr("Desktop acceso", "Desktop running"), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
             },
         )
@@ -86,16 +87,16 @@ object Recenter {
         val icon = Icon.createWithResource(c, R.drawable.ic_recenter)
         return Notification.Builder(c, CHANNEL)
                 .setSmallIcon(icon)
-                .setContentTitle("Ricentra la visuale")
-                .setContentText(temps.ifEmpty { "Guarda dritto davanti e tocca qui" })
+                .setContentTitle(tr("Ricentra la visuale", "Recenter the view"))
+                .setContentText(temps.ifEmpty { tr("Guarda dritto davanti e tocca qui", "Look straight ahead and tap here") })
                 .setOnlyAlertOnce(true)
                 .setContentIntent(tap)
-                .addAction(Notification.Action.Builder(icon, "Ricentra", tap).build())
+                .addAction(Notification.Action.Builder(icon, tr("Ricentra", "Recenter"), tap).build())
                 .apply {
                     if (added.size < Place.EXTRA.size)
-                        addAction(Notification.Action.Builder(icon, "＋ Schermo", send(ADD)).build())
+                        addAction(Notification.Action.Builder(icon, tr("＋ Schermo", "＋ Screen"), send(ADD)).build())
                     if (added.isNotEmpty())
-                        addAction(Notification.Action.Builder(icon, "－ Schermo", send(REMOVE)).build())
+                        addAction(Notification.Action.Builder(icon, tr("－ Schermo", "－ Screen"), send(REMOVE)).build())
                 }
                 .setOngoing(true)
                 .setShowWhen(false)
