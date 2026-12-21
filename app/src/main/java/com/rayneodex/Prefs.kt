@@ -35,6 +35,8 @@ object Prefs {
     @Volatile var backTapLevel = 2
     /** Mouse aereo: col pollice appoggiato, un secondo dito fa clic (tenuto = trascina). */
     @Volatile var secondFingerClick = true
+    /** Audio di video e app dagli occhiali invece che dalla cassa del telefono. */
+    @Volatile var glassesAudio = true
     /** Segui la testa: lo schermo segue dolcemente lo sguardo invece di restare fisso. */
     @Volatile var smoothFollow = false
     /** Blocca rollio: mantiene lo schermo sempre orizzontale quando si inclina la testa. */
@@ -69,6 +71,7 @@ object Prefs {
         airAlways = p.getBoolean("airAlways", airAlways)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
+        glassesAudio = p.getBoolean("glassesAudio", glassesAudio)
         smoothFollow = p.getBoolean("smoothFollow", smoothFollow)
         lockRoll = p.getBoolean("lockRoll", lockRoll)
         autoMount = p.getString("autoMount", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
@@ -91,6 +94,7 @@ object Prefs {
             ?.putBoolean("airAlways", airAlways)
             ?.putInt("backTapLevel", backTapLevel)
             ?.putBoolean("secondFingerClick", secondFingerClick)
+            ?.putBoolean("glassesAudio", glassesAudio)
             ?.putBoolean("smoothFollow", smoothFollow)
             ?.putBoolean("lockRoll", lockRoll)
             ?.putString("autoMount", autoMount?.joinToString(","))

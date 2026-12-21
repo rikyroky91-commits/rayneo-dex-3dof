@@ -49,6 +49,7 @@ import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
+import com.rayneodex.desktop.GlassesAudio
 import com.rayneodex.desktop.InputSender
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
@@ -289,6 +290,13 @@ class MainActivity : Activity() {
                 if (Recenter.hasScreen(p)) Recenter.removeScreen(this, p) else Recenter.addScreen(this, p)
             }
         }.toTypedArray()))
+
+        section(page, "Audio")
+        page.addView(row(
+            toggle({ if (Prefs.glassesAudio) "Audio: dagli occhiali" else "Audio: dal telefono" }) {
+                GlassesAudio.set(this, !Prefs.glassesAudio, findGlassesDisplay() != null)
+            },
+        ))
 
         section(page, "Schermo virtuale")
         page.addView(row(
@@ -606,6 +614,7 @@ class MainActivity : Activity() {
             }
             val a = PoseHub.angles()
             recenterIfLost(a)
+            GlassesAudio.poll(this@MainActivity, glasses != null)
             Temps.poll(this@MainActivity)
             Recenter.showNotification(this@MainActivity)
             Log.i(TAG, "posa ${PoseHub.sourceName()} ${a?.joinToString(" ") { fmt(it) } ?: "-"} | " +
@@ -670,6 +679,9 @@ class MainActivity : Activity() {
             sb.line(GOOD, "Occhiali", "${glasses.mode.physicalWidth}×${glasses.mode.physicalHeight} a ${glasses.mode.refreshRate.toInt()} Hz, HDR: ${hdrTypes(glasses)}")
         } else {
             sb.line(OFF, "Occhiali", "non collegati")
+        }
+        if (glasses != null && GlassesAudio.output.isNotEmpty()) {
+            sb.line(if (Prefs.glassesAudio && GlassesAudio.output == "dal telefono") WARN else GOOD, "Audio", GlassesAudio.output)
         }
         if (cinemaOn) sb.line(GOOD, "Cinema", "${Cinema.appName} ${if (Cinema.onGlasses) "sugli occhiali" else "sul desktop (senza occhiali: niente HDR)"} · ${Cinema.status}")
         val imu = GlassesImu.isStreaming()
