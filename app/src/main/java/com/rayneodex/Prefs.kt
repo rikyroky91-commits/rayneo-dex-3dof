@@ -43,6 +43,8 @@ object Prefs {
     @Volatile var smoothFollow = false
     /** Blocca rollio: mantiene lo schermo sempre orizzontale quando si inclina la testa. */
     @Volatile var lockRoll = false
+    /** Profondità dal modello del collo (pose/PositionSource): 0 = spenta, 1 = naturale, 2 = accentuata. */
+    @Volatile var neckLevel = 0
     /** Montaggio del sensore trovato dal test guidato (righe destra, su, dietro); null = assi manuali. */
     @Volatile var autoMount: FloatArray? = null
 
@@ -77,6 +79,7 @@ object Prefs {
         cinema3dof = p.getBoolean("cinema3dof", cinema3dof)
         smoothFollow = p.getBoolean("smoothFollow", smoothFollow)
         lockRoll = p.getBoolean("lockRoll", lockRoll)
+        neckLevel = p.getInt("neckLevel", neckLevel)
         autoMount = p.getString("autoMount", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
             ?.takeIf { it.size == 9 }?.toFloatArray()
     }
@@ -101,6 +104,7 @@ object Prefs {
             ?.putBoolean("glassesAudio", glassesAudio)
             ?.putBoolean("smoothFollow", smoothFollow)
             ?.putBoolean("lockRoll", lockRoll)
+            ?.putInt("neckLevel", neckLevel)
             ?.putString("autoMount", autoMount?.joinToString(","))
             ?.apply()
     }

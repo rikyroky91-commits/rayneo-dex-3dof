@@ -11,6 +11,7 @@ import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.Place
 import com.rayneodex.math.Mat3
+import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -69,6 +70,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
     private val view = FloatArray(16)
     private val mvp = FloatArray(16)
     private val head = FloatArray(9)
+    private val eye = FloatArray(3)
     private var aspect = 16f / 9f
 
     private var mesh: FloatBuffer? = null
@@ -153,8 +155,11 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         val hfov = Math.toRadians(Prefs.hfovDeg.toDouble())
         val vfovDeg = Math.toDegrees(2.0 * atan(tan(hfov / 2.0) / aspect)).toFloat()
         Matrix.perspectiveM(proj, 0, vfovDeg, aspect, 0.05f, 50f)
-        if (PoseHub.computeHead(System.nanoTime(), head)) Mat3.toView(head, view)
-        else Matrix.setIdentityM(view, 0)
+        val now = System.nanoTime()
+        if (PoseHub.computeHead(now, head)) {
+            EyePosition.compute(head, now, eye)
+            Mat3.toView(head, view, eye)
+        } else Matrix.setIdentityM(view, 0)
         Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
 
         // gli schermi stanno attorno a quello centrale, ognuno rivolto verso gli occhi
@@ -284,7 +289,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
 
     companion object {
         /** Distanza virtuale dello schermo (metri). La dimensione apparente dipende solo dall'angolo. */
-        private const val DISTANCE = 2f
+        internal const val DISTANCE = 2f
         private val CURSOR_CORNERS = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
         private const val PANEL_VS = """#version 300 es

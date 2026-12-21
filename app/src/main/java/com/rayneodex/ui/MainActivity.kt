@@ -331,6 +331,11 @@ class MainActivity : Activity() {
                 Prefs.lockRoll = !Prefs.lockRoll
             },
         ))
+        page.addView(row(
+            toggle({ "Profondità girando la testa: " + DEPTH[Prefs.neckLevel.coerceIn(0, 2)] }) {
+                Prefs.neckLevel = (Prefs.neckLevel + 1) % 3
+            },
+        ))
 
         section(page, "Mouse")
         page.addView(row(
@@ -747,6 +752,7 @@ class MainActivity : Activity() {
             d.append("\nSchermo ${Prefs.panelDeg.toInt()}°, campo visivo ${fmt(Prefs.hfovDeg)}°, previsione ${Prefs.predictionMs.toInt()} ms")
             if (Prefs.smoothFollow) d.append(", segui testa")
             if (Prefs.lockRoll) d.append(", rollio bloccato")
+            if (Prefs.neckLevel > 0) d.append(if (Prefs.smoothFollow) ", profondità ferma (segui testa)" else ", profondità ${DEPTH[Prefs.neckLevel.coerceIn(0, 2)]}")
             d.append("\nMouse aereo: ${fmt(Prefs.airGain)} px/°, giroscopio ${fmt(AirMouse.rateHz)} Hz, touchpad ×${fmt(Prefs.touchSensitivity)}, colpetti sul retro ${AirMouse.backTaps}\n")
             d.append("Cursore: ${Cursor.x.toInt()}, ${Cursor.y.toInt()}")
             detailsView.text = d
@@ -1290,6 +1296,7 @@ class MainActivity : Activity() {
         private const val TAG = "RayNeoDesk"
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"
         private const val MAX_CINEMA_RETRIES = 10
+        private val DEPTH = listOf("no", "naturale", "accentuata")
         private val ACCENT = Color.rgb(46, 110, 230)
         private val CINEMA = Color.rgb(150, 60, 200)
         private val HOT = Color.rgb(230, 70, 60)

@@ -5,6 +5,7 @@ import android.os.HandlerThread
 import android.util.Log
 import android.view.Choreographer
 import com.rayneodex.Prefs
+import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.shizuku.ShizukuBridge
 import kotlin.math.abs
@@ -21,6 +22,7 @@ object CinemaSpatial {
     private var width = 0
     private var height = 0
     private val head = FloatArray(9)
+    private val eye = FloatArray(3)
     private val now = FloatArray(6)
     private val sent = FloatArray(6)
     private var sentShow = false
@@ -71,7 +73,9 @@ object CinemaSpatial {
             else if (!PoseHub.computeHead(System.nanoTime() - LESS_AHEAD_NS, head)) {
                 for (i in 0..8) head[i] = if (i % 4 == 0) 1f else 0f
             }
-            val show = FlatPose.compute(head, width, height, Prefs.hfovDeg, Prefs.panelDeg, now, Prefs.lockRoll || testStraight)
+            EyePosition.compute(head, t, eye)
+            for (i in 0..2) eye[i] /= SpatialRenderer.DISTANCE
+            val show = FlatPose.compute(head, width, height, Prefs.hfovDeg, Prefs.panelDeg, now, Prefs.lockRoll || testStraight, eye)
             if (!fresh && show == sentShow && (!show || still())) return
             fresh = false
             sentShow = show

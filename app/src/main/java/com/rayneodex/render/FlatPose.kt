@@ -17,9 +17,13 @@ object FlatPose {
      * [head] = orientamento della testa (3x3 a righe, come PoseSource). Scrive in [out] a, b, c, d, tx, ty in pixel:
      * x' = a·x + b·y + tx, y' = c·x + d·y + ty. Falso se lo schermo è dietro o fuori dalla vista.
      * [straight]: solo spostamento e scala, che lo schermo sa fare da sé; con una rotazione, anche minima, lo strato
-     * passa dalla GPU.
+     * passa dalla GPU. [eye] = spostamento degli occhi, in multipli della distanza dello schermo.
      */
-    fun compute(head: FloatArray, w: Int, h: Int, hfovDeg: Float, panelDeg: Float, out: FloatArray, straight: Boolean = false): Boolean {
+    fun compute(head: FloatArray, w: Int, h: Int, hfovDeg: Float, panelDeg: Float, out: FloatArray, straight: Boolean = false,
+                eye: FloatArray? = null): Boolean {
+        val ex = eye?.get(0) ?: 0f
+        val ey = eye?.get(1) ?: 0f
+        val pz = -1.0 - (eye?.get(2) ?: 0f)
         val focal = w / 2.0 / tan(Math.toRadians(hfovDeg / 2.0))
         val half = tan(Math.toRadians(panelDeg.coerceAtMost(150f) / 2.0))
         val k = half / (w / 2.0) // pixel del video -> spazio, a distanza 1
@@ -30,12 +34,12 @@ object FlatPose {
         for (i in 0..N) for (j in 0..N) {
             val u = i * 2.0 / N - 1
             val v = j * 2.0 / N - 1
-            val px = u * w / 2 * k
-            val py = -v * h / 2 * k
+            val px = u * w / 2 * k - ex
+            val py = -v * h / 2 * k - ey
             // vista = head^T · punto (z verso dietro)
-            val vx = head[0] * px + head[3] * py - head[6]
-            val vy = head[1] * px + head[4] * py - head[7]
-            val depth = -(head[2] * px + head[5] * py - head[8])
+            val vx = head[0] * px + head[3] * py + head[6] * pz
+            val vy = head[1] * px + head[4] * py + head[7] * pz
+            val depth = -(head[2] * px + head[5] * py + head[8] * pz)
             if (depth < MIN_DEPTH) continue
             val sx = focal * vx / depth
             val sy = -focal * vy / depth

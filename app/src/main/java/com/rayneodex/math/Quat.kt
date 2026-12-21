@@ -158,11 +158,12 @@ object Mat3 {
 
     /**
      * Matrice di vista OpenGL (colonne) da M = orientamento della testa nel riferimento.
-     * Vista = M^T.
+     * Vista = M^T, dopo aver tolto lo spostamento [eye] degli occhi (metri, assi del riferimento).
      */
-    fun toView(m: FloatArray, out: FloatArray) {
+    fun toView(m: FloatArray, out: FloatArray, eye: FloatArray? = null) {
         for (r in 0..2) for (c in 0..2) out[c * 4 + r] = m[c * 3 + r]
         out[3] = 0f; out[7] = 0f; out[11] = 0f
-        out[12] = 0f; out[13] = 0f; out[14] = 0f; out[15] = 1f
+        for (r in 0..2) out[12 + r] = if (eye == null) 0f else -(m[r] * eye[0] + m[3 + r] * eye[1] + m[6 + r] * eye[2])
+        out[15] = 1f
     }
 }
