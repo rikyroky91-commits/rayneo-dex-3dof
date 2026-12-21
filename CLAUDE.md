@@ -101,12 +101,33 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   «Ricentra» tra le app (`RecenterActivity`), e da solo nel primo minuto se lo schermo è fuori vista. Nella barra di DeX
   non si può disegnare: `DexTaskbarWindow` è NAVIGATION_BAR_PANEL, sopra a tutte le overlay delle app.
 - `Temps`: superficie e processore da `dumpsys thermalservice` via Shizuku, batteria, occhiali (dall'IMU).
+- **Buchi nei dati dell'IMU** (~0,7 s quando si apre la superficie del mouse): lasciavano un errore di 10° sul beccheggio.
+  Dopo un buco (> 0,1 s) e prima di un ricentro il filtro si riassesta in fretta sulla gravità (`settle()`); sempre
+  acceso darebbe scatti di 20-37 °/s.
+- **Bias a occhiali indossati** (`WornBias`): se il sensore parte mentre gli occhiali si muovono può restare ~2-3 °/s di
+  errore; si corregge con due finestre da 1 s che concordano e inclinazione ferma (2-9 s nelle registrazioni).
+- **Freccia nel Cinema** (`shizuku/PointerLayer.kt`): disegnata dal servizio shell con SurfaceControl allo strato più alto,
+  quindi sopra la barra di DeX (menu delle app e Impostazioni: atteso, non guardato dal vivo); ripiego sull'overlay dell'app.
+- **Uscita dal Cinema**: `WindowManager` rifiuta la Presentation («non-suitable display», «display can not be found») se
+  il fuoco globale è sugli occhiali. Prima di riaprirla `focusPhone()` riporta il fuoco sull'attività (`focusTask`).
+- **Gesti** (`PadView`): 2 dita su/giù = rotella, pizzico = zoom dell'app (`injectPinch`), 3 dita su/giù = avvicina o
+  allontana tutti gli schermi (`Prefs.zoomAll` → `panelDeg` 12-100°), 2 dita ferme = ricentra, tocco 2 dita = clic
+  destro, tocco 3 dita = esci. Provati con `uinput` (vedi sotto).
+- **Più schermi** (max 3: centro, destra, sinistra): `DesktopSession.screens`, un display virtuale e una texture per
+  schermo, in fila sullo stesso arco; `ScreenWindows` per display; il cursore passa oltre il bordo (`DesktopSession.active`
+  riceve l'input); freccia → nella barra del titolo = finestra allo schermo accanto (`moveTask`). Togliendo uno schermo le
+  sue finestre passano su quello centrale. Pulsanti nell'app e nella notifica; `Prefs.screens` si ricorda.
+  Misurato: 60 fps fissi con 3 schermi (0 fotogrammi saltati su ~380), processore 34 °C con schermi fermi.
+- **Gesti a più dita via adb**: `sendevent` è negato; `uinput -` con un touchscreen virtuale `"bus": "i2c"` funziona ed è
+  interno (va sul telefono), con `usb` è esterno.
 - Mouse aereo: il cursore ora segue sempre il telefono (`Prefs.airAlways`), la "frizione" è opzionale.
 - Registrare i sensori grezzi: `adb shell am broadcast -a com.rayneodex.RECORD --ei secs 30` →
   `Android/data/com.rayneodex/files/imu.csv` (`t_ns,ax,ay,az,gx,gy,gz`).
 
 ## Non ancora verificato
-- Movimento del mouse aereo col giroscopio, colpetto sul retro, modalità cinema sugli occhiali, test guidato.
+- Più schermi e «avvicina/allontana» con gli occhiali **indossati** (provati con gli occhiali sul tavolo), trascinare una
+  finestra da uno schermo all'altro (non c'è: si usa la freccia), temperature con 3 schermi sotto carico.
+- Colpetto sul retro, qualità HDR di YouTube nel Cinema, test guidato.
 - Protocollo da `william2535/ray-neo-fix`, che **non ha licenza**: non copiarne il codice.
 
 ## Build e prova
@@ -158,4 +179,4 @@ azzerano `autoMount` (tornano agli assi manuali).
 3. ~~Mouse aereo + schermo nero~~ fatto. Da tarare a mano: sensibilità, zona morta, filtro. Idea offerta all'utente:
    ~~clic col secondo dito e colpetto sul retro~~ fatti, opzionali, da provare a mano. HDR: non possibile sul desktop (vedi sopra).
 4. Modalità cinema: prova con gli occhiali (HDR, mirroring, cursore).
-5. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili, più schermi, "segui la testa".
+5. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili.
