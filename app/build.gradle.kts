@@ -17,14 +17,14 @@ val scaricaModello by tasks.registering {
             Triple("midas_small.tflite", "https://github.com/isl-org/MiDaS/releases/download/v2_1/model_opt.tflite",
                 "93d871071edff1218973ce25ee27ce95ccd20450c70a55e1b89efa3f5a772cdd"),
             Triple("hand_landmarker.task", "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-                "DA_FISSARE"),
+                "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"),
         )) {
             val f = dir.get().file(nome).asFile
             f.parentFile.mkdirs()
             uri(da).toURL().openStream().use { i -> f.outputStream().use { i.copyTo(it) } }
             val sum = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
             println("$nome $sum ${f.length()}")
-            if (impronta != "DA_FISSARE" && sum != impronta) {
+            if (sum != impronta) {
                 f.delete()
                 throw GradleException("$nome diverso dal previsto: $sum")
             }
