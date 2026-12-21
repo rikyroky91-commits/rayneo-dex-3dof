@@ -181,7 +181,8 @@ Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spost
 (`pose/PositionSource.kt`, scelta e limiti in `EyePosition`). La usano sia `SpatialRenderer` (`Mat3.toView` con `eye`) sia
 `FlatPose` (Cinema in 3DoF). Per ora c'è solo `NeckModel`: occhi 10 cm avanti e 11 cm sopra la base del collo, ricavati dalla
 rotazione, quindi senza deriva né ritardo. Impostazione «Profondità girando la testa»: no (default) / naturale / accentuata (x2);
-con «Segui la testa» è ferma. Provato con test JUnit; **con gli occhiali no**.
+con «Segui la testa» è ferma. Con gli occhiali indossati, 5 schermi e «accentuata»: 60 fps, 0 fotogrammi saltati su 127, nessun
+errore. Il giudizio di chi li porta manca ancora.
 - Scartato: sporgersi per ingrandire con l'accelerometro (il ritorno elastico riporta indietro lo schermo mentre si è ancora sporti).
 - Possibili fonti vere, solo da seduti: webcam del PC via OpenTrack (UDP, serve il permesso INTERNET), camera frontale del
   telefono su un supporto. Una fonte esterna avrà bisogno anche di filtro, ricentro e ritorno dolce quando si perde.
