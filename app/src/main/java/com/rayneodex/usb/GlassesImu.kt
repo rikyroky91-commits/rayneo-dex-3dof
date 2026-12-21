@@ -11,6 +11,7 @@ import android.hardware.usb.UsbRequest
 import android.os.Process
 import android.util.Log
 import com.rayneodex.pose.HeadPose
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeoutException
@@ -76,6 +77,45 @@ object GlassesImu {
         rateHz = 0f
         transportMode = "-"
         status = "occhiali fermi"
+    }
+
+    /** Registrazione dei campioni grezzi per la messa a punto (vedi MainActivity.recordReceiver). */
+    private class Recorder(val file: File, val max: Int) {
+        val t = LongArray(max)
+        val v = FloatArray(max * 6)
+        @Volatile var n = 0
+    }
+    @Volatile private var recorder: Recorder? = null
+
+    fun record(file: File, seconds: Int) {
+        recorder = Recorder(file, seconds.coerceIn(1, 180) * 520)
+        Log.i(TAG, "registro $seconds s in $file")
+    }
+
+    private fun recordSample(ax: Float, ay: Float, az: Float, gx: Float, gy: Float, gz: Float, t: Long) {
+        val r = recorder ?: return
+        val i = r.n
+        r.t[i] = t
+        val k = i * 6
+        r.v[k] = ax; r.v[k + 1] = ay; r.v[k + 2] = az
+        r.v[k + 3] = gx; r.v[k + 4] = gy; r.v[k + 5] = gz
+        r.n = i + 1
+        if (r.n < r.max) return
+        recorder = null
+        Thread {
+            try {
+                r.file.bufferedWriter().use { w ->
+                    for (j in 0 until r.max) {
+                        w.write(r.t[j].toString())
+                        for (c in 0 until 6) { w.write(","); w.write(r.v[j * 6 + c].toString()) }
+                        w.write("\n")
+                    }
+                }
+                Log.i(TAG, "registrazione finita: ${r.max} campioni")
+            } catch (t: Throwable) {
+                Log.w(TAG, "registrazione", t)
+            }
+        }.start()
     }
 
     private fun alive() = running && Thread.currentThread() === thread
@@ -199,6 +239,7 @@ object GlassesImu {
                 val ax = bb.getFloat(4); val ay = bb.getFloat(8); val az = bb.getFloat(12)
                 val gx = bb.getFloat(16); val gy = bb.getFloat(20); val gz = bb.getFloat(24)
                 pose.onSample(ax, ay, az, gx, gy, gz, now)
+                recordSample(ax, ay, az, gx, gy, gz, now)
                 probe?.invoke(ax, ay, az, gx, gy, gz, now)
                 temperature = bb.getFloat(28)
                 if (now - rateStart >= 1_000_000_000L) {

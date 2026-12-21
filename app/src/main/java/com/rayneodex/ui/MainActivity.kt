@@ -114,6 +114,7 @@ class MainActivity : Activity() {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         registerUsbReceiver(filter)
+        registerRecordReceiver()
         displays.registerDisplayListener(displayListener, ui)
         ShizukuBridge.connect()
     }
@@ -150,6 +151,7 @@ class MainActivity : Activity() {
         stopAll()
         try {
             unregisterReceiver(usbReceiver)
+            unregisterReceiver(recordReceiver)
         } catch (_: Throwable) {
         }
         displays.unregisterDisplayListener(displayListener)
@@ -987,6 +989,25 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    /**
+     * Messa a punto dal PC: `adb shell am broadcast -a com.rayneodex.RECORD --ei secs 30` registra i sensori degli
+     * occhiali in Android/data/com.rayneodex/files/imu.csv. Solo adb può inviarlo (permesso DUMP).
+     */
+    private val recordReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val dir = getExternalFilesDir(null) ?: return
+            GlassesImu.record(java.io.File(dir, "imu.csv"), intent.getIntExtra("secs", 30))
+        }
+    }
+
+    @Suppress("UnspecifiedRegisterReceiverFlag")
+    private fun registerRecordReceiver() {
+        val filter = IntentFilter("com.rayneodex.RECORD")
+        val perm = android.Manifest.permission.DUMP
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(recordReceiver, filter, perm, null, Context.RECEIVER_EXPORTED)
+        else registerReceiver(recordReceiver, filter, perm, null)
     }
 
     @Suppress("DEPRECATION")
