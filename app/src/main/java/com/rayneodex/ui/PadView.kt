@@ -21,7 +21,7 @@ import kotlin.math.max
  * Superficie del mouse, a tutto schermo e nera.
  * - Mouse aereo: muovi il telefono, il cursore segue (o solo col pollice appoggiato, se scelto nelle impostazioni).
  * - Touchpad: un dito muove il cursore.
- * In entrambi: tocco = clic, doppio tocco e tieni = trascina, due dita = rotella, tocco con due dita = clic destro,
+ * In entrambi: tocco = clic, doppio tocco e tieni = trascina, due dita = scorri, pizzico = zoom, tocco con due dita = clic destro,
  * tieni 2 dita ferme = ricentra 3DoF + cursore, tocco con tre dita = esci. Nel touchpad anche "tieni premuto e muovi" trascina.
  */
 class PadView(
@@ -62,9 +62,11 @@ class PadView(
     private var downAt = 0L
     private var moved = false
     private var maxPointers = 0
-    private var scrollAccum = 0f
     private var lastTwoY = 0f
     private var twoDownY = 0f
+    private var twoDownSpan = 0f
+    /** Due dita: 0 = non ancora deciso, 1 = scorrimento, 2 = zoom (pizzico). */
+    private var twoMode = 0
     private var downCx = 0f
     private var downCy = 0f
     private var lastTapUp = 0L
@@ -140,19 +142,21 @@ class PadView(
         )) + listOf(
             "",
             "tocco = clic · doppio tocco e tieni = trascina",
-            "2 dita = rotella · tocco 2 dita = clic destro",
-            "tieni 2 dita = ricentra 3DoF e cursore",
+            "2 dita su e giù = scorri · pizzica = zoom",
+            "tocco con 2 dita = clic destro",
+            "2 dita ferme = ricentra la visuale",
             "Volume − = clic (tienilo = trascina)",
             "Volume + = clic destro",
-        ) + (if (Prefs.secondFingerClick) listOf("pollice giù + secondo dito = clic (tienilo = trascina)") else emptyList()) +
+        ) + (if (Prefs.secondFingerClick && !Prefs.airAlways) listOf("pollice giù + secondo dito = clic (tienilo = trascina)") else emptyList()) +
             (if (Prefs.backTapLevel > 0) listOf("colpetto sul retro del telefono = clic") else emptyList()) +
             listOf("", "3 dita o Indietro = esci")
         else listOf(
             "Un dito muove il cursore.",
             "",
             "tocco = clic · tieni premuto e muovi = trascina",
-            "2 dita = rotella · tocco 2 dita = clic destro",
-            "tieni 2 dita = ricentra 3DoF e cursore",
+            "2 dita su e giù = scorri · pizzica = zoom",
+            "tocco con 2 dita = clic destro",
+            "2 dita ferme = ricentra la visuale",
             "",
             "3 dita o Indietro = esci",
         )
@@ -166,6 +170,10 @@ class PadView(
         }
         if (blackScreen) postInvalidateDelayed(100)
     }
+
+    /** Distanza tra le prime due dita. */
+    private fun span(e: MotionEvent) =
+        if (e.pointerCount < 2) twoDownSpan else hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
 
     private fun avgY(e: MotionEvent): Float {
         var s = 0f
@@ -182,7 +190,7 @@ class PadView(
                 downCx = Cursor.x; downCy = Cursor.y
                 moved = false
                 maxPointers = 1
-                scrollAccum = 0f
+                twoMode = 0
                 dragByTap = false
                 secondPress = false
                 recentered = false
@@ -197,8 +205,9 @@ class PadView(
                 else postDelayed(longPress, 450)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // pollice appoggiato da un po' + secondo dito = tasto sinistro (clic, o trascina se lo tieni)
-                if (airMode && Prefs.secondFingerClick && e.pointerCount == 2 && maxPointers == 1 &&
+                // pollice appoggiato da un po' + secondo dito = tasto sinistro (clic, o trascina se lo tieni).
+                // Solo con la "frizione": se il cursore segue sempre, due dita devono poter scorrere e fare zoom.
+                if (airMode && Prefs.secondFingerClick && !Prefs.airAlways && e.pointerCount == 2 && maxPointers == 1 &&
                     e.eventTime - downAt > 200 && !InputSender.dragging
                 ) {
                     secondPress = true
@@ -218,6 +227,7 @@ class PadView(
                 AirMouse.twoFingers = true
                 lastTwoY = avgY(e)
                 twoDownY = lastTwoY
+                twoDownSpan = span(e)
                 if (maxPointers == 2 && !moved) {
                     removeCallbacks(twoFingerRecenter)
                     postDelayed(twoFingerRecenter, 550L)
@@ -231,15 +241,20 @@ class PadView(
                     val y = avgY(e)
                     val dy = y - lastTwoY
                     lastTwoY = y
-                    if (abs(y - twoDownY) > slop) {
-                        moved = true
-                        removeCallbacks(twoFingerRecenter)
+                    if (twoMode == 0) {
+                        val open = abs(span(e) - twoDownSpan)
+                        val slide = abs(y - twoDownY)
+                        if (open > slop * 2 && open > slide * 1.5f) twoMode = 2
+                        else if (slide > slop && slide > open * 0.7f) twoMode = 1
+                        if (twoMode != 0) {
+                            moved = true
+                            removeCallbacks(twoFingerRecenter)
+                            if (twoMode == 2) twoDownSpan = span(e)
+                        }
                     }
-                    scrollAccum += dy
-                    while (abs(scrollAccum) >= SCROLL_STEP) {
-                        val dir = if (scrollAccum > 0) 1f else -1f
-                        InputSender.scroll(dir) // dita verso il basso = contenuto verso l'alto
-                        scrollAccum -= dir * SCROLL_STEP
+                    when (twoMode) {
+                        1 -> InputSender.scroll(dy / SCROLL_STEP) // dita verso il basso = contenuto verso il basso
+                        2 -> InputSender.pinch(span(e) / twoDownSpan.coerceAtLeast(1f))
                     }
                 } else if (maxPointers == 1) {
                     val dx = e.x - lastX
@@ -258,6 +273,10 @@ class PadView(
             }
             MotionEvent.ACTION_POINTER_UP -> {
                 removeCallbacks(twoFingerRecenter)
+                if (twoMode == 2) {
+                    InputSender.pinch(span(e) / twoDownSpan.coerceAtLeast(1f), end = true)
+                    twoMode = 3 // finito: serve un gesto nuovo
+                }
                 if (secondPress) {
                     // rilascio del tasto; il dito rimasto continua a fare da frizione
                     secondPress = false
@@ -277,6 +296,8 @@ class PadView(
                 removeCallbacks(twoFingerRecenter)
                 AirMouse.touching = false
                 AirMouse.twoFingers = false
+                if (twoMode == 2) InputSender.pinch(1f, end = true)
+                twoMode = 0
                 secondPress = false
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 val tap = up && !moved && !recentered && e.eventTime - downAt < 250

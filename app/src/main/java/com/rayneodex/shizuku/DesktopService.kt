@@ -51,6 +51,7 @@ class DesktopService : IDesktopService.Stub {
     }
 
     override fun destroy() {
+        showPointer(-1)
         releaseDesktop()
         exitProcess(0)
     }
@@ -206,6 +207,9 @@ class DesktopService : IDesktopService.Stub {
         actionButton: Int, vScroll: Float, hScroll: Float, downTime: Long,
     ): Boolean {
         val now = SystemClock.uptimeMillis()
+        pointer?.let { p ->
+            if (p.displayId == displayId) try { p.moveTo(x, y) } catch (t: Throwable) { error = "freccia: $t" }
+        }
         val props = arrayOf(MotionEvent.PointerProperties().apply {
             id = 0
             toolType = MotionEvent.TOOL_TYPE_MOUSE
@@ -228,6 +232,57 @@ class DesktopService : IDesktopService.Stub {
         } catch (t: Throwable) {
             error = "mouse: ${t.cause ?: t}"
             return false
+        } finally {
+            ev.recycle()
+        }
+    }
+
+    @Volatile private var pointer: PointerLayer? = null
+
+    @Synchronized
+    override fun showPointer(displayId: Int): String {
+        pointer?.let { p ->
+            pointer = null
+            try { p.release() } catch (t: Throwable) { error = "freccia: $t" }
+        }
+        if (displayId < 0) return "ok"
+        return try {
+            pointer = PointerLayer(displayId)
+            "ok"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}"
+        }
+    }
+
+    override fun injectPinch(displayId: Int, phase: Int, x: Float, y: Float, half: Float, downTime: Long): Boolean {
+        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        return when (phase) {
+            0 -> touch(displayId, MotionEvent.ACTION_DOWN, 1, x, y, half, downTime) &&
+                touch(displayId, MotionEvent.ACTION_POINTER_DOWN or second, 2, x, y, half, downTime)
+            1 -> touch(displayId, MotionEvent.ACTION_MOVE, 2, x, y, half, downTime)
+            else -> touch(displayId, MotionEvent.ACTION_POINTER_UP or second, 2, x, y, half, downTime) &&
+                touch(displayId, MotionEvent.ACTION_UP, 1, x, y, half, downTime)
+        }
+    }
+
+    private fun touch(displayId: Int, action: Int, count: Int, x: Float, y: Float, half: Float, downTime: Long): Boolean {
+        val props = Array(count) { i ->
+            MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER }
+        }
+        val coords = Array(count) { i ->
+            MotionEvent.PointerCoords().apply {
+                this.x = if (i == 0) x - half else x + half
+                this.y = y
+                pressure = 1f
+                size = 1f
+            }
+        }
+        val ev = MotionEvent.obtain(
+            downTime, SystemClock.uptimeMillis(), action, count, props, coords,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
+        try {
+            return inject(ev, displayId)
         } finally {
             ev.recycle()
         }

@@ -92,7 +92,36 @@ object InputSender {
         DesktopWindows.refreshSoon()
     }
 
-    /** Positivo = rotella verso l'alto. */
+    private var pinchTime = 0L
+    private var pinchX = 0f
+    private var pinchY = 0f
+
+    /** Zoom: pizzico di due dita attorno al cursore. [scale] = apertura rispetto all'inizio; [end] lo conclude. */
+    fun pinch(scale: Float, end: Boolean = false) = worker.execute {
+        val svc = ShizukuBridge.service ?: return@execute
+        val id = if (Cinema.active) Cinema.displayId else DesktopSession.displayId
+        if (id < 0 || (end && pinchTime == 0L)) return@execute
+        try {
+            if (pinchTime == 0L) {
+                pinchTime = SystemClock.uptimeMillis()
+                // le due dita devono stare nello schermo anche a tutta apertura
+                pinchX = Cursor.x.coerceIn(PINCH_MIN, Cursor.width - PINCH_MIN)
+                pinchY = Cursor.y
+                svc.injectPinch(id, 0, pinchX, pinchY, minOf(PINCH_START, room()), pinchTime)
+            }
+            val half = (PINCH_START * scale).coerceIn(12f, room())
+            svc.injectPinch(id, if (end) 2 else 1, pinchX, pinchY, half, pinchTime)
+        } catch (_: Throwable) {
+        }
+        if (end) pinchTime = 0L
+    }
+
+    private fun room() = minOf(pinchX, Cursor.width - pinchX) - 4f
+
+    private const val PINCH_START = 150f
+    private const val PINCH_MIN = 260f
+
+    /** Positivo = rotella verso l'alto; anche frazioni di scatto, per uno scorrimento fluido. */
     fun scroll(vertical: Float, horizontal: Float = 0f) = worker.execute {
         send(MotionEvent.ACTION_SCROLL, 0, 0, vertical, horizontal)
     }

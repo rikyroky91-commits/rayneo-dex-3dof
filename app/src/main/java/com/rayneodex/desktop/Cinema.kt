@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import android.view.View
@@ -60,12 +61,17 @@ object Cinema {
             @Suppress("DEPRECATION")
             target.getRealMetrics(m)
             Cursor.setArea(m.widthPixels, m.heightPixels)
-            showCursor(context, target)
         } else {
             Cursor.setArea(DesktopSession.WIDTH, DesktopSession.HEIGHT)
         }
         worker.execute {
             val svc = ShizukuBridge.service ?: run { status = "Shizuku non collegato"; return@execute }
+            if (glasses && displayId == id) {
+                val p = try { svc.showPointer(id) } catch (t: Throwable) { "errore: $t" }
+                Log.i("RayNeoDesk", "freccia sugli occhiali: $p")
+                // ripiego: finestra dell'app (resta sotto la barra di DeX)
+                if (p != "ok") main.post { if (displayId == id) showCursor(context, target) }
+            }
             try {
                 val out = svc.launchComponent(id, component, DesktopWindows.MODE_FULLSCREEN).trim()
                 Thread.sleep(700)
@@ -97,6 +103,7 @@ object Cinema {
 
         worker.execute {
             val svc = ShizukuBridge.service ?: return@execute
+            try { svc.showPointer(-1) } catch (_: Throwable) {}
             try {
                 svc.injectKey(oldId, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE, 0)
                 svc.injectKey(oldId, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE, 0)

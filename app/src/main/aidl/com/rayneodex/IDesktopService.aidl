@@ -34,4 +34,8 @@ interface IDesktopService {
     String moveAppToDisplay(String pkg, int displayId) = 17;
     // Avvia un'attività su un display senza passare da sh -c (sicuro con $ e caratteri speciali).
     String launchComponent(int displayId, String component, int windowingMode) = 18;
+    // Pizzico con due dita attorno a (x, y); half = metà distanza tra le dita. phase: 0 giù, 1 muovi, 2 su.
+    boolean injectPinch(int displayId, int phase, float x, float y, float half, long downTime) = 19;
+    // Freccia del mouse sopra a tutto (anche barra e menu di DeX) su quel display; -1 = toglila. "ok" o l'errore.
+    String showPointer(int displayId) = 20;
 }
