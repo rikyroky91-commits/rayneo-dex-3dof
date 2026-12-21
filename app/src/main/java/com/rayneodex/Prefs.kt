@@ -9,8 +9,13 @@ object Prefs {
 
     @Volatile var curved = true
     @Volatile var panelDeg = 40f
-    @Volatile var hfovDeg = 46f
-    @Volatile var predictionMs = 12f
+    /**
+     * Campo visivo ORIZZONTALE degli occhiali. Il produttore dà 201" a 6 m = 46° in diagonale, cioè 40,7° in
+     * orizzontale. Se è sbagliato lo schermo scivola quando si gira la testa: troppo grande → la segue.
+     */
+    @Volatile var hfovDeg = 40.7f
+    /** Anticipo del movimento: dal disegno allo schermo degli occhiali passano ~38 ms (misurati a 60 Hz). */
+    @Volatile var predictionMs = 35f
     @Volatile var flipX = false
     @Volatile var flipUp = false
     @Volatile var invertGyro = false
@@ -37,8 +42,8 @@ object Prefs {
         sp = p
         curved = p.getBoolean("curved", curved)
         panelDeg = p.getFloat("panelDeg", panelDeg)
-        hfovDeg = p.getFloat("hfovDeg", hfovDeg)
-        predictionMs = p.getFloat("predictionMs", predictionMs)
+        hfovDeg = p.getFloat("hfovH", hfovDeg)
+        predictionMs = p.getFloat("predMs", predictionMs)
         flipX = p.getBoolean("flipX", flipX)
         flipUp = p.getBoolean("flipUp", flipUp)
         invertGyro = p.getBoolean("invertGyro", invertGyro)
@@ -58,8 +63,8 @@ object Prefs {
         sp?.edit()
             ?.putBoolean("curved", curved)
             ?.putFloat("panelDeg", panelDeg)
-            ?.putFloat("hfovDeg", hfovDeg)
-            ?.putFloat("predictionMs", predictionMs)
+            ?.putFloat("hfovH", hfovDeg)
+            ?.putFloat("predMs", predictionMs)
             ?.putBoolean("flipX", flipX)
             ?.putBoolean("flipUp", flipUp)
             ?.putBoolean("invertGyro", invertGyro)

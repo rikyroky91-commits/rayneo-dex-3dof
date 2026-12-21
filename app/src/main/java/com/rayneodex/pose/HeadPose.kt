@@ -37,9 +37,8 @@ class HeadPose : PoseSource {
     @Volatile private var recenterRequested = false
     @Volatile private var recalibrateRequested = false
     private var lastT = 0L
-    private var stillSince = 0L
 
-    // partenza rapida: basta la direzione della gravità (~0,2 s), il bias si affina dopo, a testa ferma
+    // partenza rapida: basta la direzione della gravità (~0,2 s), il bias si affina dopo, da fermi
     private val sumA = DoubleArray(3)
     private var nA = 0
     private var startA = 0L
@@ -68,7 +67,6 @@ class HeadPose : PoseSource {
             recalibrateRequested = false
             calibrated = false
             snapshot = null
-            stillSince = 0L
             calib.reset()
             biasReady = false
             bias = FloatArray(3)
@@ -89,45 +87,21 @@ class HeadPose : PoseSource {
             rebuildMount(recenterAfter = false)
             ref = filter.q.copy()
             calibrated = true
-            status = "pronto (affino la calibrazione)"
+            status = "pronto"
             return
         }
 
-        // Bias del giroscopio: 1,5 s quasi fermi bastano. Dopo la prima volta si corregge solo se è
-        // lontano dalla stima, dove l'adattamento lento qui sotto non arriva.
-        calib.add(ax, ay, az, gx, gy, gz, t)?.let { res ->
-            val dx = res.bias[0] - bias[0]
-            val dy = res.bias[1] - bias[1]
-            val dz = res.bias[2] - bias[2]
-            val k = when {
-                !biasReady -> 1f
-                Math.toDegrees(sqrt(dx * dx + dy * dy + dz * dz).toDouble()) > 0.8 -> 0.5f
-                else -> 0f
-            }
-            bias[0] += k * dx; bias[1] += k * dy; bias[2] += k * dz
+        calib.add(gx, gy, gz, t)?.let { b ->
+            val k = if (biasReady) 0.3f else 1f
+            for (i in 0..2) bias[i] += k * (b[i] - bias[i])
             biasReady = true
-            status = "pronto"
         }
 
         if (dt <= 0f || dt > 0.1f) return
 
-        var wx = gx - bias[0]
-        var wy = gy - bias[1]
-        var wz = gz - bias[2]
-
-        // Adattamento lento del bias quando gli occhiali sono fermi (riduce la deriva dell'imbardata).
-        val wMagDeg = Math.toDegrees(sqrt(wx * wx + wy * wy + wz * wz).toDouble())
-        val aMag = sqrt(ax * ax + ay * ay + az * az)
-        if (wMagDeg < 0.8 && aMag in 9.5f..10.1f) {
-            if (stillSince == 0L) stillSince = t
-            if (t - stillSince > 2_000_000_000L) {
-                bias[0] += 0.005f * wx; bias[1] += 0.005f * wy; bias[2] += 0.005f * wz
-                wx = gx - bias[0]; wy = gy - bias[1]; wz = gz - bias[2]
-            }
-        } else {
-            stillSince = 0L
-        }
-
+        val wx = gx - bias[0]
+        val wy = gy - bias[1]
+        val wz = gz - bias[2]
         filter.update(wx, wy, wz, ax, ay, az, dt)
         if (recenterRequested) {
             recenterRequested = false
@@ -168,7 +142,7 @@ class HeadPose : PoseSource {
         val s = snapshot ?: return false
         val h = mount
         val r0q = ref
-        val dt = ((nowNanos - s.t) / 1e9f + Prefs.predictionMs / 1000f).coerceIn(0f, 0.06f)
+        val dt = ((nowNanos - s.t) / 1e9f + Prefs.predictionMs / 1000f).coerceIn(0f, 0.07f)
         val qp = s.q * Quat.fromRotationVector(s.wx * dt, s.wy * dt, s.wz * dt)
         val w = scratch.get()!!
         qp.toMatrix(w.r)

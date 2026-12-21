@@ -242,8 +242,13 @@ class MainActivity : Activity() {
             button("Più piccolo") { Prefs.panelDeg = (Prefs.panelDeg - 4f).coerceAtLeast(16f); Prefs.save() },
             button("Più grande") { Prefs.panelDeg = (Prefs.panelDeg + 4f).coerceAtMost(120f); Prefs.save() },
             toggle({ "Prev. ${Prefs.predictionMs.toInt()} ms" }) {
-                Prefs.predictionMs = when (Prefs.predictionMs) { 0f -> 8f; 8f -> 12f; 12f -> 18f; 18f -> 25f; else -> 0f }
+                Prefs.predictionMs = when (Prefs.predictionMs) { 0f -> 15f; 15f -> 25f; 25f -> 35f; 35f -> 45f; else -> 0f }
             },
+        ))
+        page.addView(row(
+            button("Segue la testa: −") { Prefs.hfovDeg = (Prefs.hfovDeg - 0.5f).coerceAtLeast(34f); Prefs.save() },
+            toggle({ "Campo ${fmt(Prefs.hfovDeg)}°" }) { Prefs.hfovDeg = 40.7f },
+            button("Va al contrario: +") { Prefs.hfovDeg = (Prefs.hfovDeg + 0.5f).coerceAtMost(50f); Prefs.save() },
         ))
         page.addView(row(
             toggle({ "Segui la testa: " + if (Prefs.smoothFollow) "sì" else "no" }) {
@@ -647,7 +652,7 @@ class MainActivity : Activity() {
             d.append("acc ${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])}  giro ${fmt(g[0])} ${fmt(g[1])} ${fmt(g[2])}\n")
             d.append("Posa da: ${PoseHub.sourceName()}")
             if (ang != null) d.append("  imb ${fmt(ang[0])}° becc ${fmt(ang[1])}° roll ${fmt(ang[2])}°")
-            d.append("\nSchermo ${Prefs.panelDeg.toInt()}°, campo visivo ${Prefs.hfovDeg.toInt()}°, previsione ${Prefs.predictionMs.toInt()} ms")
+            d.append("\nSchermo ${Prefs.panelDeg.toInt()}°, campo visivo ${fmt(Prefs.hfovDeg)}°, previsione ${Prefs.predictionMs.toInt()} ms")
             if (Prefs.smoothFollow) d.append(", segui testa")
             if (Prefs.lockRoll) d.append(", rollio bloccato")
             d.append("\nMouse aereo: ${fmt(Prefs.airGain)} px/°, giroscopio ${fmt(AirMouse.rateHz)} Hz, touchpad ×${fmt(Prefs.touchSensitivity)}, colpetti sul retro ${AirMouse.backTaps}\n")
