@@ -999,8 +999,9 @@ class MainActivity : Activity() {
 
     private val refocus = Runnable {
         if (!padOpen || cinemaOn) return@Runnable
-        // col joypad il fuoco resta al gioco: i tasti volume li legge comunque il servizio
-        if (directKeys && !imeVisible && Gamepad.connected() && Gamepad.handOver("dopo il clic")) {
+        // col joypad il fuoco resta dov'è stato fatto il clic (il gioco, o un menu che altrimenti si chiuderebbe):
+        // i tasti volume li legge comunque il servizio
+        if (directKeys && Gamepad.connected()) {
             keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             return@Runnable
         }
