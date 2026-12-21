@@ -84,12 +84,16 @@ object InputSender {
     @Volatile var dragging = false
         private set
 
+    /** Da misure logiche a pixel veri; il Cinema sugli occhiali lavora già in pixel. */
+    private fun pixels() = if (Cinema.active && Cinema.onGlasses) 1 else DesktopSession.scale
+
     private fun send(action: Int, buttonState: Int, actionButton: Int, v: Float = 0f, h: Float = 0f) {
         val svc = ShizukuBridge.service ?: return
         val id = if (Cinema.active) Cinema.displayId else DesktopSession.activeId
         if (id < 0) return
         try {
-            svc.injectMouse(id, action, Cursor.x, Cursor.y, buttonState, actionButton, v, h, downTime)
+            val k = pixels()
+            svc.injectMouse(id, action, Cursor.x * k, Cursor.y * k, buttonState, actionButton, v, h, downTime)
         } catch (_: Throwable) {
         }
     }
@@ -170,16 +174,17 @@ object InputSender {
         val svc = ShizukuBridge.service ?: return@execute
         val id = if (Cinema.active) Cinema.displayId else DesktopSession.activeId
         if (id < 0 || (end && pinchTime == 0L)) return@execute
+        val k = pixels()
         try {
             if (pinchTime == 0L) {
                 pinchTime = SystemClock.uptimeMillis()
                 // le due dita devono stare nello schermo anche a tutta apertura
                 pinchX = Cursor.x.coerceIn(PINCH_MIN, Cursor.width - PINCH_MIN)
                 pinchY = Cursor.y
-                svc.injectPinch(id, 0, pinchX, pinchY, minOf(PINCH_START, room()), pinchTime)
+                svc.injectPinch(id, 0, pinchX * k, pinchY * k, minOf(PINCH_START, room()) * k, pinchTime)
             }
             val half = (PINCH_START * scale).coerceIn(12f, room())
-            svc.injectPinch(id, if (end) 2 else 1, pinchX, pinchY, half, pinchTime)
+            svc.injectPinch(id, if (end) 2 else 1, pinchX * k, pinchY * k, half * k, pinchTime)
         } catch (_: Throwable) {
         }
         if (end) pinchTime = 0L

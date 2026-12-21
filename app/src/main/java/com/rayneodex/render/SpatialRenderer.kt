@@ -37,6 +37,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
     private var uPanelMvp = -1
     private var uPanelTex = -1
     private var uPanelTexture = -1
+    private var uPanelSpread = -1
     private var uCursorMvp = -1
 
     /** Uno schermo virtuale disegnato nello spazio. */
@@ -44,7 +45,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         @Volatile var frameAvailable = false
         val texMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
         val surfaceTexture = SurfaceTexture(texture).apply {
-            setDefaultBufferSize(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+            setDefaultBufferSize(DesktopSession.WIDTH * DesktopSession.scale, DesktopSession.HEIGHT * DesktopSession.scale)
             setOnFrameAvailableListener { frameAvailable = true }
         }
         val surface = Surface(surfaceTexture)
@@ -89,6 +90,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         uPanelMvp = GLES30.glGetUniformLocation(panelProgram, "uMvp")
         uPanelTex = GLES30.glGetUniformLocation(panelProgram, "uTex")
         uPanelTexture = GLES30.glGetUniformLocation(panelProgram, "uTexture")
+        uPanelSpread = GLES30.glGetUniformLocation(panelProgram, "uSpread")
         uCursorMvp = GLES30.glGetUniformLocation(cursorProgram, "uMvp")
 
         synchronized(surfaceLock) { releaseLocked() }
@@ -222,6 +224,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p.texture)
         GLES30.glUniform1i(uPanelTexture, 0)
+        GLES30.glUniform1f(uPanelSpread, if (DesktopSession.scale > 1) 1f else 0f)
         fb.position(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, fb)
         GLES30.glEnableVertexAttribArray(0)
@@ -309,12 +312,18 @@ void main() {
 
         private const val PANEL_FS = """#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
-precision mediump float;
+precision highp float;
 uniform samplerExternalOES uTexture;
+uniform float uSpread;
 in vec2 vUv;
 out vec4 fragColor;
 void main() {
-    fragColor = texture(uTexture, vUv);
+    if (uSpread == 0.0) { fragColor = texture(uTexture, vUv); return; }
+    // 4K visto da lontano: più punti per pixel, altrimenti il testo sfarfalla (niente mipmap su queste texture)
+    vec2 dx = dFdx(vUv) * uSpread;
+    vec2 dy = dFdy(vUv) * uSpread;
+    fragColor = 0.25 * (texture(uTexture, vUv + 0.125 * dx + 0.375 * dy) + texture(uTexture, vUv - 0.125 * dx - 0.375 * dy)
+        + texture(uTexture, vUv + 0.375 * dx - 0.125 * dy) + texture(uTexture, vUv - 0.375 * dx + 0.125 * dy));
 }"""
 
         private const val CURSOR_VS = """#version 300 es

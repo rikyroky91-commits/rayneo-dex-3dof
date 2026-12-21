@@ -30,6 +30,8 @@ object Prefs {
     /** Mouse aereo: pixel del desktop per grado di rotazione del telefono (a velocità media). */
     @Volatile var airGain = 30f
     /** Mouse aereo: il cursore segue sempre il telefono; se falso, solo col pollice appoggiato. */
+    /** Schermi virtuali in 4K: restano nitidi avvicinandoli. Vale dal prossimo avvio del desktop. */
+    @Volatile var desk4k = true
     @Volatile var airAlways = true
     /** Nel Cinema il cursore si muove col telefono (true) o col dito sul touchpad (false). */
     @Volatile var cinemaAir = true
@@ -75,6 +77,7 @@ object Prefs {
         touchSensitivity = p.getFloat("touchSensitivity", touchSensitivity)
         airGain = p.getFloat("airGain", airGain)
         airAlways = p.getBoolean("airAlways", airAlways)
+        desk4k = p.getBoolean("desk4k", desk4k)
         cinemaAir = p.getBoolean("cinemaAir", cinemaAir)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
@@ -102,6 +105,7 @@ object Prefs {
             ?.putFloat("touchSensitivity", touchSensitivity)
             ?.putFloat("airGain", airGain)
             ?.putBoolean("airAlways", airAlways)
+            ?.putBoolean("desk4k", desk4k)
             ?.putBoolean("cinemaAir", cinemaAir)
             ?.putInt("backTapLevel", backTapLevel)
             ?.putBoolean("secondFingerClick", secondFingerClick)

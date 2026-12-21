@@ -337,6 +337,15 @@ class MainActivity : Activity() {
                 Prefs.neckLevel = (Prefs.neckLevel + 1) % 3
             },
         ))
+        page.addView(row(
+            toggle({
+                val now = if (DesktopSession.scale > 1) "4K" else "1080p"
+                val chosen = if (Prefs.desk4k) "4K" else "1080p"
+                "Risoluzione degli schermi: $chosen" + if (running && now != chosen) " (dal prossimo avvio)" else ""
+            }) {
+                Prefs.desk4k = !Prefs.desk4k
+            },
+        ))
 
         section(page, "Mouse")
         page.addView(row(
@@ -1065,6 +1074,7 @@ class MainActivity : Activity() {
     private fun startAll() {
         if (running) return
         running = true
+        DesktopSession.prepare()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ShizukuBridge.connect()
         permissionAskedFor = null

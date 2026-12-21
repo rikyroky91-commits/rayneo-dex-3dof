@@ -62,7 +62,7 @@ object ScreenButtons {
             val r = try {
                 ShizukuBridge.service?.showButtons(
                     displayId,
-                    list.flatMap { listOf(it.x, it.y) }.toIntArray(),
+                    list.flatMap { listOf(it.x * DesktopSession.scale, it.y * DesktopSession.scale) }.toIntArray(),
                     list.map { draw(it) }.toTypedArray(),
                 )
             } catch (t: Throwable) { "errore: $t" }
@@ -75,8 +75,9 @@ object ScreenButtons {
     }
 
     private fun draw(b: Button): Bitmap {
-        val image = Bitmap.createBitmap(b.w, b.h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(image)
+        val k = DesktopSession.scale
+        val image = Bitmap.createBitmap(b.w * k, b.h * k, Bitmap.Config.ARGB_8888)
+        val c = Canvas(image).apply { scale(k.toFloat(), k.toFloat()) }
         val r = b.h / 2f
         c.drawRoundRect(1f, 1f, b.w - 1f, b.h - 1f, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2F6BFF.toInt() })
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {

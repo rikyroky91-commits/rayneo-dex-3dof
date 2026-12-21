@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.Surface
 import com.rayneodex.BuildConfig
 import com.rayneodex.IDesktopService
+import com.rayneodex.Prefs
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.Executors
 
@@ -13,9 +14,22 @@ import java.util.concurrent.Executors
  * dove Samsung avvia DeX, e manda la tastiera di sistema sullo schermo del telefono.
  */
 object DesktopSession {
+    /**
+     * Misure «logiche» del desktop: tutta l'app ragiona in queste. Gli schermi veri sono [scale] volte più grandi, con
+     * la densità in proporzione (stesse grandezze, più nitide): si converte solo parlando col sistema.
+     */
     const val WIDTH = 1920
     const val HEIGHT = 1080
     const val DPI = 240
+    /** 2 = schermi in 4K. Cambia solo a desktop fermo ([prepare]). */
+    @Volatile var scale = 1
+        private set
+
+    /** Prima di avviare il desktop: legge la risoluzione scelta. */
+    fun prepare() {
+        if (screens.all { it.displayId < 0 && it.surface == null }) scale = if (Prefs.desk4k) 2 else 1
+    }
+
     const val NAME = "RayNeoDesk"
 
     /** DISPLAY_IME_POLICY_FALLBACK_DISPLAY: la tastiera compare sul display principale (il telefono). */
@@ -123,7 +137,7 @@ object DesktopSession {
     }
 
     private fun create(svc: IDesktopService, screen: Screen, s: Surface, name: String): Boolean {
-        val id = svc.createDesktop(s, WIDTH, HEIGHT, DPI, name)
+        val id = svc.createDesktop(s, WIDTH * scale, HEIGHT * scale, DPI * scale, name)
         if (id < 0) {
             status = "errore: ${svc.lastError()}"
             return false

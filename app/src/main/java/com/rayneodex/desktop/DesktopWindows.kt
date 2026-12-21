@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import com.rayneodex.IDesktopService
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -265,7 +266,7 @@ class ScreenWindows(private val app: Context) {
         for (line in text.lineSequence()) {
             val p = line.split('|')
             if (p.size < 6) continue
-            val b = p[4].split(',').mapNotNull { it.trim().toIntOrNull() }
+            val b = p[4].split(',').mapNotNull { it.trim().toIntOrNull()?.div(DesktopSession.scale) }
             if (b.size != 4) continue
             out += DesktopWindows.Win(
                 taskId = p[0].toIntOrNull() ?: continue,
@@ -449,14 +450,14 @@ class ScreenWindows(private val app: Context) {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         if (!touchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         return WindowManager.LayoutParams(
-            r.width(), r.height(),
+            r.width() * DesktopSession.scale, r.height() * DesktopSession.scale,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             flags,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = r.left
-            y = r.top
+            x = r.left * DesktopSession.scale
+            y = r.top * DesktopSession.scale
             fitInsetsTypes = 0
             // Sotto 0.8 il sistema non blocca i tocchi che attraversano la finestra.
             if (!touchable) alpha = 0.8f
@@ -702,9 +703,15 @@ class ScreenWindows(private val app: Context) {
         return out
     }
 
+    /** [r] in misure logiche. */
+    private fun resize(svc: IDesktopService, taskId: Int, r: Rect) {
+        val k = DesktopSession.scale
+        svc.resizeTask(taskId, r.left * k, r.top * k, r.right * k, r.bottom * k)
+    }
+
     private fun applyBounds(taskId: Int, r: Rect) = worker.execute {
         try {
-            ShizukuBridge.service?.resizeTask(taskId, r.left, r.top, r.right, r.bottom)
+            ShizukuBridge.service?.let { resize(it, taskId, r) }
         } catch (_: Throwable) {
         }
     }
@@ -772,7 +779,7 @@ class ScreenWindows(private val app: Context) {
         try {
             val ok = svc.setTaskWindowingMode(taskId, mode)
             Log.i("RayNeoDesk", "finestra $taskId ${if (mode == 1) "a schermo intero" else "in finestra"}: ${if (ok) "ok" else svc.lastError()}")
-            if (bounds != null) svc.resizeTask(taskId, bounds.left, bounds.top, bounds.right, bounds.bottom)
+            if (bounds != null) resize(svc, taskId, bounds)
             svc.focusTask(taskId)
         } catch (t: Throwable) {
             Log.w("RayNeoDesk", "schermo intero: $t")
