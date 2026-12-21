@@ -2,6 +2,7 @@ package com.rayneodex
 
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
+import com.rayneodex.desktop.StickyEdge
 import com.rayneodex.shizuku.VolumeKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,6 +72,17 @@ class ScreenButtonsTest {
                 assertTrue("$deg $curved $a", bottomOfUpper > top)
             }
         }
+    }
+
+    @Test
+    fun ilBordoTrattieneIlCursoreFinoAChiInsiste() {
+        val e = StickyEdge(150f)
+        assertEquals(0, e.push(1112f, 1080f)) // 33 px oltre: resta sulla barra
+        assertEquals(0, e.push(900f, 1080f)) // rientrato: si ricomincia
+        repeat(4) { assertEquals(0, e.push(1109f, 1080f)) } // 4 x 30
+        assertEquals(-1, e.push(1109f, 1080f))
+        assertEquals(0, e.push(-100f, 1080f))
+        assertEquals(1, e.push(-60f, 1080f))
     }
 
     @Test

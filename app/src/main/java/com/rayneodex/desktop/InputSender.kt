@@ -6,6 +6,25 @@ import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/**
+ * Bordo alto e basso che trattengono il cursore: si passa allo schermo sopra o sotto solo insistendo per [resist]
+ * pixel oltre il bordo, altrimenti puntando alla barra di DeX si scivolerebbe in quello sotto.
+ */
+class StickyEdge(private val resist: Float = 150f) {
+    private var pushed = 0f
+
+    /** [y] richiesta, anche fuori dallo schermo. Ritorna 1 = passa sopra, -1 = passa sotto, 0 = resta. */
+    fun push(y: Float, height: Float): Int {
+        val over = if (y < 0f) y else if (y > height - 1f) y - (height - 1f) else 0f
+        if (over == 0f || over * pushed < 0f) pushed = 0f
+        pushed += over
+        if (kotlin.math.abs(pushed) < resist) return 0
+        val row = if (pushed < 0f) 1 else -1
+        pushed = 0f
+        return row
+    }
+}
+
 /** Posizione del cursore (in pixel del display che si sta comandando: il desktop o, in modalità cinema, gli occhiali). */
 object Cursor {
     @Volatile var width = DesktopSession.WIDTH.toFloat()
@@ -14,6 +33,8 @@ object Cursor {
         private set
     @Volatile var x = DesktopSession.WIDTH / 2f
     @Volatile var y = DesktopSession.HEIGHT / 2f
+
+    private val edge = StickyEdge()
 
     fun moveBy(dx: Float, dy: Float) {
         var nx = x + dx
@@ -25,10 +46,10 @@ object Cursor {
                 DesktopSession.active = it
                 nx -= dCol * width
             }
-            val dRow = if (ny < 0f) 1 else if (ny > height - 1f) -1 else 0
+            val dRow = edge.push(ny, height)
             if (dRow != 0) DesktopSession.neighbor(DesktopSession.active, 0, dRow)?.let {
                 DesktopSession.active = it
-                ny += dRow * height
+                ny = if (dRow > 0) height - 1f else 0f
             }
         }
         x = nx.coerceIn(0f, width - 1f)
