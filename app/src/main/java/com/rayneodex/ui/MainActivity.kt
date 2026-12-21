@@ -341,7 +341,7 @@ class MainActivity : Activity() {
             toggle({
                 val now = if (DesktopSession.scale > 1) "4K" else "1080p"
                 val chosen = if (Prefs.desk4k) "4K" else "1080p"
-                "Risoluzione degli schermi: $chosen" + if (running && now != chosen) " (dal prossimo avvio)" else ""
+                "Risoluzione degli schermi: $chosen" + (if (Prefs.desk4k) ", barra e menu di DeX piccoli" else "") + if (running && now != chosen) " (dal prossimo avvio)" else ""
             }) {
                 Prefs.desk4k = !Prefs.desk4k
             },
@@ -643,7 +643,7 @@ class MainActivity : Activity() {
             val p = GlassesImu.pose
             if (a != null && GlassesImu.isStreaming()) PoseLog.add(
                 (listOf((SystemClock.elapsedRealtime() / 1000).toFloat()) + a.toList() + p.biasDeg() + p.learnedDeg + GlassesImu.rateHz.toFloat())
-                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters}",
+                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters},${p.jumps}",
             )
             GlassesAudio.poll(this@MainActivity, glasses != null)
             Temps.poll(this@MainActivity)

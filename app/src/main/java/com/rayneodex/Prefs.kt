@@ -29,9 +29,12 @@ object Prefs {
     @Volatile var touchSensitivity = 1.6f
     /** Mouse aereo: pixel del desktop per grado di rotazione del telefono (a velocità media). */
     @Volatile var airGain = 30f
+    /**
+     * Schermi virtuali in 4K: restano nitidi avvicinandoli, ma barra, menu delle app e pannello rapido di DeX sono in pixel
+     * fissi e diventano la metà: per questo di serie è no. Vale dal prossimo avvio del desktop.
+     */
+    @Volatile var desk4k = false
     /** Mouse aereo: il cursore segue sempre il telefono; se falso, solo col pollice appoggiato. */
-    /** Schermi virtuali in 4K: restano nitidi avvicinandoli. Vale dal prossimo avvio del desktop. */
-    @Volatile var desk4k = true
     @Volatile var airAlways = true
     /** Nel Cinema il cursore si muove col telefono (true) o col dito sul touchpad (false). */
     @Volatile var cinemaAir = true
@@ -77,7 +80,7 @@ object Prefs {
         touchSensitivity = p.getFloat("touchSensitivity", touchSensitivity)
         airGain = p.getFloat("airGain", airGain)
         airAlways = p.getBoolean("airAlways", airAlways)
-        desk4k = p.getBoolean("desk4k", desk4k)
+        desk4k = p.getBoolean("schermi4k", desk4k) // "desk4k" (v0.1.57-61) era sì di serie: si riparte da no
         cinemaAir = p.getBoolean("cinemaAir", cinemaAir)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
@@ -105,7 +108,7 @@ object Prefs {
             ?.putFloat("touchSensitivity", touchSensitivity)
             ?.putFloat("airGain", airGain)
             ?.putBoolean("airAlways", airAlways)
-            ?.putBoolean("desk4k", desk4k)
+            ?.putBoolean("schermi4k", desk4k)
             ?.putBoolean("cinemaAir", cinemaAir)
             ?.putInt("backTapLevel", backTapLevel)
             ?.putBoolean("secondFingerClick", secondFingerClick)

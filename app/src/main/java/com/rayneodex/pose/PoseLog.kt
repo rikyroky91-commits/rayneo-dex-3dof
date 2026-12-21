@@ -20,7 +20,7 @@ object PoseLog {
             try {
                 val f = File(dir, "posa.csv")
                 if (f.length() > 2000) f.renameTo(File(dir, "posa-prima.csv").also { it.delete() })
-                f.writeText("s,imbardata,beccheggio,rollio,bias_x,bias_y,bias_z,appreso,hz,buchi,ricentri\n")
+                f.writeText("s,imbardata,beccheggio,rollio,bias_x,bias_y,bias_z,appreso,hz,buchi,ricentri,salti\n")
                 file = f
                 lines = 0
             } catch (_: Throwable) {
