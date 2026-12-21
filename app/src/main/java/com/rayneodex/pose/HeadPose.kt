@@ -39,6 +39,11 @@ class HeadPose : PoseSource {
     private var lastT = 0L
     private var stillSince = 0L
 
+    // partenza rapida: basta la direzione della gravità (~0,2 s), il bias si affina dopo, a testa ferma
+    private val sumA = DoubleArray(3)
+    private var nA = 0
+    private var biasReady = false
+
     override fun recenter() {
         recenterRequested = true
     }
@@ -64,19 +69,43 @@ class HeadPose : PoseSource {
             snapshot = null
             stillSince = 0L
             calib.reset()
+            biasReady = false
+            bias = FloatArray(3)
+            sumA.fill(0.0); nA = 0
         }
 
         if (!calibrated) {
-            status = "calibrazione: tieni fermi gli occhiali (${(calib.progress * 100).toInt()}%)"
-            val res = calib.add(ax, ay, az, gx, gy, gz, t) ?: return
-            bias = res.bias
-            upBody = res.gravity
+            // Non serve stare fermi: con gli occhiali addosso la testa si muove sempre un po'.
+            status = "avvio"
+            sumA[0] += ax.toDouble(); sumA[1] += ay.toDouble(); sumA[2] += az.toDouble()
+            nA++
+            if (nA < 100) return
+            val up = floatArrayOf((sumA[0] / nA).toFloat(), (sumA[1] / nA).toFloat(), (sumA[2] / nA).toFloat())
+            sumA.fill(0.0); nA = 0
+            if (sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]) !in 8f..11.6f) return
+            upBody = up
             filter.reset(upBody)
             rebuildMount(recenterAfter = false)
             ref = filter.q.copy()
             calibrated = true
-            status = "pronto"
+            status = "pronto (affino la calibrazione)"
             return
+        }
+
+        // Bias del giroscopio: 1,5 s quasi fermi bastano. Dopo la prima volta si corregge solo se è
+        // lontano dalla stima, dove l'adattamento lento qui sotto non arriva.
+        calib.add(ax, ay, az, gx, gy, gz, t)?.let { res ->
+            val dx = res.bias[0] - bias[0]
+            val dy = res.bias[1] - bias[1]
+            val dz = res.bias[2] - bias[2]
+            val k = when {
+                !biasReady -> 1f
+                Math.toDegrees(sqrt(dx * dx + dy * dy + dz * dz).toDouble()) > 0.8 -> 0.5f
+                else -> 0f
+            }
+            bias[0] += k * dx; bias[1] += k * dy; bias[2] += k * dz
+            biasReady = true
+            status = "pronto"
         }
 
         if (dt <= 0f || dt > 0.1f) return
@@ -101,6 +130,12 @@ class HeadPose : PoseSource {
         filter.update(wx, wy, wz, ax, ay, az, dt)
         if (recenterRequested) {
             recenterRequested = false
+            // Chi ricentra guarda dritto davanti: la verticale di adesso vale come "su" del montaggio
+            // (gli occhiali possono essere partiti appoggiati sul tavolo, inclinati).
+            val r = FloatArray(9)
+            filter.q.toMatrix(r)
+            upBody = floatArrayOf(r[6], r[7], r[8])
+            rebuildMount(recenterAfter = false)
             ref = filter.q.copy()
         }
         snapshot = Snapshot(filter.q.copy(), wx, wy, wz, t)

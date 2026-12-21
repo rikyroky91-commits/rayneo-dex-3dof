@@ -22,6 +22,7 @@ import android.os.Looper
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.util.Log
 import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
@@ -92,6 +93,9 @@ class MainActivity : Activity() {
     private var presentation: SpatialPresentation? = null
     private var previewView: GLSurfaceView? = null
     private lateinit var phonePose: PhonePose
+    /** Dispositivo USB per cui il permesso è già stato chiesto: la finestra non va riproposta a ripetizione. */
+    private var permissionAskedFor: String? = null
+    private var presentationFailures = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,7 +120,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED && running) startImu()
+        if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED && running && !GlassesImu.isRunning()) startImu()
     }
 
     override fun onResume() {
@@ -131,6 +135,7 @@ class MainActivity : Activity() {
         resumed = false
         ui.removeCallbacks(tick)
         AirMouse.touching = false
+        AirMouse.twoFingers = false
         AirMouse.buttonHeld = false
         if (InputSender.dragging) InputSender.dragEnd()
     }
@@ -253,6 +258,11 @@ class MainActivity : Activity() {
             button("Aereo +") { Prefs.airGain = (Prefs.airGain * 1.2f).coerceAtMost(120f); Prefs.save() },
             button("Touch −") { Prefs.touchSensitivity = (Prefs.touchSensitivity / 1.2f).coerceAtLeast(0.5f); Prefs.save() },
             button("Touch +") { Prefs.touchSensitivity = (Prefs.touchSensitivity * 1.2f).coerceAtMost(6f); Prefs.save() },
+        ))
+        page.addView(row(
+            toggle({ if (Prefs.airAlways) "Cursore: segue sempre il telefono" else "Cursore: solo col pollice appoggiato" }) {
+                Prefs.airAlways = !Prefs.airAlways
+            },
         ))
         page.addView(row(
             toggle({
@@ -511,9 +521,35 @@ class MainActivity : Activity() {
         if (resumed && !padOpen) ui.post(tick)
     }
 
-    /** Spegne i sensori di posa del telefono quando l'IMU degli occhiali sta già trasmettendo. */
+    /**
+     * Una volta al secondo mentre il desktop è attivo (anche col mouse aperto): se gli occhiali ci sono
+     * ma IMU o schermo 3DoF non sono partiti, riprova. Appena collegati il primo tentativo può fallire.
+     */
+    private val keepAlive = object : Runnable {
+        override fun run() {
+            if (!running) return
+            val glasses = findGlassesDisplay()
+            updatePhonePoseState()
+            if (GlassesImu.find(usb) == null) permissionAskedFor = null
+            else if (!GlassesImu.isRunning()) startImu()
+            if (glasses == null) presentationFailures = 0
+            else if (wantRenderer() && presentationFailures < 20) {
+                showRenderer()
+                if (presentation != null && padOpen) openPad(pad.airMode)
+            }
+            val a = PoseHub.angles()
+            Log.i(TAG, "posa ${PoseHub.sourceName()} ${a?.joinToString(" ") { fmt(it) } ?: "-"} | " +
+                "IMU ${GlassesImu.status} [${GlassesImu.transportMode}] ${fmt(GlassesImu.rateHz)} Hz, ${GlassesImu.pose.status}, " +
+                "acc ${GlassesImu.pose.accel.joinToString(" ") { fmt(it) }} | " +
+                "mouse ${if (AirMouse.running) "${fmt(AirMouse.rateHz)} Hz" else "spento"} ${Cursor.x.toInt()},${Cursor.y.toInt()}")
+            ui.postDelayed(this, 1000)
+        }
+    }
+
+    /** I sensori di posa del telefono servono solo per l'anteprima senza occhiali. */
     private fun updatePhonePoseState() {
-        val wantPhonePose = running && Prefs.phoneFallback && !GlassesImu.isStreaming()
+        PoseHub.glassesPresent = findGlassesDisplay() != null || GlassesImu.find(usb) != null
+        val wantPhonePose = running && Prefs.phoneFallback && !PoseHub.glassesPresent && !AirMouse.running
         if (wantPhonePose) phonePose.start() else phonePose.stop()
     }
 
@@ -548,9 +584,14 @@ class MainActivity : Activity() {
         if (cinemaOn) sb.line(GOOD, "Cinema", "${Cinema.appName} ${if (Cinema.onGlasses) "sugli occhiali" else "sul desktop (senza occhiali: niente HDR)"} · ${Cinema.status}")
         val imu = GlassesImu.isStreaming()
         sb.line(
-            if (imu && GlassesImu.pose.calibrated) GOOD else if (imu) WARN else OFF,
+            if (imu && GlassesImu.pose.calibrated) GOOD else if (imu || PoseHub.glassesPresent) WARN else OFF,
             "Movimento testa",
-            if (imu) "${GlassesImu.pose.status}, ${fmt(GlassesImu.rateHz)} Hz" else PoseHub.sourceName(),
+            when {
+                imu -> "occhiali, ${GlassesImu.pose.status}, ${fmt(GlassesImu.rateHz)} Hz"
+                PoseHub.glassesPresent && running -> GlassesImu.status
+                PoseHub.glassesPresent -> "occhiali, parte con il desktop"
+                else -> PoseHub.sourceName()
+            },
         )
         statusView.text = sb
 
@@ -608,6 +649,7 @@ class MainActivity : Activity() {
 
     private fun openPad(air: Boolean) {
         if (!running) startAll()
+        val opening = !padOpen
         padOpen = true
         ui.removeCallbacks(tick)
         pad.airMode = air
@@ -618,6 +660,9 @@ class MainActivity : Activity() {
         imeBar.visibility = if (!cinemaOn && imeVisible) View.VISIBLE else View.GONE
         AirMouse.paused = imeVisible
         if (air) AirMouse.start(this) else AirMouse.stop()
+        updatePhonePoseState()
+        // si prende in mano il mouse guardando davanti: lo schermo si mette lì
+        if (opening && black && !cinemaOn) PoseHub.recenter()
         padLayer.requestApplyInsets()
         applyPhoneScreenPowerMode()
         if (wantRenderer()) showRenderer()
@@ -761,9 +806,13 @@ class MainActivity : Activity() {
         running = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ShizukuBridge.connect()
+        permissionAskedFor = null
+        presentationFailures = 0
         startImu()
         updatePhonePoseState()
         showRenderer()
+        ui.removeCallbacks(keepAlive)
+        ui.postDelayed(keepAlive, 1000)
         scheduleTickIfNeeded()
     }
 
@@ -772,6 +821,7 @@ class MainActivity : Activity() {
         if (!running) return
         exitCinema()
         running = false
+        ui.removeCallbacks(keepAlive)
         closePad()
         hideRenderer()
         DesktopSession.stop()
@@ -785,28 +835,45 @@ class MainActivity : Activity() {
 
     private fun showRenderer() {
         hideRenderer()
+        val glasses = findGlassesDisplay()
+        if (glasses == null) {
+            showPreview()
+            return
+        }
+        val r = SpatialRenderer()
+        val p = SpatialPresentation(this, glasses, r)
+        try {
+            p.show()
+        } catch (t: Throwable) {
+            // Appena collegati, il sistema può rifiutare la finestra sugli occhiali
+            // (InvalidDisplayException, l'app si chiudeva): ci riprova keepAlive.
+            presentationFailures++
+            Log.w(TAG, "schermo sugli occhiali rifiutato ($presentationFailures): ${t.message}")
+            r.release()
+            showPreview()
+            return
+        }
+        presentationFailures = 0
+        renderer = r
+        presentation = p
+        p.setOnDismissListener { if (running && presentation === p) ui.post { showRenderer() } }
+    }
+
+    private fun showPreview() {
         val r = SpatialRenderer()
         renderer = r
-        val glasses = findGlassesDisplay()
-        if (glasses != null) {
-            presentation = SpatialPresentation(this, glasses, r).also {
-                it.setOnDismissListener { if (running && presentation === it) ui.post { showRenderer() } }
-                it.show()
-            }
-        } else {
-            val view = GLSurfaceView(this).apply {
-                setEGLContextClientVersion(3)
-                preserveEGLContextOnPause = true
-                setRenderer(r)
-                renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-            }
-            previewView = view
-            // l'anteprima va dove si guarda: nella schermata del mouse se è aperta
-            val host = if (padOpen) padPreview else previewBox
-            host.addView(view, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-            ))
+        val view = GLSurfaceView(this).apply {
+            setEGLContextClientVersion(3)
+            preserveEGLContextOnPause = true
+            setRenderer(r)
+            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
+        previewView = view
+        // l'anteprima va dove si guarda: nella schermata del mouse se è aperta
+        val host = if (padOpen) padPreview else previewBox
+        host.addView(view, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        ))
     }
 
     private fun hideRenderer() {
@@ -873,6 +940,8 @@ class MainActivity : Activity() {
             val pi = PendingIntent.getBroadcast(
                 this, 0, Intent(ACTION_USB_PERMISSION).setPackage(packageName), PendingIntent.FLAG_MUTABLE,
             )
+            if (permissionAskedFor == dev.deviceName) return
+            permissionAskedFor = dev.deviceName
             usb.requestPermission(dev, pi)
             GlassesImu.status = "in attesa del permesso USB"
         }
@@ -884,7 +953,7 @@ class MainActivity : Activity() {
             when (intent.action) {
                 ACTION_USB_PERMISSION -> {
                     if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
-                        if (running) startImu()
+                        if (running && !GlassesImu.isRunning()) startImu()
                     } else {
                         GlassesImu.status = "permesso USB negato"
                     }
@@ -912,6 +981,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val TAG = "RayNeoDesk"
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"
         private const val MAX_CINEMA_RETRIES = 10
         private val ACCENT = Color.rgb(46, 110, 230)

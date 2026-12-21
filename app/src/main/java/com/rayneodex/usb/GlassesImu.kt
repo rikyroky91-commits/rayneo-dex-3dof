@@ -9,6 +9,7 @@ import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.hardware.usb.UsbRequest
 import android.os.Process
+import android.util.Log
 import com.rayneodex.pose.HeadPose
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -39,7 +40,8 @@ object GlassesImu {
     @Volatile var probe: ((Float, Float, Float, Float, Float, Float, Long) -> Unit)? = null
     @Volatile private var lastPacketNanos = 0L
     @Volatile private var running = false
-    private var thread: Thread? = null
+    @Volatile private var thread: Thread? = null
+    private const val TAG = "RayNeoDesk"
 
     fun isRunning() = running
     fun isStreaming() = running && lastPacketNanos != 0L && System.nanoTime() - lastPacketNanos < 500_000_000L
@@ -56,7 +58,9 @@ object GlassesImu {
         transportMode = "-"
         pose.recalibrate()
         val app = context.applicationContext
-        thread = Thread({ loop(app, device) }, "rayneo-imu").also { it.start() }
+        val t = Thread({ loop(app, device) }, "rayneo-imu")
+        thread = t
+        t.start()
     }
 
     @Synchronized
@@ -70,16 +74,31 @@ object GlassesImu {
         status = "occhiali fermi"
     }
 
+    private fun alive() = running && Thread.currentThread() === thread
+
+    /** Fine del thread per un errore: MainActivity vede che non gira più e riprova ogni secondo. */
+    private fun fail(message: String) {
+        Log.w(TAG, "IMU: $message")
+        if (Thread.currentThread() === thread) {
+            status = message
+            running = false
+        }
+    }
+
     private fun loop(context: Context, device: UsbDevice) {
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
         } catch (_: Throwable) {
         }
         val um = context.getSystemService(UsbManager::class.java)
-        val conn = um.openDevice(device)
+        val conn = try {
+            um.openDevice(device)
+        } catch (t: Throwable) {
+            Log.w(TAG, "openDevice", t)
+            null
+        }
         if (conn == null) {
-            status = "impossibile aprire gli occhiali (permesso USB?)"
-            running = false
+            fail("impossibile aprire gli occhiali, riprovo")
             return
         }
         var iface: UsbInterface? = null
@@ -99,15 +118,22 @@ object GlassesImu {
             }
         }
         if (iface == null || ep == null) {
-            status = "endpoint IMU non trovato"
             conn.close()
-            running = false
+            fail("endpoint IMU non trovato")
             return
         }
-        if (!conn.claimInterface(iface, true)) {
-            status = "impossibile riservare l'interfaccia USB"
+        // Appena collegati gli occhiali la connessione può fallire (visto il 2026-12-21): qualche tentativo.
+        var claimed = false
+        for (attempt in 1..5) {
+            if (!alive()) break
+            claimed = conn.claimInterface(iface, true)
+            if (claimed) break
+            Log.w(TAG, "IMU: claimInterface fallita, tentativo $attempt")
+            Thread.sleep(200)
+        }
+        if (!claimed) {
             conn.close()
-            running = false
+            fail("impossibile riservare l'interfaccia USB, riprovo")
             return
         }
 
@@ -132,11 +158,14 @@ object GlassesImu {
         var count = 0
         var rateStart = System.nanoTime()
 
-        sendCommand(conn, index, 0x01)
-        lastEnable = System.nanoTime()
+        val sent = sendCommand(conn, index, 0x01)
+        Log.i(TAG, "IMU: interfaccia ${iface.id}, comando di avvio $sent")
+        val opened = System.nanoTime()
+        var stalled = false
+        lastEnable = opened
         status = "in attesa dei dati IMU (interfaccia ${iface.id})"
 
-        while (running) {
+        while (alive()) {
             if (pollEachFrame) {
                 sendCommand(conn, index, 0x01)
             }
@@ -153,6 +182,7 @@ object GlassesImu {
             if (bb != null && bb.get(0) == 0x99.toByte() && bb.get(1) == 0x65.toByte()) {
                 if (!gotFirst) {
                     gotFirst = true
+                    Log.i(TAG, "IMU: primi dati dopo ${(now - opened) / 1_000_000} ms")
                 } else if (!modeDetected) {
                     modeDetected = true
                     pollEachFrame = false
@@ -172,6 +202,9 @@ object GlassesImu {
                     rateStart = now
                 }
                 status = "occhiali collegati"
+            } else if (now - maxOf(lastPacketNanos, opened) > 7_000_000_000L) {
+                stalled = true
+                break
             } else if (gotFirst && !modeDetected) {
                 // Il primo pacchetto è arrivato, il secondo no entro 35 ms → firmware a polling per-frame.
                 modeDetected = true
@@ -204,6 +237,7 @@ object GlassesImu {
         } catch (_: Throwable) {
         }
         conn.close()
+        if (stalled) fail("nessun dato dagli occhiali, riapro la connessione")
     }
 
     /** Lettura con UsbRequest: la richiesta resta in coda finché non arriva un pacchetto (anche dopo un timeout). */
@@ -261,9 +295,9 @@ object GlassesImu {
         reqPending = false
     }
 
-    private fun sendCommand(conn: UsbDeviceConnection, index: Int, cmd: Int) {
+    private fun sendCommand(conn: UsbDeviceConnection, index: Int, cmd: Int): Int {
         val payload = byteArrayOf(0x66, cmd.toByte())
         // HID SET_REPORT, report feature/output con ID 0x01
-        conn.controlTransfer(0x21, 0x09, 0x0301, index, payload, payload.size, 600)
+        return conn.controlTransfer(0x21, 0x09, 0x0301, index, payload, payload.size, 600)
     }
 }

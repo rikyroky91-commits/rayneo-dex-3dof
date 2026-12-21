@@ -19,7 +19,7 @@ import kotlin.math.max
 
 /**
  * Superficie del mouse, a tutto schermo e nera.
- * - Mouse aereo: tieni il pollice appoggiato e muovi il telefono; alzalo per fermare il cursore (come sollevare un mouse).
+ * - Mouse aereo: muovi il telefono, il cursore segue (o solo col pollice appoggiato, se scelto nelle impostazioni).
  * - Touchpad: un dito muove il cursore.
  * In entrambi: tocco = clic, doppio tocco e tieni = trascina, due dita = rotella, tocco con due dita = clic destro,
  * tieni 2 dita ferme = ricentra 3DoF + cursore, tocco con tre dita = esci. Nel touchpad anche "tieni premuto e muovi" trascina.
@@ -84,7 +84,7 @@ class PadView(
     private val engage = Runnable {
         if (airMode && maxPointers == 1) {
             AirMouse.touching = true
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            if (!Prefs.airAlways) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
     }
 
@@ -131,10 +131,13 @@ class PadView(
         val a = (alpha * 255).toInt()
         title.color = Color.argb(a, 200, 200, 200)
         text.color = Color.argb((alpha * 150).toInt(), 200, 200, 200)
-        val lines = if (airMode) listOf(
+        val lines = if (airMode) (if (Prefs.airAlways) listOf(
+            "Muovi il telefono: il cursore segue.",
+        ) else listOf(
             "Tieni il pollice sullo schermo",
             "e muovi il telefono: il cursore segue.",
             "Alza il pollice per fermarlo.",
+        )) + listOf(
             "",
             "tocco = clic · doppio tocco e tieni = trascina",
             "2 dita = rotella · tocco 2 dita = clic destro",
@@ -212,6 +215,7 @@ class PadView(
                 removeCallbacks(longPress)
                 removeCallbacks(engage)
                 AirMouse.touching = false // con due dita si scorre, il cursore sta fermo
+                AirMouse.twoFingers = true
                 lastTwoY = avgY(e)
                 twoDownY = lastTwoY
                 if (maxPointers == 2 && !moved) {
@@ -272,6 +276,7 @@ class PadView(
                 removeCallbacks(engage)
                 removeCallbacks(twoFingerRecenter)
                 AirMouse.touching = false
+                AirMouse.twoFingers = false
                 secondPress = false
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 val tap = up && !moved && !recentered && e.eventTime - downAt < 250

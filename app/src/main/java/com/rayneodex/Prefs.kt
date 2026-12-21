@@ -18,6 +18,8 @@ object Prefs {
     @Volatile var touchSensitivity = 1.6f
     /** Mouse aereo: pixel del desktop per grado di rotazione del telefono (a velocità media). */
     @Volatile var airGain = 30f
+    /** Mouse aereo: il cursore segue sempre il telefono; se falso, solo col pollice appoggiato. */
+    @Volatile var airAlways = true
     /** Clic con un colpetto sul retro del telefono: 0 = spento, 1 = leggero, 2 = medio, 3 = forte. */
     @Volatile var backTapLevel = 2
     /** Mouse aereo: col pollice appoggiato, un secondo dito fa clic (tenuto = trascina). */
@@ -43,6 +45,7 @@ object Prefs {
         phoneFallback = p.getBoolean("phoneFallback", phoneFallback)
         touchSensitivity = p.getFloat("touchSensitivity", touchSensitivity)
         airGain = p.getFloat("airGain", airGain)
+        airAlways = p.getBoolean("airAlways", airAlways)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
         smoothFollow = p.getBoolean("smoothFollow", smoothFollow)
@@ -63,6 +66,7 @@ object Prefs {
             ?.putBoolean("phoneFallback", phoneFallback)
             ?.putFloat("touchSensitivity", touchSensitivity)
             ?.putFloat("airGain", airGain)
+            ?.putBoolean("airAlways", airAlways)
             ?.putInt("backTapLevel", backTapLevel)
             ?.putBoolean("secondFingerClick", secondFingerClick)
             ?.putBoolean("smoothFollow", smoothFollow)

@@ -20,7 +20,8 @@ import kotlin.math.sqrt
  * Funziona in qualunque modo si tenga il telefono (piatto, dritto, inclinato): la gravità dice dov'è "su",
  * la rotazione attorno alla verticale muove il cursore a destra/sinistra, quella attorno all'asse orizzontale
  * (perpendicolare a dove punta il telefono) lo muove su/giù.
- * Il cursore si muove solo con la "frizione" innestata: pollice appoggiato sullo schermo o tasto volume tenuto.
+ * Il cursore segue sempre il telefono; con [Prefs.airAlways] spento si muove solo con la "frizione" innestata:
+ * pollice appoggiato sullo schermo o tasto volume tenuto.
  *
  * Colpetto sul retro (opzionale): l'accelerometro vede un picco breve verso lo schermo (+Z) → clic sinistro.
  * Un tocco sullo schermo spinge nel verso opposto (-Z) e viene ignorato, come i picchi vicini a tocchi o tasti.
@@ -49,7 +50,9 @@ object AirMouse : SensorEventListener {
     @Volatile var touching = false
     /** Tasto volume tenuto (clic o trascinamento in corso). */
     @Volatile var buttonHeld = false
-    val engaged get() = !paused && (touching || buttonHeld)
+    /** Due dita sullo schermo (rotella, ricentra): cursore fermo. */
+    @Volatile var twoFingers = false
+    val engaged get() = !paused && (buttonHeld || touching || (Prefs.airAlways && !twoFingers))
 
     @Volatile var rateHz = 0f
         private set
@@ -119,6 +122,7 @@ object AirMouse : SensorEventListener {
         running = false
         touching = false
         buttonHeld = false
+        twoFingers = false
         rateHz = 0f
     }
 

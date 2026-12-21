@@ -1,6 +1,7 @@
 package com.rayneodex.pose
 
 import com.rayneodex.Prefs
+import com.rayneodex.desktop.AirMouse
 import com.rayneodex.math.Mat3
 import com.rayneodex.math.Quat
 import com.rayneodex.usb.GlassesImu
@@ -21,6 +22,8 @@ object PoseHub {
     private const val FOLLOW_RATE = 2.4f // 1/s: velocità con cui lo schermo segue la testa in Smooth Follow
 
     @Volatile var phone: PhonePose? = null
+    /** Occhiali collegati (display o USB): la testa la sanno solo loro, mai il telefono. */
+    @Volatile var glassesPresent = false
 
     private val followLock = Any()
     private val followAnchor = Quat()
@@ -32,6 +35,8 @@ object PoseHub {
     fun active(): PoseSource? {
         val g = GlassesImu.pose
         if (GlassesImu.isStreaming() && g.calibrated) return g
+        // Col telefono in mano come mouse lo schermo non deve seguirlo: i due movimenti si annullerebbero.
+        if (glassesPresent || AirMouse.running) return null
         val p = phone
         if (Prefs.phoneFallback && p != null && p.running) return p
         return null
