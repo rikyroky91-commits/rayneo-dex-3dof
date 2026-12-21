@@ -175,29 +175,42 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   `colorMode=NATIVE`, quindi in quel momento l'HDR quasi certamente **non** arrivava agli occhiali. Sospetto (non provato): gli
   angoli arrotondati della finestra, perché anche con «Blocca rollio» gli strati senza angoli erano `DEVICE`. Rileggere con il
   video a tutto schermo.
-- **Difetti visti con gli occhiali e corretti nella v0.1.56 (da riprovare)**: Android scartava i clic («Dropping untrusted touch»:
+- **Difetti visti con gli occhiali e corretti nella v0.1.56**: Android scartava i clic («Dropping untrusted touch»:
   sfondo nero e freccia coprivano l'app) → la freccia è `setTrustedOverlay` e gli eventi vanno nel punto dove si vede il video
   (`SpatialLayer.place`; la copia riceve l'input e lo riporta nelle coordinate dell'app; lo sfondo nero resta apposta non fidato).
   `moveAppToDisplay` spostava l'intero «Desk» di DeX, altre app comprese, e il video restava in finestra → ora sceglie la sola
   finestra (`TaskPick`) e la toglie dal gruppo con `dumpsys activity service SystemUIService WMShell desktopmode
   moveTaskOutOfDesk <id>` (provato a mano: diventa a tutto schermo). Pulsante «Touch/Aereo» nel telecomando (`Prefs.cinemaAir`).
-- **Da provare con gli occhiali**: HDR con il video a tutto schermo, video protetti, fluidità, anticipo (`LESS_AHEAD_NS`, 12 ms, a stima),
+- **Riprovato il 2026-12-21 (v0.1.59, via adb)**: YouTube va a schermo intero da solo; clic con e senza 3DoF, 0 eventi scartati;
+  «Touch/Aereo» e uscita/rientro ok; 60 fps. Con un video HDR10 a schermo intero lo strato `BT2020_ITU_PQ` è `DEVICE` (hardware) anche in
+  3DoF; torna `CLIENT` quando YouTube mostra i comandi e con la testa inclinata. `colorMode` resta `NATIVE`: se l'HDR arriva davvero agli
+  occhiali si può giudicare solo guardando. Aprire un video con `am start` da fuori lo rimette in finestra: uscire e rientrare.
+- **Da provare con gli occhiali**: HDR a occhio, video protetti, fluidità, anticipo (`LESS_AHEAD_NS`, 12 ms, a stima),
   freccia, ricentro automatico dopo 2,5 s, latenza.
 - Prova dal PC: `am broadcast -a com.rayneodex.SPATIAL --ei display 0 --ei secs 10 --ef yaw 3 --ef pitch 0 --ef roll 5`
   (`--ez straight true` = senza rotazione; senza `yaw` usa la testa vera). HDR: `dumpsys SurfaceFlinger`, dataspace e «Comp Type».
 - Limiti: schermo piatto, niente prospettiva ai bordi.
 
-## Schermo intero in 3DoF e schermi 4K (v0.1.57-58, da provare sul telefono)
-- **Schermo intero** (quattro angoli nella barra del titolo, `ScreenWindows.makeFullscreen`): la finestra copre tutto, senza barra del
-  titolo né barra di DeX; gli altri schermi si spengono e il cursore non ci passa (`DesktopWindows.isFullscreen`). Si esce
-  portando il cursore in alto: «In finestra». Pensato per i giochi.
-- `IActivityTaskManager.setTaskWindowingMode` **non esiste più** su Android 17 e falliva in silenzio: `DesktopService.applyMode` usa
-  una `WindowContainerTransaction` (`getWindowOrganizerController().applyTransaction`).
-- **Puntatore**: nel 3DoF non si disegna dopo 2,5 s fermo; un tremolio sotto 4 px non lo richiama (`IdleHide`).
+## Schermo intero in 3DoF e schermi 4K (v0.1.57-60, provati il 2026-12-21 via adb con gli occhiali collegati)
+- **Schermo intero** (quattro angoli nella barra del titolo, `ScreenWindows.makeFullscreen`): la finestra copre tutto e gli altri
+  schermi si spengono (`DesktopWindows.isFullscreen`). Si esce portando il cursore in alto: «In finestra». La barra di DeX sparisce
+  solo se l'app chiede lo schermo intero vero (giochi, video di YouTube a tutto schermo); con le altre app resta.
+- `IActivityTaskManager.setTaskWindowingMode` **non esiste più** su Android 17: `DesktopService.applyMode` usa una
+  `WindowContainerTransaction` con `startNewTransition(TRANSIT_CHANGE)`. Con `applyTransaction` SystemUI non se ne accorge e l'immagine
+  resta ritagliata alle misure di prima.
+- DeX tiene le finestre freeform sempre sopra a quelle a schermo intero (`reorder` non basta): le altre si riducono a icona e tornano
+  all'uscita o alla chiusura (`bringBack`).
+- **Mai** `WMShell desktopmode moveTaskToDesk` con un desk inesistente: fa cadere SystemUI e blocca il telefono. Sui nostri schermi
+  virtuali non ci sono desk.
+- **Puntatore**: nel 3DoF non si disegna dopo 2,5 s fermo; un tremolio sotto 4 px non lo richiama (`IdleHide`). Provato.
 - **4K** (`Prefs.desk4k`, default sì, vale dal prossimo avvio del desktop): l'app ragiona sempre in 1920x1080 «logici»;
-  `DesktopSession.scale` (1 o 2) si applica solo parlando col sistema (misure e densità del display, `resizeTask`,
-  `listWindows`, mouse, finestre overlay `DeskView`, pulsanti). Lo shader legge 4 punti per pixel, perché le texture dei display non
-  hanno mipmap. **Da misurare**: fluidità, memoria e calore, soprattutto con 5 schermi.
+  `DesktopSession.scale` (1 o 2) si applica solo parlando col sistema. Lo shader legge 4 punti per pixel, perché le texture dei
+  display non hanno mipmap. Misurato con 5 schermi e un video a tutto schermo: 60 fps, 0 saltati su 127, ~700 MB, processore 43 °C,
+  superficie 37 °C dopo pochi minuti. Un gioco vero e un uso lungo no.
+- **Barra di DeX in 4K**: è alta 56 pixel a qualsiasi densità, quindi si vede a metà grandezza (`TASKBAR_H`, `ScreenButtons` si
+  adattano). `screen_zoom_on_external_desktop_display` non la cambia; il metodo `set_taskbar_scale` del launcher chiede un permesso
+  `signature|privileged`: non percorribile.
+- Con le Impostazioni di Android aperte le barre del titolo spariscono (protezione di Android), non è un difetto.
 
 ## Base per il 6DoF (v0.1.55)
 Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spostamento da una `PositionSource` a parte
