@@ -16,6 +16,7 @@ android {
         // Cambia a ogni build: serve anche a Shizuku per riavviare il servizio aggiornato.
         versionCode = runNumber
         versionName = "0.1.$runNumber"
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -51,6 +52,10 @@ android {
             // senza la chiave vera (build locali, fork) si firma con quella di debug
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
+    }
+
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt") }
     }
 
     buildFeatures {

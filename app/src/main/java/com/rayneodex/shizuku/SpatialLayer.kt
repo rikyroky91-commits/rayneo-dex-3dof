@@ -10,7 +10,7 @@ import android.view.SurfaceControl
  * La copia contiene solo le finestre: gli strati messi da noi fuori dalle finestre non ci finiscono dentro.
  */
 @SuppressLint("NewApi", "PrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
-internal class SpatialLayer(val displayId: Int, width: Int, height: Int) {
+internal class SpatialLayer(val displayId: Int, private val width: Int, private val height: Int) {
     private val root: SurfaceControl
     /** Quello che si muove; anche la freccia del mouse ci sta dentro, così resta sul punto giusto del video. */
     val content: SurfaceControl
@@ -39,11 +39,27 @@ internal class SpatialLayer(val displayId: Int, width: Int, height: Int) {
                 .getMethod("setColor", SurfaceControl::class.java, FloatArray::class.java)
                 .invoke(t, black, floatArrayOf(0f, 0f, 0f))
             t.reparent(black, root).setLayer(black, 0).setCrop(black, Rect(0, 0, width, height)).setVisibility(black, true)
-            t.reparent(content, root).setLayer(content, 1).setCrop(content, Rect(0, 0, width, height)).setVisibility(content, true)
+            t.reparent(content, root).setLayer(content, 2).setCrop(content, Rect(0, 0, width, height)).setVisibility(content, true)
             t.reparent(mirror, content).setLayer(mirror, 0).setVisibility(mirror, true)
             t.onTop(root, displayId, Int.MAX_VALUE - 1).setVisibility(root, true).apply()
         }
     }
+
+    private var room: SurfaceControl? = null
+
+    /** Lo sfondo disegnato dall'app, tra il nero e il video. */
+    @Synchronized
+    fun setRoom(sc: SurfaceControl, bw: Int, bh: Int) {
+        if (released) return
+        SurfaceControl.Transaction().use { t ->
+            t.reparent(sc, root).setLayer(sc, 1).setVisibility(sc, true)
+            SET_MATRIX.invoke(t, sc, width.toFloat() / bw, 0f, 0f, height.toFloat() / bh)
+            t.apply()
+        }
+        room = sc
+    }
+
+    fun colors(cols: Int, rows: Int): IntArray = VideoColors.read(mirror, width, height, cols, rows)
 
     private fun container(name: String): SurfaceControl {
         val b = SurfaceControl.Builder().setName(name)
@@ -81,6 +97,11 @@ internal class SpatialLayer(val displayId: Int, width: Int, height: Int) {
     fun release() {
         if (released) return
         released = true
+        room?.let { r ->
+            room = null
+            try { SurfaceControl.Transaction().use { it.reparent(r, null).apply() } } catch (_: Throwable) {}
+            r.release()
+        }
         SurfaceControl.Transaction().use {
             it.reparent(mirror, null).reparent(black, null).reparent(content, null).reparent(root, null).apply()
         }

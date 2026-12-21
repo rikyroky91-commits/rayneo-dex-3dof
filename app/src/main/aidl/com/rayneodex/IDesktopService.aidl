@@ -58,4 +58,8 @@ interface IDesktopService {
     // (m = a, b, c, d, tx, ty in pixel). "ok" o l'errore.
     String spatialDisplay(int displayId, int width, int height) = 27;
     oneway void moveSpatial(boolean show, in float[] m) = 28;
+    // Stanza attorno al video del Cinema: strato dell'app sotto alla copia, ingrandito da bw x bh a tutto il display.
+    String setRoom(in SurfaceControl room, int bw, int bh) = 29;
+    // Colori del video ridotto a cols x rows punti (ARGB); vuoto se non si può.
+    int[] sampleVideo(int cols, int rows) = 30;
 }

@@ -48,10 +48,32 @@ object CinemaSpatial {
         displayId = display; width = w; height = h
         fresh = true; frames = 0; moves = 0
         active = true
+        openRoom()
         Choreographer.getInstance().postFrameCallback(tick)
     }
 
     fun stop() = handler.post { stopNow() }
+
+    private var room: AmbientRoom? = null
+
+    /** La scelta della stanza è cambiata a film aperto. */
+    fun roomChanged() = handler.post {
+        if (displayId < 0) return@post
+        if (Prefs.ambient == 0) closeRoom() else if (room == null) openRoom()
+    }
+
+    private fun openRoom() {
+        if (Prefs.ambient == 0) return
+        val r = try { AmbientRoom(width, height) } catch (t: Throwable) { Log.w("RayNeoDesk", "stanza", t); return }
+        val ok = try { ShizukuBridge.service?.setRoom(r.layer, AmbientRoom.BW, AmbientRoom.BH) } catch (t: Throwable) { "$t" }
+        Log.i("RayNeoDesk", "stanza attorno al video: $ok")
+        if (ok == "ok") room = r else r.stop()
+    }
+
+    private fun closeRoom() {
+        room?.stop()
+        room = null
+    }
 
     private fun stopNow() {
         if (displayId < 0) return
@@ -60,6 +82,7 @@ object CinemaSpatial {
         status = "spento"
         Choreographer.getInstance().removeFrameCallback(tick)
         try { ShizukuBridge.service?.spatialDisplay(-1, 0, 0) } catch (_: Throwable) {}
+        closeRoom()
         Log.i("RayNeoDesk", "cinema in 3DoF spento ($moves spostamenti in $frames fotogrammi)")
     }
 
@@ -75,7 +98,7 @@ object CinemaSpatial {
             }
             EyePosition.compute(head, t, eye)
             for (i in 0..2) eye[i] /= SpatialRenderer.DISTANCE
-            val show = FlatPose.compute(head, width, height, Prefs.hfovDeg, Prefs.panelDeg, now, Prefs.lockRoll || testStraight, eye)
+            val show = FlatPose.compute(head, width, height, Prefs.hfovDeg, Prefs.cinemaDeg, now, Prefs.lockRoll || testStraight, eye)
             if (!fresh && show == sentShow && (!show || still())) return
             fresh = false
             sentShow = show

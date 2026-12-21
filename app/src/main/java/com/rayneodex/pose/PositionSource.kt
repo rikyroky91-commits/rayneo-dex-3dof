@@ -1,6 +1,7 @@
 package com.rayneodex.pose
 
 import com.rayneodex.Prefs
+import kotlin.math.abs
 
 /**
  * Dove si trovano gli occhi, in metri, negli assi del riferimento (X destra, Y alto, Z dietro) e rispetto a dov'erano
@@ -37,10 +38,44 @@ object EyePosition {
     private const val MAX = 0.6f
     private val neck = NeckModel { if (Prefs.neckLevel >= 2) 2f else 1f }
 
+    private val natural = NeckModel { 1f }
+    private val seat = ThreadLocal.withInitial { FloatArray(3) }
+
+    // ultimi spostamenti dovuti al collo: il viso visto dalla camera è di qualche decina di ms fa
+    private val neckT = LongArray(32)
+    private val neckV = FloatArray(32 * 3)
+    private var neckN = 0
+
+    private fun remember(t: Long, v: FloatArray) = synchronized(neckT) {
+        val i = neckN++ % neckT.size
+        neckT[i] = t
+        for (k in 0..2) neckV[i * 3 + k] = v[k]
+    }
+
+    fun neckAt(t: Long, out: FloatArray) = synchronized(neckT) {
+        var best = -1
+        for (i in 0 until minOf(neckN, neckT.size)) if (best < 0 || abs(neckT[i] - t) < abs(neckT[best] - t)) best = i
+        if (best < 0 || abs(neckT[best] - t) > 300_000_000L) out.fill(0f)
+        else for (k in 0..2) out[k] = neckV[best * 3 + k]
+    }
+
     fun compute(head: FloatArray, nowNanos: Long, out: FloatArray) {
         // con «Segui la testa» lo schermo non è fermo nello spazio: lo spostamento non ha senso
-        val source: PositionSource? = if (Prefs.neckLevel > 0 && !Prefs.smoothFollow) neck else null
-        if (source == null || !source.position(head, nowNanos, out)) {
+        if (Prefs.smoothFollow) {
+            out.fill(0f)
+            return
+        }
+        val seated = Prefs.seatLevel > 0 && FaceCamera.running
+        if (seated) {
+            // il collo risponde subito; la camera, più lenta, aggiunge quello che il collo non spiega
+            natural.position(head, nowNanos, out)
+            remember(nowNanos, out)
+            val extra = seat.get()!!
+            if (FaceCamera.tracker.offset(nowNanos, extra)) {
+                val k = if (Prefs.seatLevel >= 2) 2f else 1f
+                for (i in 0..2) out[i] += k * extra[i]
+            }
+        } else if (Prefs.neckLevel == 0 || !neck.position(head, nowNanos, out)) {
             out.fill(0f)
             return
         }

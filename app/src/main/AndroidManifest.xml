@@ -15,6 +15,9 @@
     <!-- accelerometro a 400 Hz per il colpetto sul retro -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 6DoF da seduti: la camera frontale trova il viso, nessuna immagine viene letta o salvata -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <!-- Nome delle app nelle barre del titolo. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 

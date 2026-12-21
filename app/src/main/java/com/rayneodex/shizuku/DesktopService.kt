@@ -316,6 +316,20 @@ class DesktopService : IDesktopService.Stub {
         }
     }
 
+    @Synchronized
+    override fun setRoom(room: SurfaceControl?, bw: Int, bh: Int): String = try {
+        spatial?.setRoom(room!!, bw, bh)?.let { "ok" } ?: "errore: Cinema non in 3DoF"
+    } catch (t: Throwable) {
+        "errore: ${t.cause ?: t}".also { error = it }
+    }
+
+    override fun sampleVideo(cols: Int, rows: Int): IntArray = try {
+        spatial?.colors(cols, rows) ?: IntArray(0)
+    } catch (t: Throwable) {
+        error = "colori del video: ${t.cause ?: t}"
+        IntArray(0)
+    }
+
     // ---------------------------------------------------------------- strati sopra a tutto, tasti volume, fuoco
 
     private var cover: CoverLayer? = null

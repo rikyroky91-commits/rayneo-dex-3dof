@@ -50,7 +50,7 @@ object Cinema {
      * Apre [component] ("pacchetto/attività") sul display [target]. [glasses] = è il display fisico degli occhiali
      * (serve il cursore disegnato in sovrimpressione; sul desktop virtuale lo disegna già il renderer).
      */
-    fun start(context: Context, target: Display, glasses: Boolean, pkg: String, component: String, name: String) {
+    fun start(context: Context, target: Display, glasses: Boolean, pkg: String, component: String, name: String, moveOnly: Boolean = false) {
         val id = target.displayId
         displayId = id
         onGlasses = glasses
@@ -77,8 +77,9 @@ object Cinema {
                 if (p != "ok") main.post { if (displayId == id) showCursor(context, target) }
             }
             try {
-                val out = svc.launchComponent(id, component, DesktopWindows.MODE_FULLSCREEN).trim()
-                Thread.sleep(700)
+                // un video già aperto si sposta soltanto: riavviando l'app si perderebbe lo schermo intero
+                val out = if (moveOnly) "" else svc.launchComponent(id, component, DesktopWindows.MODE_FULLSCREEN).trim()
+                if (!moveOnly) Thread.sleep(700)
                 // se l'app era già aperta altrove (telefono o desktop) la porta qui, a tutto schermo
                 val moved = svc.moveAppToDisplay(pkg, id)
                 Log.i("RayNeoDesk", "cinema, finestra di $name: $moved")
@@ -90,9 +91,10 @@ object Cinema {
         }
     }
 
-    /** Mette in pausa e chiude la modalità cinema (l'app resta aperta sotto). */
-    fun stop() {
+    /** Mette in pausa e chiude la modalità cinema (l'app resta aperta sotto), o la riporta in finestra su [home]. */
+    fun stop(home: Int = -1) {
         val oldId = displayId
+        val task = taskId
         if (oldId < 0) return
         // Stato azzerato subito sul chiamante: evita corse con wantRenderer() in MainActivity.exitCinema().
         displayId = -1
@@ -110,6 +112,20 @@ object Cinema {
         worker.execute {
             val svc = ShizukuBridge.service ?: return@execute
             try { svc.showPointer(-1) } catch (_: Throwable) {}
+            if (home >= 0 && task >= 0) {
+                try {
+                    val r = svc.moveTask(task, home)
+                    Thread.sleep(300)
+                    val k = DesktopSession.scale
+                    val w = DesktopSession.WIDTH * k
+                    val h = DesktopSession.HEIGHT * k
+                    svc.setTaskMode(task, DesktopWindows.MODE_FREEFORM, w / 8, h / 9, w * 7 / 8, h * 5 / 6)
+                    Log.i("RayNeoDesk", "video di nuovo sul desktop $home: $r")
+                } catch (t: Throwable) {
+                    Log.w("RayNeoDesk", "ritorno del video: $t")
+                }
+                return@execute
+            }
             try {
                 svc.injectKey(oldId, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE, 0)
                 svc.injectKey(oldId, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE, 0)

@@ -10,6 +10,7 @@ import android.hardware.usb.UsbManager
 import android.hardware.usb.UsbRequest
 import android.os.Process
 import android.util.Log
+import com.rayneodex.pose.DeviceClock
 import com.rayneodex.pose.HeadPose
 import java.io.File
 import java.nio.ByteBuffer
@@ -30,6 +31,7 @@ object GlassesImu {
     const val PID = 0xAF50
 
     val pose = HeadPose()
+    val clock = DeviceClock()
 
     @Volatile var status = "occhiali non collegati"
     @Volatile var transportMode = "-"
@@ -62,6 +64,7 @@ object GlassesImu {
         rateHz = 0f
         transportMode = "-"
         pose.recalibrate()
+        clock.reset()
         val app = context.applicationContext
         val t = Thread({ loop(app, device) }, "rayneo-imu")
         thread = t
@@ -238,7 +241,9 @@ object GlassesImu {
                 count++
                 val ax = bb.getFloat(4); val ay = bb.getFloat(8); val az = bb.getFloat(12)
                 val gx = bb.getFloat(16); val gy = bb.getFloat(20); val gz = bb.getFloat(24)
-                pose.onSample(ax, ay, az, gx, gy, gz, now)
+                // contatore degli occhiali: toglie l'irregolarità degli arrivi
+                val at = if (bb.limit() >= 44) clock.stamp(bb.getInt(40).toLong(), now) else now
+                pose.onSample(ax, ay, az, gx, gy, gz, at)
                 recordSample(ax, ay, az, gx, gy, gz, now)
                 probe?.invoke(ax, ay, az, gx, gy, gz, now)
                 temperature = bb.getFloat(28)

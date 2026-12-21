@@ -201,8 +201,8 @@ class PadView(
         }
         Prefs.zoomAll(exp((lastTwoY - y) / ZOOM_STEP))
         lastTwoY = y
-        if (abs(Prefs.panelDeg - zoomTick) > zoomTick * 0.1f) {
-            zoomTick = Prefs.panelDeg
+        if (abs(Prefs.shownDeg - zoomTick) > zoomTick * 0.1f) {
+            zoomTick = Prefs.shownDeg
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
     }
@@ -254,7 +254,7 @@ class PadView(
                 if (maxPointers >= 3) {
                     if (twoMode == 2) InputSender.pinch(span(e) / twoDownSpan.coerceAtLeast(1f), end = true)
                     twoMode = 0
-                    zoomTick = Prefs.panelDeg
+                    zoomTick = Prefs.shownDeg
                 }
                 lastTwoY = avgY(e)
                 twoDownY = lastTwoY

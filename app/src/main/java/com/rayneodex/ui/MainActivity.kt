@@ -54,13 +54,18 @@ import com.rayneodex.desktop.GlassesAudio
 import com.rayneodex.desktop.InputSender
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
+import com.rayneodex.desktop.VideoWatch
+import com.rayneodex.pose.FaceCamera
 import com.rayneodex.pose.PhonePose
 import com.rayneodex.math.Quat
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.pose.PoseLog
+import com.rayneodex.render.AmbientRoom
 import com.rayneodex.render.CinemaSpatial
+import com.rayneodex.render.FramePacer
 import com.rayneodex.render.SpatialPresentation
 import com.rayneodex.render.SpatialRenderer
+import com.rayneodex.render.Stereo
 import com.rayneodex.shizuku.ShizukuBridge
 import com.rayneodex.usb.GlassesImu
 import java.util.Locale
@@ -139,6 +144,7 @@ class MainActivity : Activity() {
             ui.postDelayed(refocus, REFOCUS_MS)
         }
         Gamepad.onStray = { ui.post { strayGamepad() } }
+        VideoWatch.onVideo = { pkg, task, from -> ui.post { startCinemaFromDesktop(pkg, task, from) } }
         ShizukuBridge.onReady = { ui.post { if (padOpen) listenKeys(true) } }
         buildUi()
 
@@ -158,6 +164,14 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CAMERA_REQUEST) {
+            if (!FaceCamera.allowed(this)) {
+                Prefs.seatLevel = 0
+                Prefs.save()
+            }
+            updateFaceCamera()
+            return
+        }
         if (running) {
             Recenter.hideNotification(this)
             Recenter.showNotification(this)
@@ -173,6 +187,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        updateFaceCamera()
         scheduleTickIfNeeded()
         updatePhonePoseState()
     }
@@ -180,6 +195,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        FaceCamera.stop()
         ui.removeCallbacks(tick)
         AirMouse.touching = false
         AirMouse.twoFingers = false
@@ -208,6 +224,8 @@ class MainActivity : Activity() {
             ScreenButtons.onPress = null
             InputSender.onClicked = null
             Gamepad.onStray = null
+            VideoWatch.onVideo = null
+            FaceCamera.stop()
             ShizukuBridge.onReady = null
         }
         keyWorker.shutdown()
@@ -278,11 +296,28 @@ class MainActivity : Activity() {
         page.addView(bigButton("Cinema · video HDR", CINEMA) { chooseCinemaApp() },
             marginTop(LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)), 8))
         page.addView(TextView(this).apply {
-            text = "YouTube, Netflix, Prime... direttamente sugli occhiali: HDR e protezione anticopia veri, schermo fisso."
+            text = "YouTube, Netflix, Prime... direttamente sugli occhiali: HDR e protezione anticopia veri."
             textSize = 12f
             setTextColor(GREY)
             setPadding(dp(4), dp(4), dp(4), 0)
         })
+
+        page.addView(row(
+            toggle({ "Video a schermo intero → Cinema: " + if (Prefs.autoCinema) "sì" else "no" }) {
+                Prefs.autoCinema = !Prefs.autoCinema
+            },
+            toggle({ "Ambiente: " + AmbientRoom.LABELS[Prefs.ambient] }) {
+                Prefs.ambient = (Prefs.ambient + 1) % AmbientRoom.LABELS.size
+                CinemaSpatial.roomChanged()
+            },
+        ))
+
+        section(page, "3D (accendilo dagli occhiali: volume sinistro + luminosità destra)")
+        page.addView(row(
+            toggle({ "Video 3D: " + Stereo.LABELS[Prefs.video3d] }) {
+                Prefs.video3d = (Prefs.video3d + 1) % Stereo.LABELS.size
+            },
+        ))
 
         section(page, "Desktop")
         page.addView(row(
@@ -314,6 +349,7 @@ class MainActivity : Activity() {
         ))
         page.addView(row(
             toggle({ if (Prefs.curved) "Curvo" else "Piatto" }) { Prefs.curved = !Prefs.curved },
+            toggle({ "Disegno ritardato: " + if (Prefs.lateDraw) "sì" else "no" }) { Prefs.lateDraw = !Prefs.lateDraw },
             toggle({ "Prev. ${Prefs.predictionMs.toInt()} ms" }) {
                 Prefs.predictionMs = when (Prefs.predictionMs) { 0f -> 15f; 15f -> 25f; 25f -> 35f; 35f -> 45f; else -> 0f }
             },
@@ -335,6 +371,13 @@ class MainActivity : Activity() {
         page.addView(row(
             toggle({ "Profondità girando la testa: " + DEPTH[Prefs.neckLevel.coerceIn(0, 2)] }) {
                 Prefs.neckLevel = (Prefs.neckLevel + 1) % 3
+            },
+        ))
+        page.addView(row(
+            toggle({ "6DoF da seduti (camera frontale): " + SEAT[Prefs.seatLevel] }) {
+                Prefs.seatLevel = (Prefs.seatLevel + 1) % SEAT.size
+                if (Prefs.seatLevel > 0 && !FaceCamera.allowed(this)) requestPermissions(arrayOf(android.Manifest.permission.CAMERA), CAMERA_REQUEST)
+                else updateFaceCamera()
             },
         ))
         page.addView(row(
@@ -636,6 +679,8 @@ class MainActivity : Activity() {
             if (!running) return
             val glasses = findGlassesDisplay()
             updatePhonePoseState()
+            updateFaceCamera()
+            watchCinemaEnd()
             if (GlassesImu.find(usb) == null) permissionAskedFor = null
             else if (!GlassesImu.isRunning()) startImu()
             if (glasses == null) presentationFailures = 0
@@ -678,6 +723,11 @@ class MainActivity : Activity() {
             Log.i(TAG, "schermo fuori vista: ricentro")
             PoseHub.recenter()
         }
+    }
+
+    /** La camera è accesa solo col desktop attivo, l'app davanti e l'opzione scelta. */
+    private fun updateFaceCamera() {
+        if (running && resumed && Prefs.seatLevel > 0) FaceCamera.start(this) else FaceCamera.stop()
     }
 
     /** I sensori di posa del telefono servono solo per l'anteprima senza occhiali. */
@@ -731,6 +781,14 @@ class MainActivity : Activity() {
                 else -> PoseHub.sourceName()
             },
         )
+        if (Prefs.seatLevel > 0) sb.line(
+            if (FaceCamera.running && FaceCamera.seen > 0.8f) GOOD else WARN, "6DoF da seduti",
+            if (!FaceCamera.running) (if (running) FaceCamera.status else "parte con il desktop")
+            else "${FaceCamera.status}, ${(FaceCamera.seen * 100).toInt()}% del tempo, ${(FaceCamera.distance * 100).toInt()} cm",
+        )
+        if (glasses != null && Stereo.isSideBySide(glasses.mode.physicalWidth, glasses.mode.physicalHeight)) {
+            sb.line(GOOD, "3D", "acceso, una vista per occhio")
+        }
         Temps.poll(this)
         val temps = Temps.text()
         if (temps.isNotEmpty()) sb.line(listOf(GOOD, WARN, HOT)[Temps.level()], "Temperature", temps)
@@ -762,6 +820,9 @@ class MainActivity : Activity() {
             val desk = if (deskId >= 0) displays.getDisplay(deskId) else null
             d.append("HDR desktop: ${desk?.let { hdrTypes(it) } ?: "-"}; telefono ${hdrTypes(displays.getDisplay(Display.DEFAULT_DISPLAY))}\n")
             d.append("IMU occhiali: ${GlassesImu.status} [${GlassesImu.transportMode}], ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
+            d.append("Orologio occhiali: ${GlassesImu.clock.status}\n")
+            d.append("Disegno ritardato: ${FramePacer.status}\n")
+            d.append("Ambiente: ${AmbientRoom.status}\n")
             d.append("Calibrazione: ${p.status}\n")
             d.append("acc ${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])}  giro ${fmt(g[0])} ${fmt(g[1])} ${fmt(g[2])}\n")
             d.append("Posa da: ${PoseHub.sourceName()}")
@@ -898,6 +959,7 @@ class MainActivity : Activity() {
             return
         }
         cinemaOn = true
+        cinemaHome = -1
         // con gli occhiali la Presentation 3DoF lascia il posto all'app video
         if (glasses != null) hideRenderer()
         Cinema.start(this, target, glasses != null, pkg, component, name)
@@ -905,6 +967,51 @@ class MainActivity : Activity() {
         cinemaBar.visibility = View.VISIBLE
         cinemaMode.visibility = if (glasses != null) View.VISIBLE else View.GONE
         if (glasses != null) setCinema3dof(Prefs.cinema3dof)
+    }
+
+    /** Schermo del desktop da cui arriva il video; -1 = Cinema aperto dal pulsante. */
+    private var cinemaHome = -1
+    private var cinemaPkg = ""
+    private var leave = VideoWatch.Leave()
+
+    private fun glassesIn3d() = findGlassesDisplay()?.mode?.let { Stereo.isSideBySide(it.physicalWidth, it.physicalHeight) } == true
+
+    /** Un video è andato a schermo intero sul desktop: lo stesso video, senza riavviarlo, passa nel Cinema. */
+    private fun startCinemaFromDesktop(pkg: String, task: Int, from: Int) {
+        val glasses = findGlassesDisplay()
+        // in 3D ogni occhio vede metà schermo: il video resta sul desktop, che sa dividerlo
+        if (!running || cinemaOn || leavingCinema || imeVisible || glasses == null || glassesIn3d()) return
+        val name = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Throwable) { pkg }
+        Log.i(TAG, "$name a schermo intero (finestra $task, display $from): Cinema")
+        val aside = DesktopSession.active.place != Place.CENTER
+        cancelPendingCinema()
+        cinemaHome = from
+        cinemaPkg = pkg
+        leave = VideoWatch.Leave()
+        cinemaOn = true
+        hideRenderer()
+        Cinema.start(this, glasses, true, pkg, "", name, moveOnly = true)
+        setCinemaPad(Prefs.cinemaAir)
+        cinemaBar.visibility = View.VISIBLE
+        cinemaMode.visibility = View.VISIBLE
+        setCinema3dof(Prefs.cinema3dof)
+        // si sta già guardando il video: ci si ricentra solo se era su uno schermo di lato
+        ui.removeCallbacks(cinemaRecenter)
+        if (aside) ui.postDelayed(cinemaRecenter, 300)
+    }
+
+    /** Chiuso lo schermo intero nel lettore, il video partito dal desktop ci torna. */
+    private fun watchCinemaEnd() {
+        if (!cinemaOn || cinemaHome < 0 || !Cinema.onGlasses) return
+        val id = Cinema.displayId
+        val pkg = cinemaPkg
+        keyWorker.execute {
+            val svc = ShizukuBridge.service ?: return@execute
+            val hiding = pkg in VideoWatch.hidingBars(svc, id)
+            ui.post { if (cinemaOn && cinemaHome >= 0 && Cinema.displayId == id && leave.tick(hiding)) exitCinema() }
+        }
     }
 
     /** Cinema fermo nello spazio (copia che segue la testa) o fisso davanti agli occhi. */
@@ -925,7 +1032,8 @@ class MainActivity : Activity() {
         }
         cinemaMode.text = if (on) "3DoF ●" else "3DoF ○"
         ui.removeCallbacks(cinemaRecenter)
-        if (!on || !cinemaOn || !Cinema.onGlasses) {
+        // in 3D il video affiancato va mostrato intero, com'è
+        if (!on || !cinemaOn || !Cinema.onGlasses || glassesIn3d()) {
             CinemaSpatial.stop()
             return
         }
@@ -941,7 +1049,11 @@ class MainActivity : Activity() {
         if (!cinemaOn) return
         ui.removeCallbacks(cinemaRecenter)
         CinemaSpatial.stop()
-        Cinema.stop()
+        val home = cinemaHome
+        cinemaHome = -1
+        if (home >= 0) VideoWatch.disarm(Cinema.taskId)
+        // lo schermo da cui veniva può essere stato tolto nel frattempo
+        Cinema.stop(if (home < 0) -1 else DesktopSession.screens.firstOrNull { it.displayId == home }?.displayId ?: DesktopSession.displayId)
         cinemaOn = false
         cinemaBar.visibility = View.GONE
         leavingCinema = true
@@ -1085,6 +1197,7 @@ class MainActivity : Activity() {
         permissionAskedFor = null
         presentationFailures = 0
         startImu()
+        updateFaceCamera()
         PoseLog.start(this)
         updatePhonePoseState()
         Recenter.showNotification(this)
@@ -1105,6 +1218,7 @@ class MainActivity : Activity() {
         hideRenderer()
         DesktopSession.stop()
         GlassesImu.stop()
+        FaceCamera.stop()
         phonePose.stop()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         scheduleTickIfNeeded()
@@ -1325,6 +1439,8 @@ class MainActivity : Activity() {
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"
         private const val MAX_CINEMA_RETRIES = 10
         private val SIZES = listOf("grandi", "normali", "piccole (schermi in 4K)")
+        private const val CAMERA_REQUEST = 2
+        private val SEAT = listOf("spento", "naturale", "accentuato")
         private val DEPTH = listOf("no", "naturale", "accentuata")
         private val ACCENT = Color.rgb(46, 110, 230)
         private val CINEMA = Color.rgb(150, 60, 200)

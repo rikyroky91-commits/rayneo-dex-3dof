@@ -2,12 +2,14 @@ package com.rayneodex
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.rayneodex.desktop.Cinema
 
 /** Impostazioni salvate; i valori sono letti di continuo dal renderer, quindi stanno in campi volatili. */
 object Prefs {
     const val PANEL_MIN = 12f // tre schermi interi nel campo visivo
     const val PANEL_MAX = 100f
     const val PANEL_NORMAL = 40f
+    const val CINEMA_NORMAL = 33f
 
     private var sp: SharedPreferences? = null
 
@@ -55,6 +57,18 @@ object Prefs {
     @Volatile var lockRoll = false
     /** Profondità dal modello del collo (pose/PositionSource): 0 = spenta, 1 = naturale, 2 = accentuata. */
     @Volatile var neckLevel = 0
+    /** Disegno ritardato (render/LateDraw): posa più fresca; spento = come prima, per confrontare. */
+    @Volatile var lateDraw = true
+    /** Un video a schermo intero sul desktop passa da solo nel Cinema. */
+    @Volatile var autoCinema = true
+    /** Stanza attorno al video: 0 = spenta, 1 = luce, 2 = sala con riflesso, 3 = stelle. */
+    @Volatile var ambient = 1
+    /** Larghezza dello schermo del Cinema in gradi: più stretta del campo visivo, così attorno si vede la luce. */
+    @Volatile var cinemaDeg = CINEMA_NORMAL
+    /** 6DoF da seduti con la camera frontale: 0 = spento, 1 = naturale, 2 = accentuato. */
+    @Volatile var seatLevel = 0
+    /** Video 3D a schermo intero (render/Stereo): 0 = no, 1 = affiancato, 2 = affiancato largo, 3 = sopra/sotto. */
+    @Volatile var video3d = 0
     /** Montaggio del sensore trovato dal test guidato (righe destra, su, dietro); null = assi manuali. */
     @Volatile var autoMount: FloatArray? = null
 
@@ -63,8 +77,14 @@ object Prefs {
      * ingrandire l'angolo di tutta la fila ha lo stesso effetto di fare un passo avanti.
      */
     fun zoomAll(factor: Float) {
-        panelDeg = (panelDeg * factor).coerceIn(PANEL_MIN, PANEL_MAX)
+        if (inCinema()) cinemaDeg = (cinemaDeg * factor).coerceIn(PANEL_MIN, PANEL_MAX)
+        else panelDeg = (panelDeg * factor).coerceIn(PANEL_MIN, PANEL_MAX)
     }
+
+    private fun inCinema() = Cinema.active && Cinema.onGlasses
+
+    /** Larghezza di quello che si sta guardando: gli schermi del desktop o il Cinema. */
+    val shownDeg get() = if (inCinema()) cinemaDeg else panelDeg
 
     fun init(context: Context) {
         if (sp != null) return
@@ -93,6 +113,12 @@ object Prefs {
         smoothFollow = p.getBoolean("smoothFollow", smoothFollow)
         lockRoll = p.getBoolean("lockRoll", lockRoll)
         neckLevel = p.getInt("neckLevel", neckLevel)
+        lateDraw = p.getBoolean("lateDraw", lateDraw)
+        autoCinema = p.getBoolean("autoCinema", autoCinema)
+        ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
+        cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
+        seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
+        video3d = p.getInt("video3d", video3d).coerceIn(0, 3)
         autoMount = p.getString("autoMount", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
             ?.takeIf { it.size == 9 }?.toFloatArray()
     }
@@ -121,6 +147,12 @@ object Prefs {
             ?.putBoolean("smoothFollow", smoothFollow)
             ?.putBoolean("lockRoll", lockRoll)
             ?.putInt("neckLevel", neckLevel)
+            ?.putBoolean("lateDraw", lateDraw)
+            ?.putBoolean("autoCinema", autoCinema)
+            ?.putInt("ambient", ambient)
+            ?.putFloat("cinemaDeg", cinemaDeg)
+            ?.putInt("seatLevel", seatLevel)
+            ?.putInt("video3d", video3d)
             ?.putString("autoMount", autoMount?.joinToString(","))
             ?.apply()
     }

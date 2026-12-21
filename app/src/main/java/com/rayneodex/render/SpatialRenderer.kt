@@ -74,6 +74,16 @@ class SpatialRenderer : GLSurfaceView.Renderer {
     private val head = FloatArray(9)
     private val eye = FloatArray(3)
     private var aspect = 16f / 9f
+    private var viewWidth = 0
+    private var viewHeight = 0
+    private val eyeView = FloatArray(16)
+    private val eyeProj = FloatArray(16)
+    private val crop = FloatArray(4)
+    private var uPanelCrop = -1
+
+    /** Frequenza degli occhiali; 0 = anteprima sul telefono, senza disegno ritardato. */
+    @Volatile var refreshHz = 0f
+    private var pacer: FramePacer? = null
 
     private var mesh: FloatBuffer? = null
     private var meshVertices = 0
@@ -91,6 +101,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         uPanelTex = GLES30.glGetUniformLocation(panelProgram, "uTex")
         uPanelTexture = GLES30.glGetUniformLocation(panelProgram, "uTexture")
         uPanelSpread = GLES30.glGetUniformLocation(panelProgram, "uSpread")
+        uPanelCrop = GLES30.glGetUniformLocation(panelProgram, "uCrop")
         uCursorMvp = GLES30.glGetUniformLocation(cursorProgram, "uMvp")
 
         synchronized(surfaceLock) { releaseLocked() }
@@ -129,12 +140,19 @@ class SpatialRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES30.glViewport(0, 0, width, height)
-        aspect = if (height > 0) width.toFloat() / height else 16f / 9f
+        viewWidth = width
+        viewHeight = height
+        val hz = refreshHz
+        pacer = if (hz > 0f) FramePacer(hz).also { it.surfaceChanged() } else null
+        stereo = Stereo.isSideBySide(width, height)
+        val eyeWidth = if (stereo) width / 2 else width
+        aspect = if (height > 0) eyeWidth.toFloat() / height else 16f / 9f
     }
 
     override fun onDrawFrame(gl: GL10?) {
         syncPanels()
+        // si aspetta qui: anche le immagini dei desktop saranno le più recenti
+        val present = pacer?.begin() ?: 0L
         val list: List<Panel>
         synchronized(surfaceLock) {
             if (released) return
@@ -158,13 +176,29 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         val hfov = Math.toRadians(Prefs.hfovDeg.toDouble())
         val vfovDeg = Math.toDegrees(2.0 * atan(tan(hfov / 2.0) / aspect)).toFloat()
         Matrix.perspectiveM(proj, 0, vfovDeg, aspect, 0.05f, 50f)
-        val now = System.nanoTime()
+        // computeHead aggiunge Prefs.predictionMs: coi tempi veri quel valore resta solo come ritocco attorno a 35
+        val now = if (present != 0L) present - MEASURED_AHEAD_NS else System.nanoTime()
         if (PoseHub.computeHead(now, head)) {
             EyePosition.compute(head, now, eye)
             Mat3.toView(head, view, eye)
         } else Matrix.setIdentityM(view, 0)
-        Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
+        if (!stereo) {
+            GLES30.glViewport(0, 0, viewWidth, viewHeight)
+            Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
+            drawScreens(list, 0)
+            return
+        }
+        for (side in 0..1) {
+            GLES30.glViewport(side * viewWidth / 2, 0, viewWidth / 2, viewHeight)
+            view.copyInto(eyeView)
+            proj.copyInto(eyeProj)
+            Stereo.shift(eyeProj, eyeView, side)
+            Matrix.multiplyMM(mvp, 0, eyeProj, 0, eyeView, 0)
+            drawScreens(list, side)
+        }
+    }
 
+    private fun drawScreens(list: List<Panel>, side: Int) {
         // gli schermi stanno attorno a quello centrale, ognuno rivolto verso gli occhi
         val stepX = Place.stepX(Prefs.panelDeg)
         val stepY = Place.stepY(Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
@@ -176,6 +210,8 @@ class SpatialRenderer : GLSurfaceView.Renderer {
             Matrix.setRotateM(model, 0, -place.col * stepX, 0f, 1f, 0f)
             if (place.row != 0) Matrix.rotateM(model, 0, place.row * stepY, 1f, 0f, 0f)
             Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
+            // un video 3D ha due immagini in una: ogni occhio vede la sua (senza 3D negli occhiali, solo la sinistra)
+            Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             drawPanel(p)
             if (p.screen === active && !Cursor.hidden) drawCursor()
         }
@@ -221,6 +257,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         GLES30.glUseProgram(panelProgram)
         GLES30.glUniformMatrix4fv(uPanelMvp, 1, false, panelMvp, 0)
         GLES30.glUniformMatrix4fv(uPanelTex, 1, false, p.texMatrix, 0)
+        GLES30.glUniform4f(uPanelCrop, crop[0], crop[1], crop[2], crop[3])
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p.texture)
         GLES30.glUniform1i(uPanelTexture, 0)
@@ -297,17 +334,22 @@ class SpatialRenderer : GLSurfaceView.Renderer {
     companion object {
         /** Distanza virtuale dello schermo (metri). La dimensione apparente dipende solo dall'angolo. */
         internal const val DISTANCE = 2f
+        private const val MEASURED_AHEAD_NS = 35_000_000L
+        /** Gli occhiali sono in 3D (3840x1080). */
+        @Volatile var stereo = false
+            private set
         private val CURSOR_CORNERS = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
         private const val PANEL_VS = """#version 300 es
 uniform mat4 uMvp;
 uniform mat4 uTex;
+uniform vec4 uCrop;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aUv;
 out vec2 vUv;
 void main() {
     gl_Position = uMvp * vec4(aPos, 1.0);
-    vUv = (uTex * vec4(aUv, 0.0, 1.0)).xy;
+    vUv = (uTex * vec4(uCrop.xy + aUv * uCrop.zw, 0.0, 1.0)).xy;
 }"""
 
         private const val PANEL_FS = """#version 300 es

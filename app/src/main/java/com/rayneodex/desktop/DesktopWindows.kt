@@ -246,6 +246,8 @@ class ScreenWindows(private val app: Context) {
         main.postDelayed({ refreshNow() }, 200)
     }
 
+    private var reads = 0
+
     private fun refreshNow() {
         val id = displayId
         if (id < 0) return
@@ -259,6 +261,8 @@ class ScreenWindows(private val app: Context) {
             }
             val list = parse(text)
             main.post { apply(list) }
+            // non a ogni lettura: per sapere chi nasconde le barre serve un elenco lungo
+            if (++reads % 2 == 0) VideoWatch.check(svc, id, list)
         }
     }
 

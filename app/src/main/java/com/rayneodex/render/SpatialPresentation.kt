@@ -36,6 +36,7 @@ class SpatialPresentation(
         val view = GLSurfaceView(context).apply {
             setEGLContextClientVersion(3)
             preserveEGLContextOnPause = true
+            renderer.refreshHz = display.refreshRate
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
