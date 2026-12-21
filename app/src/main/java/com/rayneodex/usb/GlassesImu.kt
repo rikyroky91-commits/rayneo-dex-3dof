@@ -35,6 +35,9 @@ object GlassesImu {
     @Volatile var rateHz = 0f
     @Volatile var temperature = 0f
     @Volatile var packets = 0L
+    /** Quando è partita l'ultima connessione (System.nanoTime). */
+    @Volatile var startedAt = 0L
+        private set
 
     /** Campioni grezzi per il test guidato (acc m/s², giro gradi/s, t ns); chiamato dal thread USB. */
     @Volatile var probe: ((Float, Float, Float, Float, Float, Float, Long) -> Unit)? = null
@@ -54,6 +57,7 @@ object GlassesImu {
         if (running) return
         running = true
         lastPacketNanos = 0L
+        startedAt = System.nanoTime()
         rateHz = 0f
         transportMode = "-"
         pose.recalibrate()

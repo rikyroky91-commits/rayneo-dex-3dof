@@ -96,6 +96,7 @@ class MainActivity : Activity() {
     /** Dispositivo USB per cui il permesso è già stato chiesto: la finestra non va riproposta a ripetizione. */
     private var permissionAskedFor: String? = null
     private var presentationFailures = 0
+    private var lostTicks = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -538,11 +539,30 @@ class MainActivity : Activity() {
                 if (presentation != null && padOpen) openPad(pad.airMode)
             }
             val a = PoseHub.angles()
+            recenterIfLost(a)
             Log.i(TAG, "posa ${PoseHub.sourceName()} ${a?.joinToString(" ") { fmt(it) } ?: "-"} | " +
                 "IMU ${GlassesImu.status} [${GlassesImu.transportMode}] ${fmt(GlassesImu.rateHz)} Hz, ${GlassesImu.pose.status}, " +
                 "acc ${GlassesImu.pose.accel.joinToString(" ") { fmt(it) }} | " +
                 "mouse ${if (AirMouse.running) "${fmt(AirMouse.rateHz)} Hz" else "spento"} ${Cursor.x.toInt()},${Cursor.y.toInt()}")
             ui.postDelayed(this, 1000)
+        }
+    }
+
+    /**
+     * Di solito il desktop parte con gli occhiali ancora sul tavolo: indossandoli lo schermo resterebbe fuori vista
+     * (tutto nero). Nel primo minuto, se lo sguardo è lontano dallo schermo e quasi fermo per 2 s, si ricentra da solo.
+     */
+    private fun recenterIfLost(angles: FloatArray?) {
+        val settling = System.nanoTime() - GlassesImu.startedAt < 60_000_000_000L
+        val g = GlassesImu.pose.gyroDeg
+        val still = Math.sqrt((g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).toDouble()) < 20.0
+        val lost = settling && still && angles != null && GlassesImu.isStreaming() &&
+            Math.cos(Math.toRadians(angles[0].toDouble())) * Math.cos(Math.toRadians(angles[1].toDouble())) < 0.82 // > 35°
+        lostTicks = if (lost) lostTicks + 1 else 0
+        if (lostTicks >= 2) {
+            lostTicks = 0
+            Log.i(TAG, "schermo fuori vista: ricentro")
+            PoseHub.recenter()
         }
     }
 
