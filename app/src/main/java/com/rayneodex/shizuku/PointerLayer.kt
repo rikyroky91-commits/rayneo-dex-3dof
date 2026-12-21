@@ -34,7 +34,7 @@ internal class PointerLayer(val displayId: Int) {
             .setFormat(PixelFormat.TRANSLUCENT)
             .build()
         SurfaceControl.Transaction().use { t ->
-            t.onTop(sc, displayId, Int.MAX_VALUE).setVisibility(sc, false).apply()
+            t.onTop(sc, displayId, Int.MAX_VALUE).trusted(sc).setVisibility(sc, false).apply()
         }
         surface = Surface(sc)
         val c = surface.lockCanvas(null)

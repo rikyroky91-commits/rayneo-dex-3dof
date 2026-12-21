@@ -27,6 +27,14 @@ internal fun SurfaceControl.Transaction.onTop(sc: SurfaceControl, displayId: Int
     return setLayer(sc, z)
 }
 
+/** Senza, Android scarta i clic nel punto coperto da [sc] («untrusted touch»): la freccia bloccava i propri clic. */
+@SuppressLint("BlockedPrivateApi", "SoonBlockedPrivateApi")
+internal fun SurfaceControl.Transaction.trusted(sc: SurfaceControl): SurfaceControl.Transaction {
+    SurfaceControl.Transaction::class.java
+        .getMethod("setTrustedOverlay", SurfaceControl::class.java, Boolean::class.java).invoke(this, sc, true)
+    return this
+}
+
 /**
  * Copia dal vivo della superficie 3DoF sopra a tutto il display degli occhiali. Con i tasti volume Samsung apre lì il
  * suo pannello e la barra di DeX, che stanno sopra alle finestre delle app e si vedevano fissi davanti al 3DoF.

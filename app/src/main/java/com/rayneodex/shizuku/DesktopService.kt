@@ -242,9 +242,10 @@ class DesktopService : IDesktopService.Stub {
             id = 0
             toolType = MotionEvent.TOOL_TYPE_MOUSE
         })
+        val at = onScreen(displayId, x, y)
         val coords = arrayOf(MotionEvent.PointerCoords().apply {
-            this.x = x
-            this.y = y
+            this.x = at[0]
+            this.y = at[1]
             pressure = if (buttonState != 0) 1f else 0f
             size = 1f
             if (vScroll != 0f) setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll)
@@ -283,6 +284,10 @@ class DesktopService : IDesktopService.Stub {
     }
 
     @Volatile private var spatial: SpatialLayer? = null
+
+    /** Punto del display da toccare perché il clic arrivi a [x],[y] dell'app: col Cinema in 3DoF l'immagine è spostata. */
+    private fun onScreen(displayId: Int, x: Float, y: Float): FloatArray =
+        spatial?.takeIf { it.displayId == displayId }?.place(x, y) ?: floatArrayOf(x, y)
 
     @Synchronized
     override fun spatialDisplay(displayId: Int, width: Int, height: Int): String = try {
@@ -377,8 +382,9 @@ class DesktopService : IDesktopService.Stub {
         }
         val coords = Array(count) { i ->
             MotionEvent.PointerCoords().apply {
-                this.x = if (i == 0) x - half else x + half
-                this.y = y
+                val at = onScreen(displayId, if (i == 0) x - half else x + half, y)
+                this.x = at[0]
+                this.y = at[1]
                 pressure = 1f
                 size = 1f
             }
@@ -587,23 +593,49 @@ class DesktopService : IDesktopService.Stub {
         return error
     }
 
+    /** Una finestra e il gruppo che la contiene ([root] == [id] se è da sola). */
+    private class AppTask(val id: Int, val root: Int, val display: Int, val mode: Int)
+
+    private fun findTask(pkg: String): AppTask? {
+        for (info in atmCall("getAllRootTaskInfos") as List<*>) {
+            if (info == null) continue
+            @Suppress("UNCHECKED_CAST")
+            val names = readField(info, "childTaskNames") as? Array<String>
+            val id = TaskPick.find(names, readField(info, "childTaskIds") as? IntArray, pkg)
+            if (id < 0) continue
+            return AppTask(
+                id, readField(info, "taskId") as Int,
+                (readField(info, "displayId") ?: callGetter(info, "getDisplayId")) as? Int ?: -1,
+                callGetter(info, "getWindowingMode") as? Int ?: 0,
+            )
+        }
+        return null
+    }
+
+    /**
+     * Porta la sola finestra di [pkg] sul display, a tutto schermo. Prima la si toglie dal «Desk» di DeX: spostando il
+     * gruppo si trascinavano sugli occhiali anche le altre app, e il video restava in una finestra.
+     */
     override fun moveAppToDisplay(pkg: String?, displayId: Int): String {
         if (pkg.isNullOrEmpty()) return "pacchetto vuoto"
         return try {
-            val list = atmCall("getAllRootTaskInfos") as List<*>
-            var found: Any? = null
-            for (info in list) {
-                if (info == null) continue
-                val top = (readField(info, "topActivity") ?: readField(info, "baseActivity")) as? ComponentName
-                if (top?.packageName == pkg) { found = info; break }
+            var task = findTask(pkg) ?: return "nessuna finestra di $pkg"
+            val from = task.display
+            var steps = 0
+            while (steps < 5 && !(task.root == task.id && task.display == displayId && task.mode == 1)) {
+                steps++
+                when {
+                    task.root != task.id -> exec("dumpsys activity service SystemUIService WMShell desktopmode moveTaskOutOfDesk ${task.id}")
+                    task.display != displayId -> atmCall("moveRootTaskToDisplay", task.id, displayId)
+                    else -> atmCall("setTaskWindowingMode", task.id, 1, true)
+                }
+                Thread.sleep(400)
+                task = findTask(pkg) ?: return "finestra di $pkg chiusa"
             }
-            val info = found ?: return "nessuna finestra di $pkg"
-            val taskId = readField(info, "taskId") as Int
-            val onDisplay = (readField(info, "displayId") ?: callGetter(info, "getDisplayId")) as? Int ?: -1
-            if (onDisplay != displayId) atmCall("moveRootTaskToDisplay", taskId, displayId)
-            try { atmCall("setTaskWindowingMode", taskId, 1, true) } catch (_: Throwable) {}
-            try { atmCall("setFocusedTask", taskId) } catch (_: Throwable) {}
-            "ok $taskId (era sul display $onDisplay)"
+            try { atmCall("setFocusedTask", task.id) } catch (_: Throwable) {}
+            val full = task.root == task.id && task.mode == 1
+            if (task.display != displayId) "errore: rimasta sul display ${task.display}"
+            else "ok ${task.id} (dal display $from, $steps passi${if (full) "" else ", in finestra"})"
         } catch (t: Throwable) {
             "errore: ${t.cause ?: t}".also { error = it }
         }

@@ -31,6 +31,8 @@ object Prefs {
     @Volatile var airGain = 30f
     /** Mouse aereo: il cursore segue sempre il telefono; se falso, solo col pollice appoggiato. */
     @Volatile var airAlways = true
+    /** Nel Cinema il cursore si muove col telefono (true) o col dito sul touchpad (false). */
+    @Volatile var cinemaAir = true
     /** Clic con un colpetto sul retro del telefono: 0 = spento, 1 = leggero, 2 = medio, 3 = forte. */
     @Volatile var backTapLevel = 2
     /** Mouse aereo: col pollice appoggiato, un secondo dito fa clic (tenuto = trascina). */
@@ -73,6 +75,7 @@ object Prefs {
         touchSensitivity = p.getFloat("touchSensitivity", touchSensitivity)
         airGain = p.getFloat("airGain", airGain)
         airAlways = p.getBoolean("airAlways", airAlways)
+        cinemaAir = p.getBoolean("cinemaAir", cinemaAir)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
         glassesAudio = p.getBoolean("glassesAudio", glassesAudio)
@@ -99,6 +102,7 @@ object Prefs {
             ?.putFloat("touchSensitivity", touchSensitivity)
             ?.putFloat("airGain", airGain)
             ?.putBoolean("airAlways", airAlways)
+            ?.putBoolean("cinemaAir", cinemaAir)
             ?.putInt("backTapLevel", backTapLevel)
             ?.putBoolean("secondFingerClick", secondFingerClick)
             ?.putBoolean("glassesAudio", glassesAudio)

@@ -96,6 +96,7 @@ class MainActivity : Activity() {
     private var imeVisible = false
     private lateinit var cinemaBar: LinearLayout
     private lateinit var cinemaMode: Button
+    private lateinit var cinemaPad: Button
     /** Modalità cinema attiva (l'app video è sugli occhiali o, senza occhiali, sul desktop). */
     private var cinemaOn = false
     /** Tra l'uscita dal cinema e il ritorno del fuoco sul telefono. */
@@ -477,6 +478,8 @@ class MainActivity : Activity() {
             b("↩") { Cinema.key(KeyEvent.KEYCODE_BACK) }
             b("3DoF") { setCinema3dof(!Prefs.cinema3dof) }
             cinemaMode = getChildAt(childCount - 1) as Button
+            b("Touch") { setCinemaPad(!Prefs.cinemaAir) }
+            cinemaPad = getChildAt(childCount - 1) as Button
             b("Esci") { exitCinema() }
         }
         padLayer = LinearLayout(this).apply {
@@ -884,13 +887,23 @@ class MainActivity : Activity() {
         // con gli occhiali la Presentation 3DoF lascia il posto all'app video
         if (glasses != null) hideRenderer()
         Cinema.start(this, target, glasses != null, pkg, component, name)
-        openPad(air = true)
+        setCinemaPad(Prefs.cinemaAir)
         cinemaBar.visibility = View.VISIBLE
         cinemaMode.visibility = if (glasses != null) View.VISIBLE else View.GONE
         if (glasses != null) setCinema3dof(Prefs.cinema3dof)
     }
 
     /** Cinema fermo nello spazio (copia che segue la testa) o fisso davanti agli occhi. */
+    /** Nel Cinema: cursore col telefono o col dito. Il pulsante mostra l'altra scelta. */
+    private fun setCinemaPad(air: Boolean) {
+        if (Prefs.cinemaAir != air) {
+            Prefs.cinemaAir = air
+            Prefs.save()
+        }
+        cinemaPad.text = if (air) "Touch" else "Aereo"
+        openPad(air)
+    }
+
     private fun setCinema3dof(on: Boolean) {
         if (Prefs.cinema3dof != on) {
             Prefs.cinema3dof = on

@@ -81,6 +81,7 @@ object Cinema {
                 Thread.sleep(700)
                 // se l'app era già aperta altrove (telefono o desktop) la porta qui, a tutto schermo
                 val moved = svc.moveAppToDisplay(pkg, id)
+                Log.i("RayNeoDesk", "cinema, finestra di $name: $moved")
                 moved.split(' ').getOrNull(1)?.toIntOrNull()?.let { if (moved.startsWith("ok")) taskId = it }
                 status = if (moved.startsWith("ok")) "$name aperto" else "$name: $moved ${out.lines().lastOrNull() ?: ""}"
             } catch (t: Throwable) {

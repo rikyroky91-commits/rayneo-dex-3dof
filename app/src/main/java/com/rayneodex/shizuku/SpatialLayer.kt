@@ -18,6 +18,7 @@ internal class SpatialLayer(val displayId: Int, width: Int, height: Int) {
     private val mirror: SurfaceControl
     private var released = false
     private var visible = true
+    @Volatile private var matrix = floatArrayOf(1f, 0f, 0f, 1f, 0f, 0f)
 
     init {
         mirror = SurfaceControl::class.java.getConstructor().newInstance()
@@ -54,6 +55,7 @@ internal class SpatialLayer(val displayId: Int, width: Int, height: Int) {
     @Synchronized
     fun move(show: Boolean, a: Float, b: Float, c: Float, d: Float, tx: Float, ty: Float) {
         if (released) return
+        if (show) matrix = floatArrayOf(a, b, c, d, tx, ty)
         SurfaceControl.Transaction().use { t ->
             if (show) {
                 // ordine di SurfaceFlinger: dsdx, dtdx, dtdy, dsdy = (a, c, b, d)
@@ -64,6 +66,15 @@ internal class SpatialLayer(val displayId: Int, width: Int, height: Int) {
             t.apply()
         }
         visible = show
+    }
+
+    /**
+     * Dove si vede adesso il punto [x],[y] del video. Anche i clic vanno mandati lì: Android li dà alla copia, che li
+     * riporta da sé nelle coordinate dell'app. Le finestre vere, sotto allo sfondo nero, non li ricevono mai.
+     */
+    fun place(x: Float, y: Float): FloatArray {
+        val m = matrix
+        return floatArrayOf(m[0] * x + m[1] * y + m[4], m[2] * x + m[3] * y + m[5])
     }
 
     @Synchronized
