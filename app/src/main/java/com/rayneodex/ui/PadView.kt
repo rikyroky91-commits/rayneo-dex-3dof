@@ -11,10 +11,12 @@ import android.view.View
 import android.view.ViewConfiguration
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.AirMouse
+import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.InputSender
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -23,6 +25,7 @@ import kotlin.math.max
  * - Mouse aereo: muovi il telefono, il cursore segue (o solo col pollice appoggiato, se scelto nelle impostazioni).
  * - Touchpad: un dito muove il cursore.
  * In entrambi: tocco = clic, doppio tocco e tieni = trascina, due dita = scorri, pizzico = zoom, tocco con due dita = clic destro,
+ * tre dita su/giù = avvicina/allontana tutti gli schermi,
  * tieni 2 dita ferme = ricentra 3DoF + cursore, tocco con tre dita = esci. Nel touchpad anche "tieni premuto e muovi" trascina.
  */
 class PadView(
@@ -68,6 +71,8 @@ class PadView(
     private var twoDownSpan = 0f
     /** Due dita: 0 = non ancora deciso, 1 = scorrimento, 2 = zoom (pizzico). */
     private var twoMode = 0
+    /** Tre dita: ultimo scatto di vibrazione, in larghezza dello schermo. */
+    private var zoomTick = 0f
     private var downCx = 0f
     private var downScreen = DesktopSession.active
     private var downCy = 0f
@@ -145,22 +150,24 @@ class PadView(
             "",
             "tocco = clic · doppio tocco e tieni = trascina",
             "2 dita su e giù = scorri · pizzica = zoom",
+            "3 dita su e giù = avvicina o allontana tutto",
             "tocco con 2 dita = clic destro",
             "2 dita ferme = ricentra la visuale",
             "Volume − = clic (tienilo = trascina)",
             "Volume + = clic destro",
         ) + (if (Prefs.secondFingerClick && !Prefs.airAlways) listOf("pollice giù + secondo dito = clic (tienilo = trascina)") else emptyList()) +
             (if (Prefs.backTapLevel > 0) listOf("colpetto sul retro del telefono = clic") else emptyList()) +
-            listOf("", "3 dita o Indietro = esci")
+            listOf("", "tocco con 3 dita o Indietro = esci")
         else listOf(
             "Un dito muove il cursore.",
             "",
             "tocco = clic · tieni premuto e muovi = trascina",
             "2 dita su e giù = scorri · pizzica = zoom",
+            "3 dita su e giù = avvicina o allontana tutto",
             "tocco con 2 dita = clic destro",
             "2 dita ferme = ricentra la visuale",
             "",
-            "3 dita o Indietro = esci",
+            "tocco con 3 dita o Indietro = esci",
         )
         val lh = 58f
         var y = height / 2f - (lines.size * lh) / 2f
@@ -181,6 +188,23 @@ class PadView(
         var s = 0f
         for (i in 0 until e.pointerCount) s += e.getY(i)
         return s / e.pointerCount
+    }
+
+    /** Tre dita: su = tutti gli schermi più vicini, giù = più lontani. */
+    private fun zoomAll(y: Float) {
+        if (lastTwoY.isNaN()) lastTwoY = y
+        if (twoMode != 4) {
+            if (abs(y - twoDownY) < slop || Cinema.active) return
+            twoMode = 4
+            moved = true
+            lastTwoY = y
+        }
+        Prefs.zoomAll(exp((lastTwoY - y) / ZOOM_STEP))
+        lastTwoY = y
+        if (abs(Prefs.panelDeg - zoomTick) > zoomTick * 0.1f) {
+            zoomTick = Prefs.panelDeg
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -227,6 +251,11 @@ class PadView(
                 removeCallbacks(engage)
                 AirMouse.touching = false // con due dita si scorre, il cursore sta fermo
                 AirMouse.twoFingers = true
+                if (maxPointers >= 3) {
+                    if (twoMode == 2) InputSender.pinch(span(e) / twoDownSpan.coerceAtLeast(1f), end = true)
+                    twoMode = 0
+                    zoomTick = Prefs.panelDeg
+                }
                 lastTwoY = avgY(e)
                 twoDownY = lastTwoY
                 twoDownSpan = span(e)
@@ -239,9 +268,11 @@ class PadView(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (secondPress || recentered) return true
-                if (e.pointerCount >= 2) {
+                if (maxPointers >= 3) {
+                    if (e.pointerCount >= 3) zoomAll(avgY(e))
+                } else if (e.pointerCount >= 2) {
                     val y = avgY(e)
-                    val dy = y - lastTwoY
+                    val dy = if (lastTwoY.isNaN()) 0f else y - lastTwoY
                     lastTwoY = y
                     if (twoMode == 0) {
                         val open = abs(span(e) - twoDownSpan)
@@ -275,6 +306,7 @@ class PadView(
             }
             MotionEvent.ACTION_POINTER_UP -> {
                 removeCallbacks(twoFingerRecenter)
+                lastTwoY = Float.NaN // la media delle dita sta per saltare
                 if (twoMode == 2) {
                     InputSender.pinch(span(e) / twoDownSpan.coerceAtLeast(1f), end = true)
                     twoMode = 3 // finito: serve un gesto nuovo
@@ -299,6 +331,7 @@ class PadView(
                 AirMouse.touching = false
                 AirMouse.twoFingers = false
                 if (twoMode == 2) InputSender.pinch(1f, end = true)
+                if (twoMode == 4) Prefs.save()
                 twoMode = 0
                 secondPress = false
                 val up = e.actionMasked == MotionEvent.ACTION_UP
@@ -332,5 +365,7 @@ class PadView(
 
     companion object {
         private const val SCROLL_STEP = 40f
+        /** Pixel di trascinamento con tre dita per ingrandire di e (2,7 volte). */
+        private const val ZOOM_STEP = 900f
     }
 }

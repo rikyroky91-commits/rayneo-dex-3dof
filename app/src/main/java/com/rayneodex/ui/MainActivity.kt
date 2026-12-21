@@ -87,6 +87,8 @@ class MainActivity : Activity() {
     private lateinit var cinemaBar: LinearLayout
     /** Modalità cinema attiva (l'app video è sugli occhiali o, senza occhiali, sul desktop). */
     private var cinemaOn = false
+    /** Tra l'uscita dal cinema e il ritorno del fuoco sul telefono. */
+    private var leavingCinema = false
     private var pendingCinemaRetry: Runnable? = null
 
     private var running = false
@@ -257,9 +259,12 @@ class MainActivity : Activity() {
 
         section(page, "Schermo virtuale")
         page.addView(row(
+            button("Allontana tutto") { Prefs.zoomAll(1 / 1.15f); Prefs.save() },
+            button("Normale") { Prefs.panelDeg = Prefs.PANEL_NORMAL; Prefs.save() },
+            button("Avvicina tutto") { Prefs.zoomAll(1.15f); Prefs.save() },
+        ))
+        page.addView(row(
             toggle({ if (Prefs.curved) "Curvo" else "Piatto" }) { Prefs.curved = !Prefs.curved },
-            button("Più piccolo") { Prefs.panelDeg = (Prefs.panelDeg - 4f).coerceAtLeast(16f); Prefs.save() },
-            button("Più grande") { Prefs.panelDeg = (Prefs.panelDeg + 4f).coerceAtMost(120f); Prefs.save() },
             toggle({ "Prev. ${Prefs.predictionMs.toInt()} ms" }) {
                 Prefs.predictionMs = when (Prefs.predictionMs) { 0f -> 15f; 15f -> 25f; 25f -> 35f; 35f -> 45f; else -> 0f }
             },
@@ -736,7 +741,7 @@ class MainActivity : Activity() {
     }
 
     /** Il renderer 3DoF serve, tranne quando la modalità cinema occupa gli occhiali. */
-    private fun wantRenderer() = running && presentation == null && !(cinemaOn && Cinema.onGlasses)
+    private fun wantRenderer() = running && presentation == null && !leavingCinema && !(cinemaOn && Cinema.onGlasses)
 
     // ------------------------------------------------------------------ modalità cinema
 
@@ -815,8 +820,13 @@ class MainActivity : Activity() {
         Cinema.stop()
         cinemaOn = false
         cinemaBar.visibility = View.GONE
+        leavingCinema = true
         closePad()
-        if (wantRenderer()) showRenderer()
+        presentationFailures = 0
+        focusPhone {
+            leavingCinema = false
+            if (wantRenderer()) showRenderer()
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -906,12 +916,26 @@ class MainActivity : Activity() {
             Log.w(TAG, "schermo sugli occhiali rifiutato ($presentationFailures): ${t.message}")
             r.release()
             showPreview()
+            focusPhone()
             return
         }
         presentationFailures = 0
         renderer = r
         presentation = p
         p.setOnDismissListener { if (running && presentation === p) ui.post { showRenderer() } }
+    }
+
+    /**
+     * Android accetta la finestra 3DoF sugli occhiali solo se il fuoco è su questa attività, non se è rimasto
+     * sull'app che stava sugli occhiali (dopo il cinema). Il prossimo tentativo lo fa keepAlive o chi chiama.
+     */
+    private fun focusPhone(then: (() -> Unit)? = null) {
+        val task = taskId
+        Thread {
+            val r = try { ShizukuBridge.service?.focusTask(task) } catch (t: Throwable) { t }
+            Log.i(TAG, "fuoco sul telefono: $r")
+            if (then != null) ui.postDelayed(then, 150)
+        }.start()
     }
 
     private fun showPreview() {

@@ -5,6 +5,10 @@ import android.content.SharedPreferences
 
 /** Impostazioni salvate; i valori sono letti di continuo dal renderer, quindi stanno in campi volatili. */
 object Prefs {
+    const val PANEL_MIN = 12f // tre schermi interi nel campo visivo
+    const val PANEL_MAX = 100f
+    const val PANEL_NORMAL = 40f
+
     private var sp: SharedPreferences? = null
 
     @Volatile var curved = true
@@ -37,6 +41,14 @@ object Prefs {
     @Volatile var lockRoll = false
     /** Montaggio del sensore trovato dal test guidato (righe destra, su, dietro); null = assi manuali. */
     @Volatile var autoMount: FloatArray? = null
+
+    /**
+     * Avvicina (> 1) o allontana (< 1) tutti gli schermi insieme. Col 3DoF la distanza vera non si può misurare:
+     * ingrandire l'angolo di tutta la fila ha lo stesso effetto di fare un passo avanti.
+     */
+    fun zoomAll(factor: Float) {
+        panelDeg = (panelDeg * factor).coerceIn(PANEL_MIN, PANEL_MAX)
+    }
 
     fun init(context: Context) {
         if (sp != null) return
