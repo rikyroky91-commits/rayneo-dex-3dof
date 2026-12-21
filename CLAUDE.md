@@ -139,6 +139,16 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   desktop acceso solo se l'uscita è la cassa (non tocca le cuffie) e controlla l'uscita vera con
   `getAudioDevicesForAttributes`; l'impostazione **resta** anche a desktop fermo. Controllo: `dumpsys media.audio_flinger`,
   thread «Standby: no» → «Output devices». Provato con YouTube sul desktop, nel Cinema e cambiando durante il video.
+- **Joypad** (v0.1.50-51, `desktop/Gamepad`): Android manda i tasti alla finestra col fuoco e, se non li usa, B vale Indietro,
+  A/Start OK, Mode Home. Dopo ogni clic riportavamo il fuoco sull'app: A premeva «Ferma desktop» nascosto sotto al mouse. Ora
+  app e Presentation trattengono i tasti del joypad e danno il fuoco alla finestra più in alto; con un joypad collegato il
+  fuoco dopo il clic resta dove si è cliccato; a mouse aperto la pagina sotto non prende il fuoco. **Mai iniettare** i tasti del
+  joypad (perdono l'id del dispositivo). Provato con un joypad `uinput` senza occhiali (v0.1.50); un gioco vero no.
+- **Servizio in primo piano** (`ui/DesktopRunService`, `specialUse`): senza, con un'altra app sul telefono Android congelava la
+  nostra dopo pochi secondi e poi la chiudeva («Sync transaction while frozen»). Provato: 75 s in secondo piano, non congelata.
+- **Deriva** (v0.1.50): `WornBias` impara piano anche gli errori sotto 0,7 °/s, solo nella finestra in mezzo a tre quiete. Sulle
+  registrazioni con 0,3 °/s aggiunti: da 18 a ~2,5 °/min a testa quieta, 12 °/min con molti movimenti, nessun effetto se non
+  sta mai ferma; senza errore può introdurre 1-4 °/min. Da misurare indossati: `files/posa.csv` (`pose/PoseLog`, 1 riga/s).
 - **Tasti volume simulati**: `input keyevent` non basta (l'app legge `/dev/input`): serve `uinput` con i tasti 114/115,
   registrato **prima** di aprire il mouse, e un comando `delay` in coda perché il rilascio parta subito.
   Il display virtuale si fotografa con `screencap -d <id>` da `dumpsys SurfaceFlinger --displays` («Virtual Display»).
@@ -147,6 +157,16 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 - Mouse aereo: il cursore ora segue sempre il telefono (`Prefs.airAlways`), la "frizione" è opzionale.
 - Registrare i sensori grezzi: `adb shell am broadcast -a com.rayneodex.RECORD --ei secs 30` →
   `Android/data/com.rayneodex/files/imu.csv` (`t_ns,ax,ay,az,gx,gy,gz`).
+
+## HDR in 3DoF: strada scelta, non ancora provata (2026-12-21)
+L'app video resta sul display fisico degli occhiali (HDR e anticopia come nel Cinema) e se ne muove una **copia** nel
+compositore: `IWindowManager.mirrorDisplay(displayId, SurfaceControl)` → strato sopra a tutto, con uno sfondo nero sotto,
+spostato a ogni fotogramma secondo la testa. Come `CoverLayer`; niente `TaskOrganizer` (toglierebbe le finestre a SystemUI).
+- Controllato sul telefono: il metodo esiste, la shell ha READ_FRAME_BUFFER e ACCESS_SURFACE_FLINGER, `RenderEngine supports
+  protected context: 1`. Da AOSP la copia non dovrebbe contenere il nostro strato (sta fuori dalle finestre): da verificare.
+- Limiti attesi: schermo piatto, solo spostamento/scala/rollio. Col rollio la composizione passa probabilmente dalla GPU: vedere
+  se l'HDR resta; altrimenti solo spostamento e scala.
+- Prima ancora va confermato che YouTube mandi HDR nel Cinema normale (`dumpsys SurfaceFlinger`, dataspace dello strato).
 
 ## Non ancora verificato
 - Più schermi e «avvicina/allontana» con gli occhiali **indossati** (provati con gli occhiali sul tavolo), trascinare una
