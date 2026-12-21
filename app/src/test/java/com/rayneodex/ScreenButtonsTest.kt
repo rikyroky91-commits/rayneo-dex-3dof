@@ -53,17 +53,27 @@ class ScreenButtonsTest {
     @Test
     fun conLeIconeGrandiIPulsantiSeguonoIBordi() {
         for (p in configs()) for (r in listOf(false, true)) for (k in listOf(null, ScreenButtons.Pick(r))) {
-            val full = ScreenButtons.layout(p, Place.CENTER, r, k, 1920, 1080)
-            val large = ScreenButtons.layout(p, Place.CENTER, r, k, 1600, 900)
+            val full = ScreenButtons.layout(p, Place.CENTER, r, k, 1920, 1080, 240)
+            val large = ScreenButtons.layout(p, Place.CENTER, r, k, 1600, 900, 240)
             assertEquals(full.map { it.action }, large.map { it.action })
             for ((a, b) in full.zip(large)) {
                 if (a.y > 900) { // barra: dal basso, a sinistra, prima della lente di ricerca
                     assertEquals(1080 - a.y, 900 - b.y)
                     assertTrue(b.x >= 190 && b.x + b.w <= 650)
                 }
-                else assertEquals(1920 - a.x to a.y, 1600 - b.x to b.y) // Recenti: da destra, in alto
+                else assertEquals(1920 - a.x, 1600 - b.x) // Recenti: da destra
                 assertTrue(b.x + b.w <= 1600 && b.y + b.h <= 900)
             }
+        }
+    }
+
+    /** Misurato a 1600x900 con i DPI al 125%: «＋ Desktop» va da 1190 a 1408 e da 19 a 103, il menu ⋮ parte da 1442. */
+    @Test
+    fun inRecentiSegueIDpi() {
+        for (p in configs()) for (k in listOf(null, ScreenButtons.Pick(true))) {
+            val list = ScreenButtons.layout(p, Place.CENTER, true, k, 1600, 900, 300)
+            assertEquals(1, list.count { it.contains(1190f, 19f) && it.contains(1408f, 103f) })
+            assertTrue(list.none { it.contains(1442f, 61f) })
         }
     }
 

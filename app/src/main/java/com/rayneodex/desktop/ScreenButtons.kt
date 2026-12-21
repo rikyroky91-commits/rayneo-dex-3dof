@@ -83,7 +83,7 @@ object ScreenButtons {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
-            textSize = if (b.h > 50) 27f else b.h * 0.55f
+            textSize = if (b.h > 50) b.h * 0.375f else b.h * 0.55f
             typeface = Typeface.DEFAULT_BOLD
         }
         val room = b.w - 14f
@@ -101,15 +101,19 @@ object ScreenButtons {
         if (Cinema.active) null else shown[displayId]?.list?.firstOrNull { it.contains(x, y) }
 
     /**
-     * Posizioni misurate su DeX a 240 dpi, dai bordi dello schermo ([w] x [h] logici). [here] = schermo su cui si disegna,
-     * [pick] = scelta aperta.
+     * Posizioni misurate su DeX dai bordi dello schermo ([w] x [h] logici). La barra non dipende da [dpi]; in Recenti il
+     * «＋ Desktop» di Samsung cresce con [dpi] e il suo centro sta al 6,85% dell'altezza. [here] = schermo su cui si
+     * disegna, [pick] = scelta aperta.
      */
     fun layout(
         places: List<Place>, here: Place, recents: Boolean, pick: Pick?,
-        w: Int = DesktopSession.WIDTH, h: Int = DesktopSession.HEIGHT,
+        w: Int = DesktopSession.WIDTH, h: Int = DesktopSession.HEIGHT, dpi: Int = DesktopSession.dpi,
     ): List<Button> {
         val barY = h - BAR_UP
-        val topX = w - TOP_LEFT
+        val topH = 72 * dpi / 240
+        val topW = 194 * dpi / 240
+        val topX = w - 346 * dpi / 240
+        val topY = h * 74 / 1080 - topH / 2
         // con meno pixel la lente di ricerca di DeX è più vicina
         val pickW = if (w < 1920) 96 else PICK_W
         val free = Place.EXTRA.filter { it !in places }
@@ -130,14 +134,14 @@ object ScreenButtons {
         }
         if (recents) {
             if (pick?.recents == true) {
-                out += Button(topX, TOP_Y, TOP_W, TOP_H, "✕ Annulla", Cancel)
+                out += Button(topX, topY, topW, topH, "✕ Annulla", Cancel)
                 for ((i, p) in free.withIndex()) {
-                    out += Button(topX, TOP_Y + (i + 1) * (TOP_H + 8), TOP_W, TOP_H, "${p.arrow} ${p.label}", Add(p))
+                    out += Button(topX, topY + (i + 1) * (topH + 8), topW, topH, "${p.arrow} ${p.label}", Add(p))
                 }
             } else if (free.isNotEmpty()) {
-                out += Button(topX, TOP_Y, TOP_W, TOP_H, "＋ Schermo", Pick(true))
+                out += Button(topX, topY, topW, topH, "＋ Schermo", Pick(true))
             } else {
-                out += Button(topX, TOP_Y, TOP_W, TOP_H, "－ Schermo", remove)
+                out += Button(topX, topY, topW, topH, "－ Schermo", remove)
             }
         }
         return out
@@ -147,11 +151,6 @@ object ScreenButtons {
     // la barra di DeX in 4K è la metà: i pulsanti la seguono, accanto a Indietro
     private val small get() = DesktopSession.scale > 1
     private val PICK_W get() = if (small) 88 else 128
-    // sopra al «＋ Desktop» di Samsung
-    private const val TOP_LEFT = 344
-    private const val TOP_Y = 38
-    private const val TOP_W = 184
-    private const val TOP_H = 72
     private val BAR_X get() = if (small) 104 else 190
     private val BAR_UP get() = if (small) 27 else 48
     private val BAR_W get() = if (small) 100 else 150
