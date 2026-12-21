@@ -34,22 +34,22 @@ object Recenter {
         Cursor.center()
     }
 
-    private val extras get() = Place.parse(Prefs.extras)
+    private val added get() = Place.parse(Prefs.extras)
 
     /** Aggiunge uno schermo in quel posto; null = il primo libero. */
     fun addScreen(c: Context, place: Place? = null) {
-        val now = extras
+        val now = added
         val p = place ?: Place.EXTRA.firstOrNull { it !in now } ?: return
         if (p !in now) setScreens(c, now + p)
     }
 
     /** Toglie lo schermo in quel posto; null = l'ultimo aggiunto. */
     fun removeScreen(c: Context, place: Place? = null) {
-        val now = extras
+        val now = added
         setScreens(c, if (place == null) now.dropLast(1) else now - place)
     }
 
-    fun hasScreen(place: Place) = place in extras
+    fun hasScreen(place: Place) = place in added
 
     private fun setScreens(c: Context, places: List<Place>) {
         Prefs.extras = places.joinToString(",") { it.name }
@@ -87,9 +87,9 @@ object Recenter {
                 .setContentIntent(tap)
                 .addAction(Notification.Action.Builder(icon, "Ricentra", tap).build())
                 .apply {
-                    if (extras.size < Place.EXTRA.size)
+                    if (added.size < Place.EXTRA.size)
                         addAction(Notification.Action.Builder(icon, "＋ Schermo", send(ADD)).build())
-                    if (extras.isNotEmpty())
+                    if (added.isNotEmpty())
                         addAction(Notification.Action.Builder(icon, "－ Schermo", send(REMOVE)).build())
                 }
                 .setOngoing(true)
