@@ -531,12 +531,12 @@ class DesktopService : IDesktopService.Stub {
         }
     }
 
-    override fun setTaskWindowingMode(taskId: Int, mode: Int): Boolean {
+    override fun setTaskMode(taskId: Int, mode: Int, left: Int, top: Int, right: Int, bottom: Int): Boolean {
         return try {
-            applyMode(taskId, mode)
+            applyMode(taskId, mode, Rect(left, top, right, bottom))
             true
         } catch (t: Throwable) {
-            error = "setTaskWindowingMode: ${t.cause ?: t}"
+            error = "setTaskMode: ${t.cause ?: t}"
             false
         }
     }
@@ -593,8 +593,12 @@ class DesktopService : IDesktopService.Stub {
         return error
     }
 
-    /** Finestra ↔ schermo intero. `setTaskWindowingMode` non esiste più: si passa da una transazione delle finestre. */
-    private fun applyMode(taskId: Int, mode: Int) {
+    /**
+     * Finestra ↔ schermo intero, portandola davanti. `setTaskWindowingMode` non esiste più: si passa da una transazione delle
+     * finestre, e deve essere una **transizione**: con `applyTransaction` SystemUI non se ne accorge e l'immagine resta
+     * ritagliata alle misure di prima.
+     */
+    private fun applyMode(taskId: Int, mode: Int, bounds: Rect = Rect()) {
         val info = (atmCall("getTasks", 200, false, false, -1) as List<*>).firstOrNull { it != null && readField(it, "taskId") == taskId }
             ?: throw IllegalStateException("finestra $taskId assente")
         val token = readField(info, "token") ?: throw IllegalStateException("finestra $taskId senza token")
@@ -603,9 +607,14 @@ class DesktopService : IDesktopService.Stub {
         val tokenType = Class.forName("android.window.WindowContainerToken")
         type.getMethod("setWindowingMode", tokenType, Int::class.java).invoke(change, token, mode)
         // a tutto schermo le misure della finestra non devono restare
-        if (mode == 1) type.getMethod("setBounds", tokenType, Rect::class.java).invoke(change, token, Rect())
+        if (mode == 1 || !bounds.isEmpty) {
+            type.getMethod("setBounds", tokenType, Rect::class.java).invoke(change, token, if (mode == 1) Rect() else bounds)
+        }
+        type.getMethod("reorder", tokenType, Boolean::class.java).invoke(change, token, true)
         val organizer = atmCall("getWindowOrganizerController") ?: throw IllegalStateException("WindowOrganizer assente")
-        organizer.javaClass.methods.first { it.name == "applyTransaction" && it.parameterTypes.size == 1 }.invoke(organizer, change)
+        val start = organizer.javaClass.methods.firstOrNull { it.name == "startNewTransition" && it.parameterTypes.size == 2 }
+        if (start != null) start.invoke(organizer, TRANSIT_CHANGE, change)
+        else organizer.javaClass.methods.first { it.name == "applyTransaction" && it.parameterTypes.size == 1 }.invoke(organizer, change)
     }
 
     /** Una finestra e il gruppo che la contiene ([root] == [id] se è da sola). */
@@ -702,6 +711,7 @@ class DesktopService : IDesktopService.Stub {
 
     companion object {
         private const val SHELL = "com.android.shell"
+        private const val TRANSIT_CHANGE = 6  // WindowManager.TRANSIT_CHANGE (nascosto)
 
         // Valori di DisplayManager.VIRTUAL_DISPLAY_FLAG_* (alcuni sono nascosti nell'SDK).
         private const val PUBLIC = 1

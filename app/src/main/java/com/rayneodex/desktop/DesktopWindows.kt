@@ -58,7 +58,8 @@ object DesktopWindows {
     )
 
     const val BAR_H = 40
-    const val TASKBAR_H = 56
+    /** La barra di DeX è alta 56 pixel veri a qualsiasi densità: in 4K è la metà, in misure logiche. */
+    val TASKBAR_H get() = 56 / DesktopSession.scale
     const val MODE_FULLSCREEN = 1
     const val MODE_FREEFORM = 5
 
@@ -777,9 +778,10 @@ class ScreenWindows(private val app: Context) {
     private fun setMode(taskId: Int, mode: Int, bounds: Rect?) = worker.execute {
         val svc = ShizukuBridge.service ?: return@execute
         try {
-            val ok = svc.setTaskWindowingMode(taskId, mode)
+            val k = DesktopSession.scale
+            val b = bounds ?: Rect()
+            val ok = svc.setTaskMode(taskId, mode, b.left * k, b.top * k, b.right * k, b.bottom * k)
             Log.i("RayNeoDesk", "finestra $taskId ${if (mode == 1) "a schermo intero" else "in finestra"}: ${if (ok) "ok" else svc.lastError()}")
-            if (bounds != null) resize(svc, taskId, bounds)
             svc.focusTask(taskId)
         } catch (t: Throwable) {
             Log.w("RayNeoDesk", "schermo intero: $t")

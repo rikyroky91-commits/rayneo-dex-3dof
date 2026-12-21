@@ -83,7 +83,7 @@ object ScreenButtons {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
-            textSize = if (b.h > 50) 27f else 22f
+            textSize = if (b.h > 50) 27f else b.h * 0.55f
             typeface = Typeface.DEFAULT_BOLD
         }
         c.drawText(b.label, b.w / 2f, b.h / 2f - (p.ascent() + p.descent()) / 2f, p)
@@ -132,14 +132,16 @@ object ScreenButtons {
     }
 
     private const val PICK_MS = 10_000L
-    private const val PICK_W = 128
+    // la barra di DeX in 4K è la metà: i pulsanti la seguono, accanto a Indietro
+    private val small get() = DesktopSession.scale > 1
+    private val PICK_W get() = if (small) 88 else 128
     // sopra al «＋ Desktop» di Samsung
     private const val TOP_X = 1576
     private const val TOP_Y = 38
     private const val TOP_W = 184
     private const val TOP_H = 72
-    private const val BAR_X = 190
-    private const val BAR_Y = 1032
-    private const val BAR_W = 150
-    private const val BAR_H = 40
+    private val BAR_X get() = if (small) 104 else 190
+    private val BAR_Y get() = if (small) 1053 else 1032
+    private val BAR_W get() = if (small) 100 else 150
+    private val BAR_H get() = if (small) 26 else 40
 }

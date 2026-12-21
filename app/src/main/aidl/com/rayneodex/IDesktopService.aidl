@@ -27,7 +27,8 @@ interface IDesktopService {
     // Una riga per task, dall'alto in basso: taskId|mode|activityType|visibile|l,t,r,b|pacchetto
     String listWindows(int displayId) = 10;
     boolean resizeTask(int taskId, int left, int top, int right, int bottom) = 11;
-    boolean setTaskWindowingMode(int taskId, int mode) = 12;
+    // Con un rettangolo vuoto le misure non cambiano (a schermo intero sono quelle dello schermo).
+    boolean setTaskMode(int taskId, int mode, int left, int top, int right, int bottom) = 12;
     boolean focusTask(int taskId) = 13;
     boolean removeTask(int taskId) = 14;
     String setDisplayWindowingMode(int displayId, int mode) = 15;
