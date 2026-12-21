@@ -150,6 +150,12 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 - **Deriva** (v0.1.50): `WornBias` impara piano anche gli errori sotto 0,7 °/s, solo nella finestra in mezzo a tre quiete. Sulle
   registrazioni con 0,3 °/s aggiunti: da 18 a ~2,5 °/min a testa quieta, 12 °/min con molti movimenti, nessun effetto se non
   sta mai ferma; senza errore può introdurre 1-4 °/min. Da misurare indossati: `files/posa.csv` (`pose/PoseLog`, 1 riga/s).
+- **Salti dell'errore del giroscopio** (v0.1.61): anche a metà uso l'errore può cambiare di colpo di ~2,6 °/s (visto nel Cinema, ma la
+  posa è la stessa del desktop). La v0.1.60 se n'è accorta circa un minuto dopo: voleva due finestre fisse da 1 s a testa quieta. Ora
+  `WornBias` lavora su blocchi da 1/8 di secondo e accetta pause di 1,25 s se anche la gravità smentisce il giroscopio
+  (`OrientationFilter.tiltError`: un movimento vero la gravità lo segue); poi `turnBack` restituisce lo scivolamento accumulato mentre
+  misurava. Sulle registrazioni con salti aggiunti: riconosciuto di solito in 2-5 s, 7-12 s con molti movimenti (prima spesso mai), mai
+  se la testa non si ferma; nessuna correzione falsa. `posa.csv` ha la colonna `salti`.
 - **Tasti volume simulati**: `input keyevent` non basta (l'app legge `/dev/input`): serve `uinput` con i tasti 114/115,
   registrato **prima** di aprire il mouse, e un comando `delay` in coda perché il rilascio parta subito.
   Il display virtuale si fotografa con `screencap -d <id>` da `dumpsys SurfaceFlinger --displays` («Virtual Display»).
@@ -203,13 +209,16 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
 - **Mai** `WMShell desktopmode moveTaskToDesk` con un desk inesistente: fa cadere SystemUI e blocca il telefono. Sui nostri schermi
   virtuali non ci sono desk.
 - **Puntatore**: nel 3DoF non si disegna dopo 2,5 s fermo; un tremolio sotto 4 px non lo richiama (`IdleHide`). Provato.
-- **4K** (`Prefs.desk4k`, default sì, vale dal prossimo avvio del desktop): l'app ragiona sempre in 1920x1080 «logici»;
+- **4K** (`Prefs.desk4k`, **default no dalla v0.1.62**, vale dal prossimo avvio del desktop): l'app ragiona sempre in 1920x1080 «logici»;
   `DesktopSession.scale` (1 o 2) si applica solo parlando col sistema. Lo shader legge 4 punti per pixel, perché le texture dei
   display non hanno mipmap. Misurato con 5 schermi e un video a tutto schermo: 60 fps, 0 saltati su 127, ~700 MB, processore 43 °C,
   superficie 37 °C dopo pochi minuti. Un gioco vero e un uso lungo no.
-- **Barra di DeX in 4K**: è alta 56 pixel a qualsiasi densità, quindi si vede a metà grandezza (`TASKBAR_H`, `ScreenButtons` si
-  adattano). `screen_zoom_on_external_desktop_display` non la cambia; il metodo `set_taskbar_scale` del launcher chiede un permesso
-  `signature|privileged`: non percorribile.
+- **DeX in 4K è troppo piccolo** (segnalato e misurato il 2026-12-21): barra (56 px), menu delle app e pannello rapido sono in pixel
+  fissi, quindi si vedono a metà; nel menu i nomi si riducono a «1…». Alzare la densità (600 invece di 480) lo peggiora. Le finestre
+  delle app invece restano uguali. Per questo di serie si parte a 1080p. `screen_zoom_on_external_desktop_display` non cambia la barra;
+  `set_taskbar_scale` del launcher chiede un permesso `signature|privileged`: non percorribile.
+- Per guardare DeX a una risoluzione qualsiasi senza toccare l'app: `scrcpy --new-display=3840x2160/480 --no-playback --no-audio
+  --record=x.mkv --time-limit=13`, poi `screencap -d` del display «scrcpy».
 - Con le Impostazioni di Android aperte le barre del titolo spariscono (protezione di Android), non è un difetto.
 
 ## Base per il 6DoF (v0.1.55)
