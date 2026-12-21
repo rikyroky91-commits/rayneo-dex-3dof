@@ -55,6 +55,7 @@ class DesktopService : IDesktopService.Stub {
     }
 
     override fun destroy() {
+        spatialDisplay(-1, 0, 0)
         showPointer(-1)
         coverDisplay(-1, null)
         listenVolumeKeys(null)
@@ -274,10 +275,39 @@ class DesktopService : IDesktopService.Stub {
         }
         if (displayId < 0) return "ok"
         return try {
-            pointer = PointerLayer(displayId)
+            pointer = PointerLayer(displayId).also { p -> spatial?.let { if (it.displayId == displayId) p.attach(it.content) } }
             "ok"
         } catch (t: Throwable) {
             "errore: ${t.cause ?: t}"
+        }
+    }
+
+    @Volatile private var spatial: SpatialLayer? = null
+
+    @Synchronized
+    override fun spatialDisplay(displayId: Int, width: Int, height: Int): String = try {
+        spatial?.let { s ->
+            spatial = null
+            // prima la freccia: chiudendo lo strato sparirebbe con lui
+            pointer?.let { if (it.displayId == s.displayId) it.attach(null) }
+            s.release()
+        }
+        if (displayId >= 0) {
+            val s = SpatialLayer(displayId, width, height)
+            spatial = s
+            pointer?.let { if (it.displayId == displayId) it.attach(s.content) }
+        }
+        "ok"
+    } catch (t: Throwable) {
+        "errore: ${t.cause ?: t}".also { error = it }
+    }
+
+    override fun moveSpatial(show: Boolean, m: FloatArray?) {
+        if (m == null || m.size < 6) return
+        try {
+            spatial?.move(show, m[0], m[1], m[2], m[3], m[4], m[5])
+        } catch (t: Throwable) {
+            error = "cinema 3DoF: ${t.cause ?: t}"
         }
     }
 

@@ -53,4 +53,8 @@ interface IDesktopService {
     String listenVolumeKeys(IKeyListener listener) = 25;
     // Riporta il fuoco sul telefono, tranne con la tastiera aperta. "ok", "scrittura" o l'errore.
     String focusPhone(int taskId) = 26;
+    // Cinema in 3DoF: copia del display sopra a se stesso (-1 = toglila), poi a ogni fotogramma dove metterla
+    // (m = a, b, c, d, tx, ty in pixel). "ok" o l'errore.
+    String spatialDisplay(int displayId, int width, int height) = 27;
+    oneway void moveSpatial(boolean show, in float[] m) = 28;
 }

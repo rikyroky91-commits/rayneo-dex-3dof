@@ -55,8 +55,10 @@ import com.rayneodex.desktop.InputSender
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.pose.PhonePose
+import com.rayneodex.math.Quat
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.pose.PoseLog
+import com.rayneodex.render.CinemaSpatial
 import com.rayneodex.render.SpatialPresentation
 import com.rayneodex.render.SpatialRenderer
 import com.rayneodex.shizuku.ShizukuBridge
@@ -93,6 +95,7 @@ class MainActivity : Activity() {
     private lateinit var imeBar: LinearLayout
     private var imeVisible = false
     private lateinit var cinemaBar: LinearLayout
+    private lateinit var cinemaMode: Button
     /** Modalità cinema attiva (l'app video è sugli occhiali o, senza occhiali, sul desktop). */
     private var cinemaOn = false
     /** Tra l'uscita dal cinema e il ritorno del fuoco sul telefono. */
@@ -467,6 +470,8 @@ class MainActivity : Activity() {
             b("⏯") { Cinema.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
             b("+10") { Cinema.key(KeyEvent.KEYCODE_DPAD_RIGHT) }
             b("↩") { Cinema.key(KeyEvent.KEYCODE_BACK) }
+            b("3DoF") { setCinema3dof(!Prefs.cinema3dof) }
+            cinemaMode = getChildAt(childCount - 1) as Button
             b("Esci") { exitCinema() }
         }
         padLayer = LinearLayout(this).apply {
@@ -692,7 +697,7 @@ class MainActivity : Activity() {
         if (glasses != null && GlassesAudio.output.isNotEmpty()) {
             sb.line(if (Prefs.glassesAudio && GlassesAudio.output == "dal telefono") WARN else GOOD, "Audio", GlassesAudio.output)
         }
-        if (cinemaOn) sb.line(GOOD, "Cinema", "${Cinema.appName} ${if (Cinema.onGlasses) "sugli occhiali" else "sul desktop (senza occhiali: niente HDR)"} · ${Cinema.status}")
+        if (cinemaOn) sb.line(GOOD, "Cinema", "${Cinema.appName} ${if (Cinema.onGlasses) "sugli occhiali" else "sul desktop (senza occhiali: niente HDR)"} · ${Cinema.status}${if (Cinema.onGlasses) " · 3DoF: ${CinemaSpatial.status}" else ""}")
         val imu = GlassesImu.isStreaming()
         sb.line(
             if (imu && GlassesImu.pose.calibrated) GOOD else if (imu || PoseHub.glassesPresent) WARN else OFF,
@@ -875,11 +880,34 @@ class MainActivity : Activity() {
         Cinema.start(this, target, glasses != null, pkg, component, name)
         openPad(air = true)
         cinemaBar.visibility = View.VISIBLE
+        cinemaMode.visibility = if (glasses != null) View.VISIBLE else View.GONE
+        if (glasses != null) setCinema3dof(Prefs.cinema3dof)
     }
+
+    /** Cinema fermo nello spazio (copia che segue la testa) o fisso davanti agli occhi. */
+    private fun setCinema3dof(on: Boolean) {
+        if (Prefs.cinema3dof != on) {
+            Prefs.cinema3dof = on
+            Prefs.save()
+        }
+        cinemaMode.text = if (on) "3DoF ●" else "3DoF ○"
+        ui.removeCallbacks(cinemaRecenter)
+        if (!on || !cinemaOn || !Cinema.onGlasses) {
+            CinemaSpatial.stop()
+            return
+        }
+        CinemaSpatial.start(Cinema.displayId, Cursor.width.toInt(), Cursor.height.toInt())
+        // il tempo di alzare gli occhi dal telefono
+        ui.postDelayed(cinemaRecenter, 2500)
+    }
+
+    private val cinemaRecenter = Runnable { if (cinemaOn) PoseHub.recenter() }
 
     private fun exitCinema() {
         cancelPendingCinema()
         if (!cinemaOn) return
+        ui.removeCallbacks(cinemaRecenter)
+        CinemaSpatial.stop()
         Cinema.stop()
         cinemaOn = false
         cinemaBar.visibility = View.GONE
@@ -1206,14 +1234,34 @@ class MainActivity : Activity() {
      */
     private val recordReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == "com.rayneodex.SPATIAL") return trySpatial(intent)
             val dir = getExternalFilesDir(null) ?: return
             GlassesImu.record(java.io.File(dir, "imu.csv"), intent.getIntExtra("secs", 30))
         }
     }
 
+    /**
+     * Prova dal PC del Cinema in 3DoF su un display qualsiasi, per qualche secondo e con la testa in una posa fissa:
+     * `am broadcast -a com.rayneodex.SPATIAL --ei display 0 --ei secs 10 --ef yaw 10 --ef pitch 0 --ef roll 5`.
+     */
+    private fun trySpatial(intent: Intent) {
+        val d = displays.getDisplay(intent.getIntExtra("display", -1)) ?: return
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        d.getRealMetrics(m)
+        fun rad(k: String) = Math.toRadians(intent.getFloatExtra(k, 0f).toDouble()).toFloat()
+        CinemaSpatial.testHead = if (!intent.hasExtra("yaw")) null
+        else FloatArray(9).also { Quat.fromRotationVector(rad("pitch"), rad("yaw"), rad("roll")).toMatrix(it) }
+        CinemaSpatial.start(d.displayId, m.widthPixels, m.heightPixels)
+        ui.postDelayed({
+            CinemaSpatial.testHead = null
+            if (!(cinemaOn && Cinema.onGlasses)) CinemaSpatial.stop()
+        }, intent.getIntExtra("secs", 10).coerceIn(1, 120) * 1000L)
+    }
+
     @Suppress("UnspecifiedRegisterReceiverFlag")
     private fun registerRecordReceiver() {
-        val filter = IntentFilter("com.rayneodex.RECORD")
+        val filter = IntentFilter("com.rayneodex.RECORD").apply { addAction("com.rayneodex.SPATIAL") }
         val perm = android.Manifest.permission.DUMP
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(recordReceiver, filter, perm, null, Context.RECEIVER_EXPORTED)
         else registerReceiver(recordReceiver, filter, perm, null)

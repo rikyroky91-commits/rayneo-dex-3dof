@@ -58,6 +58,17 @@ internal class PointerLayer(val displayId: Int) {
         })
     }
 
+    /** La freccia dentro allo strato [parent] che si muove con la testa; null = di nuovo sopra a tutto. */
+    @Synchronized
+    fun attach(parent: SurfaceControl?) {
+        if (released) return
+        SurfaceControl.Transaction().use { t ->
+            t.reparent(sc, parent)
+            if (parent != null) t.setLayer(sc, Int.MAX_VALUE) else t.onTop(sc, displayId, Int.MAX_VALUE)
+            t.apply()
+        }
+    }
+
     @Synchronized
     fun moveTo(x: Float, y: Float) {
         if (released) return

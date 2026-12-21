@@ -37,6 +37,8 @@ object Prefs {
     @Volatile var secondFingerClick = true
     /** Audio di video e app dagli occhiali invece che dalla cassa del telefono. */
     @Volatile var glassesAudio = true
+    /** Cinema: il video resta fermo nello spazio invece che davanti agli occhi. */
+    @Volatile var cinema3dof = true
     /** Segui la testa: lo schermo segue dolcemente lo sguardo invece di restare fisso. */
     @Volatile var smoothFollow = false
     /** Blocca rollio: mantiene lo schermo sempre orizzontale quando si inclina la testa. */
@@ -72,6 +74,7 @@ object Prefs {
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
         glassesAudio = p.getBoolean("glassesAudio", glassesAudio)
+        cinema3dof = p.getBoolean("cinema3dof", cinema3dof)
         smoothFollow = p.getBoolean("smoothFollow", smoothFollow)
         lockRoll = p.getBoolean("lockRoll", lockRoll)
         autoMount = p.getString("autoMount", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
@@ -84,6 +87,7 @@ object Prefs {
             ?.putString("extras", extras)
             ?.putFloat("panelDeg", panelDeg)
             ?.putFloat("hfovH", hfovDeg)
+            ?.putBoolean("cinema3dof", cinema3dof)
             ?.putFloat("predMs", predictionMs)
             ?.putBoolean("flipX", flipX)
             ?.putBoolean("flipUp", flipUp)
