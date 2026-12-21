@@ -118,6 +118,20 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   riceve l'input); freccia → nella barra del titolo = finestra allo schermo accanto (`moveTask`). Togliendo uno schermo le
   sue finestre passano su quello centrale. Pulsanti nell'app e nella notifica; `Prefs.screens` si ricorda.
   Misurato: 60 fps fissi con 3 schermi (0 fotogrammi saltati su ~380), processore 34 °C con schermi fermi.
+- **Tasti volume dopo un clic** (v0.1.43): il clic sposta il fuoco globale sul display virtuale, quindi Android mandava
+  Volume −/+ lì: cambiava il volume e Samsung apriva pannello e `DexTaskbarWindow` anche sul display fisico degli
+  occhiali, fissi sopra al 3DoF («desktop doppio»). Ora: `shizuku/VolumeKeys` legge i tasti da `/dev/input` (solo lettura:
+  Volume − sta sullo stesso dispositivo dell'accensione, **mai EVIOCGRAB**); 600 ms dopo ogni clic `focusPhone` riporta il
+  fuoco sul telefono, tranne con la tastiera aperta (`mInputShown`); se il tasto è finito al sistema il volume torna com'era.
+- **3DoF sopra a tutto** (`render/GlassesCover`, `shizuku/TopLayers.CoverLayer`): `mirrorSurface` della superficie 3DoF in
+  uno strato di SurfaceFlinger sopra a ogni finestra del display degli occhiali; tolto nel Cinema. 60 fps invariati.
+- **«＋ / － Schermo» sul desktop** (`desktop/ScreenButtons`): strati disegnati sopra alla barra di DeX (accanto a Indietro) e,
+  in Recenti, sopra al «＋ Desktop» di Samsung (che aggiunge un desktop di DeX, non uno schermo negli occhiali). I clic li
+  intercetta `InputSender`. Le immagini le fa l'app: nel processo shell i caratteri non ci sono («Typeface is not fully
+  initialized»). Nascosti con un'app a tutto schermo. Posizioni fisse per 1920x1080 a 240 dpi.
+- **Tasti volume simulati**: `input keyevent` non basta (l'app legge `/dev/input`): serve `uinput` con i tasti 114/115,
+  registrato **prima** di aprire il mouse, e un comando `delay` in coda perché il rilascio parta subito.
+  Il display virtuale si fotografa con `screencap -d <id>` da `dumpsys SurfaceFlinger --displays` («Virtual Display»).
 - **Gesti a più dita via adb**: `sendevent` è negato; `uinput -` con un touchscreen virtuale `"bus": "i2c"` funziona ed è
   interno (va sul telefono), con `usb` è esterno.
 - Mouse aereo: il cursore ora segue sempre il telefono (`Prefs.airAlways`), la "frizione" è opzionale.
