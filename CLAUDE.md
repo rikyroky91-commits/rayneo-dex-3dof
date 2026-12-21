@@ -170,7 +170,12 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
 - Con una rotazione, anche minima, gli strati passano dalla GPU (`CLIENT`); con «Blocca rollio» solo spostamento e scala e
   restano all'hardware (`DEVICE`). Se sugli occhiali l'HDR si perde, è la prima cosa da provare.
 - Il servizio della finestra va preso da `ServiceManager`: con `WindowManagerGlobal` la prima chiamata nel processo shell fallisce.
-- **Da provare con gli occhiali**: HDR vero in uscita, video protetti, fluidità, anticipo (`LESS_AHEAD_NS`, 12 ms, a stima),
+- **Prima lettura con gli occhiali (2026-12-21)**: parte e si muove con la testa, video a ~60 fps (2 fotogrammi saltati su 127).
+  Il video era HDR (`BT2020_ITU_PQ`) ma in una finestra, non a tutto schermo: strato `CLIENT`, uscita a 8 bit (format 1) e
+  `colorMode=NATIVE`, quindi in quel momento l'HDR quasi certamente **non** arrivava agli occhiali. Sospetto (non provato): gli
+  angoli arrotondati della finestra, perché anche con «Blocca rollio» gli strati senza angoli erano `DEVICE`. Rileggere con il
+  video a tutto schermo.
+- **Da provare con gli occhiali**: HDR con il video a tutto schermo, video protetti, fluidità, anticipo (`LESS_AHEAD_NS`, 12 ms, a stima),
   freccia, ricentro automatico dopo 2,5 s, latenza.
 - Prova dal PC: `am broadcast -a com.rayneodex.SPATIAL --ei display 0 --ei secs 10 --ef yaw 3 --ef pitch 0 --ef roll 5`
   (`--ez straight true` = senza rotazione; senza `yaw` usa la testa vera). HDR: `dumpsys SurfaceFlinger`, dataspace e «Comp Type».
@@ -182,7 +187,8 @@ Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spost
 `FlatPose` (Cinema in 3DoF). Per ora c'è solo `NeckModel`: occhi 10 cm avanti e 11 cm sopra la base del collo, ricavati dalla
 rotazione, quindi senza deriva né ritardo. Impostazione «Profondità girando la testa»: no (default) / naturale / accentuata (x2);
 con «Segui la testa» è ferma. Con gli occhiali indossati, 5 schermi e «accentuata»: 60 fps, 0 fotogrammi saltati su 127, nessun
-errore. Il giudizio di chi li porta manca ancora.
+errore. Giudizio di chi li porta: «il 6DoF non funziona». È atteso: il modello del collo non segue gli spostamenti del corpo,
+serve una fonte vera (sotto). Proposta: webcam del PC, perché il telefono in mano fa da mouse.
 - Scartato: sporgersi per ingrandire con l'accelerometro (il ritorno elastico riporta indietro lo schermo mentre si è ancora sporti).
 - Possibili fonti vere, solo da seduti: webcam del PC via OpenTrack (UDP, serve il permesso INTERNET), camera frontale del
   telefono su un supporto. Una fonte esterna avrà bisogno anche di filtro, ricentro e ritorno dolce quando si perde.
