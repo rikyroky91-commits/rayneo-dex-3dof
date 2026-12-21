@@ -226,7 +226,7 @@ uniform sampler2D uTexture;
 in vec2 vN;
 out vec4 fragColor;
 const float D = 2.0;
-const float FLOOR = -1.15;
+const float FLOOR = -0.62;
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 
@@ -239,7 +239,7 @@ vec3 light(vec2 p) {
 // luce sulla parete dello schermo, nel punto p
 vec3 glow(vec2 p) {
     float d = length(max(abs(p) - uHalf, 0.0));
-    return light(p) * (0.55 * exp(-d * 5.0) + 0.16 * exp(-d * 1.4));
+    return light(p) * (0.40 * exp(-d * 5.0) + 0.12 * exp(-d * 1.4));
 }
 
 void main() {

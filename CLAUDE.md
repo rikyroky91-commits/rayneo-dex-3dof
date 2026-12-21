@@ -225,6 +225,26 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   --record=x.mkv --time-limit=13`, poi `screencap -d` del display «scrcpy».
 - Con le Impostazioni di Android aperte le barre del titolo spariscono (protezione di Android), non è un difetto.
 
+## Ramo `hdr-ambiente-6dof-3d` (2026-12-21): compila, **niente ancora provato su telefono e occhiali**
+Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non copiarne il codice, questa repo non è GPL.
+- **Disegno ritardato** (`render/LateDraw`, `FrameTimes`, `cpp/frames.c`): i tempi veri (ritiro e comparsa) vengono da
+  `EGL_ANDROID_get_frame_timestamps`; il thread OpenGL dorme fino a poco prima del ritiro. Margine adattivo, si sospende da solo se i
+  ritardi sono troppi. Con i tempi veri `predictionMs` è solo un ritocco attorno a 35. Interruttore `Prefs.lateDraw`; stato in Dettagli tecnici.
+- **Orologio degli occhiali** (`pose/DeviceClock`): contatore a 32 bit a offset 40, unità misurata all'avvio; se irregolare si usa l'arrivo.
+- **Video a schermo intero → Cinema** (`desktop/VideoWatch`, `Prefs.autoCinema`): lettore che nasconde le barre (`dumpsys window windows`,
+  «Requested non-default-visibility types») o app video messa a schermo intero dalla barra del titolo. L'app si sposta senza riavvio
+  (`moveOnly`) e torna in finestra all'uscita, o da sola quando il lettore lascia lo schermo intero (`Leave`). Da verificare: che la riga
+  del dumpsys esista su One UI, che YouTube passi all'HDR dopo lo spostamento, che i browser non perdano lo schermo intero.
+- **Stanza** (`render/AmbientRoom`, `shizuku/VideoColors`, `Prefs.ambient`): strato SDR 960x540 dell'app sotto alla copia del video; colori
+  con `captureLayers` (per riflessione) 8 volte al secondo. Shader eseguiti in un browser. Da verificare: che con lo strato in più il video
+  resti HDR e `DEVICE`. Se l'HDR si perde: ambiente «spento». `Prefs.cinemaDeg` = 33°, separato dagli schermi del desktop.
+- **6DoF da seduti** (`pose/FaceCamera`, `SeatTracker`, `Prefs.seatLevel`): rettangolo del viso dalle statistiche di Camera2 (nessuna
+  immagine letta), rotazione tolta con i sensori del telefono, perno al polso a 12 cm. Risposta veloce dal modello del collo. Da verificare:
+  che il viso si veda con gli occhiali addosso e col telefono poco inclinato (percentuale nello stato).
+- **3D** (`render/Stereo`): a 3840x1080 una vista per occhio, IPD 63 mm, ottica a 6 m (stima); «Video 3D» divide il video a schermo intero.
+  In 3D il Cinema automatico è spento e il Cinema dal pulsante mostra l'immagine intera, senza 3DoF.
+- Compilare un ramo senza Release: `gh workflow run build-apk.yml --ref <ramo>`.
+
 ## Base per il 6DoF (v0.1.55)
 Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spostamento da una `PositionSource` a parte
 (`pose/PositionSource.kt`, scelta e limiti in `EyePosition`). La usano sia `SpatialRenderer` (`Mat3.toView` con `eye`) sia
