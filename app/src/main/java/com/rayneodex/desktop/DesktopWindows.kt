@@ -288,6 +288,7 @@ class ScreenWindows(private val app: Context) {
     /** L'elenco arriva dall'alto (finestra in primo piano) verso il basso. */
     private fun apply(list: List<DesktopWindows.Win>) {
         windows = list
+        if (running) bringBack(list)
         if (!running || drag != null || SystemClock.uptimeMillis() < settleUntil) return
         val w = wm ?: return
         val c = wctx ?: return
@@ -772,7 +773,32 @@ class ScreenWindows(private val app: Context) {
     fun makeFullscreen(taskId: Int) {
         val now = boundsOf(taskId)
         if (now != null && now != maxRect() && !restoreBounds.containsKey(taskId)) restoreBounds[taskId] = now
+        // DeX tiene le finestre sempre sopra a un'app a schermo intero: le altre si riducono a icona finché dura
+        aside = windows.filter { it.taskId != taskId && isWindow(it) }.map { it.taskId }
+        asideFor = taskId
+        asideSince = SystemClock.uptimeMillis()
+        for (id in aside) minimize(id)
         setMode(taskId, DesktopWindows.MODE_FULLSCREEN, null)
+    }
+
+    private var aside: List<Int> = emptyList()
+    private var asideFor = -1
+    private var asideSince = 0L
+
+    /** Finito lo schermo intero (tornata in finestra o chiusa), le finestre messe da parte tornano dov'erano. */
+    private fun bringBack(list: List<DesktopWindows.Win>) {
+        if (asideFor < 0 || SystemClock.uptimeMillis() - asideSince < 2000) return
+        if (list.any { it.taskId == asideFor && it.mode == DesktopWindows.MODE_FULLSCREEN }) return
+        // dal basso verso l'alto, per ultima quella che era a schermo intero
+        val order = (aside.reversed() + asideFor).filter { id -> list.any { it.taskId == id } }
+        val any = order.size > 1
+        aside = emptyList()
+        asideFor = -1
+        if (!any) return
+        worker.execute {
+            for (id in order) try { ShizukuBridge.service?.focusTask(id) } catch (_: Throwable) {}
+            main.postDelayed({ refreshNow() }, 300)
+        }
     }
 
     private fun setMode(taskId: Int, mode: Int, bounds: Rect?) = worker.execute {
