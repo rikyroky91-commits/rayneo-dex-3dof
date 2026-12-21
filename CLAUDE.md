@@ -113,11 +113,12 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 - **Gesti** (`PadView`): 2 dita su/giù = rotella, pizzico = zoom dell'app (`injectPinch`), 3 dita su/giù = avvicina o
   allontana tutti gli schermi (`Prefs.zoomAll` → `panelDeg` 12-100°), 2 dita ferme = ricentra, tocco 2 dita = clic
   destro, tocco 3 dita = esci. Provati con `uinput` (vedi sotto).
-- **Più schermi** (max 3: centro, destra, sinistra): `DesktopSession.screens`, un display virtuale e una texture per
-  schermo, in fila sullo stesso arco; `ScreenWindows` per display; il cursore passa oltre il bordo (`DesktopSession.active`
+- **Più schermi** (max 5: centro, destra, sinistra, sopra, sotto = `desktop/Place`): `DesktopSession.screens`, un display
+  virtuale e una texture per schermo; quelli sopra/sotto sono inclinati verso gli occhi (`Place.stepY`); `ScreenWindows` per display; il cursore passa oltre il bordo (`DesktopSession.active`
   riceve l'input); freccia → nella barra del titolo = finestra allo schermo accanto (`moveTask`). Togliendo uno schermo le
-  sue finestre passano su quello centrale. Pulsanti nell'app e nella notifica; `Prefs.screens` si ricorda.
-  Misurato: 60 fps fissi con 3 schermi (0 fotogrammi saltati su ~380), processore 34 °C con schermi fermi.
+  sue finestre passano su quello centrale. Pulsanti nell'app (uno per lato) e nella notifica; `Prefs.extras` li ricorda.
+  Misurato: 60 fps fissi con 5 schermi (0 fotogrammi saltati su ~250), processore 37 °C con schermi fermi. In verticale il
+  bordo trattiene il cursore (`StickyEdge`, 150 px): altrimenti puntando alla barra di DeX si scivolava nello schermo sotto.
 - **Tasti volume dopo un clic** (v0.1.43): il clic sposta il fuoco globale sul display virtuale, quindi Android mandava
   Volume −/+ lì: cambiava il volume e Samsung apriva pannello e `DexTaskbarWindow` anche sul display fisico degli
   occhiali, fissi sopra al 3DoF («desktop doppio»). Ora: `shizuku/VolumeKeys` legge i tasti da `/dev/input` (solo lettura:
@@ -129,6 +130,15 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   in Recenti, sopra al «＋ Desktop» di Samsung (che aggiunge un desktop di DeX, non uno schermo negli occhiali). I clic li
   intercetta `InputSender`. Le immagini le fa l'app: nel processo shell i caratteri non ci sono («Typeface is not fully
   initialized»). Nascosti con un'app a tutto schermo. Posizioni fisse per 1920x1080 a 240 dpi.
+- «＋ Schermo» apre la scelta del lato (solo quelli liberi, sparisce dopo 10 s); «－ Schermo» su uno schermo in più toglie
+  quello, dal centro toglie l'ultimo aggiunto.
+- **Schermata aperta due volte** (v0.1.48): se MainActivity viene ricreata, la vecchia può chiudersi **dopo** che la nuova si è
+  collegata: in `onDestroy` si scollegano i callback globali solo se `current === this` (prima i pulsanti restavano muti).
+- **Audio dagli occhiali** (v0.1.49, `desktop/GlassesAudio`): Samsung lascia l'audio sulla cassa del telefono finché
+  `settings global external_display_audio_output` è 0; scrivendo 1 (shell) l'uscita passa subito a HDMI. L'app lo fa a
+  desktop acceso solo se l'uscita è la cassa (non tocca le cuffie) e controlla l'uscita vera con
+  `getAudioDevicesForAttributes`; l'impostazione **resta** anche a desktop fermo. Controllo: `dumpsys media.audio_flinger`,
+  thread «Standby: no» → «Output devices». Provato con YouTube sul desktop, nel Cinema e cambiando durante il video.
 - **Tasti volume simulati**: `input keyevent` non basta (l'app legge `/dev/input`): serve `uinput` con i tasti 114/115,
   registrato **prima** di aprire il mouse, e un comando `delay` in coda perché il rilascio parta subito.
   Il display virtuale si fotografa con `screencap -d <id>` da `dumpsys SurfaceFlinger --displays` («Virtual Display»).
@@ -140,7 +150,8 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 
 ## Non ancora verificato
 - Più schermi e «avvicina/allontana» con gli occhiali **indossati** (provati con gli occhiali sul tavolo), trascinare una
-  finestra da uno schermo all'altro (non c'è: si usa la freccia), temperature con 3 schermi sotto carico.
+  finestra da uno schermo all'altro (non c'è: si usa la freccia), temperature con più schermi sotto carico.
+- Audio: ascolto a orecchio, scollegare e ricollegare gli occhiali, precedenza delle cuffie Bluetooth.
 - Colpetto sul retro, qualità HDR di YouTube nel Cinema, test guidato.
 - Protocollo da `william2535/ray-neo-fix`, che **non ha licenza**: non copiarne il codice.
 

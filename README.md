@@ -24,7 +24,8 @@ Work, browse and watch films from the glasses, with the phone in your hand.
 |---|---|
 | 🖥️ **Real DeX in 3DoF** | DeX starts by itself on a 1920×1080 virtual display. The app draws it on the GPU as a flat or curved screen pinned in space, driven by the glasses' own motion sensor. Options: *Segui la testa* (follow head) (the screen slowly follows your gaze) and *Blocca rollio* (lock roll: stays level when you tilt your head). |
 | 🪟 **Windows-style windows** | Title bars on every window: drag to move, resize from any edge or corner, minimize, maximize, close. Snap to edges and corners (halves and quarters, the other half fills itself), shared edges move together, one-tap *Affianca* (Tile). |
-| 🖥️🖥️🖥️ **Up to three screens** | *＋ Schermo* (add screen), in the DeX taskbar, in the app or in the notification, puts another DeX desktop to the right and then to the left. Turn your head to look at it; the cursor crosses the edges, and the → button in a title bar sends the window to the next screen. |
+| 🖥️🖥️🖥️ **Up to five screens** | *＋ Schermo* (add screen) in the DeX taskbar asks where to put another DeX desktop: left, right, above or below the central one. The app has a button for each side too. Turn your head to look at it; the cursor crosses the edges, and the arrow button in a title bar sends the window to the next screen. |
+| 🔊 **Sound from the glasses** | Samsung keeps the sound on the phone when a display is connected. The app moves it to the glasses, on the desktop and in Cinema mode, and leaves headphones alone. Switch it off with *Audio: dagli occhiali* (sound from the glasses). |
 | 🔍 **Closer / farther** | Slide three fingers up or down on the black pad to bring all screens closer or push them away together. It stands in for walking up to them, since 3DoF does not track your position. |
 | 🖱️ **Air mouse on a black screen** | Move the phone to move the cursor and tap to click. Two fingers scroll, pinch zooms, hold two fingers still to recenter. Volume keys are the mouse buttons. Optional: a tap on the back of the phone clicks. Touchpad mode too. |
 | ⌨️ **Keyboard on demand** | Click a text field in DeX and the Samsung keyboard pops up on the phone. The screen lights up only while typing, with a row of shortcut keys (Esc, Tab, arrows, Copy, Paste), then goes black again. |
@@ -94,7 +95,8 @@ Tap **Ferma desktop** (Stop desktop) or close the app: the virtual screen is rel
 | Cinema mode with YouTube (on the virtual desktop, without glasses) | ✅ tested on the phone |
 | Air mouse with the gyroscope | ✅ tested with the glasses |
 | Scroll, pinch zoom, three-finger closer/farther | ✅ tested on the phone (simulated touches) |
-| Three screens | ✅ steady 60 fps on the glasses |
+| Five screens | ✅ steady 60 fps on the glasses |
+| Sound routed to the glasses | ✅ checked with YouTube on the desktop and in Cinema mode |
 | Back-tap click | ⚠️ built, tuning by hand still to do |
 | Head tracking from the glasses (USB sensor, ~495 Hz), level horizon, recenter | ✅ tested with the glasses |
 | Guided glasses test with automatic axes | ⏳ not tested live (axis maths covered by automated tests) |
