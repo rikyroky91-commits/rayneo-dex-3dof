@@ -1,5 +1,7 @@
 package com.rayneodex;
 
+import android.view.SurfaceControl;
+import com.rayneodex.IKeyListener;
 import android.view.Surface;
 
 // Servizio che gira nel processo di Shizuku (utente shell, uid 2000).
@@ -41,4 +43,12 @@ interface IDesktopService {
     // Più schermi: chiude un solo schermo virtuale; sposta una finestra su un altro schermo ("ok" o l'errore).
     void releaseScreen(int displayId) = 21;
     String moveTask(int taskId, int displayId) = 22;
+    // Copia dello strato 3DoF sopra a tutto sul display degli occhiali (-1 = toglila). "ok" o l'errore.
+    String coverDisplay(int displayId, in SurfaceControl content) = 23;
+    // Pulsanti disegnati sopra a tutto (anche alla barra di DeX): una riga per pulsante, x|y|w|h|testo.
+    String showButtons(int displayId, String buttons) = 24;
+    // Legge i tasti volume senza bloccarli (null = smetti). "ok" o l'errore.
+    String listenVolumeKeys(IKeyListener listener) = 25;
+    // Riporta il fuoco sul telefono, tranne con la tastiera aperta. "ok", "scrittura" o l'errore.
+    String focusPhone(int taskId) = 26;
 }

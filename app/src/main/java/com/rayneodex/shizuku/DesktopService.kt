@@ -18,7 +18,9 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import android.view.SurfaceControl
 import com.rayneodex.IDesktopService
+import com.rayneodex.IKeyListener
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.reflect.Method
 import kotlin.system.exitProcess
@@ -53,6 +55,8 @@ class DesktopService : IDesktopService.Stub {
 
     override fun destroy() {
         showPointer(-1)
+        coverDisplay(-1, null)
+        listenVolumeKeys(null)
         releaseDesktop()
         exitProcess(0)
     }
@@ -136,12 +140,14 @@ class DesktopService : IDesktopService.Stub {
             } catch (_: Throwable) {
             }
         }
+        for (id in virtualDisplays.keys) removeButtons(id)
         virtualDisplays.clear()
     }
 
     override fun releaseScreen(displayId: Int) {
         synchronized(this) {
             try {
+                removeButtons(displayId)
                 virtualDisplays.remove(displayId)?.release()
             } catch (t: Throwable) {
                 error = "releaseScreen: $t"
@@ -272,6 +278,56 @@ class DesktopService : IDesktopService.Stub {
         } catch (t: Throwable) {
             "errore: ${t.cause ?: t}"
         }
+    }
+
+    // ---------------------------------------------------------------- strati sopra a tutto, tasti volume, fuoco
+
+    private var cover: CoverLayer? = null
+    private val buttons = HashMap<Int, List<ButtonLayer>>()
+    private var volumeKeys: VolumeKeys? = null
+
+    override fun coverDisplay(displayId: Int, content: SurfaceControl?): String = synchronized(buttons) {
+        try {
+            cover?.release()
+            cover = null
+            if (displayId >= 0 && content != null) cover = CoverLayer(displayId, content)
+            "ok"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}".also { error = it }
+        }
+    }
+
+    private fun removeButtons(displayId: Int) = synchronized(buttons) {
+        buttons.remove(displayId)?.forEach { try { it.release() } catch (_: Throwable) {} }
+    }
+
+    override fun showButtons(displayId: Int, spec: String): String = synchronized(buttons) {
+        try {
+            removeButtons(displayId)
+            val made = spec.lines().map { it.split('|') }.filter { it.size == 5 }.map { p ->
+                ButtonLayer(displayId, p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4])
+            }
+            if (made.isNotEmpty()) buttons[displayId] = made
+            "ok"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}".also { error = it }
+        }
+    }
+
+    override fun listenVolumeKeys(listener: IKeyListener?): String = synchronized(buttons) {
+        volumeKeys?.stop()
+        volumeKeys = null
+        if (listener == null) return "ok"
+        val devices = VolumeKeys.devices(exec("getevent -lp 2>/dev/null"))
+        if (devices.isEmpty()) return "errore: tasti volume non trovati"
+        volumeKeys = VolumeKeys(listener, devices)
+        "ok"
+    }
+
+    override fun focusPhone(taskId: Int): String = when {
+        "mInputShown=true" in exec("dumpsys input_method | grep -m1 mInputShown=") -> "scrittura"
+        focusTask(taskId) -> "ok"
+        else -> "errore: $error"
     }
 
     override fun injectPinch(displayId: Int, phase: Int, x: Float, y: Float, half: Float, downTime: Long): Boolean {

@@ -15,11 +15,13 @@ import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.media.AudioManager
 import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -39,6 +41,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.rayneodex.BuildConfig
+import com.rayneodex.IKeyListener
 import com.rayneodex.Prefs
 import com.rayneodex.Temps
 import com.rayneodex.desktop.AirMouse
@@ -47,6 +50,7 @@ import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.pose.PhonePose
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.render.SpatialPresentation
@@ -112,6 +116,12 @@ class MainActivity : Activity() {
         displays = getSystemService(DisplayManager::class.java)
         phonePose = PhonePose(this)
         PoseHub.phone = phonePose
+        ScreenButtons.onPress = { delta -> ui.post { Recenter.changeScreens(this, delta) } }
+        InputSender.onClicked = {
+            ui.removeCallbacks(refocus)
+            ui.postDelayed(refocus, REFOCUS_MS)
+        }
+        ShizukuBridge.onReady = { ui.post { if (padOpen) listenKeys(true) } }
         buildUi()
 
         val filter = IntentFilter().apply {
@@ -172,6 +182,10 @@ class MainActivity : Activity() {
         } catch (_: Throwable) {
         }
         displays.unregisterDisplayListener(displayListener)
+        ScreenButtons.onPress = null
+        InputSender.onClicked = null
+        ShizukuBridge.onReady = null
+        keyWorker.shutdown()
         super.onDestroy()
     }
 
@@ -709,6 +723,7 @@ class MainActivity : Activity() {
         if (!running) startAll()
         val opening = !padOpen
         padOpen = true
+        if (opening) listenKeys(true)
         ui.removeCallbacks(tick)
         pad.airMode = air
         val black = findGlassesDisplay() != null
@@ -730,6 +745,8 @@ class MainActivity : Activity() {
         if (!padOpen) return
         if (cinemaOn) { exitCinema(); return }
         padOpen = false
+        listenKeys(false)
+        ui.removeCallbacks(refocus)
         AirMouse.paused = false
         AirMouse.stop()
         if (InputSender.dragging) InputSender.dragEnd()
@@ -837,29 +854,91 @@ class MainActivity : Activity() {
 
     /** Con il mouse aperto: Volume − = clic sinistro (tenuto = trascina), Volume + = clic destro. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // in modalità cinema o con tastiera aperta i tasti volume restano il volume
-        if (padOpen && !cinemaOn && !imeVisible &&
+        if (volumeIsMouse() &&
             (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)
         ) {
-            val down = event.action == KeyEvent.ACTION_DOWN
-            // il dito sul tasto fa sobbalzare il telefono: cursore fermo un attimo, e non è un colpetto sul retro
-            AirMouse.noteInput()
-            if (event.repeatCount == 0) AirMouse.freeze(120)
-            if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-                if (down && event.repeatCount == 0) {
-                    AirMouse.buttonHeld = true
-                    InputSender.dragStart()
-                } else if (!down) {
-                    InputSender.dragEnd()
-                    AirMouse.buttonHeld = false
-                }
-            } else if (!down) {
-                InputSender.click(MotionEvent.BUTTON_SECONDARY)
+            volumeKeySeen = SystemClock.uptimeMillis()
+            // se il servizio legge già i tasti, qui basta non far cambiare il volume
+            if (!directKeys && event.repeatCount == 0) {
+                volumeButton(event.keyCode == KeyEvent.KEYCODE_VOLUME_UP, event.action == KeyEvent.ACTION_DOWN)
             }
-            if (!down) pad.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** In modalità cinema o con la tastiera aperta i tasti volume restano il volume. */
+    private fun volumeIsMouse() = padOpen && resumed && !cinemaOn && !imeVisible
+
+    private fun volumeButton(up: Boolean, down: Boolean) {
+        // il dito sul tasto fa sobbalzare il telefono: cursore fermo un attimo, e non è un colpetto sul retro
+        AirMouse.noteInput()
+        AirMouse.freeze(120)
+        if (!up) {
+            if (down) {
+                AirMouse.buttonHeld = true
+                InputSender.dragStart()
+            } else {
+                InputSender.dragEnd()
+                AirMouse.buttonHeld = false
+            }
+        } else if (!down) {
+            InputSender.click(MotionEvent.BUTTON_SECONDARY)
+        }
+        if (!down) pad.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+
+    // Dopo un clic il fuoco è sul desktop virtuale e Android manda lì i tasti volume: cambiava il volume invece di
+    // cliccare. Il servizio li legge direttamente, e poco dopo ogni clic il fuoco torna qui (non mentre si scrive).
+    @Volatile private var directKeys = false
+    private var volumeKeySeen = 0L
+    private var volumeKeyDown = 0L
+    private var keptVolume = -1
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+
+    private val keyListener = object : IKeyListener.Stub() {
+        override fun onVolumeKey(up: Boolean, down: Boolean) {
+            ui.post {
+                if (!volumeIsMouse()) return@post
+                volumeButton(up, down)
+                if (down) volumeKeyDown = SystemClock.uptimeMillis()
+                else ui.postDelayed({ undoVolumeChange() }, 120)
+            }
+        }
+    }
+
+    /** Il tasto è arrivato al sistema e non qui: il volume torna com'era. */
+    private fun undoVolumeChange() {
+        if (volumeKeySeen >= volumeKeyDown - 100 || keptVolume < 0) return
+        try {
+            if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) != keptVolume) {
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, keptVolume, 0)
+                Log.i(TAG, "volume rimesso a $keptVolume")
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun listenKeys(on: Boolean) {
+        directKeys = false
+        if (on) keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        keyWorker.execute {
+            val r = try { ShizukuBridge.service?.listenVolumeKeys(if (on) keyListener else null) } catch (t: Throwable) { "$t" }
+            directKeys = on && r == "ok"
+            if (on) Log.i(TAG, "tasti volume diretti: $r")
+        }
+    }
+
+    private val keyWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    private val refocus = Runnable {
+        if (!padOpen || cinemaOn) return@Runnable
+        val task = taskId
+        keyWorker.execute {
+            val r = try { ShizukuBridge.service?.focusPhone(task) } catch (t: Throwable) { "$t" }
+            if (r != "ok") Log.i(TAG, "fuoco dopo il clic: $r")
+            ui.post { if (padOpen) keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) }
+        }
     }
 
     // ------------------------------------------------------------------ avvio / arresto
@@ -1079,6 +1158,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        /** Attesa dopo un clic prima di riprendere il fuoco: il tempo di aprire la tastiera se si è toccato un campo. */
+        private const val REFOCUS_MS = 600L
+
         private const val TAG = "RayNeoDesk"
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"
         private const val MAX_CINEMA_RETRIES = 10

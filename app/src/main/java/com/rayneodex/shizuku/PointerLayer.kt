@@ -28,22 +28,13 @@ internal class PointerLayer(val displayId: Int) {
     private val hide = Runnable { hideNow() }
 
     init {
-        val global = Class.forName("android.hardware.display.DisplayManagerGlobal")
-        val info = global.getMethod("getDisplayInfo", Int::class.java)
-            .invoke(global.getMethod("getInstance").invoke(null), displayId)
-            ?: throw IllegalStateException("display $displayId assente")
-        val stack = info.javaClass.getField("layerStack").getInt(info)
-
         sc = SurfaceControl.Builder()
             .setName("RayNeoPointer")
             .setBufferSize(SIZE, SIZE)
             .setFormat(PixelFormat.TRANSLUCENT)
             .build()
         SurfaceControl.Transaction().use { t ->
-            SurfaceControl.Transaction::class.java
-                .getMethod("setLayerStack", SurfaceControl::class.java, Int::class.java)
-                .invoke(t, sc, stack)
-            t.setLayer(sc, Int.MAX_VALUE).setVisibility(sc, false).apply()
+            t.onTop(sc, displayId, Int.MAX_VALUE).setVisibility(sc, false).apply()
         }
         surface = Surface(sc)
         val c = surface.lockCanvas(null)

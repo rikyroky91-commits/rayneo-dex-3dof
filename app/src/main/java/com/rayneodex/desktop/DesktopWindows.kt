@@ -22,6 +22,7 @@ private const val EDGE_OUT = 10 // fuori dalla finestra
 private const val EDGE_IN = 5 // dentro la finestra
 private const val CORNER = 28
 private const val TYPE_STANDARD = 1
+private const val TYPE_RECENTS = 3
 private const val MIN_W = 420
 private const val MIN_H = 300
 private const val SNAP_EDGE = 8 // distanza dal bordo dello schermo che fa scattare l'aggancio
@@ -85,6 +86,7 @@ object DesktopWindows {
 
     fun stop(id: Int) {
         screens.remove(id)?.stop()
+        ScreenButtons.forget(id)
     }
 
     fun stop() {
@@ -343,6 +345,8 @@ class ScreenWindows(private val app: Context) {
             topStrip = null
             hidePill()
         }
+        val recents = list.any { it.visible && it.type == TYPE_RECENTS }
+        ScreenButtons.update(displayId, fs == null || recents, recents)
     }
 
     private fun key(taskId: Int, mask: Int) = taskId * 16 + mask

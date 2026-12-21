@@ -7,6 +7,7 @@ import android.os.IBinder
 import com.rayneodex.BuildConfig
 import com.rayneodex.IDesktopService
 import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.render.GlassesCover
 import rikka.shizuku.Shizuku
 
 /** Collegamento dell'app al servizio che gira dentro Shizuku. */
@@ -17,6 +18,9 @@ object ShizukuBridge {
         private set
     @Volatile var status = "Shizuku non controllato"
         private set
+
+    /** Avvisa la schermata quando il servizio è (di nuovo) pronto. */
+    @Volatile var onReady: (() -> Unit)? = null
 
     private var initialized = false
     private var bound = false
@@ -40,6 +44,8 @@ object ShizukuBridge {
             val uid = try { svc.uid } catch (_: Throwable) { -1 }
             status = "collegato (uid $uid${if (uid == 2000) ", shell" else ""})"
             DesktopSession.onServiceReady()
+            GlassesCover.onServiceReady()
+            onReady?.invoke()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {

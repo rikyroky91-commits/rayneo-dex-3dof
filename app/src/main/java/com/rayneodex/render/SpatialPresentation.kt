@@ -5,6 +5,8 @@ import android.content.Context
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.Display
+import android.view.SurfaceControl
+import android.view.SurfaceHolder
 import android.view.WindowManager
 
 /** Finestra a tutto schermo sul display degli occhiali con il renderer 3DoF. */
@@ -34,6 +36,18 @@ class SpatialPresentation(
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
         glView = view
+        val id = display.displayId
+        view.holder.addCallback(object : SurfaceHolder.Callback {
+            private var sc: SurfaceControl? = null
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                sc = view.surfaceControl.also { GlassesCover.show(id, it) }
+            }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                sc?.let { GlassesCover.hide(it) }
+                sc = null
+            }
+        })
         setContentView(view)
     }
 

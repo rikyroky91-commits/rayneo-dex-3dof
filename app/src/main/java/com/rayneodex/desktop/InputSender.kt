@@ -77,7 +77,20 @@ object InputSender {
         else send(MotionEvent.ACTION_HOVER_MOVE, 0, 0)
     }
 
+    /** Dopo ogni clic: Android ha spostato il fuoco sul desktop. */
+    @Volatile var onClicked: (() -> Unit)? = null
+
+    /** Pulsante dell'app premuto e non ancora rilasciato. */
+    private var pressed: ScreenButtons.Button? = null
+
+    private fun ownButton() = ScreenButtons.hit(DesktopSession.activeId, Cursor.x, Cursor.y)
+
     fun click(button: Int = MotionEvent.BUTTON_PRIMARY) = worker.execute {
+        val own = ownButton()
+        if (own != null) {
+            if (button == MotionEvent.BUTTON_PRIMARY) ScreenButtons.onPress?.invoke(own.delta)
+            return@execute
+        }
         downTime = SystemClock.uptimeMillis()
         send(MotionEvent.ACTION_DOWN, button, 0)
         send(MotionEvent.ACTION_BUTTON_PRESS, button, button)
@@ -85,9 +98,12 @@ object InputSender {
         send(MotionEvent.ACTION_UP, 0, 0)
         downTime = 0L
         DesktopWindows.refreshSoon()
+        onClicked?.invoke()
     }
 
     fun dragStart() = worker.execute {
+        pressed = ownButton()
+        if (pressed != null) return@execute
         downTime = SystemClock.uptimeMillis()
         dragging = true
         send(MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY, 0)
@@ -95,12 +111,18 @@ object InputSender {
     }
 
     fun dragEnd() = worker.execute {
+        pressed?.let {
+            pressed = null
+            if (ownButton() === it) ScreenButtons.onPress?.invoke(it.delta)
+            return@execute
+        }
         if (!dragging) return@execute
         send(MotionEvent.ACTION_BUTTON_RELEASE, 0, MotionEvent.BUTTON_PRIMARY)
         send(MotionEvent.ACTION_UP, 0, 0)
         dragging = false
         downTime = 0L
         DesktopWindows.refreshSoon()
+        onClicked?.invoke()
     }
 
     private var pinchTime = 0L
