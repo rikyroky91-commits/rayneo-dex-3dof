@@ -143,7 +143,8 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   A/Start OK, Mode Home. Dopo ogni clic riportavamo il fuoco sull'app: A premeva «Ferma desktop» nascosto sotto al mouse. Ora
   app e Presentation trattengono i tasti del joypad e danno il fuoco alla finestra più in alto; con un joypad collegato il
   fuoco dopo il clic resta dove si è cliccato; a mouse aperto la pagina sotto non prende il fuoco. **Mai iniettare** i tasti del
-  joypad (perdono l'id del dispositivo). Provato con un joypad `uinput` senza occhiali (v0.1.50); un gioco vero no.
+  joypad (perdono l'id del dispositivo). Provato con un joypad `uinput` senza occhiali (v0.1.51-53: pagina aperta, mouse aperto, dopo un clic,
+  menu delle app che resta aperto); un gioco vero no.
 - **Servizio in primo piano** (`ui/DesktopRunService`, `specialUse`): senza, con un'altra app sul telefono Android congelava la
   nostra dopo pochi secondi e poi la chiudeva («Sync transaction while frozen»). Provato: 75 s in secondo piano, non congelata.
 - **Deriva** (v0.1.50): `WornBias` impara piano anche gli errori sotto 0,7 °/s, solo nella finestra in mezzo a tre quiete. Sulle
@@ -158,15 +159,22 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
 - Registrare i sensori grezzi: `adb shell am broadcast -a com.rayneodex.RECORD --ei secs 30` →
   `Android/data/com.rayneodex/files/imu.csv` (`t_ns,ax,ay,az,gx,gy,gz`).
 
-## HDR in 3DoF: strada scelta, non ancora provata (2026-12-21)
-L'app video resta sul display fisico degli occhiali (HDR e anticopia come nel Cinema) e se ne muove una **copia** nel
-compositore: `IWindowManager.mirrorDisplay(displayId, SurfaceControl)` → strato sopra a tutto, con uno sfondo nero sotto,
-spostato a ogni fotogramma secondo la testa. Come `CoverLayer`; niente `TaskOrganizer` (toglierebbe le finestre a SystemUI).
-- Controllato sul telefono: il metodo esiste, la shell ha READ_FRAME_BUFFER e ACCESS_SURFACE_FLINGER, `RenderEngine supports
-  protected context: 1`. Da AOSP la copia non dovrebbe contenere il nostro strato (sta fuori dalle finestre): da verificare.
-- Limiti attesi: schermo piatto, solo spostamento/scala/rollio. Col rollio la composizione passa probabilmente dalla GPU: vedere
-  se l'HDR resta; altrimenti solo spostamento e scala.
-- Prima ancora va confermato che YouTube mandi HDR nel Cinema normale (`dumpsys SurfaceFlinger`, dataspace dello strato).
+## Cinema in 3DoF (prototipo, v0.1.52-54, da provare con gli occhiali)
+L'app video resta sul display fisico degli occhiali (HDR e anticopia) e se ne muove una **copia** nel compositore:
+`shizuku/SpatialLayer` (`IWindowManager.mirrorDisplay` + sfondo nero, sopra a tutto; la freccia ci sta dentro),
+`render/CinemaSpatial` (a ogni fotogramma manda la posa con `moveSpatial`, oneway), `render/FlatPose` (la trasformazione affine
+più vicina alla prospettiva vera, pesata sul centro della vista). Pulsante «3DoF ●/○» nel telecomando (`Prefs.cinema3dof`).
+Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
+- **Provato senza occhiali**, sul display del telefono e su uno virtuale: la copia non contiene se stessa e gira nel verso giusto;
+  con un video HDR di YouTube lo strato copiato resta `BT2020_ITU_PQ` con i suoi metadati e il display non cambia modo colore.
+- Con una rotazione, anche minima, gli strati passano dalla GPU (`CLIENT`); con «Blocca rollio» solo spostamento e scala e
+  restano all'hardware (`DEVICE`). Se sugli occhiali l'HDR si perde, è la prima cosa da provare.
+- Il servizio della finestra va preso da `ServiceManager`: con `WindowManagerGlobal` la prima chiamata nel processo shell fallisce.
+- **Da provare con gli occhiali**: HDR vero in uscita, video protetti, fluidità, anticipo (`LESS_AHEAD_NS`, 12 ms, a stima),
+  freccia, ricentro automatico dopo 2,5 s, latenza.
+- Prova dal PC: `am broadcast -a com.rayneodex.SPATIAL --ei display 0 --ei secs 10 --ef yaw 3 --ef pitch 0 --ef roll 5`
+  (`--ez straight true` = senza rotazione; senza `yaw` usa la testa vera). HDR: `dumpsys SurfaceFlinger`, dataspace e «Comp Type».
+- Limiti: schermo piatto, niente prospettiva ai bordi.
 
 ## Non ancora verificato
 - Più schermi e «avvicina/allontana» con gli occhiali **indossati** (provati con gli occhiali sul tavolo), trascinare una

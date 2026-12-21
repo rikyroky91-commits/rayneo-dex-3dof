@@ -29,7 +29,7 @@ Work, browse and watch films from the glasses, with the phone in your hand.
 | 🔍 **Closer / farther** | Slide three fingers up or down on the black pad to bring all screens closer or push them away together. It stands in for walking up to them, since 3DoF does not track your position. |
 | 🖱️ **Air mouse on a black screen** | Move the phone to move the cursor and tap to click. Two fingers scroll, pinch zooms, hold two fingers still to recenter. Volume keys are the mouse buttons. Optional: a tap on the back of the phone clicks. Touchpad mode too. |
 | ⌨️ **Keyboard on demand** | Click a text field in DeX and the Samsung keyboard pops up on the phone. The screen lights up only while typing, with a row of shortcut keys (Esc, Tab, arrows, Copy, Paste), then goes black again. |
-| 🎬 **Cinema mode (HDR)** | Opens YouTube, Netflix, Prime Video, Disney+ or any other app **directly on the glasses' own display**, full screen, so HDR and DRM-protected streams work. The phone becomes a dark remote: air mouse, ⏪ 10 s, ⏯, 10 s ⏩, Back. |
+| 🎬 **Cinema mode (HDR)** | Opens YouTube, Netflix, Prime Video, Disney+ or any other app **directly on the glasses' own display**, full screen, so HDR and DRM-protected streams work. The phone becomes a dark remote: air mouse, ⏪ 10 s, ⏯, 10 s ⏩, Back. *Prototype:* the picture can stay fixed in space while you turn your head (**3DoF** button; not tested on the glasses yet). |
 | 🔋 **Battery friendly** | Minimum brightness and refresh rate on the black pad, phone sensors off while the glasses' sensor is in use, screen-on lock only while the desktop runs. |
 
 ## The phone as a remote
