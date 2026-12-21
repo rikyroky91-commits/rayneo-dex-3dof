@@ -21,7 +21,10 @@ internal class SpatialLayer(val displayId: Int, width: Int, height: Int) {
 
     init {
         mirror = SurfaceControl::class.java.getConstructor().newInstance()
-        val wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null)!!
+        // non WindowManagerGlobal: nel processo shell la prima chiamata fallisce («ApplicationSharedMemory not initialized»)
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "window")
+        val wm = Class.forName("android.view.IWindowManager\$Stub")
+            .getMethod("asInterface", android.os.IBinder::class.java).invoke(null, binder)!!
         val ok = Class.forName("android.view.IWindowManager")
             .getMethod("mirrorDisplay", Int::class.java, SurfaceControl::class.java).invoke(wm, displayId, mirror)
         if (ok != true || !mirror.isValid) throw IllegalStateException("copia del display $displayId rifiutata")
