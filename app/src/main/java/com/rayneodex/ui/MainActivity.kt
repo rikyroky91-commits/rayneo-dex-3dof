@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -39,6 +40,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.rayneodex.BuildConfig
 import com.rayneodex.Prefs
+import com.rayneodex.Temps
 import com.rayneodex.desktop.AirMouse
 import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
@@ -117,6 +119,18 @@ class MainActivity : Activity() {
         registerRecordReceiver()
         displays.registerDisplayListener(displayListener, ui)
         ShizukuBridge.connect()
+        val notify = "android.permission.POST_NOTIFICATIONS"
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(notify) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(notify), 1)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (running) {
+            Recenter.hideNotification(this)
+            Recenter.showNotification(this)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -547,10 +561,12 @@ class MainActivity : Activity() {
             }
             val a = PoseHub.angles()
             recenterIfLost(a)
+            Temps.poll(this@MainActivity)
+            Recenter.showNotification(this@MainActivity)
             Log.i(TAG, "posa ${PoseHub.sourceName()} ${a?.joinToString(" ") { fmt(it) } ?: "-"} | " +
                 "IMU ${GlassesImu.status} [${GlassesImu.transportMode}] ${fmt(GlassesImu.rateHz)} Hz, ${GlassesImu.pose.status}, " +
                 "acc ${GlassesImu.pose.accel.joinToString(" ") { fmt(it) }} | " +
-                "mouse ${if (AirMouse.running) "${fmt(AirMouse.rateHz)} Hz" else "spento"} ${Cursor.x.toInt()},${Cursor.y.toInt()}")
+                "${Temps.text()} | mouse ${if (AirMouse.running) "${fmt(AirMouse.rateHz)} Hz" else "spento"} ${Cursor.x.toInt()},${Cursor.y.toInt()}")
             ui.postDelayed(this, 1000)
         }
     }
@@ -620,6 +636,9 @@ class MainActivity : Activity() {
                 else -> PoseHub.sourceName()
             },
         )
+        Temps.poll(this)
+        val temps = Temps.text()
+        if (temps.isNotEmpty()) sb.line(listOf(GOOD, WARN, HOT)[Temps.level()], "Temperature", temps)
         statusView.text = sb
 
         startButton.text = if (running) "Ferma desktop" else "Avvia desktop"
@@ -837,6 +856,7 @@ class MainActivity : Activity() {
         presentationFailures = 0
         startImu()
         updatePhonePoseState()
+        Recenter.showNotification(this)
         showRenderer()
         ui.removeCallbacks(keepAlive)
         ui.postDelayed(keepAlive, 1000)
@@ -848,6 +868,7 @@ class MainActivity : Activity() {
         if (!running) return
         exitCinema()
         running = false
+        Recenter.hideNotification(this)
         ui.removeCallbacks(keepAlive)
         closePad()
         hideRenderer()
@@ -1032,6 +1053,7 @@ class MainActivity : Activity() {
         private const val MAX_CINEMA_RETRIES = 10
         private val ACCENT = Color.rgb(46, 110, 230)
         private val CINEMA = Color.rgb(150, 60, 200)
+        private val HOT = Color.rgb(230, 70, 60)
         private val STOP = Color.rgb(170, 50, 45)
         private val BUTTON = Color.rgb(44, 46, 54)
         private val GREY = Color.rgb(140, 140, 150)

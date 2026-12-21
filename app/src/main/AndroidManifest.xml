@@ -6,6 +6,8 @@
 
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- notifica «Ricentra» mentre il desktop è acceso -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Barre del titolo sul desktop virtuale (concesso via Shizuku con appops). -->
     <!-- accelerometro a 400 Hz per il colpetto sul retro -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
@@ -41,6 +43,25 @@
             android:name=".ui.GlassesTestActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.RecenterActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@drawable/ic_recenter_app"
+            android:label="Ricentra"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".ui.RecenterReceiver"
+            android:exported="false" />
 
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

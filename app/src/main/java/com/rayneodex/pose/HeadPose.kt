@@ -85,7 +85,7 @@ class HeadPose : PoseSource {
             upBody = up
             filter.reset(upBody)
             rebuildMount(recenterAfter = false)
-            ref = filter.q.copy()
+            ref = levelRef(filter.q, mount)
             calibrated = true
             status = "pronto"
             return
@@ -111,7 +111,7 @@ class HeadPose : PoseSource {
             filter.q.toMatrix(r)
             upBody = floatArrayOf(r[6], r[7], r[8])
             rebuildMount(recenterAfter = false)
-            ref = filter.q.copy()
+            ref = levelRef(filter.q, mount)
         }
         snapshot = Snapshot(filter.q.copy(), wx, wy, wz, t)
     }
@@ -151,5 +151,31 @@ class HeadPose : PoseSource {
         Mat3.mul(h, w.a, w.t)
         Mat3.mulABt(w.t, h, out)      // espresso negli assi della testa
         return true
+    }
+
+    companion object {
+        /**
+         * Riferimento del ricentro: dritto davanti a dove si guarda, ma con l'orizzonte secondo la gravità.
+         * Se si copiasse la posa così com'è, ricentrando con la testa piegata di lato lo schermo resterebbe storto.
+         */
+        fun levelRef(q: Quat, mount: FloatArray): Quat {
+            val r = FloatArray(9)
+            q.toMatrix(r)
+            fun world(k: Int) = FloatArray(3) { i ->
+                r[3 * i] * mount[3 * k] + r[3 * i + 1] * mount[3 * k + 1] + r[3 * i + 2] * mount[3 * k + 2]
+            }
+            val back = Vec3.normalized(world(2))
+            // "su" del mondo, dalla parte in cui sta la testa (vale anche con gli assi invertiti a mano)
+            val z = floatArrayOf(0f, 0f, if (world(1)[2] < 0f) -1f else 1f)
+            val side = Vec3.cross(z, back)
+            if (Vec3.length(side) < 0.2f) return q.copy() // si guarda quasi in verticale: orizzonte indefinito
+            val right = Vec3.normalized(side)
+            val up = Vec3.cross(back, right)
+            val m = FloatArray(9)
+            for (i in 0..2) for (j in 0..2) {
+                m[3 * i + j] = right[i] * mount[j] + up[i] * mount[3 + j] + back[i] * mount[6 + j]
+            }
+            return Quat.fromMatrix(m)
+        }
     }
 }
