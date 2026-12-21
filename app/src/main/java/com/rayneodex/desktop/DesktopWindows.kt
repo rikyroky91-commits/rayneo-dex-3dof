@@ -416,7 +416,7 @@ class ScreenWindows(private val app: Context) {
 
     private fun cascadeRect(): Rect {
         val k = cascade++ % 6
-        return Rect(240 + 40 * k, 100 + 40 * k, 1600 + 40 * k, 880 + 40 * k)
+        return Rect(W / 8 + 40 * k, 100 + 40 * k, W * 5 / 6 + 40 * k, H - 200 + 40 * k)
     }
 
     fun barRect(b: Rect): Rect {
@@ -818,7 +818,7 @@ class ScreenWindows(private val app: Context) {
     /** Da schermo intero a finestra. */
     fun makeWindowed(taskId: Int) {
         hidePill()
-        setMode(taskId, DesktopWindows.MODE_FREEFORM, restoreBounds.remove(taskId) ?: Rect(240, 120, 1680, 900))
+        setMode(taskId, DesktopWindows.MODE_FREEFORM, restoreBounds.remove(taskId) ?: Rect(W / 8, 120, W * 7 / 8, H - 180))
     }
 
     fun showPill() {

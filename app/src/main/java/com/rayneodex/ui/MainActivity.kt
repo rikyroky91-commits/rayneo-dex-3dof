@@ -339,11 +339,16 @@ class MainActivity : Activity() {
         ))
         page.addView(row(
             toggle({
-                val now = if (DesktopSession.scale > 1) "4K" else "1080p"
-                val chosen = if (Prefs.desk4k) "4K" else "1080p"
-                "Risoluzione degli schermi: $chosen" + (if (Prefs.desk4k) ", barra e menu di DeX piccoli" else "") + if (running && now != chosen) " (dal prossimo avvio)" else ""
+                "Barra e icone di DeX: " + SIZES[Prefs.deskSize] +
+                    if (running && DesktopSession.started.first != Prefs.deskSize) " · dal prossimo avvio" else ""
             }) {
-                Prefs.desk4k = !Prefs.desk4k
+                Prefs.deskSize = (Prefs.deskSize + 1) % SIZES.size
+            },
+            toggle({
+                "Finestre e testi (DPI): ${Prefs.deskDpi}%" +
+                    if (running && DesktopSession.started.second != Prefs.deskDpi) " · dal prossimo avvio" else ""
+            }) {
+                Prefs.deskDpi = if (Prefs.deskDpi >= 150) 100 else Prefs.deskDpi + 25
             },
         ))
 
@@ -1319,6 +1324,7 @@ class MainActivity : Activity() {
         private const val TAG = "RayNeoDesk"
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"
         private const val MAX_CINEMA_RETRIES = 10
+        private val SIZES = listOf("grandi", "normali", "piccole (schermi in 4K)")
         private val DEPTH = listOf("no", "naturale", "accentuata")
         private val ACCENT = Color.rgb(46, 110, 230)
         private val CINEMA = Color.rgb(150, 60, 200)

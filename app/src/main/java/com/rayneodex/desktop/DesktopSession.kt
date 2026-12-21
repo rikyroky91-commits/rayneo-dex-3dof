@@ -15,19 +15,38 @@ import java.util.concurrent.Executors
  */
 object DesktopSession {
     /**
-     * Misure «logiche» del desktop: tutta l'app ragiona in queste. Gli schermi veri sono [scale] volte più grandi, con
+     * Misure «logiche» del desktop: tutta l'app ragiona in queste ([prepare]). Gli schermi veri sono [scale] volte più grandi, con
      * la densità in proporzione (stesse grandezze, più nitide): si converte solo parlando col sistema.
      */
-    const val WIDTH = 1920
-    const val HEIGHT = 1080
-    const val DPI = 240
-    /** 2 = schermi in 4K. Cambia solo a desktop fermo ([prepare]). */
+    @Volatile var WIDTH = 1920
+        private set
+    @Volatile var HEIGHT = 1080
+        private set
+    /** 2 = schermi in 4K. */
     @Volatile var scale = 1
         private set
+    /** Densità logica: ingrandisce finestre e testi, non la barra e le icone di DeX. */
+    @Volatile var dpi = DPI
+        private set
+    /** Le scelte ([Prefs.deskSize], [Prefs.deskDpi]) con cui è partito il desktop. */
+    @Volatile var started = 0 to 0
+        private set
+    private const val DPI = 240
 
-    /** Prima di avviare il desktop: legge la risoluzione scelta. */
+    /**
+     * Prima di avviare il desktop: legge le misure scelte; a desktop acceso non cambia niente.
+     * Barra, menu e icone di DeX sono in pixel fissi a qualsiasi densità: si ingrandiscono solo dando meno pixel allo
+     * schermo. Sotto 1600x900 il menu delle app esce dallo schermo.
+     */
     fun prepare() {
-        if (screens.all { it.displayId < 0 && it.surface == null }) scale = if (Prefs.desk4k) 2 else 1
+        if (screens.any { it.displayId >= 0 || it.surface != null }) return
+        val large = Prefs.deskSize == Prefs.SIZE_LARGE
+        WIDTH = if (large) 1600 else 1920
+        HEIGHT = if (large) 900 else 1080
+        scale = if (Prefs.deskSize == Prefs.SIZE_4K) 2 else 1
+        dpi = DPI * Prefs.deskDpi / 100
+        started = Prefs.deskSize to Prefs.deskDpi
+        if (!Cinema.active) Cursor.setArea(WIDTH, HEIGHT)
     }
 
     const val NAME = "RayNeoDesk"
@@ -137,7 +156,7 @@ object DesktopSession {
     }
 
     private fun create(svc: IDesktopService, screen: Screen, s: Surface, name: String): Boolean {
-        val id = svc.createDesktop(s, WIDTH * scale, HEIGHT * scale, DPI * scale, name)
+        val id = svc.createDesktop(s, WIDTH * scale, HEIGHT * scale, dpi * scale, name)
         if (id < 0) {
             status = "errore: ${svc.lastError()}"
             return false

@@ -29,11 +29,14 @@ object Prefs {
     @Volatile var touchSensitivity = 1.6f
     /** Mouse aereo: pixel del desktop per grado di rotazione del telefono (a velocità media). */
     @Volatile var airGain = 30f
-    /**
-     * Schermi virtuali in 4K: restano nitidi avvicinandoli, ma barra, menu delle app e pannello rapido di DeX sono in pixel
-     * fissi e diventano la metà: per questo di serie è no. Vale dal prossimo avvio del desktop.
-     */
-    @Volatile var desk4k = false
+    /** Grandezza di DeX: barra, menu e icone sono in pixel fissi, quindi crescono con meno pixel (e in 4K si dimezzano). */
+    const val SIZE_LARGE = 0
+    const val SIZE_NORMAL = 1
+    const val SIZE_4K = 2
+    /** Come [deskDpi], vale dal prossimo avvio del desktop. */
+    @Volatile var deskSize = SIZE_LARGE
+    /** Densità delle finestre in percentuale: 100, 125 o 150. */
+    @Volatile var deskDpi = 100
     /** Mouse aereo: il cursore segue sempre il telefono; se falso, solo col pollice appoggiato. */
     @Volatile var airAlways = true
     /** Nel Cinema il cursore si muove col telefono (true) o col dito sul touchpad (false). */
@@ -80,7 +83,8 @@ object Prefs {
         touchSensitivity = p.getFloat("touchSensitivity", touchSensitivity)
         airGain = p.getFloat("airGain", airGain)
         airAlways = p.getBoolean("airAlways", airAlways)
-        desk4k = p.getBoolean("schermi4k", desk4k) // "desk4k" (v0.1.57-61) era sì di serie: si riparte da no
+        deskSize = p.getInt("deskSize", deskSize).coerceIn(SIZE_LARGE, SIZE_4K)
+        deskDpi = p.getInt("deskDpi", deskDpi).coerceIn(100, 150)
         cinemaAir = p.getBoolean("cinemaAir", cinemaAir)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
@@ -108,7 +112,8 @@ object Prefs {
             ?.putFloat("touchSensitivity", touchSensitivity)
             ?.putFloat("airGain", airGain)
             ?.putBoolean("airAlways", airAlways)
-            ?.putBoolean("schermi4k", desk4k)
+            ?.putInt("deskSize", deskSize)
+            ?.putInt("deskDpi", deskDpi)
             ?.putBoolean("cinemaAir", cinemaAir)
             ?.putInt("backTapLevel", backTapLevel)
             ?.putBoolean("secondFingerClick", secondFingerClick)

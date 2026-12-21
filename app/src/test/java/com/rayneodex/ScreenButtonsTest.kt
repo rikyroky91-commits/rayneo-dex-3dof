@@ -49,6 +49,24 @@ class ScreenButtonsTest {
         }
     }
 
+    /** Con le icone grandi (1600x900) barra e pulsanti di Samsung restano alla stessa distanza dai bordi. */
+    @Test
+    fun conLeIconeGrandiIPulsantiSeguonoIBordi() {
+        for (p in configs()) for (r in listOf(false, true)) for (k in listOf(null, ScreenButtons.Pick(r))) {
+            val full = ScreenButtons.layout(p, Place.CENTER, r, k, 1920, 1080)
+            val large = ScreenButtons.layout(p, Place.CENTER, r, k, 1600, 900)
+            assertEquals(full.map { it.action }, large.map { it.action })
+            for ((a, b) in full.zip(large)) {
+                if (a.y > 900) { // barra: dal basso, a sinistra, prima della lente di ricerca
+                    assertEquals(1080 - a.y, 900 - b.y)
+                    assertTrue(b.x >= 190 && b.x + b.w <= 650)
+                }
+                else assertEquals(1920 - a.x to a.y, 1600 - b.x to b.y) // Recenti: da destra, in alto
+                assertTrue(b.x + b.w <= 1600 && b.y + b.h <= 900)
+            }
+        }
+    }
+
     @Test
     fun inRecentiCopreIlPulsanteDesktopDiSamsung() {
         for (p in configs()) for (k in listOf(null, ScreenButtons.Pick(true))) {

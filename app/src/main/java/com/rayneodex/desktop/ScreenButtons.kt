@@ -86,6 +86,8 @@ object ScreenButtons {
             textSize = if (b.h > 50) 27f else b.h * 0.55f
             typeface = Typeface.DEFAULT_BOLD
         }
+        val room = b.w - 14f
+        p.measureText(b.label).let { if (it > room) p.textSize *= room / it }
         c.drawText(b.label, b.w / 2f, b.h / 2f - (p.ascent() + p.descent()) / 2f, p)
         return image
     }
@@ -98,34 +100,44 @@ object ScreenButtons {
     fun hit(displayId: Int, x: Float, y: Float): Button? =
         if (Cinema.active) null else shown[displayId]?.list?.firstOrNull { it.contains(x, y) }
 
-    /** Posizioni misurate su DeX a 1920x1080, 240 dpi. [here] = schermo su cui si disegna, [pick] = scelta aperta. */
-    fun layout(places: List<Place>, here: Place, recents: Boolean, pick: Pick?): List<Button> {
+    /**
+     * Posizioni misurate su DeX a 240 dpi, dai bordi dello schermo ([w] x [h] logici). [here] = schermo su cui si disegna,
+     * [pick] = scelta aperta.
+     */
+    fun layout(
+        places: List<Place>, here: Place, recents: Boolean, pick: Pick?,
+        w: Int = DesktopSession.WIDTH, h: Int = DesktopSession.HEIGHT,
+    ): List<Button> {
+        val barY = h - BAR_UP
+        val topX = w - TOP_LEFT
+        // con meno pixel la lente di ricerca di DeX è più vicina
+        val pickW = if (w < 1920) 96 else PICK_W
         val free = Place.EXTRA.filter { it !in places }
         val remove = Remove(here.takeIf { it != Place.CENTER })
         val out = ArrayList<Button>()
         if (pick?.recents == false) {
             for ((i, p) in free.withIndex()) {
-                out += Button(BAR_X + i * (PICK_W + 8), BAR_Y, PICK_W, BAR_H, "${p.arrow} ${p.label}", Add(p))
+                out += Button(BAR_X + i * (pickW + 8), barY, pickW, BAR_H, "${p.arrow} ${p.label}", Add(p))
             }
-            out += Button(BAR_X + free.size * (PICK_W + 8), BAR_Y, BAR_H, BAR_H, "✕", Cancel)
+            out += Button(BAR_X + free.size * (pickW + 8), barY, BAR_H, BAR_H, "✕", Cancel)
         } else {
             var x = BAR_X
             if (free.isNotEmpty()) {
-                out += Button(x, BAR_Y, BAR_W, BAR_H, "＋ Schermo", Pick(false))
+                out += Button(x, barY, BAR_W, BAR_H, "＋ Schermo", Pick(false))
                 x += BAR_W + 10
             }
-            if (places.size > 1) out += Button(x, BAR_Y, BAR_W, BAR_H, "－ Schermo", remove)
+            if (places.size > 1) out += Button(x, barY, BAR_W, BAR_H, "－ Schermo", remove)
         }
         if (recents) {
             if (pick?.recents == true) {
-                out += Button(TOP_X, TOP_Y, TOP_W, TOP_H, "✕ Annulla", Cancel)
+                out += Button(topX, TOP_Y, TOP_W, TOP_H, "✕ Annulla", Cancel)
                 for ((i, p) in free.withIndex()) {
-                    out += Button(TOP_X, TOP_Y + (i + 1) * (TOP_H + 8), TOP_W, TOP_H, "${p.arrow} ${p.label}", Add(p))
+                    out += Button(topX, TOP_Y + (i + 1) * (TOP_H + 8), TOP_W, TOP_H, "${p.arrow} ${p.label}", Add(p))
                 }
             } else if (free.isNotEmpty()) {
-                out += Button(TOP_X, TOP_Y, TOP_W, TOP_H, "＋ Schermo", Pick(true))
+                out += Button(topX, TOP_Y, TOP_W, TOP_H, "＋ Schermo", Pick(true))
             } else {
-                out += Button(TOP_X, TOP_Y, TOP_W, TOP_H, "－ Schermo", remove)
+                out += Button(topX, TOP_Y, TOP_W, TOP_H, "－ Schermo", remove)
             }
         }
         return out
@@ -136,12 +148,12 @@ object ScreenButtons {
     private val small get() = DesktopSession.scale > 1
     private val PICK_W get() = if (small) 88 else 128
     // sopra al «＋ Desktop» di Samsung
-    private const val TOP_X = 1576
+    private const val TOP_LEFT = 344
     private const val TOP_Y = 38
     private const val TOP_W = 184
     private const val TOP_H = 72
     private val BAR_X get() = if (small) 104 else 190
-    private val BAR_Y get() = if (small) 1053 else 1032
+    private val BAR_UP get() = if (small) 27 else 48
     private val BAR_W get() = if (small) 100 else 150
     private val BAR_H get() = if (small) 26 else 40
 }
