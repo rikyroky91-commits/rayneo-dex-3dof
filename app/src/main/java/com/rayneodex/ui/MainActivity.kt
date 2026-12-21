@@ -117,6 +117,7 @@ class MainActivity : Activity() {
         displays = getSystemService(DisplayManager::class.java)
         phonePose = PhonePose(this)
         PoseHub.phone = phonePose
+        current = this
         ScreenButtons.onPress = { action ->
             ui.post {
                 when (action) {
@@ -181,9 +182,11 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         cancelPendingCinema()
         ui.removeCallbacksAndMessages(null)
-        AirMouse.onBackTap = null
-        AirMouse.paused = false
-        AirMouse.stop()
+        if (current === this) {
+            AirMouse.onBackTap = null
+            AirMouse.paused = false
+            AirMouse.stop()
+        }
         stopAll()
         try {
             unregisterReceiver(usbReceiver)
@@ -191,9 +194,13 @@ class MainActivity : Activity() {
         } catch (_: Throwable) {
         }
         displays.unregisterDisplayListener(displayListener)
-        ScreenButtons.onPress = null
-        InputSender.onClicked = null
-        ShizukuBridge.onReady = null
+        // riaprendo l'app da zero quella vecchia può chiudersi dopo che la nuova si è già collegata
+        if (current === this) {
+            current = null
+            ScreenButtons.onPress = null
+            InputSender.onClicked = null
+            ShizukuBridge.onReady = null
+        }
         keyWorker.shutdown()
         super.onDestroy()
     }
@@ -1172,6 +1179,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        /** La schermata aperta per ultima: è lei che risponde a pulsanti e tasti. */
+        private var current: MainActivity? = null
+
         /** Attesa dopo un clic prima di riprendere il fuoco: il tempo di aprire la tastiera se si è toccato un campo. */
         private const val REFOCUS_MS = 600L
 
