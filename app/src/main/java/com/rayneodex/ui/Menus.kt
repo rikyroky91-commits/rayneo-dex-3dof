@@ -23,6 +23,9 @@ interface MenuHost {
     fun reconnect()
     fun startHands()
     fun chooseCinema()
+    /** App video installate: pacchetto e nome. */
+    fun videoApps(): List<Pair<String, String>>
+    fun watch(pkg: String, name: String)
     fun toggleScreen(p: Place)
     fun hasScreen(p: Place): Boolean
     fun volume(up: Boolean)
@@ -121,11 +124,10 @@ class Menus(private val host: MenuHost) {
                 Tile("⏯", { tr("Play e pausa", "Play and pause") }) { DesktopSession.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
                 Tile("−", { tr("Volume giù", "Volume down") }) { host.volume(false) },
                 Tile("＋", { tr("Volume su", "Volume up") }) { host.volume(true) },
-                Tile("▶", { "Cinema" }, close = true) { host.chooseCinema() },
                 Tile("✋", { if (HandInput.enabled) tr("Allinea le mani", "Align hands") else tr("Usa le mani", "Use hands") }, { HandInput.enabled }, close = true) {
                     if (HandInput.enabled) HandInput.recalibrate() else host.startHands()
                 },
-                Tile("⏻", { tr("Ferma il desktop", "Stop the desktop") }, close = true) { host.stopDesktop() },
+                Tile("■", { tr("Ferma il desktop", "Stop the desktop") }, close = true) { host.stopDesktop() },
             )),
             HoloDesk.Page(tr("Schermi", "Screens"), Place.EXTRA.map { p ->
                 Tile(p.arrow, { HomePage.place(p) }, { host.hasScreen(p) }) { host.toggleScreen(p) }
@@ -135,6 +137,8 @@ class Menus(private val host: MenuHost) {
                 Tile("◠", { if (Prefs.curved) tr("Curvi", "Curved") else tr("Piatti", "Flat") }, { Prefs.curved }) { save { Prefs.curved = !Prefs.curved } },
                 Tile("⇄", { tr("Mi seguono", "Follow me") }, { Prefs.smoothFollow }) { save { Prefs.smoothFollow = !Prefs.smoothFollow }; PoseHub.recenter() },
             )),
+            // l'elenco sta negli occhiali: sul telefono, nero, non si vedrebbe
+            HoloDesk.Page("Cinema", host.videoApps().take(12).map { (pkg, name) -> Tile("▶", { name }, close = true) { host.watch(pkg, name) } }),
             HoloDesk.Page(tr("Video e 3D", "Video and 3D"), listOf(
                 Tile("▣", { tr("Cinema automatico", "Automatic Cinema") }, { Prefs.autoCinema }) { save { Prefs.autoCinema = !Prefs.autoCinema } },
                 Tile("☀", { tr("Ambiente: ", "Room: ") + room[Prefs.ambient].lowercase() }, { Prefs.ambient > 0 }) { save { Prefs.ambient = next(Prefs.ambient, room) }; host.roomChanged() },

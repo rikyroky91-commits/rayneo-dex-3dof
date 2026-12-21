@@ -28,7 +28,7 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
             tr("Due mani", "Two hands") to tr("Pizzica con entrambe e allargale = ingrandisci.", "Pinch with both and spread = zoom."),
             tr("Palmo", "Palm") to tr("Mano aperta per un attimo = apre o chiude l'Holo Desk.", "Open hand for a moment = opens or closes the Holo Desk."),
         )),
-        Topic("🪟", tr("Finestre e schermi", "Windows and screens"), listOf(
+        Topic("🗂️", tr("Finestre e schermi", "Windows and screens"), listOf(
             tr("Barra", "Title bar") to tr("Trascinala per spostare; contro un bordo si aggancia a metà o a un quarto.", "Drag it to move; against an edge it snaps to a half or a quarter."),
             tr("Freccia", "Arrow") to tr("Manda la finestra sullo schermo accanto.", "Sends the window to the next screen."),
             tr("Angoli", "Corners") to tr("Schermo intero. Per uscire porta il puntatore in alto.", "Full screen. To leave, move the pointer to the top."),
@@ -39,7 +39,7 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
             "3D" to tr("Negli occhiali premi insieme volume sinistro e luminosità destra. Tutto il desktop prende profondità.", "On the glasses press left volume and right brightness together. The whole desktop gets depth."),
             "Netflix" to tr("I video protetti si vedono solo nel Cinema. Per averli in 3D usa la conversione degli occhiali.", "Protected videos only show in Cinema. For 3D use the glasses' own conversion."),
         )),
-        Topic("🛟", tr("Se qualcosa non va", "If something is wrong"), listOf(
+        Topic("❓", tr("Se qualcosa non va", "If something is wrong"), listOf(
             tr("Schermo storto o di lato", "Screen tilted or off to the side") to tr("Guarda dritto e ricentra. Se si muove al contrario, fai il test guidato.", "Look straight ahead and recenter. If it moves the wrong way, run the guided test."),
             tr("Le mani puntano male", "Hands point wrong") to tr("Hai spostato il telefono: Impostazioni → Mani → Allinea.", "You moved the phone: Settings → Hands → Align."),
             tr("Dopo un riavvio", "After a reboot") to tr("Apri l'app col Wi-Fi acceso e aspetta qualche secondo.", "Open the app with Wi-Fi on and wait a few seconds."),
