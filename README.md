@@ -1,132 +1,139 @@
 # RayNeo Desk
 
-**Samsung DeX on RayNeo Air 4 Pro glasses, as a screen that stays fixed in space, with your phone as the mouse.**
+### A full desk of screens, in your pocket.
+
+Plug RayNeo Air 4 Pro glasses into a Samsung Galaxy and the **real Samsung DeX** opens in front of you, on up to **five big screens that stay
+where you put them** when you turn your head. The phone goes black in your hand and becomes the mouse. No PC, no dock, no root.
 
 [![Download APK](https://img.shields.io/badge/Download-RayNeoDesk.apk-2e6ee6?style=for-the-badge&logo=android&logoColor=white)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest/download/RayNeoDesk.apk)
-[![Build](https://img.shields.io/github/actions/workflow/status/rikyroky91-commits/rayneo-dex-3dof/build-apk.yml?branch=main&label=build)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/actions)
 [![Latest release](https://img.shields.io/github/v/release/rikyroky91-commits/rayneo-dex-3dof?label=version)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest)
-
-RayNeo Desk is an Android app (no root needed) for Samsung Galaxy phones. It runs the real **Samsung DeX** desktop
-on a virtual screen and shows it in the **RayNeo Air 4 Pro** glasses as a big flat or curved monitor that stays still
-when you turn your head (**3DoF**). The phone screen goes pure black and becomes an **air mouse / touchpad**. The
-keyboard only shows up when you click a text field.
-
-Work, browse and watch films from the glasses, with the phone in your hand.
+[![Build](https://img.shields.io/github/actions/workflow/status/rikyroky91-commits/rayneo-dex-3dof/build-apk.yml?branch=main&label=build)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/actions)
 
 ![How it works](docs/how-it-works.svg)
 
-> **Status: experimental.** Built and tested on a Galaxy S26+ (Android 17, One UI 8.5) with the RayNeo Air 4 Pro
-> connected. See [What works today](#what-works-today).
+## Why it is different
 
-## Features
+**It is DeX itself, not a launcher that looks like a desktop.** Your apps, your taskbar and your files, in windows you can snap, resize and
+tile. Plugged in directly, the glasses show one flat picture that moves with your head. Here each screen has its own place in the room.
+
+**The phone is the controller.** Point it like a laser, tap to click, and pick up a keyboard only when you touch a text field. The rest of the
+time its screen is pure black.
+
+**It gets around limits that normally need root.** Trusted virtual displays that wake DeX up, films that stay fixed
+in space, sound sent to the glasses, window controls that Samsung does not draw there: all from a regular APK.
+
+**It is measured, not promised.** Five screens run at a steady 60 fps, head tracking reads the glasses' own sensor about 495 times a second,
+and [every feature below says whether it has been tried on real glasses](#what-has-been-tested).
+
+## What you can do with it
 
 | | |
 |---|---|
-| 🖥️ **Real DeX in 3DoF** | DeX starts by itself on a 1920×1080 virtual display. The app draws it on the GPU as a flat or curved screen pinned in space, driven by the glasses' own motion sensor. Options: *Segui la testa* (follow head) (the screen slowly follows your gaze) and *Blocca rollio* (lock roll: stays level when you tilt your head). |
-| 🪟 **Windows-style windows** | Title bars on every window: drag to move, resize from any edge or corner, minimize, maximize, close. Snap to edges and corners (halves and quarters, the other half fills itself), shared edges move together, one-tap *Affianca* (Tile). |
-| 🖥️🖥️🖥️ **Up to five screens** | *＋ Schermo* (add screen) in the DeX taskbar asks where to put another DeX desktop: left, right, above or below the central one. The app has a button for each side too. Turn your head to look at it; the cursor crosses the edges, and the arrow button in a title bar sends the window to the next screen. |
-| 🔊 **Sound from the glasses** | Samsung keeps the sound on the phone when a display is connected. The app moves it to the glasses, on the desktop and in Cinema mode, and leaves headphones alone. Switch it off with *Audio: dagli occhiali* (sound from the glasses). |
-| 🔍 **Closer / farther** | Slide three fingers up or down on the black pad to bring all screens closer or push them away together. It stands in for walking up to them, since 3DoF does not track your position. |
-| 🖱️ **Air mouse on a black screen** | Move the phone to move the cursor and tap to click. Two fingers scroll, pinch zooms, hold two fingers still to recenter. Volume keys are the mouse buttons. Optional: a tap on the back of the phone clicks. Touchpad mode too. |
-| ⌨️ **Keyboard on demand** | Click a text field in DeX and the Samsung keyboard pops up on the phone. The screen lights up only while typing, with a row of shortcut keys (Esc, Tab, arrows, Copy, Paste), then goes black again. |
-| 🎬 **Cinema mode (HDR)** | Opens YouTube, Netflix, Prime Video, Disney+ or any other app **directly on the glasses' own display**, full screen, so HDR and DRM-protected streams work. The phone becomes a dark remote: air mouse, ⏪ 10 s, ⏯, 10 s ⏩, Back. *Prototype:* the picture can stay fixed in space while you turn your head (**3DoF** button; not tested on the glasses yet). |
-| 🔋 **Battery friendly** | Minimum brightness and refresh rate on the black pad, phone sensors off while the glasses' sensor is in use, screen-on lock only while the desktop runs. |
+| 🖥️ **Surround yourself with screens** | One in front, then left, right, above and below. The pointer crosses from one to the next, and an arrow in each title bar sends a window over. Flat or curved, near or far, up to 4K each. |
+| 🪟 **Work with real windows** | Drag, resize from any edge, minimise, maximise, full screen. Snap to halves and quarters, and the other half fills itself. Shared edges move together. |
+| 📱 **Point with the phone** | Air mouse or touchpad on a black screen. Two fingers scroll, pinch zooms, volume keys click. Three fingers bring all the screens closer. |
+| ⌨️ **Type when you need to** | Touch a text field in DeX and the Samsung keyboard appears on the phone, with Esc, Tab, arrows, copy and paste. |
+| 🎬 **Watch in Cinema** | YouTube, Netflix, Prime Video, Disney+ and others open on the glasses' own display, the route Android leaves open for HDR and protected streams. The picture can still stay fixed in space. |
+| 🔊 **Hear it from the glasses** | Samsung leaves the sound on the phone. The app moves it, and leaves headphones alone. |
+| 🎮 **Play** | A Bluetooth controller's buttons go to the game instead of the phone. |
 
-## The phone as a remote
+## Coming next: the preview
+
+These are built and pass the automated tests, but **nobody has tried them on real glasses yet**. They are not in the download above.
+[Where to get the preview](#try-the-preview).
+
+![The new app: setup, home, settings and head movement](docs/screens/app.png)
+
+| | |
+|---|---|
+| 🤏 **Use your hands** | Stand the phone in front of you, point at a window through the lenses and pinch. Two hands zoom. The phone's own camera does the tracking. |
+| ☰ **Holo Desk** | A menu that floats in front of the screens. Open your palm, tap with four fingers or press ☰ in the taskbar. |
+| 🪑 **Lean in** | Seated 6DoF: move closer or to the side and the screens stay put. The glasses have no camera, so the phone's front one finds your face. |
+| 🌌 **A room for your films** | Put a video in full screen and it moves to Cinema by itself, in a dark room lit by the colours of the film. |
+| 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |
+| ⚡ **Start without Shizuku** | Pair once with a six-digit code. After a reboot the app starts its own service. |
+| ✨ **An app anyone can use** | One step at a time to get going, plain words for every setting, advanced options tucked away but all there. English and Italian. |
+
+![Holo Desk, the menu inside the glasses](docs/screens/holo-desk.png)
+
+*Pictures drawn by the app's own code. Photos through the glasses will follow.*
+
+**Your camera stays yours.** It is off until you turn on hands or seated 6DoF. Images are processed on the phone, never saved and never sent.
+
+## What you need
+
+- A **Samsung Galaxy with DeX**. Developed on a Galaxy S26+ with Android 17 and One UI 8.5; other models are untested.
+- **RayNeo Air 4 Pro** glasses. Without them you get a 3D preview on the phone.
+- [**Shizuku**](https://shizuku.rikka.app/), free, for the current release.
+
+## Get started
+
+1. Install Shizuku and start it with *Developer options → Wireless debugging*. It has to be started again after every reboot.
+2. Download [**RayNeoDesk.apk**](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest/download/RayNeoDesk.apk) and open it.
+   Updates install over the old version. Coming from v0.1.29 or older, uninstall it once: the signing key changed.
+3. Open the app, allow Shizuku, plug in the glasses and allow USB access.
+4. Tap **Avvia desktop** (Start desktop), look straight ahead and hold two fingers still on the phone to recenter.
+
+The current release is in Italian. The buttons you need: *Mouse aereo* = air mouse, *Ricentra* = recenter, *Affianca* = tile windows,
+*＋ Schermo* = add a screen, *Ferma desktop* = stop. The preview follows the phone's language.
+
+### Gestures on the black screen
 
 ![Phone controls](docs/phone-remote.svg)
 
-## Use cases
-
-- **Work and browse**: DeX with resizable windows, snapping, a real cursor and the phone keyboard. A Bluetooth
-  keyboard and mouse also work.
-- **Films and series in HDR**: use **Cinema**. The video app runs on the glasses' physical display, not on the virtual
-  desktop, because Android does not allow HDR or DRM video on a virtual display without root (tested: the virtual
-  display reports no HDR support).
-- **Games**: casual and mouse-driven games run fine inside DeX. For action games, open the game with
-  **Cinema → Altra app…** (Other app): it runs full screen on the glasses with the lowest latency and HDR where supported, and a
-  Bluetooth controller is the best way to play. *(Not tested yet.)*
-
-## Install
-
-1. Install [**Shizuku**](https://shizuku.rikka.app/) and start it with Wireless debugging
-   (Developer options → Wireless debugging).
-   The app's interface is in Italian; this guide gives the Italian button names with a translation. Shizuku must be started again after every reboot.
-2. On the phone, download [**RayNeoDesk.apk**](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest/download/RayNeoDesk.apk)
-   and open it (allow installs from your browser). New versions install over the old one.
-   **Coming from v0.1.29 or older?** Uninstall the old app once: releases are now signed with a private key.
-3. Open **RayNeo Desk**, allow Shizuku, plug in the glasses (allow USB access) and tap **Avvia desktop** (Start desktop).
-4. First time: run the **guided glasses test** (below). It sets up the sensor axes for you.
-5. Keep your head still for about 2 seconds (sensor calibration), look straight ahead and tap **Ricentra** (Recenter)
-   (or hold two fingers still on the black pad).
-
-Without the glasses, **Avvia desktop** shows a 3D preview on the phone, moved by the phone's own sensors.
-
-### Guided glasses test
-
-In the *Occhiali (taratura)* section tap **Prova occhiali · test guidato** (glasses test). Wear the glasses and follow
-the spoken instructions (in Italian): keep still, turn your head right, look up, tilt your head to the right shoulder.
-The app then:
-
-- works out how the motion sensor is mounted and sets the axes automatically (no guessing which way is up);
-- measures how much the screen drifts while you keep still, and checks the new axes with two quick moves;
-- writes a plain-text report (phone, USB sensor, connected screens with resolutions, refresh rates and HDR support)
-  that you can share or copy. It is also saved in `Android/data/com.rayneodex/files/`.
-
 ### If the screen moves the wrong way
 
-Run the guided test again, or fix the axes by hand from the same section:
+Run *Prova occhiali · test guidato* (guided glasses test). It asks you to turn your head three times, works out how the sensor is mounted and
+sets the axes for you. By hand: *Assi A* flips up and down, *Assi B* flips left and right, *Giro inv.* flips the rotation.
 
-- up/down or tilt reversed → **Assi A**
-- left/right reversed → **Assi B**
-- the screen turns the wrong way or drifts away → **Giro inv.** (invert gyro)
+### Back to normal
 
-### Going back to normal
+Tap **Ferma desktop** or close the app. The virtual screens go away and open apps return to the phone.
 
-Tap **Ferma desktop** (Stop desktop) or close the app: the virtual screen is released and open apps move back to the phone.
+## Try the preview
 
-## What works today
+Open the latest green run of the
+[preview branch](https://github.com/rikyroky91-commits/rayneo-dex-3dof/actions/workflows/build-apk.yml?query=branch%3Ahdr-ambiente-6dof-3d)
+while signed in to GitHub and download `rayneo-desk-apk` at the bottom. It installs over the release. Expect rough edges, and please
+[open an issue](https://github.com/rikyroky91-commits/rayneo-dex-3dof/issues) with what you find.
 
-| Feature | Status |
+## What has been tested
+
+| | |
 |---|---|
-| DeX on the virtual display, 3D rendering, keyboard on the phone | ✅ tested on the phone |
-| Window bars, snapping, resizing, minimize, Tile | ✅ tested on the phone |
-| Touchpad, clicks, volume keys | ✅ tested on the phone |
-| Cinema mode with YouTube (on the virtual desktop, without glasses) | ✅ tested on the phone |
-| Air mouse with the gyroscope | ✅ tested with the glasses |
-| Scroll, pinch zoom, three-finger closer/farther | ✅ tested on the phone (simulated touches) |
-| Five screens | ✅ steady 60 fps on the glasses |
-| Sound routed to the glasses | ✅ checked with YouTube on the desktop and in Cinema mode |
-| Back-tap click | ⚠️ built, tuning by hand still to do |
-| Head tracking from the glasses (USB sensor, ~495 Hz), level horizon, recenter | ✅ tested with the glasses |
-| Guided glasses test with automatic axes | ⏳ not tested live (axis maths covered by automated tests) |
-| Cinema mode on the glasses | ✅ opens and returns to 3DoF; HDR quality still to check |
-| Games through Cinema mode | ⏳ not tested |
+| ✅ **On the glasses** | DeX in 3DoF, level horizon and recentering, air mouse, five screens at 60 fps, sound, Cinema opening and returning, Cinema fixed in space at about 60 fps |
+| ✅ **On the phone** | Windows, snapping and tiling, keyboard, touchpad, volume keys, scroll and zoom gestures and controller buttons (both simulated) |
+| ⚠️ **Still being judged** | How HDR looks in Cinema, protected streams while fixed in space, slow drift over long sessions, back-tap click, real games, the guided test |
+| 🧪 **Never tried on a device** | Everything under [Coming next](#coming-next-the-preview) |
 
-Photos and a video of the app running with the glasses will be added later.
+**Known limits.** The glasses run at 60 Hz from the phone. HDR and protected video cannot appear on the virtual desktop, only in Cinema.
+Android hides the window bars while its own Settings app is open. Netflix and similar cannot be converted to 3D by the app.
 
-## How it works
+<details>
+<summary><b>How it works, for the curious</b></summary>
 
-- **Shizuku** runs a small service as the `shell` user. It creates a *trusted* virtual display with its own focus
-  (the same flags as `scrcpy --new-display`), which makes Samsung start DeX on it, and injects mouse and key events.
-- The virtual display renders straight into an OpenGL ES 3 texture (no copies). A `Presentation` on the glasses'
-  display draws it as a flat or curved panel, rotated by the head pose (Mahony filter, gyro bias calibration, ~15 ms
-  pose prediction).
-- Head tracking reads the glasses' IMU over USB HID (`VID 0x1BBB`, `PID 0xAF50`).
-- The keyboard uses the display IME policy *fallback*, so the system keyboard appears on the phone and types into DeX.
-- Window bars are app overlays placed over each DeX window; windows are moved with `resizeTask`.
+- A small service running as the `shell` user creates trusted virtual displays with their own focus. Samsung starts DeX on them.
+- Each display renders straight into an OpenGL ES 3 texture, drawn as a panel in space with the head pose predicted ahead of time.
+- Head pose comes from the glasses' motion sensor over USB HID, with bias estimated while you wear them and the horizon taken from gravity.
+- In Cinema the video stays on the physical display and the compositor moves a mirrored layer, so Android still handles it as HDR.
+- Title bars are overlays placed over each DeX window.
+- *Preview:* drawing waits until just before the display needs the frame; depth comes from MiDaS and hands from MediaPipe, both on the phone.
 
-## Build
+</details>
 
-Every push to `main` runs the unit tests, builds the app with GitHub Actions and publishes a
-[release](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases) with `RayNeoDesk.apk`, signed with a
-private key kept in the repository secrets (the CI refuses to publish an APK signed with the debug key).
-Local build: JDK 17 + Android SDK 35, then `gradle testDebugUnitTest assembleDebug` (signed with the debug key).
+<details>
+<summary><b>Build it yourself</b></summary>
+
+Every push to `main` runs the tests, builds with GitHub Actions and publishes a signed
+[release](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases). Locally: JDK 17 and Android SDK 35, then
+`gradle testDebugUnitTest assembleDebug`.
+
+</details>
 
 ## Credits
 
-The USB HID protocol of the RayNeo Air 4 Pro sensor is documented in
-[william2535/ray-neo-fix](https://github.com/william2535/ray-neo-fix). The code in this repository is written from
-scratch.
+The USB protocol of the RayNeo Air 4 Pro sensor was documented by
+[william2535/ray-neo-fix](https://github.com/william2535/ray-neo-fix). The code here is written from scratch.
+The preview uses MiDaS (MIT) and MediaPipe (Apache-2.0).
 
-This project is not affiliated with Samsung or RayNeo. Samsung DeX and RayNeo are trademarks of their owners.
+Not affiliated with Samsung or RayNeo. Samsung DeX and RayNeo are trademarks of their owners.
