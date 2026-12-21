@@ -340,13 +340,13 @@ class MainActivity : Activity() {
         page.addView(row(
             toggle({
                 "Barra e icone di DeX: " + SIZES[Prefs.deskSize] +
-                    if (running && DesktopSession.started.first != Prefs.deskSize) " · dal prossimo avvio" else ""
+                    if (running && DesktopSession.started.first != Prefs.deskSize) " (al riavvio)" else ""
             }) {
                 Prefs.deskSize = (Prefs.deskSize + 1) % SIZES.size
             },
             toggle({
                 "Finestre e testi (DPI): ${Prefs.deskDpi}%" +
-                    if (running && DesktopSession.started.second != Prefs.deskDpi) " · dal prossimo avvio" else ""
+                    if (running && DesktopSession.started.second != Prefs.deskDpi) " (al riavvio)" else ""
             }) {
                 Prefs.deskDpi = if (Prefs.deskDpi >= 150) 100 else Prefs.deskDpi + 25
             },
