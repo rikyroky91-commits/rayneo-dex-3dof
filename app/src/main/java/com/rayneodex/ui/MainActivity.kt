@@ -565,7 +565,7 @@ class MainActivity : Activity() {
             Recenter.showNotification(this@MainActivity)
             Log.i(TAG, "posa ${PoseHub.sourceName()} ${a?.joinToString(" ") { fmt(it) } ?: "-"} | " +
                 "IMU ${GlassesImu.status} [${GlassesImu.transportMode}] ${fmt(GlassesImu.rateHz)} Hz, ${GlassesImu.pose.status}, " +
-                "acc ${GlassesImu.pose.accel.joinToString(" ") { fmt(it) }} | " +
+                "acc ${GlassesImu.pose.accel.joinToString(" ") { fmt(it) }}, err ${GlassesImu.pose.biasDeg().joinToString(" ") { fmt(it) }} | " +
                 "${Temps.text()} | mouse ${if (AirMouse.running) "${fmt(AirMouse.rateHz)} Hz" else "spento"} ${Cursor.x.toInt()},${Cursor.y.toInt()}")
             ui.postDelayed(this, 1000)
         }

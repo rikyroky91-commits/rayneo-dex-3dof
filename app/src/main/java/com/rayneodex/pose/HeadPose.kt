@@ -25,10 +25,13 @@ class HeadPose : PoseSource {
     @Volatile var snapshot: Snapshot? = null
     @Volatile var calibrated = false
     @Volatile var status = "in attesa dei dati"
+    /** Errore del giroscopio stimato, in gradi/s (per la diagnostica). */
+    fun biasDeg() = bias.map { Math.toDegrees(it.toDouble()).toFloat() }
     val accel = FloatArray(3)
     val gyroDeg = FloatArray(3)
 
     private val calib = StillCalibration()
+    private val worn = WornBias()
     private val filter = OrientationFilter()
     private var bias = FloatArray(3)
     private var upBody = floatArrayOf(0f, 1f, 0f)
@@ -69,6 +72,7 @@ class HeadPose : PoseSource {
             calibrated = false
             snapshot = null
             calib.reset()
+            worn.reset()
             biasReady = false
             bias = FloatArray(3)
             sumA.fill(0.0); nA = 0
@@ -93,7 +97,9 @@ class HeadPose : PoseSource {
         }
 
         calib.add(gx, gy, gz, t)?.let { b ->
-            val k = if (biasReady) 0.3f else 1f
+            // Errore grande = la taratura interna degli occhiali è cambiata di colpo: si corregge subito.
+            val d = Vec3.length(floatArrayOf(b[0] - bias[0], b[1] - bias[1], b[2] - bias[2]))
+            val k = if (biasReady && d < 0.01f) 0.3f else 1f
             for (i in 0..2) bias[i] += k * (b[i] - bias[i])
             biasReady = true
         }
@@ -104,9 +110,16 @@ class HeadPose : PoseSource {
         val wx = gx - bias[0]
         val wy = gy - bias[1]
         val wz = gz - bias[2]
+        worn.add(wx, wy, wz, ax, ay, az, t)?.let { e ->
+            for (i in 0..2) bias[i] += e[i]
+            filter.settle() // l'inclinazione aveva assorbito l'errore
+        }
         filter.update(wx, wy, wz, ax, ay, az, dt)
-        if (recenterRequested && recenterSince == 0L) recenterSince = t
-        // Durante l'assestamento la verticale non è affidabile: il ricentro aspetta (al massimo 1,5 s).
+        if (recenterRequested && recenterSince == 0L) {
+            recenterSince = t
+            filter.settle()
+        }
+        // Il ricentro parte da una verticale appena riallineata alla gravità (di solito 0,2 s, al massimo 1,5 s).
         if (recenterRequested && (!filter.settling || t - recenterSince > 1_500_000_000L)) {
             recenterRequested = false
             recenterSince = 0L

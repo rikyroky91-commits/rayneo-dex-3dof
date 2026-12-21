@@ -42,6 +42,6 @@ class StillCalibration {
 
     private companion object {
         const val MAX_SD_DEG = 0.13
-        const val MAX_BIAS_DEG = 3.0
+        const val MAX_BIAS_DEG = 12.0
     }
 }

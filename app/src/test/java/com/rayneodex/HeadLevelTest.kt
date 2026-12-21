@@ -19,7 +19,40 @@ class HeadLevelTest {
         val ax = (9.81 * sin(r)).toFloat()
         val ay = (9.81 * cos(r) * cos(m)).toFloat()
         val az = (9.81 * cos(r) * sin(m)).toFloat()
-        repeat(n) { h.onSample(ax, ay, az, 0f, 0f, 0f, t); t += 2_000_000L }
+        repeat(n) {
+            h.onSample(ax, ay, az, bias[0] + sway(it), bias[1] - sway(it + 90), bias[2] + sway(it + 200), t)
+            t += 2_000_000L
+        }
+    }
+
+    /** Errore costante del giroscopio (°/s) e oscillazione della testa. */
+    private val bias = floatArrayOf(0f, 0f, 0f)
+    private var swayDeg = 0f
+    private fun sway(i: Int) = swayDeg * sin(i * 0.03).toFloat()
+
+    private fun yawDeg(m: FloatArray) = Math.toDegrees(kotlin.math.atan2(m[2].toDouble(), m[8].toDouble()))
+
+    /** Visto il 2026-12-21: gli occhiali partono con 2-3 °/s di errore e, indossati, lo schermo scivola e si inclina. */
+    @Test
+    fun gyroErrorWhileWornIsRemoved() {
+        swayDeg = 0.6f
+        bias[0] = 0.5f; bias[1] = 2.5f; bias[2] = -1.5f
+        val h = HeadPose()
+        still(h, 0.0, 3000)
+        h.recenter()
+        still(h, 0.0, 500)
+        val a = yawDeg(head(h))
+        still(h, 0.0, 5000)
+        assertEquals(a, yawDeg(head(h)), 2.0) // 10 s: senza correzione sarebbero ~29°
+        assertEquals(0.0, rollDeg(head(h)), 0.7)
+    }
+
+    @Test
+    fun smallHeadMovementsAreNotTakenAsError() {
+        swayDeg = 0.6f
+        val h = HeadPose()
+        still(h, 0.0, 10000)
+        for (e in h.biasDeg()) assertEquals(0.0, e.toDouble(), 0.05)
     }
 
     private fun head(h: HeadPose) = FloatArray(9).also { assertTrue(h.computeHead(t, it)) }
@@ -32,7 +65,7 @@ class HeadLevelTest {
             val h = HeadPose()
             still(h, roll, 200)
             h.recenter()
-            still(h, roll, 50)
+            still(h, roll, 200)
             val tilted = head(h)
             // l'inclinazione della testa si vede, non viene assorbita
             assertEquals(Math.abs(roll), Math.abs(rollDeg(tilted)), 0.5)
@@ -66,7 +99,7 @@ class HeadLevelTest {
         val h = HeadPose()
         still(h, 0.0, 200)
         h.recenter()
-        still(h, 0.0, 50)
+        still(h, 0.0, 200)
         val m = head(h)
         for (i in 0..8) assertEquals(if (i % 4 == 0) 1.0 else 0.0, m[i].toDouble(), 0.002)
     }
