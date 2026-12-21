@@ -56,6 +56,16 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk RayNeoDesk.apk
           rm -f "$RUNNER_TEMP/release.jks"
 
+      # sui rami di prova: le pagine disegnate dai test finiscono in un ramo a parte, da guardare e per il README
+      - name: Pagine dell'app
+        if: always() && github.ref != 'refs/heads/main' && hashFiles('app/build/pagine/*.png') != ''
+        run: |
+          cp -r app/build/pagine "$RUNNER_TEMP/pagine"
+          cd "$RUNNER_TEMP/pagine"
+          git init -q -b pagine
+          git add . && git -c user.name=ci -c user.email=ci@localhost commit -qm "Pagine di ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pagine
+
       - name: Controlla la firma
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)

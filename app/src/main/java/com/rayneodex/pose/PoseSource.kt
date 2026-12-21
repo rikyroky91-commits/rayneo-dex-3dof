@@ -2,6 +2,7 @@ package com.rayneodex.pose
 
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.AirMouse
+import com.rayneodex.hands.HandInput
 import com.rayneodex.math.Mat3
 import com.rayneodex.math.Quat
 import com.rayneodex.usb.GlassesImu
@@ -66,6 +67,7 @@ object PoseHub {
     }
 
     fun recenter() {
+        HandInput.beforeRecenter()
         resetFollow()
         GlassesImu.pose.recenter()
         phone?.recenter()

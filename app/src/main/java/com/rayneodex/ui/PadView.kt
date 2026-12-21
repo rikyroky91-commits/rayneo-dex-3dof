@@ -15,6 +15,7 @@ import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.tr
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -32,6 +33,7 @@ class PadView(
     context: Context,
     private val onExit: () -> Unit,
     private val onRecenter: () -> Unit,
+    private val onMenu: () -> Unit,
 ) : View(context) {
     var airMode = true
         set(value) {
@@ -41,6 +43,14 @@ class PadView(
         }
     /** Schermo nero (occhiali collegati): le istruzioni svaniscono dopo qualche secondo. */
     var blackScreen = false
+        set(value) {
+            field = value
+            shownAt = SystemClock.uptimeMillis()
+            invalidate()
+        }
+
+    /** Comandano le mani: qui restano solo le istruzioni e il touchpad di riserva. */
+    var hands = false
         set(value) {
             field = value
             shownAt = SystemClock.uptimeMillis()
@@ -140,40 +150,39 @@ class PadView(
         val a = (alpha * 255).toInt()
         title.color = Color.argb(a, 200, 200, 200)
         text.color = Color.argb((alpha * 150).toInt(), 200, 200, 200)
-        val lines = if (airMode) (if (Prefs.airAlways) listOf(
-            "Muovi il telefono: il cursore segue.",
-        ) else listOf(
-            "Tieni il pollice sullo schermo",
-            "e muovi il telefono: il cursore segue.",
-            "Alza il pollice per fermarlo.",
-        )) + listOf(
+        val common = listOf(
+            tr("tocco = clic · doppio tocco e tieni = trascina", "tap = click · double tap and hold = drag"),
+            tr("2 dita = scorri · pizzica = zoom · tocco = clic destro", "2 fingers = scroll · pinch = zoom · tap = right click"),
+            tr("2 dita ferme = ricentra", "2 fingers held still = recenter"),
+            tr("3 dita su o giù = schermi più vicini o lontani", "3 fingers up or down = screens closer or farther"),
+            tr("tocco con 4 dita = menu Holo Desk", "tap with 4 fingers = Holo Desk menu"),
             "",
-            "tocco = clic · doppio tocco e tieni = trascina",
-            "2 dita su e giù = scorri · pizzica = zoom",
-            "3 dita su e giù = avvicina o allontana tutto",
-            "tocco con 2 dita = clic destro",
-            "2 dita ferme = ricentra la visuale",
-            "Volume − = clic (tienilo = trascina)",
-            "Volume + = clic destro",
-        ) + (if (Prefs.secondFingerClick && !Prefs.airAlways) listOf("pollice giù + secondo dito = clic (tienilo = trascina)") else emptyList()) +
-            (if (Prefs.backTapLevel > 0) listOf("colpetto sul retro del telefono = clic") else emptyList()) +
-            listOf("", "tocco con 3 dita o Indietro = esci")
-        else listOf(
-            "Un dito muove il cursore.",
-            "",
-            "tocco = clic · tieni premuto e muovi = trascina",
-            "2 dita su e giù = scorri · pizzica = zoom",
-            "3 dita su e giù = avvicina o allontana tutto",
-            "tocco con 2 dita = clic destro",
-            "2 dita ferme = ricentra la visuale",
-            "",
-            "tocco con 3 dita o Indietro = esci",
+            tr("tocco con 3 dita o Indietro = esci", "tap with 3 fingers or Back = exit"),
         )
+        val lines = when {
+            hands -> listOf(
+                tr("Appoggia il telefono in piedi, a mezzo metro da te.", "Stand the phone up, half a metre from you."),
+                tr("Punta il cerchio negli occhiali e pizzica.", "Point at the circle in the glasses and pinch."),
+                "",
+                tr("indice = puntatore · pizzico = tocco", "index finger = pointer · pinch = touch"),
+                tr("due mani = zoom · palmo aperto = menu", "two hands = zoom · open palm = menu"),
+                "",
+                tr("tocco con 3 dita o Indietro = esci", "tap with 3 fingers or Back = exit"),
+            )
+            airMode -> listOf(
+                if (Prefs.airAlways) tr("Muovi il telefono: il puntatore segue.", "Move the phone: the pointer follows.")
+                else tr("Tieni il pollice sullo schermo e muovi il telefono.", "Keep your thumb on the screen and move the phone."),
+                "",
+            ) + common + listOf("", tr("Volume − = clic · Volume + = clic destro", "Volume − = click · Volume + = right click"))
+            else -> listOf(tr("Un dito muove il puntatore.", "One finger moves the pointer."), "") + common
+        }
         val lh = 58f
         var y = height / 2f - (lines.size * lh) / 2f
-        canvas.drawText(if (airMode) "Mouse aereo" else "Touchpad", width / 2f, y - 36f, title)
+        canvas.drawText(if (hands) tr("Mani", "Hands") else if (airMode) tr("Mouse aereo", "Air mouse") else "Touchpad", width / 2f, y - 36f, title)
         y += 36f
         for (l in lines) {
+            text.textSize = 40f
+            text.measureText(l).let { if (it > width - 60f) text.textSize *= (width - 60f) / it }
             canvas.drawText(l, width / 2f, y, text)
             y += lh
         }
@@ -341,7 +350,8 @@ class PadView(
                     InputSender.dragEnd()
                 } else if (tap) {
                     when {
-                        maxPointers >= 3 -> onExit()
+                        maxPointers >= 4 -> onMenu()
+                        maxPointers == 3 -> onExit()
                         maxPointers == 2 -> InputSender.click(MotionEvent.BUTTON_SECONDARY)
                         else -> {
                             if (airMode) {

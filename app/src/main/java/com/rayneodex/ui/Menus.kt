@@ -1,0 +1,149 @@
+package com.rayneodex.ui
+
+import android.view.KeyEvent
+import com.rayneodex.Prefs
+import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.desktop.DesktopWindows
+import com.rayneodex.desktop.HoloDesk
+import com.rayneodex.desktop.HoloDesk.Tile
+import com.rayneodex.desktop.Place
+import com.rayneodex.hands.HandInput
+import com.rayneodex.pose.PoseHub
+import com.rayneodex.tr
+import com.rayneodex.usb.GlassesImu
+
+/** Quello che i menu chiedono alla schermata principale. */
+interface MenuHost {
+    fun cameraChanged()
+    fun phonePoseChanged()
+    fun roomChanged()
+    fun audio(on: Boolean)
+    fun guidedTest()
+    fun pair()
+    fun reconnect()
+    fun startHands()
+    fun chooseCinema()
+    fun toggleScreen(p: Place)
+    fun hasScreen(p: Place): Boolean
+    fun volume(up: Boolean)
+    fun stopDesktop()
+    fun statusText(): CharSequence
+    fun detailsText(): CharSequence
+}
+
+/** Tutte le voci dell'app, in un posto solo: pagina Impostazioni e Holo Desk usano le stesse [Prefs]. */
+class Menus(private val host: MenuHost) {
+    private val size = listOf(tr("Grandi", "Large"), tr("Normali", "Normal"), tr("Piccole, 4K", "Small, 4K"))
+    private val room = listOf(tr("Spento", "Off"), tr("Luce", "Glow"), tr("Sala", "Theatre"), tr("Stelle", "Stars"))
+    private val depth = listOf(tr("Spento", "Off"), tr("Morbido", "Soft"), tr("Naturale", "Natural"), tr("Forte", "Strong"))
+    private val seat = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Ampio", "Wide"))
+    private val neck = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Accentuato", "Strong"))
+    private val tap = listOf(tr("Spento", "Off"), tr("Leggero", "Light"), tr("Medio", "Medium"), tr("Forte", "Hard"))
+    private val restart = tr(" Vale dal prossimo avvio del desktop.", " Applies the next time you start the desktop.")
+    private fun deg(v: Float) = "${v.toInt()}°"
+
+    fun settings(): List<Group> = listOf(
+        Group("🖥️", tr("Schermi", "Screens"), tr("Grandezza, forma e comportamento", "Size, shape and behaviour"), listOf(
+            Item.Slide(tr("Grandezza degli schermi", "Screen size"), tr("Come avvicinarsi o allontanarsi. Anche con tre dita sul telefono.", "Like stepping closer or back. Also with three fingers on the phone."),
+                min = Prefs.PANEL_MIN, max = Prefs.PANEL_MAX, normal = Prefs.PANEL_NORMAL, show = ::deg, curve = true, get = { Prefs.panelDeg }) { Prefs.panelDeg = it },
+            Item.Toggle(tr("Schermi curvi", "Curved screens"), tr("I bordi vengono verso di te, come un monitor curvo.", "The edges come towards you, like a curved monitor."), get = { Prefs.curved }) { Prefs.curved = it },
+            Item.Toggle(tr("Lo schermo mi segue", "Screen follows me"), tr("Segue piano lo sguardo invece di restare fermo. Comodo camminando o in treno.", "Slowly follows your gaze instead of staying put. Handy when walking or on a train."), get = { Prefs.smoothFollow }) { Prefs.smoothFollow = it; PoseHub.recenter() },
+            Item.Pick(tr("Barra e icone di DeX", "DeX taskbar and icons"), tr("Più grandi sono, meno spazio c'è per le finestre.", "The bigger they are, the less room for windows.") + restart, options = size, get = { Prefs.deskSize }) { Prefs.deskSize = it },
+            Item.Pick(tr("Testi nelle finestre", "Text in windows"), tr("Ingrandisce il contenuto delle app.", "Makes the content of apps bigger.") + restart, options = listOf("100%", "125%", "150%"), get = { (Prefs.deskDpi - 100) / 25 }) { Prefs.deskDpi = 100 + it * 25 },
+            Item.Toggle(tr("Tieni l'orizzonte dritto", "Keep the horizon level"), tr("Lo schermo resta orizzontale anche se inclini la testa.", "The screen stays level even when you tilt your head."), true, { Prefs.lockRoll }) { Prefs.lockRoll = it },
+            Item.Slide(tr("Campo visivo degli occhiali", "Glasses field of view"), tr("Se girando la testa lo schermo ti segue un po', abbassa. Se scappa dalla parte opposta, alza.", "If the screen drifts along when you turn your head, lower it. If it runs the other way, raise it."), true,
+                34f, 50f, 40.7f, { "%.1f°".format(it) }, get = { Prefs.hfovDeg }) { Prefs.hfovDeg = it },
+        )),
+        Group("🎬", tr("Video e Cinema", "Video and Cinema"), tr("HDR, stanza buia, luce dai colori del film", "HDR, dark room, light from the film's colours"), listOf(
+            Item.Toggle(tr("Cinema automatico", "Automatic Cinema"), tr("Un video a schermo intero sul desktop passa da solo nel Cinema, in HDR.", "A video that goes full screen on the desktop moves to Cinema by itself, in HDR."), get = { Prefs.autoCinema }) { Prefs.autoCinema = it },
+            Item.Pick(tr("Ambiente attorno al video", "Room around the video"), tr("La luce prende i colori del film. Spegnilo se l'HDR sembra meno brillante.", "The light takes the colours of the film. Turn it off if HDR looks less bright."), options = room, get = { Prefs.ambient }) { Prefs.ambient = it; host.roomChanged() },
+            Item.Slide(tr("Grandezza dello schermo del Cinema", "Cinema screen size"), tr("Più piccolo lascia vedere la stanza attorno.", "Smaller lets you see the room around it."), min = 20f, max = 60f, normal = Prefs.CINEMA_NORMAL, show = ::deg, get = { Prefs.cinemaDeg }) { Prefs.cinemaDeg = it },
+            Item.Act(tr("Apri il Cinema", "Open Cinema"), tr("Scegli l'app: YouTube, Netflix, Prime Video...", "Pick an app: YouTube, Netflix, Prime Video..."), { tr("Scegli cosa guardare", "Choose what to watch") }) { host.chooseCinema() },
+        )),
+        Group("🧊", "3D", tr("Profondità su tutto il desktop", "Depth on the whole desktop"), listOf(
+            Item.Live(tr("Come si accende", "How to turn it on")) { tr("Negli occhiali tieni premuti insieme volume sinistro e luminosità destra. L'app se ne accorge da sola.", "On the glasses hold left volume and right brightness together. The app notices by itself.") },
+            Item.Pick(tr("3D dal 2D", "2D to 3D"), tr("Dà profondità a video, foto e giochi normali. Più è forte, prima si stancano gli occhi.", "Adds depth to ordinary videos, photos and games. The stronger, the sooner your eyes tire."), options = depth, get = { Prefs.depth3d }) { Prefs.depth3d = it },
+            Item.Pick(tr("Dove", "Where"), tr("Ovunque, o solo quando un'app è a schermo intero.", "Everywhere, or only when an app is full screen."), options = listOf(tr("Ovunque", "Everywhere"), tr("Schermo intero", "Full screen")), get = { Prefs.depthWhere }) { Prefs.depthWhere = it },
+            Item.Pick(tr("Film già in 3D", "Films already in 3D"), tr("Se il file ha due immagini, scegli come sono messe e aprilo a schermo intero.", "If the file holds two pictures, choose their layout and open it full screen."),
+                options = listOf(tr("No", "No"), tr("Affiancate", "Side by side"), tr("Affiancate, 32:9", "Side by side, 32:9"), tr("Sopra e sotto", "Top and bottom")), get = { Prefs.video3d }) { Prefs.video3d = it },
+        )),
+        Group("🪑", tr("Movimento della testa", "Head movement"), tr("Sporgersi, avvicinarsi, fluidità", "Leaning, getting closer, smoothness"), listOf(
+            Item.Pick(tr("6DoF da seduti", "Seated 6DoF"), tr("Ti sporgi e gli schermi restano dove sono. Usa la camera frontale solo per sapere dov'è il viso: niente viene salvato.", "Lean and the screens stay where they are. Uses the front camera only to know where your face is: nothing is saved."), options = seat, get = { Prefs.seatLevel }) { Prefs.seatLevel = it; host.cameraChanged() },
+            Item.Pick(tr("Profondità girando la testa", "Depth when turning your head"), tr("Imita lo spostamento degli occhi attorno al collo. Non usa la camera.", "Mimics how your eyes move around your neck. Does not use the camera."), options = neck, get = { Prefs.neckLevel }) { Prefs.neckLevel = it },
+            Item.Toggle(tr("Risposta più pronta", "Quicker response"), tr("Disegna ogni immagine all'ultimo momento utile. Spegnila solo se vedi scatti.", "Draws each picture at the last possible moment. Turn off only if you see stutter."), true, { Prefs.lateDraw }) { Prefs.lateDraw = it },
+            Item.Slide(tr("Anticipo del movimento", "Motion prediction"), tr("Se girando la testa lo schermo resta indietro, alza. Se trema o scappa avanti, abbassa.", "If the screen lags when you turn, raise it. If it shakes or runs ahead, lower it."), true, 0f, 60f, 35f, { "${it.toInt()} ms" }, get = { Prefs.predictionMs }) { Prefs.predictionMs = it },
+        )),
+        Group("📱", tr("Mouse e touchpad", "Mouse and touchpad"), tr("Velocità e modi di cliccare", "Speed and ways to click"), listOf(
+            Item.Slide(tr("Velocità del mouse aereo", "Air mouse speed"), "", min = 8f, max = 120f, normal = 30f, show = { "×%.1f".format(it / 30f) }, curve = true, get = { Prefs.airGain }) { Prefs.airGain = it },
+            Item.Slide(tr("Velocità del touchpad", "Touchpad speed"), "", min = 0.5f, max = 6f, normal = 1.6f, show = { "×%.1f".format(it / 1.6f) }, curve = true, get = { Prefs.touchSensitivity }) { Prefs.touchSensitivity = it },
+            Item.Toggle(tr("Il puntatore segue sempre", "Pointer always follows"), tr("Spento: si muove solo col pollice appoggiato.", "Off: it moves only while your thumb is on the screen."), get = { Prefs.airAlways }) { Prefs.airAlways = it },
+            Item.Pick(tr("Colpetto sul retro = clic", "Tap on the back = click"), tr("Quanto forte deve essere il colpetto.", "How hard the tap must be."), options = tap, get = { Prefs.backTapLevel }) { Prefs.backTapLevel = it },
+            Item.Toggle(tr("Secondo dito = clic", "Second finger = click"), tr("Solo se il puntatore non segue sempre.", "Only when the pointer does not always follow."), true, { Prefs.secondFingerClick }) { Prefs.secondFingerClick = it },
+        )),
+        Group("🤏", tr("Mani", "Hands"), tr("Indica e pizzica nell'aria", "Point and pinch in the air"), listOf(
+            Item.Act(tr("Usa le mani", "Use your hands"), tr("Appoggia il telefono in piedi davanti a te, a mezzo metro. Le immagini della camera restano sul telefono e non vengono salvate.", "Stand the phone in front of you, half a metre away. Camera images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
+            Item.Act(tr("Allinea", "Align"), tr("Rifallo quando sposti il telefono: punta il cerchio e pizzica.", "Do it again when you move the phone: point at the circle and pinch."), { tr("Allinea di nuovo", "Align again") }) { HandInput.recalibrate() },
+        )),
+        Group("🔊", tr("Audio", "Sound"), tr("Da dove esce il suono", "Where the sound comes from"), listOf(
+            Item.Toggle(tr("Suono dagli occhiali", "Sound from the glasses"), tr("Spento: resta sul telefono. Le cuffie hanno sempre la precedenza.", "Off: it stays on the phone. Headphones always come first."), get = { Prefs.glassesAudio }) { host.audio(it) },
+        )),
+        Group("🕶️", tr("Occhiali", "Glasses"), tr("Sensori e orientamento", "Sensors and orientation"), listOf(
+            Item.Act(tr("Test guidato", "Guided test"), tr("Un minuto, con istruzioni a voce. Mette a posto da solo gli assi.", "One minute, with spoken instructions. Sets the axes by itself."), { tr("Fai il test", "Run the test") }) { host.guidedTest() },
+            Item.Act(tr("Ricalibra il sensore", "Recalibrate the sensor"), tr("Con gli occhiali fermi su un tavolo, se lo schermo scivola.", "With the glasses still on a table, if the screen drifts."), { tr("Ricalibra", "Recalibrate") }) { GlassesImu.pose.recalibrate() },
+            Item.Toggle(tr("Inverti su e giù", "Flip up and down"), "", true, { Prefs.flipX }) { Prefs.autoMount = null; Prefs.flipX = it; GlassesImu.pose.rebuildMount() },
+            Item.Toggle(tr("Inverti destra e sinistra", "Flip left and right"), "", true, { Prefs.flipUp }) { Prefs.autoMount = null; Prefs.flipUp = it; GlassesImu.pose.rebuildMount() },
+            Item.Toggle(tr("Inverti la rotazione", "Flip rotation"), tr("Se lo schermo gira dalla parte sbagliata.", "If the screen turns the wrong way."), true, { Prefs.invertGyro }) { Prefs.autoMount = null; Prefs.invertGyro = it; GlassesImu.pose.recalibrate() },
+            Item.Toggle(tr("Anteprima mossa dal telefono", "Phone moves the preview"), tr("Senza occhiali, l'anteprima segue i movimenti del telefono.", "Without glasses, the preview follows the phone's movement."), true, { Prefs.phoneFallback }) { Prefs.phoneFallback = it; host.phonePoseChanged() },
+        )),
+        Group("🔌", tr("Avvio", "Startup"), tr("Servizio e associazione", "Service and pairing"), listOf(
+            Item.Act(tr("Attiva senza altre app", "Turn on with no other app"), tr("Associa l'app al debug wireless del telefono. Si fa una volta sola.", "Pairs the app with the phone's wireless debugging. Only once."), { tr("Associa", "Pair") }) { host.pair() },
+            Item.Act(tr("Ricollega", "Reconnect"), tr("Dopo un riavvio, o se il servizio si è fermato. Serve il Wi-Fi. Funziona anche con Shizuku.", "After a reboot, or if the service stopped. Needs Wi-Fi. Works with Shizuku too."), { tr("Ricollega adesso", "Reconnect now") }) { host.reconnect() },
+        )),
+        Group("🩺", tr("Diagnostica", "Diagnostics"), tr("Stato e dettagli tecnici", "Status and technical details"), listOf(
+            Item.Live(tr("Stato", "Status")) { host.statusText() },
+            Item.Live(tr("Dettagli tecnici", "Technical details"), mono = true) { host.detailsText() },
+        )),
+    )
+
+    val diagnostics get() = settings().size - 1
+
+    /** Pagine dell'Holo Desk: le stesse cose, a portata di puntatore dentro gli occhiali. */
+    fun holo(): List<HoloDesk.Page> {
+        fun key(icon: String, name: String, code: Int) = Tile(icon, { name }, close = true) { DesktopSession.key(code) }
+        fun next(v: Int, list: List<String>) = (v + 1) % list.size
+        fun save(f: () -> Unit) { f(); Prefs.save() }
+        return listOf(
+            HoloDesk.Page(tr("Comandi", "Controls"), listOf(
+                key("⌂", "Home", KeyEvent.KEYCODE_HOME),
+                key("↩", tr("Indietro", "Back"), KeyEvent.KEYCODE_BACK),
+                Tile("◎", { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
+                Tile("▦", { tr("Affianca finestre", "Tile windows") }, close = true) { DesktopWindows.tileAll() },
+                Tile("⏯", { tr("Play e pausa", "Play and pause") }) { DesktopSession.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
+                Tile("−", { tr("Volume giù", "Volume down") }) { host.volume(false) },
+                Tile("＋", { tr("Volume su", "Volume up") }) { host.volume(true) },
+                Tile("▶", { "Cinema" }, close = true) { host.chooseCinema() },
+                Tile("✋", { if (HandInput.enabled) tr("Allinea le mani", "Align hands") else tr("Usa le mani", "Use hands") }, { HandInput.enabled }, close = true) {
+                    if (HandInput.enabled) HandInput.recalibrate() else host.startHands()
+                },
+                Tile("⏻", { tr("Ferma il desktop", "Stop the desktop") }, close = true) { host.stopDesktop() },
+            )),
+            HoloDesk.Page(tr("Schermi", "Screens"), Place.EXTRA.map { p ->
+                Tile(p.arrow, { HomePage.place(p) }, { host.hasScreen(p) }) { host.toggleScreen(p) }
+            } + listOf(
+                Tile("⊕", { tr("Più vicini", "Closer") }) { save { Prefs.zoomAll(1.15f) } },
+                Tile("⊖", { tr("Più lontani", "Farther") }) { save { Prefs.zoomAll(1 / 1.15f) } },
+                Tile("◠", { if (Prefs.curved) tr("Curvi", "Curved") else tr("Piatti", "Flat") }, { Prefs.curved }) { save { Prefs.curved = !Prefs.curved } },
+                Tile("⇄", { tr("Mi seguono", "Follow me") }, { Prefs.smoothFollow }) { save { Prefs.smoothFollow = !Prefs.smoothFollow }; PoseHub.recenter() },
+            )),
+            HoloDesk.Page(tr("Video e 3D", "Video and 3D"), listOf(
+                Tile("▣", { tr("Cinema automatico", "Automatic Cinema") }, { Prefs.autoCinema }) { save { Prefs.autoCinema = !Prefs.autoCinema } },
+                Tile("☀", { tr("Ambiente: ", "Room: ") + room[Prefs.ambient].lowercase() }, { Prefs.ambient > 0 }) { save { Prefs.ambient = next(Prefs.ambient, room) }; host.roomChanged() },
+                Tile("3D", { tr("3D dal 2D: ", "2D to 3D: ") + depth[Prefs.depth3d].lowercase() }, { Prefs.depth3d > 0 }) { save { Prefs.depth3d = next(Prefs.depth3d, depth) } },
+                Tile("⛶", { if (Prefs.depthWhere == 0) tr("3D ovunque", "3D everywhere") else tr("3D a schermo intero", "3D full screen only") }) { save { Prefs.depthWhere = 1 - Prefs.depthWhere } },
+                Tile("◫", { if (Prefs.video3d == 0) tr("Film in 3D: no", "3D films: off") else tr("Film in 3D: tipo ", "3D films: type ") + Prefs.video3d }, { Prefs.video3d > 0 }) { save { Prefs.video3d = (Prefs.video3d + 1) % 4 } },
+                Tile("⤢", { tr("6DoF: ", "6DoF: ") + seat[Prefs.seatLevel].lowercase() }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
+                Tile("♪", { tr("Suono negli occhiali", "Sound in the glasses") }, { Prefs.glassesAudio }) { host.audio(!Prefs.glassesAudio) },
+            )),
+        )
+    }
+}

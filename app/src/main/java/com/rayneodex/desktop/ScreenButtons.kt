@@ -21,6 +21,8 @@ object ScreenButtons {
     /** Apre la scelta del lato ([recents]: dal pulsante in Recenti, altrimenti da quello nella barra). */
     data class Pick(val recents: Boolean) : Action
     data object Cancel : Action
+    /** Apre l'Holo Desk. */
+    data object Menu : Action
     data class Add(val place: Place) : Action
     /** null = l'ultimo aggiunto. */
     data class Remove(val place: Place?) : Action
@@ -45,6 +47,7 @@ object ScreenButtons {
         val id = DesktopSession.activeId
         val a = b.action
         picking = if (a is Pick) Picking(id, a, SystemClock.uptimeMillis() + PICK_MS) else null
+        if (a is Menu) return HoloDesk.show()
         if (a is Add || a is Remove) onPress?.invoke(a)
         states[id]?.let { update(id, it.visible, it.recents) }
     }
@@ -55,7 +58,7 @@ object ScreenButtons {
         val p = picking?.takeIf { it.displayId == displayId && SystemClock.uptimeMillis() < it.until }
         val screens = DesktopSession.screens
         val here = screens.firstOrNull { it.displayId == displayId }?.place ?: Place.CENTER
-        val list = if (visible) layout(screens.map { it.place }, here, recents, p?.pick) else emptyList()
+        val list = if (visible) layout(screens.map { it.place }, here, recents, p?.pick).let { it + menuButton(it) } else emptyList()
         val spec = list.joinToString("\n") { "${it.x}|${it.y}|${it.w}|${it.h}|${it.label}" }
         if ((shown[displayId]?.spec ?: "") == spec) return
         DesktopWindows.worker.execute {
@@ -99,6 +102,12 @@ object ScreenButtons {
 
     fun hit(displayId: Int, x: Float, y: Float): Button? =
         if (Cinema.active) null else shown[displayId]?.list?.firstOrNull { it.contains(x, y) }
+
+    /** ☰ subito dopo gli altri pulsanti della barra. */
+    fun menuButton(bar: List<Button>): Button {
+        val last = bar.filter { it.h == BAR_H }.maxBy { it.x }
+        return Button(last.x + last.w + 10, last.y, BAR_H * 3 / 2, BAR_H, "☰", Menu)
+    }
 
     /**
      * Posizioni misurate su DeX dai bordi dello schermo ([w] x [h] logici). La barra non dipende da [dpi]; in Recenti il

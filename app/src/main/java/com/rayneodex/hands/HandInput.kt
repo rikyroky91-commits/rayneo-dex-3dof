@@ -1,0 +1,265 @@
+package com.rayneodex.hands
+
+import com.rayneodex.Prefs
+import com.rayneodex.desktop.Cinema
+import com.rayneodex.desktop.Cursor
+import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.desktop.HoloDesk
+import com.rayneodex.desktop.InputSender
+import com.rayneodex.desktop.Place
+import com.rayneodex.desktop.ScreenButtons
+import com.rayneodex.math.OneEuro
+import com.rayneodex.pose.EyePosition
+import com.rayneodex.pose.FaceCamera
+import com.rayneodex.pose.PoseHub
+import com.rayneodex.tr
+
+/**
+ * Le mani comandano il desktop: l'indice sposta il puntatore dov'è il dito (visto attraverso gli occhiali), il pizzico è un
+ * dito appoggiato sullo schermo. Con due mani sono due dita: ingrandire, ruotare, scorrere li fa l'app stessa. Il palmo
+ * aperto apre e chiude l'Holo Desk. Tutto sul thread di MediaPipe; gli eventi partono dal thread di [InputSender].
+ */
+object HandInput {
+    private class One(val key: String) {
+        val pose = HandPose()
+        val touch = PinchTouch()
+        val fx = OneEuro(minCutoff = 1.3f, beta = 0.25f)
+        val fy = OneEuro(minCutoff = 1.3f, beta = 0.25f)
+        val seen = FloatArray(2)
+        var t = 0L
+        var screen: DesktopSession.Screen? = null
+        /** Dito appoggiato: identificativo del contatto, -1 = nessuno. */
+        var contact = -1
+        var used = 0L
+    }
+
+    /** Seconda mano, da disegnare accanto al puntatore. */
+    class Mark(val screen: DesktopSession.Screen, val x: Float, val y: Float, val pinched: Boolean)
+
+    @Volatile var enabled = false
+        private set
+    /** Il puntatore principale sta «toccando». */
+    @Volatile var grabbing = false
+        private set
+    @Volatile var second: Mark? = null
+        private set
+    @Volatile var status = "spente"
+        private set
+    @Volatile var seenAt = 0L
+        private set
+    @Volatile private var calibrating = false
+
+    val aim = HandAim()
+    private val hands = LinkedHashMap<String, One>()
+    private val eye = floatArrayOf(0f, 0.05f, 0.55f)
+    private val tip = FloatArray(3)
+    private val ang = FloatArray(2)
+    private val rest = FloatArray(3)
+    private val head = FloatArray(9)
+    private var contactDisplay = -1
+    private var contactDown = 0L
+
+    fun start() {
+        synchronized(this) {
+            hands.clear()
+            aim.reset()
+            enabled = true
+            calibrating = true
+            status = "cerco le mani"
+        }
+        hint()
+    }
+
+    fun stop() {
+        synchronized(this) {
+            if (!enabled) return
+            releaseAll()
+            enabled = false
+            calibrating = false
+            second = null
+            grabbing = false
+            status = "spente"
+        }
+        HoloDesk.hint(null)
+    }
+
+    /** Rifà l'allineamento: serve se il telefono si è mosso. */
+    fun recalibrate() {
+        if (!enabled) return
+        synchronized(this) { calibrating = true }
+        hint()
+    }
+
+    private fun hint() = HoloDesk.hint(
+        tr("Punta il cerchio con l'indice e pizzica", "Point at the circle with your index finger and pinch"),
+    )
+
+    /** Prima che la visuale si ricentri: gli assi degli schermi girano con la testa. */
+    fun beforeRecenter() {
+        if (!enabled) return
+        val a = PoseHub.angles() ?: return
+        synchronized(this) { aim.recentered(a[0], a[1]) }
+    }
+
+    /** Posizione degli occhi negli assi del telefono, quando la camera vede il viso. */
+    fun onEyes(x: Float, y: Float, z: Float) = synchronized(this) {
+        // liscia: il rettangolo del viso balla, gli occhi no
+        eye[0] += 0.2f * (x - eye[0]); eye[1] += 0.2f * (y - eye[1]); eye[2] += 0.2f * (z - eye[2])
+    }
+
+    internal fun onHands(list: List<HandTracker.Hand>, focal: Float, t: Long) {
+        if (!enabled) return
+        synchronized(this) {
+            val rot = FaceCamera.rotation() ?: return
+            for (h in list) {
+                val one = hands.getOrPut(h.label) { One(h.label) }
+                step(one, h, rot, focal, t)
+            }
+            // mano uscita dall'immagine: si molla la presa
+            for (o in hands.values.toList()) if (t - o.t > 250_000_000L) {
+                if (o.touch.down) release(o)
+                hands.remove(o.key)
+            }
+            if (list.isNotEmpty()) seenAt = System.nanoTime()
+            status = when {
+                hands.isEmpty() -> "cerco le mani"
+                calibrating -> "da allineare"
+                else -> "${hands.size} ${if (hands.size == 1) "mano" else "mani"}, ${HandTracker.costMs.toInt()} ms"
+            }
+            show()
+        }
+    }
+
+    private fun step(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, t: Long) {
+        val dt = if (o.t == 0L) 0f else ((t - o.t) / 1e9f).coerceIn(0f, 0.2f)
+        o.t = t
+        val was = o.pose.pinched
+        o.pose.update(h.world, t)
+        if (o.pose.palm) {
+            HoloDesk.toggle()
+            return
+        }
+        val z = HandAim.depth(h.world, h.px, focal)
+        if (z !in 0.08f..1.2f || !o.pose.pointing) {
+            if (o.touch.down) release(o)
+            return
+        }
+        // dita aperte: la punta dell'indice; chiuse: il punto in cui si toccano
+        val px = if (o.pose.pinched) (h.px[16] + h.px[8]) / 2 else h.px[16]
+        val py = if (o.pose.pinched) (h.px[17] + h.px[9]) / 2 else h.px[17]
+        tip[0] = -px / focal * z; tip[1] = -py / focal * z; tip[2] = z
+        if (!aim.angles(rot, eye, tip, ang)) return
+        val yaw = o.fx.filter(ang[0], dt)
+        val pitch = o.fy.filter(ang[1], dt)
+        val pressed = o.pose.pinched && !was
+
+        if (calibrating) {
+            if (pressed) {
+                o.seen[0] = yaw; o.seen[1] = pitch
+                aim.calibrate(o.seen, CENTER)
+                o.fx.reset(); o.fy.reset()
+                calibrating = false
+                HoloDesk.hint(null)
+            }
+            return
+        }
+        if (HoloDesk.open) {
+            if (o.touch.down) release(o)
+            if (!o.pose.waving && HoloDesk.point(yaw, pitch) && pressed) HoloDesk.click()
+            return
+        }
+        if (o.pose.waving && !o.touch.down) return
+
+        val cinema = Cinema.active && Cinema.onGlasses
+        if (cinema && !Prefs.cinema3dof) return // schermo attaccato alla testa: non c'è un punto da indicare
+        PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)
+        EyePosition.compute(head, System.nanoTime(), rest)
+        val screens = DesktopSession.screens
+        val fixed = o.screen?.takeIf { o.touch.down }
+        val wall = when {
+            cinema -> HandAim.Wall(listOf(Place.CENTER), Prefs.cinemaDeg, false, Cursor.width / Cursor.height)
+            else -> HandAim.Wall(
+                if (fixed != null) listOf(fixed.place) else screens.filter { it.displayId >= 0 }.map { it.place },
+                Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT,
+            )
+        }
+        val hit = HandAim.hit(yaw, pitch, rest, wall, if (fixed != null) 3f else 0.12f) ?: return
+        val screen = if (cinema) screens[0] else screens.firstOrNull { it.place == hit.place } ?: return
+        val x = hit.u * (Cursor.width - 1)
+        val y = hit.v * (Cursor.height - 1)
+        o.used = t
+        when {
+            pressed -> {
+                if (o.screen !== screen) o.touch.release()
+                o.screen = screen
+                o.touch.press(x, y, t)
+                press(o)
+            }
+            o.touch.down && !o.pose.pinched -> release(o)
+            o.touch.down -> if (o.touch.drag(x, y)) moveAll()
+            else -> {
+                if (o.screen !== screen) o.touch.release()
+                o.screen = screen
+                o.touch.hover(x, y, t)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ contatti
+
+    private fun displayOf(o: One) = if (Cinema.active) Cinema.displayId else o.screen?.displayId ?: -1
+
+    private fun press(o: One) {
+        val display = displayOf(o)
+        if (display < 0) return
+        ScreenButtons.hit(display, o.touch.x, o.touch.y)?.let {
+            DesktopSession.active = o.screen ?: return
+            ScreenButtons.press(it)
+            return
+        }
+        val others = held()
+        if (others.isNotEmpty() && display != contactDisplay) return // due dita valgono solo sullo stesso schermo
+        o.contact = if (others.any { it.contact == 0 }) 1 else 0
+        if (others.isEmpty()) {
+            contactDisplay = display
+            contactDown = android.os.SystemClock.uptimeMillis()
+        }
+        val all = held()
+        send(if (all.size == 1) InputSender.TOUCH_DOWN else InputSender.TOUCH_MORE or (all.indexOf(o) shl 8), all)
+    }
+
+    private fun moveAll() = held().let { if (it.isNotEmpty()) send(InputSender.TOUCH_MOVE, it) }
+
+    private fun release(o: One) {
+        if (o.contact >= 0) {
+            val all = held()
+            send(if (all.size == 1) InputSender.TOUCH_UP else InputSender.TOUCH_LESS or (all.indexOf(o) shl 8), all)
+            o.contact = -1
+        }
+        o.touch.release()
+    }
+
+    private fun releaseAll() = hands.values.filter { it.touch.down }.forEach { release(it) }
+
+    private fun held() = hands.values.filter { it.contact >= 0 }.sortedBy { it.contact }
+
+    private fun send(action: Int, all: List<One>) {
+        val xy = FloatArray(all.size * 2) { if (it % 2 == 0) all[it / 2].touch.x else all[it / 2].touch.y }
+        InputSender.touch(contactDisplay, action, IntArray(all.size) { all[it].contact }, xy, contactDown)
+    }
+
+    /** Puntatore normale = mano usata per ultima; l'altra si disegna a parte. */
+    private fun show() {
+        val live = hands.values.filter { it.screen != null && it.used != 0L && (it.touch.down || it.t - it.used < 200_000_000L) }
+            .sortedByDescending { if (it.touch.down) Long.MAX_VALUE else it.used }
+        val a = live.firstOrNull()
+        val b = live.getOrNull(1)
+        second = b?.let { Mark(it.screen!!, it.touch.x, it.touch.y, it.touch.down) }
+        grabbing = a?.touch?.down == true
+        if (a == null || HoloDesk.open || calibrating) return
+        Cursor.place(a.screen!!, a.touch.x, a.touch.y)
+        if (held().isEmpty()) InputSender.hover()
+    }
+
+    private val CENTER = FloatArray(2)
+}

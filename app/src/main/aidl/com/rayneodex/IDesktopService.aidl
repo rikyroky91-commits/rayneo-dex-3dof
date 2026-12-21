@@ -62,4 +62,6 @@ interface IDesktopService {
     String setRoom(in SurfaceControl room, int bw, int bh) = 29;
     // Colori del video ridotto a cols x rows punti (ARGB); vuoto se non si può.
     int[] sampleVideo(int cols, int rows) = 30;
+    // Dita vere sullo schermo (mani): azione di MotionEvent con l'indice del dito, identificativi, x0, y0, x1, y1...
+    boolean injectTouch(int displayId, int action, in int[] ids, in float[] xy, long downTime) = 31;
 }

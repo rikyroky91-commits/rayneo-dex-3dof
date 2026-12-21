@@ -41,7 +41,16 @@ object Cursor {
     val hidden get() = !InputSender.dragging && idle.hidden(SystemClock.uptimeMillis())
     fun used() = idle.used(SystemClock.uptimeMillis())
 
+    /** Messo lì da una mano. */
+    fun place(screen: DesktopSession.Screen, px: Float, py: Float) {
+        DesktopSession.active = screen
+        x = px.coerceIn(0f, width - 1f)
+        y = py.coerceIn(0f, height - 1f)
+        idle.used(SystemClock.uptimeMillis())
+    }
+
     fun moveBy(dx: Float, dy: Float) {
+        if (HoloDesk.open) return HoloDesk.move(dx, dy)
         var nx = x + dx
         var ny = y + dy
         // oltre il bordo si passa allo schermo accanto, se c'è (non mentre si trascina una finestra)
@@ -102,6 +111,7 @@ object InputSender {
 
     /** Muove il cursore. Le richieste si accorpano: col giroscopio arrivano a 200 al secondo. */
     fun hover() {
+        if (HoloDesk.open) return
         if (!hoverPending.compareAndSet(false, true)) return
         worker.execute {
             hoverPending.set(false)
@@ -125,6 +135,10 @@ object InputSender {
 
     fun click(button: Int = MotionEvent.BUTTON_PRIMARY) = worker.execute {
         Cursor.used()
+        if (HoloDesk.open) {
+            if (button == MotionEvent.BUTTON_PRIMARY) HoloDesk.click() else HoloDesk.close()
+            return@execute
+        }
         val own = ownButton()
         if (own != null) {
             if (button == MotionEvent.BUTTON_PRIMARY) ScreenButtons.press(own)
@@ -140,7 +154,11 @@ object InputSender {
         onClicked?.invoke()
     }
 
+    private var inMenu = false
+
     fun dragStart() = worker.execute {
+        inMenu = HoloDesk.open
+        if (inMenu) return@execute
         pressed = ownButton()
         if (pressed != null) return@execute
         downTime = SystemClock.uptimeMillis()
@@ -151,6 +169,11 @@ object InputSender {
 
     fun dragEnd() = worker.execute {
         Cursor.used()
+        if (inMenu) {
+            inMenu = false
+            HoloDesk.click()
+            return@execute
+        }
         pressed?.let {
             pressed = null
             if (ownButton() === it) ScreenButtons.press(it)
@@ -190,6 +213,26 @@ object InputSender {
         if (end) pinchTime = 0L
     }
 
+    const val TOUCH_DOWN = MotionEvent.ACTION_DOWN
+    const val TOUCH_UP = MotionEvent.ACTION_UP
+    const val TOUCH_MOVE = MotionEvent.ACTION_MOVE
+    const val TOUCH_MORE = MotionEvent.ACTION_POINTER_DOWN
+    const val TOUCH_LESS = MotionEvent.ACTION_POINTER_UP
+
+    /** Dita appoggiate dalle mani, in misure logiche. */
+    fun touch(display: Int, action: Int, ids: IntArray, xy: FloatArray, downTime: Long) = worker.execute {
+        val svc = ShizukuBridge.service ?: return@execute
+        val k = pixels()
+        try {
+            svc.injectTouch(display, action, ids, FloatArray(xy.size) { xy[it] * k }, downTime)
+        } catch (_: Throwable) {
+        }
+        if (action == TOUCH_UP) {
+            DesktopWindows.refreshSoon()
+            onClicked?.invoke()
+        }
+    }
+
     private fun room() = minOf(pinchX, Cursor.width - pinchX) - 4f
 
     private const val PINCH_START = 150f
@@ -198,6 +241,7 @@ object InputSender {
     /** Positivo = rotella verso l'alto; anche frazioni di scatto, per uno scorrimento fluido. */
     fun scroll(vertical: Float, horizontal: Float = 0f) = worker.execute {
         Cursor.used()
+        if (HoloDesk.open) return@execute HoloDesk.scroll(vertical)
         send(MotionEvent.ACTION_SCROLL, 0, 0, vertical, horizontal)
     }
 }

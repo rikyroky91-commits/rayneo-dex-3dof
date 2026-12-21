@@ -419,6 +419,29 @@ class DesktopService : IDesktopService.Stub {
         }
     }
 
+    override fun injectTouch(displayId: Int, action: Int, ids: IntArray?, xy: FloatArray?, downTime: Long): Boolean {
+        if (ids == null || xy == null || ids.isEmpty() || xy.size < ids.size * 2) return false
+        val props = Array(ids.size) { i -> MotionEvent.PointerProperties().apply { id = ids[i]; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val coords = Array(ids.size) { i ->
+            MotionEvent.PointerCoords().apply {
+                val at = onScreen(displayId, xy[i * 2], xy[i * 2 + 1])
+                x = at[0]
+                y = at[1]
+                pressure = 1f
+                size = 1f
+            }
+        }
+        val ev = MotionEvent.obtain(
+            downTime, SystemClock.uptimeMillis(), action, ids.size, props, coords,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
+        try {
+            return inject(ev, displayId)
+        } finally {
+            ev.recycle()
+        }
+    }
+
     override fun injectKey(displayId: Int, action: Int, keyCode: Int, metaState: Int): Boolean {
         val now = SystemClock.uptimeMillis()
         val ev = KeyEvent(

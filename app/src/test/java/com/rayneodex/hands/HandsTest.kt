@@ -1,0 +1,162 @@
+package com.rayneodex.hands
+
+import com.rayneodex.desktop.Place
+import com.rayneodex.math.Quat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
+
+class HandsTest {
+    private val none = FloatArray(3)
+
+    /** Punto nello spazio di (u, v) su uno schermo, con le stesse formule del renderer. */
+    private fun point(p: Place, u: Float, v: Float, w: HandAim.Wall): DoubleArray {
+        val th = w.panelDeg * PI / 180
+        val width = if (w.curved) 2 * th else 4 * tan(th / 2)
+        var x: Double
+        var z: Double
+        if (w.curved) { val a = (u - .5) * th; x = 2 * sin(a); z = -2 * cos(a) } else { x = (u - .5) * width; z = -2.0 }
+        var y = (.5 - v) * width / w.aspect
+        val b = p.row * Place.stepY(w.panelDeg, w.curved, w.aspect) * PI / 180 // attorno a X
+        val y1 = y * cos(b) - z * sin(b); val z1 = y * sin(b) + z * cos(b); y = y1; z = z1
+        val a = -p.col * Place.stepX(w.panelDeg) * PI / 180 // attorno a Y
+        val x2 = x * cos(a) + z * sin(a); val z2 = -x * sin(a) + z * cos(a)
+        return doubleArrayOf(x2, y, z2)
+    }
+
+    @Test
+    fun siPuntaIlPuntoGiustoDiOgniSchermo() {
+        for (curved in listOf(true, false)) for (eye in listOf(none, floatArrayOf(.1f, .05f, -.15f))) {
+            val w = HandAim.Wall(Place.entries, 38f, curved, 16f / 9)
+            for (p in Place.entries) for (u in listOf(.1f, .5f, .85f)) for (v in listOf(.15f, .5f, .9f)) {
+                val q = point(p, u, v, w)
+                val d = DoubleArray(3) { q[it] - eye[it] }
+                val yaw = Math.toDegrees(atan2(d[0], -d[2])).toFloat()
+                val pitch = Math.toDegrees(atan2(d[1], sqrt(d[0] * d[0] + d[2] * d[2]))).toFloat()
+                val h = HandAim.hit(yaw, pitch, eye, w)
+                assertNotNull("$p $u $v", h)
+                assertEquals("$p curvo=$curved", p, h!!.place)
+                assertEquals(u, h.u, 1e-3f); assertEquals(v, h.v, 1e-3f)
+            }
+        }
+    }
+
+    @Test
+    fun lontanoDagliSchermiNiente() {
+        val w = HandAim.Wall(listOf(Place.CENTER), 40f, false, 16f / 9)
+        assertNull(HandAim.hit(60f, 0f, none, w))
+        assertEquals(1f, HandAim.hit(21f, 0f, none, w)!!.u, 0f) // appena oltre il bordo si resta sul bordo
+    }
+
+    /** Telefono appoggiato davanti, inclinato indietro di [tilt], girato di [yaw] rispetto a chi guarda. */
+    private fun stand(tilt: Double, yaw: Double): FloatArray {
+        val t = tilt * PI / 180; val a = yaw * PI / 180
+        fun turn(v: DoubleArray) = doubleArrayOf(cos(a) * v[0] - sin(a) * v[1], sin(a) * v[0] + cos(a) * v[1], v[2])
+        val c = listOf(turn(doubleArrayOf(1.0, 0.0, 0.0)), turn(doubleArrayOf(0.0, sin(t), cos(t))), turn(doubleArrayOf(0.0, -cos(t), sin(t))))
+        return FloatArray(9) { c[it % 3][it / 3].toFloat() }
+    }
+
+    @Test
+    fun laLineaOcchioDitoConTelefonoStorto() {
+        // mondo: avanti = +Y, su = +Z. Occhio a 60 cm dal telefono, dito a 40 cm dall'occhio
+        val eye = doubleArrayOf(0.02, -0.6, 0.30)
+        for (tilt in listOf(10.0, 25.0)) for (turned in listOf(0.0, 12.0)) {
+            val r = stand(tilt, turned)
+            fun phone(p: DoubleArray) = FloatArray(3) { k -> (0..2).sumOf { r[it * 3 + k] * p[it] }.toFloat() }
+            fun tip(yaw: Double, pitch: Double): FloatArray {
+                val y = yaw * PI / 180; val q = pitch * PI / 180
+                return phone(doubleArrayOf(eye[0] + .4 * sin(y) * cos(q), eye[1] + .4 * cos(y) * cos(q), eye[2] + .4 * sin(q)))
+            }
+            val aim = HandAim()
+            val o = FloatArray(2)
+            assertTrue(aim.angles(r, phone(eye), tip(0.0, 0.0), o))
+            aim.calibrate(o, floatArrayOf(0f, 0f))
+            for ((y, p) in listOf(10.0 to 5.0, -15.0 to -8.0, 0.0 to 9.0)) {
+                aim.angles(r, phone(eye), tip(y, p), o)
+                assertEquals(y.toFloat(), o[0], 0.6f)
+                assertEquals(p.toFloat(), o[1], 0.6f)
+            }
+        }
+    }
+
+    @Test
+    fun distanzaDellaMano() {
+        val world = FloatArray(63) { listOf(0f, .02f, .08f, -.03f, .05f, .01f)[(it * 7) % 6] + it * .0005f }
+        val f = 480f
+        for (d in listOf(.25f, .4f, .7f)) {
+            val px = FloatArray(42) { i -> 300 + f * world[i / 2 * 3 + i % 2] / d }
+            assertEquals(d, HandAim.depth(world, px, f), 0.001f)
+        }
+    }
+
+    /** Mano finta: polso in basso, dita distese o piegate, pollice a [gap] metri dalla punta dell'indice. */
+    private fun hand(gap: Float, fingers: Boolean = true, index: Boolean = true): FloatArray {
+        val w = FloatArray(63)
+        fun set(i: Int, x: Float, y: Float) { w[i * 3] = x; w[i * 3 + 1] = y }
+        set(0, 0f, .09f); set(9, 0f, 0f)
+        for ((k, base) in listOf(5, 9, 13, 17).withIndex()) {
+            val x = -.03f + k * .02f
+            val straight = if (k == 0) index else fingers
+            set(base, x, 0f); set(base + 1, x, -.03f); set(base + 2, x, if (straight) -.05f else -.01f); set(base + 3, x, if (straight) -.07f else .02f)
+        }
+        set(4, w[24] - gap, w[25])
+        return w
+    }
+
+    @Test
+    fun pizzicoSenzaTremolio() {
+        val h = HandPose()
+        h.update(hand(.08f, fingers = false), 0); assertFalse(h.pinched); assertTrue(h.pointing)
+        h.update(hand(.015f, fingers = false), 1); assertTrue(h.pinched)
+        h.update(hand(.032f, fingers = false), 2); assertTrue(h.pinched) // tra le due soglie resta chiuso
+        h.update(hand(.08f, fingers = false), 3); assertTrue(h.pinched) // un fotogramma solo non basta
+        h.update(hand(.08f, fingers = false), 4); assertFalse(h.pinched)
+        h.update(hand(.08f, fingers = false, index = false), 5); assertFalse(h.pointing) // pugno
+    }
+
+    @Test
+    fun ilPalmoApreUnaVoltaSola() {
+        val h = HandPose()
+        var n = 0
+        for (i in 0..60) { h.update(hand(.09f), 1 + i * 33_000_000L); if (h.palm) n++ }
+        assertEquals(1, n)
+        h.update(hand(.09f, fingers = false), 3_000_000_000L); assertFalse(h.waving)
+        for (i in 0..5) h.update(hand(.09f), 4_000_000_000L + i * 33_000_000L)
+        assertFalse(h.palm) // troppo breve
+    }
+
+    @Test
+    fun ilToccoParteDaDoveSiMirava() {
+        val p = PinchTouch()
+        for (i in 0..9) p.hover(500f, 300f, i * 33_000_000L)
+        for (i in 10..12) p.hover(500f, 300f + (i - 9) * 9, i * 33_000_000L) // chiudendo le dita la punta scende
+        p.press(505f, 335f, 13 * 33_000_000L)
+        assertEquals(500f, p.x, 0f); assertEquals(309f, p.y, 10f)
+        val y0 = p.y
+        assertFalse(p.drag(510f, 340f)); assertEquals(y0, p.y, 0f)
+        p.drag(540f, 335f) // supera la soglia, ma senza scatto
+        assertEquals(500f, p.x, 0f)
+        assertTrue(p.drag(640f, 335f)); assertEquals(600f, p.x, 0.1f)
+    }
+
+    @Test
+    fun immagineRaddrizzata() {
+        // 4x2, luminosità = posizione; colori neutri
+        val y = ByteArray(8) { (it * 30).toByte() }
+        val c = ByteArray(2) { 128.toByte() }
+        fun lum(turn: Int) = IntArray(8).also { Yuv.upright(y, c, c, 4, 2, 4, 2, 1, turn, it) }.map { (it and 255) / 30 }
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 7), lum(0))
+        assertEquals(listOf(4, 0, 5, 1, 6, 2, 7, 3), lum(90))
+        assertEquals(listOf(7, 6, 5, 4, 3, 2, 1, 0), lum(180))
+        assertEquals(listOf(3, 7, 2, 6, 1, 5, 0, 4), lum(270))
+    }
+}

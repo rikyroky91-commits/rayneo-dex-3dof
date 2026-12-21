@@ -1,17 +1,21 @@
 package com.rayneodex.render
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
+import android.opengl.GLUtils
 import android.opengl.Matrix
 import android.view.Surface
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
+import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.Place
+import com.rayneodex.hands.HandInput
 import com.rayneodex.math.Mat3
 import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
@@ -33,6 +37,7 @@ import kotlin.math.tan
 class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uPanelDepth = -1
     private var uPanelPop = -1
+    private var uPanelDim = -1
     private var capture: DepthCapture? = null
     private var engine: DepthEngine? = null
     private var estimatedAt = 0L
@@ -92,6 +97,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val crop = FloatArray(4)
     private var uPanelCrop = -1
     private var pop = 0f
+    private var uCursorGrab = -1
 
     /** Frequenza degli occhiali; 0 = anteprima sul telefono, senza disegno ritardato. */
     @Volatile var refreshHz = 0f
@@ -114,9 +120,14 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelTexture = GLES30.glGetUniformLocation(panelProgram, "uTexture")
         uPanelSpread = GLES30.glGetUniformLocation(panelProgram, "uSpread")
         uPanelCrop = GLES30.glGetUniformLocation(panelProgram, "uCrop")
+        uCursorGrab = GLES30.glGetUniformLocation(cursorProgram, "uGrab")
+        holoProgram = 0
+        holoTexture = 0
+        holoImage = null
         uCursorMvp = GLES30.glGetUniformLocation(cursorProgram, "uMvp")
 
         uPanelDepth = GLES30.glGetUniformLocation(panelProgram, "uDepth")
+        uPanelDim = GLES30.glGetUniformLocation(panelProgram, "uDim")
         uPanelPop = GLES30.glGetUniformLocation(panelProgram, "uPop")
         capture = null // i vecchi oggetti OpenGL sono spariti col contesto
         synchronized(surfaceLock) { releaseLocked() }
@@ -264,8 +275,10 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
             drawPanel(p)
-            if (p.screen === active && !Cursor.hidden) drawCursor()
+            if (p.screen === active && !Cursor.hidden && !HoloDesk.shown) drawCursor(Cursor.x, Cursor.y, HandInput.grabbing)
+            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.shown) drawCursor(it.x, it.y, it.pinched) }
         }
+        drawHolo()
     }
 
     /** Ricostruisce la geometria se cambiano dimensione o curvatura. */
@@ -314,6 +327,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(uPanelTexture, 0)
         GLES30.glUniform1i(uPanelDepth, 1)
         GLES30.glUniform1f(uPanelPop, pop)
+        GLES30.glUniform1f(uPanelDim, if (HoloDesk.shown) 0.3f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, p.depth)
@@ -329,12 +343,86 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, meshVertices)
     }
 
-    private fun drawCursor() {
+    private var holoProgram = 0
+    private var holoTexture = 0
+    private var holoImage: Bitmap? = null
+    private val holoBuffer: FloatBuffer = ByteBuffer.allocateDirect(4 * 5 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+
+    /** L'Holo Desk, davanti a tutto; il suo puntatore sta nel suo piano. */
+    private fun drawHolo() {
+        if (!HoloDesk.shown) return
+        val image = HoloDesk.image ?: return
+        if (holoProgram == 0) holoProgram = GlUtil.program(CURSOR_VS, HOLO_FS)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        if (holoTexture == 0 || holoImage !== image) {
+            if (holoTexture == 0) {
+                val id = IntArray(1)
+                GLES30.glGenTextures(1, id, 0)
+                holoTexture = id[0]
+            }
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, holoTexture)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, image, 0)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            holoImage = image
+        }
+        Matrix.setRotateM(model, 0, -HoloDesk.yaw, 0f, 1f, 0f)
+        Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
+        val hw = HoloDesk.DIST * tan(Math.toRadians(HoloDesk.DEG / 2.0)).toFloat()
+        val hh = hw * HoloDesk.H / HoloDesk.W
+        quad(holoBuffer, 0f, 0f, -HoloDesk.DIST, hw, hh)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA) // le immagini di Android sono premoltiplicate
+        GLES30.glUseProgram(holoProgram)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(holoProgram, "uMvp"), 1, false, panelMvp, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, holoTexture)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(holoProgram, "uTexture"), 0)
+        strip(holoBuffer)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        if (!HoloDesk.open) return
+        val s = hw * 0.016f
+        quad(cursorBuffer, (HoloDesk.x / HoloDesk.W * 2 - 1) * hw, (1 - HoloDesk.y / HoloDesk.H * 2) * hh, -HoloDesk.DIST + 0.01f, s, s)
+        drawDot(false)
+    }
+
+    private fun quad(b: FloatBuffer, x: Float, y: Float, z: Float, hw: Float, hh: Float) {
+        b.position(0)
+        for (i in 0 until 4) {
+            val lx = CURSOR_CORNERS[i * 2]
+            val ly = CURSOR_CORNERS[i * 2 + 1]
+            b.put(x + lx * hw); b.put(y + ly * hh); b.put(z); b.put(lx); b.put(ly)
+        }
+    }
+
+    private fun strip(b: FloatBuffer) {
+        b.position(0)
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, b)
+        GLES30.glEnableVertexAttribArray(0)
+        b.position(3)
+        GLES30.glVertexAttribPointer(1, 2, GLES30.GL_FLOAT, false, 20, b)
+        GLES30.glEnableVertexAttribArray(1)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    private fun drawDot(grab: Boolean) {
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(cursorProgram)
+        GLES30.glUniformMatrix4fv(uCursorMvp, 1, false, panelMvp, 0)
+        GLES30.glUniform1f(uCursorGrab, if (grab) 1f else 0f)
+        strip(cursorBuffer)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    private fun drawCursor(atX: Float, atY: Float, grab: Boolean) {
         if (DesktopSession.displayId < 0) return
         val w = Cursor.width.coerceAtLeast(1f)
         val h = Cursor.height.coerceAtLeast(1f)
-        val u = (Cursor.x / w).coerceIn(0f, 1f)
-        val vTop = (Cursor.y / h).coerceIn(0f, 1f)
+        val u = (atX / w).coerceIn(0f, 1f)
+        val vTop = (atY / h).coerceIn(0f, 1f)
         val y = panelHeight / 2f - vTop * panelHeight
         val cx: Float
         val cz: Float
@@ -361,18 +449,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             cursorBuffer.put(lx)
             cursorBuffer.put(ly)
         }
-        GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        GLES30.glUseProgram(cursorProgram)
-        GLES30.glUniformMatrix4fv(uCursorMvp, 1, false, panelMvp, 0)
-        cursorBuffer.position(0)
-        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, cursorBuffer)
-        GLES30.glEnableVertexAttribArray(0)
-        cursorBuffer.position(3)
-        GLES30.glVertexAttribPointer(1, 2, GLES30.GL_FLOAT, false, 20, cursorBuffer)
-        GLES30.glEnableVertexAttribArray(1)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
-        GLES30.glDisable(GLES30.GL_BLEND)
+        drawDot(grab)
     }
 
     /** Idempotente e sicuro rispetto al thread OpenGL. */
@@ -419,6 +496,7 @@ uniform mat4 uTex;
 uniform vec4 uCrop;
 uniform highp sampler2D uDepth;
 uniform float uPop;
+uniform float uDim; // dietro all'Holo Desk gli schermi si abbassano
 in vec2 vUv;
 out vec4 fragColor;
 
@@ -454,14 +532,21 @@ vec2 source(vec2 p) {
 void main() {
     vec2 a = uPop == 0.0 ? vUv : source(vUv);
     vec2 uv = (uTex * vec4(uCrop.xy + a * uCrop.zw, 0.0, 1.0)).xy;
-    if (uSpread == 0.0) { fragColor = texture(uTexture, uv); return; }
+    if (uSpread == 0.0) { fragColor = uDim * texture(uTexture, uv); return; }
     // 4K visto da lontano: più punti per pixel, altrimenti il testo sfarfalla (niente mipmap su queste texture)
     vec2 flat2 = (uTex * vec4(uCrop.xy + vUv * uCrop.zw, 0.0, 1.0)).xy; // senza gli strappi del 3D
     vec2 dx = dFdx(flat2) * uSpread;
     vec2 dy = dFdy(flat2) * uSpread;
-    fragColor = 0.25 * (texture(uTexture, uv + 0.125 * dx + 0.375 * dy) + texture(uTexture, uv - 0.125 * dx - 0.375 * dy)
+    fragColor = uDim * 0.25 * (texture(uTexture, uv + 0.125 * dx + 0.375 * dy) + texture(uTexture, uv - 0.125 * dx - 0.375 * dy)
         + texture(uTexture, uv + 0.375 * dx - 0.125 * dy) + texture(uTexture, uv - 0.375 * dx + 0.125 * dy));
 }"""
+
+        private const val HOLO_FS = """#version 300 es
+precision mediump float;
+uniform sampler2D uTexture;
+in vec2 vLocal;
+out vec4 fragColor;
+void main() { fragColor = texture(uTexture, vec2(vLocal.x, -vLocal.y) * 0.5 + 0.5); }"""
 
         private const val CURSOR_VS = """#version 300 es
 uniform mat4 uMvp;
@@ -475,12 +560,13 @@ void main() {
 
         private const val CURSOR_FS = """#version 300 es
 precision mediump float;
+uniform float uGrab; // dito appoggiato: più piccolo e blu
 in vec2 vLocal;
 out vec4 fragColor;
 void main() {
-    float d = length(vLocal);
+    float d = length(vLocal) * (1.0 + 0.45 * uGrab);
     if (d > 1.0) discard;
-    vec3 c = d < 0.62 ? vec3(1.0) : vec3(0.05, 0.05, 0.05);
+    vec3 c = d < 0.62 ? mix(vec3(1.0), vec3(0.18, 0.55, 1.0), uGrab) : vec3(0.05, 0.05, 0.05);
     fragColor = vec4(c, 0.95);
 }"""
     }

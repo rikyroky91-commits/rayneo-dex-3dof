@@ -23,12 +23,15 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
 import android.util.Range
+import com.rayneodex.hands.HandInput
+import com.rayneodex.hands.HandTracker
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Camera frontale del telefono per il 6DoF da seduti. Il viso lo trova la camera stessa (statistiche di Camera2): l'app
- * riceve solo un rettangolo e non guarda, non salva e non manda nessuna immagine.
+ * Camera frontale del telefono, per il 6DoF da seduti e per le mani. Il viso lo trova la camera stessa (statistiche di
+ * Camera2) e l'app riceve solo un rettangolo; le immagini si leggono soltanto con le mani accese ([HandTracker]), sul
+ * telefono, senza salvarle né mandarle.
  */
 object FaceCamera : SensorEventListener {
     private const val TAG = "RayNeoDesk"
@@ -39,6 +42,8 @@ object FaceCamera : SensorEventListener {
     val tracker = SeatTracker()
     @Volatile var running = false
         private set
+    /** Accesa anche per il 6DoF, non solo per le mani. */
+    val following get() = running && forSeat
     @Volatile var status = "spenta"
         private set
     /** Quota di fotogrammi col viso, negli ultimi secondi. */
@@ -47,6 +52,9 @@ object FaceCamera : SensorEventListener {
     @Volatile var distance = 0f
         private set
 
+    private var hands = false
+    @Volatile private var forSeat = false
+    private var handNet: HandTracker? = null
     /** Dopo un errore non si riprova subito. */
     private var retryAt = 0L
     private var thread: HandlerThread? = null
@@ -71,7 +79,10 @@ object FaceCamera : SensorEventListener {
 
     @SuppressLint("MissingPermission")
     @Synchronized
-    fun start(context: Context) {
+    fun start(context: Context, seat: Boolean, withHands: Boolean) {
+        if (running && (withHands != hands || seat != forSeat)) stop()
+        hands = withHands
+        forSeat = seat
         if (running || SystemClock.elapsedRealtime() < retryAt || !allowed(context)) return
         val cm = context.getSystemService(CameraManager::class.java) ?: return
         val sm = context.getSystemService(SensorManager::class.java) ?: return
@@ -89,7 +100,8 @@ object FaceCamera : SensorEventListener {
             } ?: return fail("camera frontale assente")
             val ch = cm.getCameraCharacteristics(id)
             val mode = ch.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)?.maxOrNull() ?: 0
-            if (mode == 0) return fail("questa camera non riconosce i visi")
+            // per le mani il viso serve solo ad affinare la mira
+            if (mode == 0 && !withHands) return fail("questa camera non riconosce i visi")
             val active = ch.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)!!
             val size = ch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)!!
             val focal = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)!!.first()
@@ -101,10 +113,21 @@ object FaceCamera : SensorEventListener {
             val fps = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                 ?.filter { it.upper == 30 }?.minByOrNull { it.lower } ?: Range(15, 30)
             val out = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.YUV_420_888)
-                .filter { it.width >= 320 }.minByOrNull { it.width * it.height }!!
+                .filter { it.width >= (if (withHands) 640 else 320) }.minByOrNull { it.width * it.height }!!
             // la camera vuole una destinazione: i fotogrammi si buttano senza leggerli
             val r = ImageReader.newInstance(out.width, out.height, ImageFormat.YUV_420_888, 3)
-            r.setOnImageAvailableListener({ try { it.acquireLatestImage()?.close() } catch (_: IllegalStateException) {} }, h)
+            if (withHands) {
+                // l'immagine è il ritaglio centrale del sensore, rimpicciolito
+                val shrink = minOf(active.width().toFloat() / out.width, active.height().toFloat() / out.height)
+                handNet = HandTracker(context.applicationContext, orientation, focalPx / shrink)
+            }
+            r.setOnImageAvailableListener({ from ->
+                try {
+                    from.acquireLatestImage()?.use { img -> handNet?.frame(img, toNano(img.timestamp)) }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "immagine della camera: $t")
+                }
+            }, h)
             reader = r
             sensors = sm
             sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { sm.registerListener(this, it, 10_000, h) }
@@ -171,8 +194,7 @@ object FaceCamera : SensorEventListener {
                 return
             }
             val stamp = r.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
-            // tutto su System.nanoTime
-            val t = if (realtime) stamp - (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) else stamp
+            val t = toNano(stamp)
             val m = rotationAt(t) ?: return
             val sx = (f.exactCenterX() - cx) / focalPx
             val sy = (f.exactCenterY() - cy) / focalPx
@@ -181,10 +203,12 @@ object FaceCamera : SensorEventListener {
             val ix = (sx * cos(a) - sy * sin(a)).toFloat()
             val iy = (sx * sin(a) + sy * cos(a)).toFloat()
             // con la testa di lato il rettangolo può essere girato rispetto al sensore: conta il lato «orizzontale» del viso
-            val w = if (orientation % 180 == 90) f.height() else f.width()
+            val w = minOf(f.width(), f.height()) // vale anche col telefono in orizzontale
             val z = focalPx * FACE_WIDTH / w
             distance = z
             status = "viso visto"
+            if (hands) HandInput.onEyes(-ix * z, -iy * z, z)
+            if (!forSeat) return
             EyePosition.neckAt(t, neck)
             tracker.sample(m, ix, iy, z, t, neck)
         }
@@ -197,7 +221,16 @@ object FaceCamera : SensorEventListener {
         SensorManager.getRotationMatrixFromVector(rot[i], e.values)
         rotT[i] = e.timestamp - (SystemClock.elapsedRealtimeNanos() - System.nanoTime())
         rotN++
+        latest = rot[i].copyOf()
     }
+
+    /** Orario della camera → System.nanoTime. */
+    private fun toNano(stamp: Long) = if (realtime) stamp - (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) else stamp
+
+    @Volatile private var latest: FloatArray? = null
+
+    /** Rotazione attuale del telefono (telefono → mondo). */
+    fun rotation(): FloatArray? = latest
 
     /** Solo dal thread della camera, lo stesso dei sensori. */
     private fun rotationAt(t: Long): FloatArray? {
@@ -225,6 +258,11 @@ object FaceCamera : SensorEventListener {
         try { camera?.close() } catch (_: Throwable) {}
         try { reader?.close() } catch (_: Throwable) {}
         session = null; camera = null; reader = null
+        handNet?.let { t ->
+            handNet = null
+            // sul suo thread: può star leggendo un'immagine
+            if (handler?.post { t.close() } != true) t.close()
+        }
         handler = null
         thread?.quitSafely()
         thread = null

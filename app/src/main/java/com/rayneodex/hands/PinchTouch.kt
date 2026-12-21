@@ -1,0 +1,67 @@
+package com.rayneodex.hands
+
+import kotlin.math.hypot
+
+/**
+ * Da puntatore + pizzico a un dito sullo schermo. Chiudendo le dita la punta si sposta: il tocco parte da dove si mirava
+ * un attimo prima, e finché ci si muove poco resta fermo, così un tocco è un tocco e non un piccolo trascinamento.
+ * Misure in pixel dello schermo. Solo conti.
+ */
+class PinchTouch(private val slop: Float = 14f, private val backNs: Long = 110_000_000L) {
+    private val ht = LongArray(16)
+    private val hx = FloatArray(16)
+    private val hy = FloatArray(16)
+    private var n = 0
+    private var startX = 0f
+    private var startY = 0f
+    private var fromX = 0f
+    private var fromY = 0f
+    private var moved = false
+    var down = false
+        private set
+    var x = 0f
+        private set
+    var y = 0f
+        private set
+
+    /** Mano che punta, dita aperte. */
+    fun hover(px: Float, py: Float, t: Long) {
+        val i = n++ % ht.size
+        ht[i] = t; hx[i] = px; hy[i] = py
+        x = px; y = py
+    }
+
+    /** Dita chiuse adesso; [px],[py] = punto tra le dita. */
+    fun press(px: Float, py: Float, t: Long) {
+        var best = -1
+        for (i in 0 until minOf(n, ht.size)) if (t - ht[i] >= backNs && t - ht[i] < 500_000_000L && (best < 0 || ht[i] > ht[best])) best = i
+        startX = if (best < 0) x else hx[best]
+        startY = if (best < 0) y else hy[best]
+        if (n == 0) { startX = px; startY = py }
+        fromX = px; fromY = py
+        x = startX; y = startY
+        moved = false
+        down = true
+    }
+
+    /** Vero se il dito si è spostato davvero. */
+    fun drag(px: Float, py: Float): Boolean {
+        val dx = px - fromX
+        val dy = py - fromY
+        if (!moved) {
+            if (hypot(dx, dy) < slop) return false
+            moved = true
+            // si riparte da qui: niente scatto pari alla soglia
+            fromX = px; fromY = py
+            return false
+        }
+        x = startX + dx
+        y = startY + dy
+        return true
+    }
+
+    fun release() {
+        down = false
+        n = 0
+    }
+}

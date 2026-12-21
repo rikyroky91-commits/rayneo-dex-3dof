@@ -65,7 +65,7 @@ object EyePosition {
             out.fill(0f)
             return
         }
-        val seated = Prefs.seatLevel > 0 && FaceCamera.running
+        val seated = Prefs.seatLevel > 0 && FaceCamera.following
         if (seated) {
             // il collo risponde subito; la camera, più lenta, aggiunge quello che il collo non spiega
             natural.position(head, nowNanos, out)

@@ -51,11 +51,14 @@ import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.Gamepad
 import com.rayneodex.desktop.GlassesAudio
+import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.InputSender
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.desktop.VideoWatch
+import com.rayneodex.hands.HandInput
 import com.rayneodex.pose.FaceCamera
+import com.rayneodex.tr
 import com.rayneodex.pose.PhonePose
 import com.rayneodex.math.Quat
 import com.rayneodex.pose.PoseHub
@@ -79,21 +82,24 @@ import java.util.Locale
  * Con gli occhiali collegati il desktop va sugli occhiali in 3DoF; senza occhiali c'è un'anteprima
  * qui sul telefono, mossa dai sensori del telefono.
  */
-class MainActivity : Activity() {
+class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private lateinit var usb: UsbManager
     private lateinit var displays: DisplayManager
     private val ui = Handler(Looper.getMainLooper())
 
     // schermata principale
     private lateinit var root: FrameLayout
-    private lateinit var mainPage: ViewGroup
-    private lateinit var startButton: Button
-    private lateinit var statusView: TextView
-    private lateinit var previewBox: FrameLayout
-    private lateinit var previewNote: TextView
-    private lateinit var detailsView: TextView
-    private lateinit var detailsBox: LinearLayout
-    private val toggleButtons = mutableListOf<Pair<Button, () -> String>>()
+    private lateinit var mainPage: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var navBar: LinearLayout
+    private lateinit var home: HomePage
+    private lateinit var settings: SettingsPage
+    private lateinit var guide: GuidePage
+    private val kit by lazy { Kit(this) }
+    private val menus by lazy { Menus(this) }
+    /** Pagina in basso: 0 inizio, 1 impostazioni, 2 guida; [group] = argomento aperto nelle impostazioni, -1 = elenco. */
+    private var tab = 0
+    private var group = -1
 
     // superficie del mouse
     private lateinit var padLayer: LinearLayout
@@ -169,9 +175,11 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == CAMERA_REQUEST) {
             if (!FaceCamera.allowed(this)) {
+                handsWanted = false
                 Prefs.seatLevel = 0
                 Prefs.save()
-            }
+                showPage(true)
+            } else if (handsWanted) startHands()
             updateFaceCamera()
             return
         }
@@ -242,252 +250,26 @@ class MainActivity : Activity() {
     private fun buildUi() {
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 
-        val page = LinearLayout(this).apply {
+        home = HomePage(kit, this)
+        settings = SettingsPage(kit, menus.settings()) { group = it; showPage() }
+        guide = GuidePage(kit) { guidedTest() }
+        scroll = ScrollView(this).apply { isFillViewport = true }
+        navBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.rgb(18, 20, 30))
+        }
+        mainPage = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(24))
+            setBackgroundColor(Kit.BACK)
+            addView(scroll, LinearLayout.LayoutParams(Kit.MATCH, 0, 1f))
+            addView(navBar, LinearLayout.LayoutParams(Kit.MATCH, dp(64)))
         }
-
-        // intestazione
-        page.addView(TextView(this).apply {
-            text = "RayNeo Desk"
-            textSize = 26f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-        })
-        page.addView(TextView(this).apply {
-            text = "DeX in 3DoF sugli occhiali · versione ${BuildConfig.VERSION_NAME}"
-            textSize = 13f
-            setTextColor(GREY)
-            setPadding(0, 0, 0, dp(12))
-        })
-
-        startButton = bigButton("Avvia desktop", ACCENT) { if (running) stopAll() else startAll() }
-        page.addView(startButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)))
-
-        // stato
-        statusView = TextView(this).apply {
-            textSize = 14f
-            setTextColor(Color.rgb(225, 225, 225))
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = card()
-        }
-        page.addView(statusView, marginTop(LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 12))
-
-        // anteprima (solo senza occhiali)
-        previewBox = object : FrameLayout(this) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val w = MeasureSpec.getSize(widthMeasureSpec)
-                val h = w * 9 / 16
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
-            }
-        }.apply { background = card(); clipToOutline = true }
-        previewNote = TextView(this).apply {
-            textSize = 14f
-            setTextColor(GREY)
-            gravity = Gravity.CENTER
-            text = "Premi «Avvia desktop».\nSenza occhiali l'anteprima compare qui."
-        }
-        previewBox.addView(previewNote, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        page.addView(previewBox, marginTop(LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 12))
-
-        // comandare il desktop
-        page.addView(row(
-            bigButton("Mouse aereo", ACCENT) { openPad(air = true) },
-            bigButton("Touchpad", BUTTON) { openPad(air = false) },
-        ), marginTop(LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)), 12))
-        page.addView(bigButton("Cinema · video HDR", CINEMA) { chooseCinemaApp() },
-            marginTop(LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)), 8))
-        page.addView(TextView(this).apply {
-            text = "YouTube, Netflix, Prime... direttamente sugli occhiali: HDR e protezione anticopia veri."
-            textSize = 12f
-            setTextColor(GREY)
-            setPadding(dp(4), dp(4), dp(4), 0)
-        })
-
-        page.addView(row(
-            toggle({ "Video a schermo intero → Cinema: " + if (Prefs.autoCinema) "sì" else "no" }) {
-                Prefs.autoCinema = !Prefs.autoCinema
-            },
-            toggle({ "Ambiente: " + AmbientRoom.LABELS[Prefs.ambient] }) {
-                Prefs.ambient = (Prefs.ambient + 1) % AmbientRoom.LABELS.size
-                CinemaSpatial.roomChanged()
-            },
-        ))
-
-        section(page, "3D (accendilo dagli occhiali: volume sinistro + luminosità destra)")
-        page.addView(row(
-            toggle({ "3D dal 2D: " + DepthMap.LABELS[Prefs.depth3d] }) {
-                Prefs.depth3d = (Prefs.depth3d + 1) % DepthMap.LABELS.size
-            },
-            toggle({ "Dove: " + DepthMap.WHERE[Prefs.depthWhere] }) {
-                Prefs.depthWhere = (Prefs.depthWhere + 1) % DepthMap.WHERE.size
-            },
-        ))
-        page.addView(row(
-            toggle({ "Film già in 3D: " + Stereo.LABELS[Prefs.video3d] }) {
-                Prefs.video3d = (Prefs.video3d + 1) % Stereo.LABELS.size
-            },
-        ))
-
-        section(page, "Desktop")
-        page.addView(row(
-            button("Home") { DesktopSession.key(KeyEvent.KEYCODE_HOME) },
-            button("Indietro") { DesktopSession.key(KeyEvent.KEYCODE_BACK) },
-            button("Affianca") { DesktopWindows.tileAll() },
-            button("Ricentra") { PoseHub.recenter(); Cursor.center() },
-        ))
-
-        section(page, "Schermi in più attorno a quello centrale")
-        page.addView(row(*listOf(Place.LEFT, Place.UP, Place.DOWN, Place.RIGHT).map { p ->
-            toggle({ if (Recenter.hasScreen(p)) "✓ ${p.label}" else "${p.arrow} ${p.label}" }) {
-                if (Recenter.hasScreen(p)) Recenter.removeScreen(this, p) else Recenter.addScreen(this, p)
-            }
-        }.toTypedArray()))
-
-        section(page, "Audio")
-        page.addView(row(
-            toggle({ if (Prefs.glassesAudio) "Audio: dagli occhiali" else "Audio: dal telefono" }) {
-                GlassesAudio.set(this, !Prefs.glassesAudio, findGlassesDisplay() != null)
-            },
-        ))
-
-        section(page, "Schermo virtuale")
-        page.addView(row(
-            button("Allontana tutto") { Prefs.zoomAll(1 / 1.15f); Prefs.save() },
-            button("Normale") { Prefs.panelDeg = Prefs.PANEL_NORMAL; Prefs.save() },
-            button("Avvicina tutto") { Prefs.zoomAll(1.15f); Prefs.save() },
-        ))
-        page.addView(row(
-            toggle({ if (Prefs.curved) "Curvo" else "Piatto" }) { Prefs.curved = !Prefs.curved },
-            toggle({ "Disegno ritardato: " + if (Prefs.lateDraw) "sì" else "no" }) { Prefs.lateDraw = !Prefs.lateDraw },
-            toggle({ "Prev. ${Prefs.predictionMs.toInt()} ms" }) {
-                Prefs.predictionMs = when (Prefs.predictionMs) { 0f -> 15f; 15f -> 25f; 25f -> 35f; 35f -> 45f; else -> 0f }
-            },
-        ))
-        page.addView(row(
-            button("Segue la testa: −") { Prefs.hfovDeg = (Prefs.hfovDeg - 0.5f).coerceAtLeast(34f); Prefs.save() },
-            toggle({ "Campo ${fmt(Prefs.hfovDeg)}°" }) { Prefs.hfovDeg = 40.7f },
-            button("Va al contrario: +") { Prefs.hfovDeg = (Prefs.hfovDeg + 0.5f).coerceAtMost(50f); Prefs.save() },
-        ))
-        page.addView(row(
-            toggle({ "Segui la testa: " + if (Prefs.smoothFollow) "sì" else "no" }) {
-                Prefs.smoothFollow = !Prefs.smoothFollow
-                PoseHub.recenter()
-            },
-            toggle({ "Blocca rollio: " + if (Prefs.lockRoll) "sì" else "no" }) {
-                Prefs.lockRoll = !Prefs.lockRoll
-            },
-        ))
-        page.addView(row(
-            toggle({ "Profondità girando la testa: " + DEPTH[Prefs.neckLevel.coerceIn(0, 2)] }) {
-                Prefs.neckLevel = (Prefs.neckLevel + 1) % 3
-            },
-        ))
-        page.addView(row(
-            toggle({ "6DoF da seduti (camera frontale): " + SEAT[Prefs.seatLevel] }) {
-                Prefs.seatLevel = (Prefs.seatLevel + 1) % SEAT.size
-                if (Prefs.seatLevel > 0 && !FaceCamera.allowed(this)) requestPermissions(arrayOf(android.Manifest.permission.CAMERA), CAMERA_REQUEST)
-                else updateFaceCamera()
-            },
-        ))
-        page.addView(row(
-            toggle({
-                "Barra e icone di DeX: " + SIZES[Prefs.deskSize] +
-                    if (running && DesktopSession.started.first != Prefs.deskSize) " (al riavvio)" else ""
-            }) {
-                Prefs.deskSize = (Prefs.deskSize + 1) % SIZES.size
-            },
-            toggle({
-                "Finestre e testi (DPI): ${Prefs.deskDpi}%" +
-                    if (running && DesktopSession.started.second != Prefs.deskDpi) " (al riavvio)" else ""
-            }) {
-                Prefs.deskDpi = if (Prefs.deskDpi >= 150) 100 else Prefs.deskDpi + 25
-            },
-        ))
-
-        section(page, "Mouse")
-        page.addView(row(
-            button("Aereo −") { Prefs.airGain = (Prefs.airGain / 1.2f).coerceAtLeast(8f); Prefs.save() },
-            button("Aereo +") { Prefs.airGain = (Prefs.airGain * 1.2f).coerceAtMost(120f); Prefs.save() },
-            button("Touch −") { Prefs.touchSensitivity = (Prefs.touchSensitivity / 1.2f).coerceAtLeast(0.5f); Prefs.save() },
-            button("Touch +") { Prefs.touchSensitivity = (Prefs.touchSensitivity * 1.2f).coerceAtMost(6f); Prefs.save() },
-        ))
-        page.addView(row(
-            toggle({ if (Prefs.airAlways) "Cursore: segue sempre il telefono" else "Cursore: solo col pollice appoggiato" }) {
-                Prefs.airAlways = !Prefs.airAlways
-            },
-        ))
-        page.addView(row(
-            toggle({
-                "Colpetto sul retro: " + when (Prefs.backTapLevel) { 0 -> "spento"; 1 -> "leggero"; 2 -> "medio"; else -> "forte" }
-            }) { Prefs.backTapLevel = (Prefs.backTapLevel + 1) % 4 },
-            toggle({ "Secondo dito = clic: " + if (Prefs.secondFingerClick) "sì" else "no" }) {
-                Prefs.secondFingerClick = !Prefs.secondFingerClick
-            },
-        ))
-
-        section(page, "Occhiali (taratura)")
-        page.addView(bigButton("Prova occhiali · test guidato", BUTTON) {
-            startActivity(Intent(this, GlassesTestActivity::class.java))
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-        page.addView(row(
-            button("Ricalibra") { GlassesImu.pose.recalibrate() },
-            toggle({ if (Prefs.autoMount != null) "Assi A · auto" else "Assi A" + if (Prefs.flipX) " ✓" else "" }) {
-                Prefs.autoMount = null; Prefs.flipX = !Prefs.flipX; GlassesImu.pose.rebuildMount()
-            },
-            toggle({ if (Prefs.autoMount != null) "Assi B · auto" else "Assi B" + if (Prefs.flipUp) " ✓" else "" }) {
-                Prefs.autoMount = null; Prefs.flipUp = !Prefs.flipUp; GlassesImu.pose.rebuildMount()
-            },
-            toggle({ "Giro inv." + if (Prefs.invertGyro) " ✓" else "" }) {
-                Prefs.autoMount = null; Prefs.invertGyro = !Prefs.invertGyro; GlassesImu.pose.recalibrate()
-            },
-        ))
-        page.addView(row(
-            toggle({ if (Prefs.phoneFallback) "Senza occhiali: segui il telefono" else "Senza occhiali: schermo fermo" }) {
-                Prefs.phoneFallback = !Prefs.phoneFallback
-                updatePhonePoseState()
-            },
-        ))
-
-        section(page, "Avvio (Shizuku non serve più, ma funziona ancora)")
-        page.addView(row(
-            toggle({ if (SelfStart.paired) "Associa di nuovo" else "Associa: avvio senza Shizuku" }) { startPairing() },
-            button("Ricollega il servizio") { ShizukuBridge.connect() },
-        ))
-
-        // dettagli tecnici, nascosti
-        detailsView = TextView(this).apply {
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            setTextColor(Color.rgb(170, 170, 170))
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = card()
-        }
-        detailsBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            addView(detailsView)
-        }
-        val detailsToggle = TextView(this).apply {
-            text = "Dettagli tecnici ▸"
-            textSize = 14f
-            setTextColor(GREY)
-            setPadding(0, dp(20), 0, dp(8))
-            setOnClickListener {
-                val show = detailsBox.visibility != View.VISIBLE
-                detailsBox.visibility = if (show) View.VISIBLE else View.GONE
-                text = if (show) "Dettagli tecnici ▾" else "Dettagli tecnici ▸"
-            }
-        }
-        page.addView(detailsToggle)
-        page.addView(detailsBox)
-
-        mainPage = ScrollView(this).apply {
-            isFillViewport = true
-            addView(page)
-        }
+        showPage()
         root.addView(mainPage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        HoloDesk.pages = menus.holo()
+        HoloDesk.post = { ui.post(it) }
+        HoloDesk.info = { Temps.text().ifEmpty { "RayNeo Desk" } }
 
         // superficie del mouse (sopra a tutto, nascosta)
         padPreview = object : FrameLayout(this) {
@@ -499,7 +281,8 @@ class MainActivity : Activity() {
         pad = PadView(
             this,
             onExit = { closePad() },
-            onRecenter = { PoseHub.recenter(); Cursor.center() },
+            onRecenter = { recenter() },
+            onMenu = { HoloDesk.toggle() },
         )
 
         // barra tasti rapidi sopra la tastiera (compare solo quando la tastiera Samsung si apre sul telefono)
@@ -619,30 +402,6 @@ class MainActivity : Activity() {
             .minOfOrNull { it.refreshRate } ?: 60f
     }
 
-    private fun card() = GradientDrawable().apply {
-        setColor(Color.rgb(24, 25, 30))
-        cornerRadius = dp(14).toFloat()
-    }
-
-    private fun marginTop(lp: LinearLayout.LayoutParams, top: Int) = lp.apply { topMargin = dp(top) }
-
-    private fun section(page: LinearLayout, title: String) {
-        page.addView(TextView(this).apply {
-            text = title
-            textSize = 14f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(150, 190, 255))
-            setPadding(dp(4), dp(18), 0, dp(4))
-        })
-    }
-
-    private fun row(vararg views: View) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        for (v in views) addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-            marginStart = dp(3); marginEnd = dp(3)
-        })
-    }
-
     private fun button(text: String, action: () -> Unit) = Button(this).apply {
         this.text = text
         isAllCaps = false
@@ -653,21 +412,32 @@ class MainActivity : Activity() {
         setOnClickListener { action() }
     }
 
-    private fun bigButton(text: String, color: Int, action: () -> Unit) = button(text, action).apply {
-        textSize = 17f
-        setTypeface(typeface, Typeface.BOLD)
-        backgroundTintList = ColorStateList.valueOf(color)
+    /** Ridisegna la pagina aperta; [keep] = resta alla stessa altezza (è cambiato solo un valore). */
+    private fun showPage(keep: Boolean = false) {
+        val at = if (keep) scroll.scrollY else 0
+        scroll.removeAllViews()
+        scroll.addView(when {
+            tab == 1 && group >= 0 -> settings.page(group, { group = -1; showPage() }) { showPage(true) }
+            tab == 1 -> settings.list()
+            tab == 2 -> guide.view { showPage(true) }
+            else -> home.view
+        })
+        scroll.post { scroll.scrollTo(0, at) }
+        navBar.removeAllViews()
+        for ((i, n) in listOf(tr("Inizio", "Home"), tr("Impostazioni", "Settings"), tr("Guida", "Guide")).withIndex()) {
+            val on = i == tab
+            navBar.addView(kit.flat(kit.text("${listOf("⌂", "⚙", "?")[i]}\n$n", 13f, if (on) Kit.ACCENT_TEXT else Kit.MUTED, on).apply {
+                gravity = Gravity.CENTER
+                isSelected = on
+            }) { tab = i; group = -1; showPage() }, LinearLayout.LayoutParams(0, Kit.MATCH, 1f))
+        }
+        updateStatus()
     }
 
-    private fun toggle(label: () -> String, action: () -> Unit): Button {
-        lateinit var b: Button
-        b = button(label()) {
-            action()
-            Prefs.save()
-            b.text = label()
-        }
-        toggleButtons += b to label
-        return b
+    /** Per le prove automatiche dell'interfaccia. */
+    internal fun openForTest(newTab: Int, newGroup: Int = -1) {
+        tab = newTab; group = newGroup
+        showPage()
     }
 
     private val tick = object : Runnable {
@@ -675,8 +445,6 @@ class MainActivity : Activity() {
             if (!resumed || padOpen) return
             updatePhonePoseState()
             updateStatus()
-            // gli schermi si aggiungono anche dal desktop e dalla notifica
-            for ((b, label) in toggleButtons) label().let { if (b.text.toString() != it) b.text = it }
             ui.postDelayed(this, 250)
         }
     }
@@ -741,6 +509,67 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun startStop() = if (running) stopAll() else startAll()
+    override fun useShizuku() = ShizukuBridge.connectShizuku().also {
+        android.widget.Toast.makeText(this, ShizukuBridge.status, android.widget.Toast.LENGTH_LONG).show()
+    }
+    override fun air() = openPad(air = true)
+    override fun touch() = openPad(air = false)
+    override fun hands() = startHands()
+    override fun cinema() = chooseCinemaApp()
+    override fun chooseCinema() = chooseCinemaApp()
+    override fun recenter() { PoseHub.recenter(); Cursor.center() }
+    override fun menu() = HoloDesk.toggle()
+    override fun tile() = DesktopWindows.tileAll()
+    override fun home() = DesktopSession.key(KeyEvent.KEYCODE_HOME)
+    override fun back() = DesktopSession.key(KeyEvent.KEYCODE_BACK)
+    override fun screen(p: Place) = toggleScreen(p)
+    override fun diagnostics() { tab = 1; group = menus.diagnostics; showPage() }
+    override fun hasScreen(p: Place) = Recenter.hasScreen(p)
+    override fun toggleScreen(p: Place) {
+        if (Recenter.hasScreen(p)) Recenter.removeScreen(this, p) else Recenter.addScreen(this, p)
+        updateStatus()
+    }
+    override fun phonePoseChanged() = updatePhonePoseState()
+    override fun roomChanged() { CinemaSpatial.roomChanged() }
+    override fun audio(on: Boolean) = GlassesAudio.set(this, on, findGlassesDisplay() != null)
+    override fun guidedTest() = startActivity(Intent(this, GlassesTestActivity::class.java))
+    override fun pair() = startPairing()
+    override fun reconnect() = ShizukuBridge.connect()
+    override fun stopDesktop() = stopAll()
+    override fun volume(up: Boolean) {
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
+        keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) // altrimenti lo si rimetterebbe com'era
+    }
+
+    override fun cameraChanged() {
+        if (Prefs.seatLevel > 0 && !FaceCamera.allowed(this)) askCamera() else updateFaceCamera()
+    }
+
+    private fun askCamera() = requestPermissions(arrayOf(android.Manifest.permission.CAMERA), CAMERA_REQUEST)
+    /** Le mani aspettano il permesso della camera. */
+    private var handsWanted = false
+
+    /** Telefono appoggiato: le mani comandano, lo schermo nero resta un touchpad di riserva. */
+    override fun startHands() {
+        if (!FaceCamera.allowed(this)) {
+            handsWanted = true
+            return askCamera()
+        }
+        handsWanted = false
+        openPad(air = false)
+        HandInput.start()
+        pad.hands = true
+        updateFaceCamera()
+    }
+
+    private fun stopHands() {
+        if (!HandInput.enabled) return
+        HandInput.stop()
+        pad.hands = false
+        updateFaceCamera()
+    }
+
     private fun startPairing() {
         val notify = "android.permission.POST_NOTIFICATIONS"
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(notify) != PackageManager.PERMISSION_GRANTED) {
@@ -753,7 +582,8 @@ class MainActivity : Activity() {
 
     /** La camera è accesa solo col desktop attivo, l'app davanti e l'opzione scelta. */
     private fun updateFaceCamera() {
-        if (running && resumed && Prefs.seatLevel > 0) FaceCamera.start(this) else FaceCamera.stop()
+        val seat = Prefs.seatLevel > 0
+        if (running && resumed && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled) else FaceCamera.stop()
     }
 
     /** I sensori di posa del telefono servono solo per l'anteprima senza occhiali. */
@@ -774,7 +604,39 @@ class MainActivity : Activity() {
         append("  ").append(value)
     }
 
+    /** Aggiorna quello che si vede: pallini e guida nella prima pagina, testi vivi nelle impostazioni. */
     private fun updateStatus() {
+        Temps.poll(this)
+        settings.tick()
+        val glasses = findGlassesDisplay()
+        val imu = GlassesImu.isStreaming()
+        val temps = Temps.text()
+        val service = ShizukuBridge.service != null
+        home.update(HomePage.State(
+            service, if (service || SelfStart.status == "non associato") "" else SelfStart.status, glasses != null, running,
+            listOf(Place.LEFT, Place.RIGHT, Place.UP, Place.DOWN).filter { Recenter.hasScreen(it) },
+            listOf(
+                HomePage.Dot(tr("Servizio", "Service"), if (service) tr("Attivo", "On") else tr("Da attivare", "Off"), if (service) Kit.GOOD else Kit.WARN),
+                HomePage.Dot(tr("Occhiali", "Glasses"), when {
+                    glasses == null -> tr("Non collegati", "Not connected")
+                    glassesIn3d() -> tr("Collegati, 3D", "Connected, 3D")
+                    else -> tr("Collegati", "Connected")
+                }, if (glasses != null) Kit.GOOD else Kit.OFF),
+                HomePage.Dot(tr("Movimento testa", "Head tracking"), when {
+                    imu && GlassesImu.pose.calibrated -> tr("Pronto", "Ready")
+                    imu || (running && PoseHub.glassesPresent) -> tr("In preparazione", "Getting ready")
+                    else -> tr("Parte col desktop", "Starts with the desktop")
+                }, if (imu && GlassesImu.pose.calibrated) Kit.GOOD else if (imu) Kit.WARN else Kit.OFF),
+                HomePage.Dot(tr("Temperatura", "Temperature"), when {
+                    temps.isEmpty() -> tr("Normale", "Normal")
+                    else -> listOf(tr("Normale", "Normal"), tr("Tiepido", "Warm"), tr("Caldo: fai una pausa", "Hot: take a break"))[Temps.level()]
+                }, listOf(Kit.GOOD, Kit.WARN, Kit.HOT)[Temps.level()]),
+            ),
+        ))
+        home.previewNote.text = if (padOpen) "" else tr("Anteprima", "Preview")
+    }
+
+    override fun statusText(): CharSequence {
         val glasses = findGlassesDisplay()
         val sb = SpannableStringBuilder()
         val shizukuOk = ShizukuBridge.service != null
@@ -815,22 +677,15 @@ class MainActivity : Activity() {
         if (glasses != null && Stereo.isSideBySide(glasses.mode.physicalWidth, glasses.mode.physicalHeight)) {
             sb.line(GOOD, "3D", if (Prefs.depth3d == 0) "acceso" else "acceso, 3D dal 2D ${DepthMap.LABELS[Prefs.depth3d]} (${DepthEngine.status})")
         }
-        Temps.poll(this)
+        if (HandInput.enabled) sb.line(if (HandInput.status.startsWith("cerco")) WARN else GOOD, "Mani", HandInput.status)
         val temps = Temps.text()
         if (temps.isNotEmpty()) sb.line(listOf(GOOD, WARN, HOT)[Temps.level()], "Temperature", temps)
-        statusView.text = sb
+        return sb
+    }
 
-        startButton.text = if (running) "Ferma desktop" else "Avvia desktop"
-        startButton.backgroundTintList = ColorStateList.valueOf(if (running) STOP else ACCENT)
-        previewNote.text = when {
-            !running -> "Premi «Avvia desktop».\nSenza occhiali l'anteprima compare qui."
-            glasses != null -> "Il desktop è sugli occhiali."
-            padOpen -> "Anteprima nella schermata del mouse."
-            else -> ""
-        }
-        for ((b, label) in toggleButtons) b.text = label()
-
-        if (detailsBox.visibility == View.VISIBLE) {
+    override fun detailsText(): CharSequence {
+            val glasses = findGlassesDisplay()
+            val deskId = DesktopSession.displayId
             val p = GlassesImu.pose
             val a = p.accel
             val g = p.gyroDeg
@@ -860,8 +715,7 @@ class MainActivity : Activity() {
             if (Prefs.neckLevel > 0) d.append(if (Prefs.smoothFollow) ", profondità ferma (segui testa)" else ", profondità ${DEPTH[Prefs.neckLevel.coerceIn(0, 2)]}")
             d.append("\nMouse aereo: ${fmt(Prefs.airGain)} px/°, giroscopio ${fmt(AirMouse.rateHz)} Hz, touchpad ×${fmt(Prefs.touchSensitivity)}, colpetti sul retro ${AirMouse.backTaps}\n")
             d.append("Cursore: ${Cursor.x.toInt()}, ${Cursor.y.toInt()}")
-            detailsView.text = d
-        }
+            return d
     }
 
     private fun fmt(v: Float) = String.format(Locale.ROOT, "%.1f", v)
@@ -893,7 +747,7 @@ class MainActivity : Activity() {
         mainPage.clearFocus()
         imeBar.visibility = if (!cinemaOn && imeVisible) View.VISIBLE else View.GONE
         AirMouse.paused = imeVisible
-        if (air) AirMouse.start(this) else AirMouse.stop()
+        if (air) { stopHands(); AirMouse.start(this) } else AirMouse.stop()
         updatePhonePoseState()
         // si prende in mano il mouse guardando davanti: lo schermo si mette lì
         if (opening && black && !cinemaOn) PoseHub.recenter()
@@ -906,6 +760,8 @@ class MainActivity : Activity() {
         if (!padOpen) return
         if (cinemaOn) { exitCinema(); return }
         padOpen = false
+        stopHands()
+        HoloDesk.close()
         listenKeys(false)
         ui.removeCallbacks(refocus)
         AirMouse.paused = false
@@ -1095,6 +951,8 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (padOpen) closePad()
+        else if (tab == 1 && group >= 0) { group = -1; showPage() }
+        else if (tab != 0) { tab = 0; showPage() }
         else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
@@ -1277,6 +1135,7 @@ class MainActivity : Activity() {
         presentationFailures = 0
         renderer = r
         presentation = p
+        HoloDesk.visible = true
         p.setOnDismissListener { if (running && presentation === p) ui.post { showRenderer() } }
     }
 
@@ -1296,6 +1155,7 @@ class MainActivity : Activity() {
     private fun showPreview() {
         val r = SpatialRenderer(applicationContext)
         renderer = r
+        HoloDesk.visible = true
         val view = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
             preserveEGLContextOnPause = true
@@ -1304,13 +1164,15 @@ class MainActivity : Activity() {
         }
         previewView = view
         // l'anteprima va dove si guarda: nella schermata del mouse se è aperta
-        val host = if (padOpen) padPreview else previewBox
+        val host = if (padOpen) padPreview else home.preview
         host.addView(view, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
         ))
     }
 
     private fun hideRenderer() {
+        HoloDesk.visible = false
+        HoloDesk.close()
         val r = renderer
         renderer = null
         presentation?.let {
