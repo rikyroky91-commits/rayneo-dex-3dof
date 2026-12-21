@@ -20,7 +20,7 @@ class WornBiasTest {
             val s = i.toDouble() / hz
             val real = rate(s)
             val g = Math.toRadians(real).toFloat() + Math.toRadians(errorDeg.toDouble()).toFloat() - bias
-            w.add(0f, g, 0f, 0f, 9.8f, 0f, (s * 1e9).toLong())?.let { bias += it[1] }
+            w.add(0f, g, 0f, 0f, 9.8f, 0f, (s * 1e9).toLong())?.let { bias += it.error[1] }
             yaw += (Math.toDegrees(g.toDouble()) - real) / hz
         }
         return Math.toDegrees(bias.toDouble()) to yaw

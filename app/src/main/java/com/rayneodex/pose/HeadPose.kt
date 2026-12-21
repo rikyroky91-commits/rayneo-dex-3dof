@@ -33,6 +33,9 @@ class HeadPose : PoseSource {
         private set
     @Volatile var recenters = 0
         private set
+    /** Salti dell'errore del giroscopio corretti dall'avvio. */
+    @Volatile var jumps = 0
+        private set
     val accel = FloatArray(3)
     val gyroDeg = FloatArray(3)
 
@@ -47,6 +50,7 @@ class HeadPose : PoseSource {
     @Volatile private var recalibrateRequested = false
     private var lastT = 0L
     private var recenterSince = 0L
+    private var centeredT = 0L
 
     // partenza rapida: basta la direzione della gravità (~0,2 s), il bias si affina dopo, da fermi
     private val sumA = DoubleArray(3)
@@ -98,6 +102,7 @@ class HeadPose : PoseSource {
             rebuildMount(recenterAfter = false)
             ref = levelRef(filter.q, mount)
             calibrated = true
+            centeredT = t
             status = "pronto"
             return
         }
@@ -124,10 +129,16 @@ class HeadPose : PoseSource {
             }
         }
         if (dt <= 0f || dt > 0.1f) return
-        worn.add(wx, wy, wz, ax, ay, az, t)?.let { e ->
-            for (i in 0..2) bias[i] += e[i]
-            // un errore grande l'aveva assorbito l'inclinazione; per i ritocchi lenti basta la correzione normale
-            if (Vec3.length(e) > 0.01f) filter.settle()
+        worn.add(wx, wy, wz, ax, ay, az, t, filter.tiltError, filter.tiltValid, filter.kp)?.let { c ->
+            for (i in 0..2) bias[i] += c.error[i]
+            // Un errore grande l'aveva assorbito l'inclinazione; per i ritocchi lenti basta la correzione normale.
+            if (c.seenSec > 0f) {
+                jumps++
+                filter.settle()
+                // Lo schermo è già scivolato di lato mentre lo si misurava: quel pezzo si restituisce.
+                val sec = minOf(c.seenSec, (t - centeredT) / 1e9f)
+                filter.turnBack(c.error, sec)
+            }
         }
         filter.update(wx, wy, wz, ax, ay, az, dt)
         if (recenterRequested && recenterSince == 0L) {
@@ -139,6 +150,7 @@ class HeadPose : PoseSource {
             recenterRequested = false
             recenterSince = 0L
             recenters++
+            centeredT = t
             // Chi ricentra guarda dritto davanti: la verticale di adesso vale come "su" del montaggio
             // (gli occhiali possono essere partiti appoggiati sul tavolo, inclinati).
             val r = FloatArray(9)

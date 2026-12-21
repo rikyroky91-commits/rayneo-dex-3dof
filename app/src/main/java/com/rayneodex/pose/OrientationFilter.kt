@@ -17,6 +17,11 @@ class OrientationFilter {
 
     private val r = FloatArray(9)
     private var rejectedSec = 0f
+
+    /** Quanto la gravità dissente dall'ultima stima (prodotto vettoriale); vale solo se [tiltValid]. Lo usa [WornBias]. */
+    val tiltError = FloatArray(3)
+    var tiltValid = false
+        private set
     private val gateCos = cos(Math.toRadians(12.0)).toFloat()
 
     /**
@@ -35,6 +40,13 @@ class OrientationFilter {
         goodSec = 0f
     }
 
+    /** Toglie dall'imbardata (rotazione attorno alla verticale) quanto l'errore [w] (rad/s) ha aggiunto in [sec] secondi. */
+    fun turnBack(w: FloatArray, sec: Float) {
+        q.toMatrix(r)
+        val a = -(w[0] * r[6] + w[1] * r[7] + w[2] * r[8]) * sec
+        q.set(Quat.fromRotationVector(0f, 0f, a) * q).normalize()
+    }
+
     fun reset(upBody: FloatArray) {
         q.set(Quat.fromTwoVectors(upBody, floatArrayOf(0f, 0f, 1f)))
         rejectedSec = 0f
@@ -45,6 +57,7 @@ class OrientationFilter {
         var wx = gx
         var wy = gy
         var wz = gz
+        tiltValid = false
         val an = sqrt(ax * ax + ay * ay + az * az)
         val slow = gx * gx + gy * gy + gz * gz < 0.25f // meno di ~30 °/s
         if (settling) {
@@ -66,6 +79,10 @@ class OrientationFilter {
                 val ey = nz * vx - nx * vz
                 val ez = nx * vy - ny * vx
                 if (dot > gateCos) rejectedSec = 0f
+                if (boost == 1f) {
+                    tiltError[0] = ex; tiltError[1] = ey; tiltError[2] = ez
+                    tiltValid = true
+                }
                 if (fast) {
                     goodSec = if (dot > SETTLED_COS) goodSec + dt else 0f
                     if (goodSec > 0.15f) settling = false

@@ -47,6 +47,45 @@ class HeadLevelTest {
         assertEquals(0.0, rollDeg(head(h)), 0.7)
     }
 
+    /**
+     * Visto nel Cinema il 2026-12-21: a metà uso l'errore salta di 2,6 °/s mentre la testa non sta mai ferma per 2 s
+     * (qui gira di 8° e torna, con pause di 1,6 s). Prima restava per un minuto.
+     */
+    @Test
+    fun gyroErrorJumpWhileLookingAroundIsRemoved() {
+        val h = HeadPose()
+        look(h, 6.0)
+        h.recenter()
+        look(h, 2.4)
+        val a = yawDeg(head(h))
+        for (e in h.biasDeg()) assertEquals(0.0, e.toDouble(), 0.1)
+        bias[0] = 1.93f; bias[1] = 1.45f; bias[2] = 1.13f
+        look(h, 9.6)
+        assertEquals(1, h.jumps)
+        assertEquals(1.93, h.biasDeg()[0].toDouble(), 0.3)
+        assertEquals(1.45, h.biasDeg()[1].toDouble(), 0.3)
+        assertEquals(1.13, h.biasDeg()[2].toDouble(), 0.3)
+        // 9,6 s: senza correzione sarebbero ~17°
+        assertEquals(a, yawDeg(head(h)), 5.0)
+    }
+
+    private var lookT = 0
+
+    /** Guardarsi intorno: gira di 8° in 0,8 s, pausa di 1,6 s, torna, pausa. Sensore inclinato di 20°. */
+    private fun look(h: HeadPose, secs: Double) {
+        val m = Math.toRadians(20.0)
+        repeat((secs * 500).toInt()) {
+            val s = lookT++ / 500.0 % 4.8
+            val turn = if (s % 2.4 < 0.8) 10 * (1 - cos(2 * Math.PI * (s % 2.4) / 0.8)) else 0.0
+            val w = if (s < 2.4) turn else -turn
+            h.onSample(
+                0f, (9.81 * cos(m)).toFloat(), (9.81 * sin(m)).toFloat(),
+                bias[0], bias[1] + (w * cos(m)).toFloat(), bias[2] + (w * sin(m)).toFloat(), t,
+            )
+            t += 2_000_000L
+        }
+    }
+
     @Test
     fun smallHeadMovementsAreNotTakenAsError() {
         swayDeg = 0.6f
