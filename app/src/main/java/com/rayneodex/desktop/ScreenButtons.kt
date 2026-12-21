@@ -1,5 +1,10 @@
 package com.rayneodex.desktop
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.util.Log
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.ConcurrentHashMap
@@ -27,13 +32,34 @@ object ScreenButtons {
         val spec = list.joinToString("\n") { "${it.x}|${it.y}|${it.w}|${it.h}|${it.label}" }
         if ((shown[displayId]?.spec ?: "") == spec) return
         DesktopWindows.worker.execute {
-            val r = try { ShizukuBridge.service?.showButtons(displayId, spec) } catch (t: Throwable) { "errore: $t" }
+            val r = try {
+                ShizukuBridge.service?.showButtons(
+                    displayId,
+                    list.flatMap { listOf(it.x, it.y) }.toIntArray(),
+                    list.map { draw(it) }.toTypedArray(),
+                )
+            } catch (t: Throwable) { "errore: $t" }
             if (r != "ok") {
                 Log.w("RayNeoDesk", "pulsanti sul desktop: $r")
                 return@execute
             }
             shown[displayId] = Shown(spec, list)
         }
+    }
+
+    private fun draw(b: Button): Bitmap {
+        val image = Bitmap.createBitmap(b.w, b.h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(image)
+        val r = b.h / 2f
+        c.drawRoundRect(1f, 1f, b.w - 1f, b.h - 1f, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2F6BFF.toInt() })
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = if (b.h > 50) 27f else 22f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        c.drawText(b.label, b.w / 2f, b.h / 2f - (p.ascent() + p.descent()) / 2f, p)
+        return image
     }
 
     fun forget(displayId: Int) {

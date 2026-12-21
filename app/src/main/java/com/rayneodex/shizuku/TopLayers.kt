@@ -1,12 +1,10 @@
 package com.rayneodex.shizuku
 
 import android.annotation.SuppressLint
-import android.graphics.Canvas
+import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
-import android.graphics.Typeface
 import android.view.Surface
 import android.view.SurfaceControl
 
@@ -59,35 +57,28 @@ internal class CoverLayer(displayId: Int, content: SurfaceControl) {
 }
 
 /** Un pulsante disegnato sopra a tutto; il clic lo riconosce l'app prima di mandarlo al desktop. */
-internal class ButtonLayer(displayId: Int, x: Int, y: Int, private val w: Int, private val h: Int, private val label: String) {
-    private val sc = SurfaceControl.Builder().setName("RayNeoButton").setBufferSize(w, h)
+internal class ButtonLayer(displayId: Int, x: Int, y: Int, image: Bitmap) {
+    private val sc = SurfaceControl.Builder().setName("RayNeoButton").setBufferSize(image.width, image.height)
         .setFormat(PixelFormat.TRANSLUCENT).build()
-    private val surface: Surface
+    private val surface = Surface(sc)
 
     init {
-        SurfaceControl.Transaction().use { t ->
-            t.onTop(sc, displayId, Int.MAX_VALUE - 1).setPosition(sc, x.toFloat(), y.toFloat()).setVisibility(sc, true).apply()
-        }
-        surface = Surface(sc)
-        val c = surface.lockCanvas(null)
         try {
-            draw(c)
-        } finally {
-            surface.unlockCanvasAndPost(c)
+            val c = surface.lockCanvas(null)
+            try {
+                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                c.drawBitmap(image, 0f, 0f, null)
+            } finally {
+                surface.unlockCanvasAndPost(c)
+            }
+            SurfaceControl.Transaction().use { t ->
+                t.onTop(sc, displayId, Int.MAX_VALUE - 1)
+                    .setPosition(sc, x.toFloat(), y.toFloat()).setVisibility(sc, true).apply()
+            }
+        } catch (t: Throwable) {
+            release()
+            throw t
         }
-    }
-
-    private fun draw(c: Canvas) {
-        c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-        val r = h / 2f
-        c.drawRoundRect(1f, 1f, w - 1f, h - 1f, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2F6BFF.toInt() })
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textAlign = Paint.Align.CENTER
-            textSize = (h * 0.42f).coerceAtMost(26f)
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        c.drawText(label, w / 2f, h / 2f - (p.ascent() + p.descent()) / 2f, p)
     }
 
     fun release() {

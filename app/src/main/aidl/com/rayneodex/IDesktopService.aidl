@@ -1,5 +1,6 @@
 package com.rayneodex;
 
+import android.graphics.Bitmap;
 import android.view.SurfaceControl;
 import com.rayneodex.IKeyListener;
 import android.view.Surface;
@@ -45,8 +46,9 @@ interface IDesktopService {
     String moveTask(int taskId, int displayId) = 22;
     // Copia dello strato 3DoF sopra a tutto sul display degli occhiali (-1 = toglila). "ok" o l'errore.
     String coverDisplay(int displayId, in SurfaceControl content) = 23;
-    // Pulsanti disegnati sopra a tutto (anche alla barra di DeX): una riga per pulsante, x|y|w|h|testo.
-    String showButtons(int displayId, String buttons) = 24;
+    // Pulsanti disegnati sopra a tutto (anche alla barra di DeX): xy = x0, y0, x1, y1... (vuoto = toglili).
+    // Le immagini le disegna l'app: nel processo shell i caratteri non ci sono.
+    String showButtons(int displayId, in int[] xy, in Bitmap[] images) = 24;
     // Legge i tasti volume senza bloccarli (null = smetti). "ok" o l'errore.
     String listenVolumeKeys(IKeyListener listener) = 25;
     // Riporta il fuoco sul telefono, tranne con la tastiera aperta. "ok", "scrittura" o l'errore.

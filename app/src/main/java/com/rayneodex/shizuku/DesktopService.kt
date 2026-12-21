@@ -17,6 +17,7 @@ import android.view.InputEvent
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.graphics.Bitmap
 import android.view.Surface
 import android.view.SurfaceControl
 import com.rayneodex.IDesktopService
@@ -301,13 +302,12 @@ class DesktopService : IDesktopService.Stub {
         buttons.remove(displayId)?.forEach { try { it.release() } catch (_: Throwable) {} }
     }
 
-    override fun showButtons(displayId: Int, spec: String): String = synchronized(buttons) {
+    override fun showButtons(displayId: Int, xy: IntArray, images: Array<Bitmap>): String = synchronized(buttons) {
         try {
             removeButtons(displayId)
-            val made = spec.lines().map { it.split('|') }.filter { it.size == 5 }.map { p ->
-                ButtonLayer(displayId, p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4])
+            for ((i, image) in images.withIndex()) {
+                buttons[displayId] = buttons[displayId].orEmpty() + ButtonLayer(displayId, xy[2 * i], xy[2 * i + 1], image)
             }
-            if (made.isNotEmpty()) buttons[displayId] = made
             "ok"
         } catch (t: Throwable) {
             "errore: ${t.cause ?: t}".also { error = it }
