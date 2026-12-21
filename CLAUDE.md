@@ -187,6 +187,18 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   (`--ez straight true` = senza rotazione; senza `yaw` usa la testa vera). HDR: `dumpsys SurfaceFlinger`, dataspace e «Comp Type».
 - Limiti: schermo piatto, niente prospettiva ai bordi.
 
+## Schermo intero in 3DoF e schermi 4K (v0.1.57-58, da provare sul telefono)
+- **Schermo intero** (quattro angoli nella barra del titolo, `ScreenWindows.makeFullscreen`): la finestra copre tutto, senza barra del
+  titolo né barra di DeX; gli altri schermi si spengono e il cursore non ci passa (`DesktopWindows.isFullscreen`). Si esce
+  portando il cursore in alto: «In finestra». Pensato per i giochi.
+- `IActivityTaskManager.setTaskWindowingMode` **non esiste più** su Android 17 e falliva in silenzio: `DesktopService.applyMode` usa
+  una `WindowContainerTransaction` (`getWindowOrganizerController().applyTransaction`).
+- **Puntatore**: nel 3DoF non si disegna dopo 2,5 s fermo; un tremolio sotto 4 px non lo richiama (`IdleHide`).
+- **4K** (`Prefs.desk4k`, default sì, vale dal prossimo avvio del desktop): l'app ragiona sempre in 1920x1080 «logici»;
+  `DesktopSession.scale` (1 o 2) si applica solo parlando col sistema (misure e densità del display, `resizeTask`,
+  `listWindows`, mouse, finestre overlay `DeskView`, pulsanti). Lo shader legge 4 punti per pixel, perché le texture dei display non
+  hanno mipmap. **Da misurare**: fluidità, memoria e calore, soprattutto con 5 schermi.
+
 ## Base per il 6DoF (v0.1.55)
 Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spostamento da una `PositionSource` a parte
 (`pose/PositionSource.kt`, scelta e limiti in `EyePosition`). La usano sia `SpatialRenderer` (`Mat3.toView` con `eye`) sia
