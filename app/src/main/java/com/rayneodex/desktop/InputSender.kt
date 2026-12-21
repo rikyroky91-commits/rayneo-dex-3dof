@@ -17,16 +17,22 @@ object Cursor {
 
     fun moveBy(dx: Float, dy: Float) {
         var nx = x + dx
+        var ny = y + dy
         // oltre il bordo si passa allo schermo accanto, se c'è (non mentre si trascina una finestra)
-        if ((nx < 0f || nx > width - 1f) && !Cinema.active && !InputSender.dragging) {
-            val side = if (nx < 0f) -1 else 1
-            DesktopSession.screenAt(DesktopSession.active.slot + side)?.let {
+        if (!Cinema.active && !InputSender.dragging) {
+            val dCol = if (nx < 0f) -1 else if (nx > width - 1f) 1 else 0
+            if (dCol != 0) DesktopSession.neighbor(DesktopSession.active, dCol, 0)?.let {
                 DesktopSession.active = it
-                nx -= side * width
+                nx -= dCol * width
+            }
+            val dRow = if (ny < 0f) 1 else if (ny > height - 1f) -1 else 0
+            if (dRow != 0) DesktopSession.neighbor(DesktopSession.active, 0, dRow)?.let {
+                DesktopSession.active = it
+                ny += dRow * height
             }
         }
         x = nx.coerceIn(0f, width - 1f)
-        y = (y + dy).coerceIn(0f, height - 1f)
+        y = ny.coerceIn(0f, height - 1f)
     }
 
     fun setArea(w: Int, h: Int) {
@@ -88,7 +94,7 @@ object InputSender {
     fun click(button: Int = MotionEvent.BUTTON_PRIMARY) = worker.execute {
         val own = ownButton()
         if (own != null) {
-            if (button == MotionEvent.BUTTON_PRIMARY) ScreenButtons.onPress?.invoke(own.delta)
+            if (button == MotionEvent.BUTTON_PRIMARY) ScreenButtons.press(own)
             return@execute
         }
         downTime = SystemClock.uptimeMillis()
@@ -113,7 +119,7 @@ object InputSender {
     fun dragEnd() = worker.execute {
         pressed?.let {
             pressed = null
-            if (ownButton() === it) ScreenButtons.onPress?.invoke(it.delta)
+            if (ownButton() === it) ScreenButtons.press(it)
             return@execute
         }
         if (!dragging) return@execute

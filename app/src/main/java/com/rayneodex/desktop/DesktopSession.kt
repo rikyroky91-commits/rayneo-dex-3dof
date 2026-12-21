@@ -21,19 +21,15 @@ object DesktopSession {
     /** DISPLAY_IME_POLICY_FALLBACK_DISPLAY: la tastiera compare sul display principale (il telefono). */
     private const val IME_POLICY_FALLBACK = 1
 
-    /** Posizione degli schermi, nell'ordine in cui si aggiungono: centro, destra, sinistra. */
-    private val SLOTS = intArrayOf(0, 1, -1)
-    val MAX_SCREENS get() = SLOTS.size
-
-    /** Uno schermo virtuale. [slot] = posto nell'arco davanti agli occhi: 0 centro, 1 destra, -1 sinistra. */
-    class Screen(val slot: Int) {
+    /** Uno schermo virtuale. [place] = posto attorno a quello centrale. */
+    class Screen(val place: Place) {
         @Volatile var displayId = -1
             internal set
         @Volatile internal var surface: Surface? = null
     }
 
     /** Lista sostituita per intero a ogni modifica: il renderer la confronta a ogni fotogramma. */
-    @Volatile var screens: List<Screen> = listOf(Screen(0))
+    @Volatile var screens: List<Screen> = listOf(Screen(Place.CENTER))
         private set
     /** Lo schermo in cui si trova il cursore: riceve clic, tasti e rotella. */
     @Volatile var active: Screen = screens[0]
@@ -46,23 +42,27 @@ object DesktopSession {
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "desktop-session") }
     @Volatile private var wanted = false
 
-    /** Schermo in quella posizione, se esiste ed è pronto. */
-    fun screenAt(slot: Int): Screen? = screens.firstOrNull { it.slot == slot && it.displayId >= 0 }
+    /** Lo schermo accanto a [from] in quella direzione, se esiste ed è pronto. */
+    fun neighbor(from: Screen, dCol: Int, dRow: Int): Screen? = screens.firstOrNull {
+        it.displayId >= 0 && it.place.col == from.place.col + dCol && it.place.row == from.place.row + dRow
+    }
 
-    /** Lo schermo successivo verso destra, poi si ricomincia da sinistra. */
+    /** Lo schermo successivo nel giro della freccia. */
     fun nextScreen(id: Int): Screen? {
-        val ready = screens.filter { it.displayId >= 0 }.sortedBy { it.slot }
+        val ready = screens.filter { it.displayId >= 0 }.sortedBy { Place.TOUR.indexOf(it.place) }
         val i = ready.indexOfFirst { it.displayId == id }
         return if (i < 0 || ready.size < 2) null else ready[(i + 1) % ready.size]
     }
 
+    /** Schermi oltre a quello centrale: quelli nuovi si aprono, quelli tolti si chiudono. */
     @Synchronized
-    fun setCount(count: Int) {
-        val n = count.coerceIn(1, MAX_SCREENS)
-        while (screens.size < n) screens = screens + Screen(SLOTS[screens.size]) // il renderer gli darà una superficie
-        while (screens.size > n) {
-            val gone = screens.last()
-            screens = screens.dropLast(1)
+    fun setExtras(places: List<Place>) {
+        val old = screens
+        val want = listOf(Place.CENTER) + places.filter { it != Place.CENTER }.distinct()
+        if (old.map { it.place } == want) return
+        // il renderer darà una superficie a quelli nuovi
+        screens = want.map { p -> old.firstOrNull { it.place == p } ?: Screen(p) }
+        for (gone in old - screens.toSet()) {
             if (active === gone) Cursor.center()
             worker.execute { close(gone) }
         }
@@ -112,10 +112,10 @@ object DesktopSession {
         try {
             // residui di un avvio precedente
             if (screens.all { it.displayId < 0 }) svc.releaseDesktop()
-            for ((i, screen) in screens.withIndex()) {
+            for (screen in screens) {
                 val s = screen.surface ?: continue
                 if (screen.displayId >= 0) svc.setSurface(screen.displayId, s)
-                else if (!create(svc, screen, s, if (i == 0) NAME else "$NAME ${i + 1}")) return
+                else if (!create(svc, screen, s, if (screen.place == Place.CENTER) NAME else "$NAME ${screen.place.ordinal + 1}")) return
             }
         } catch (t: Throwable) {
             status = "errore: $t"

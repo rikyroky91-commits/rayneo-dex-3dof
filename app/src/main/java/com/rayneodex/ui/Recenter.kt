@@ -16,6 +16,7 @@ import com.rayneodex.R
 import com.rayneodex.Temps
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.desktop.Place
 import com.rayneodex.pose.PoseHub
 
 /** Rimettere la visuale dritta davanti senza passare dall'app: notifica e icona «Ricentra» (anche su DeX). */
@@ -33,19 +34,35 @@ object Recenter {
         Cursor.center()
     }
 
-    /** Aggiunge (+1) o toglie (-1) uno schermo virtuale accanto al desktop. */
-    fun changeScreens(c: Context, delta: Int) {
-        Prefs.screens = (Prefs.screens + delta).coerceIn(1, DesktopSession.MAX_SCREENS)
+    private val extras get() = Place.parse(Prefs.extras)
+
+    /** Aggiunge uno schermo in quel posto; null = il primo libero. */
+    fun addScreen(c: Context, place: Place? = null) {
+        val now = extras
+        val p = place ?: Place.EXTRA.firstOrNull { it !in now } ?: return
+        if (p !in now) setScreens(c, now + p)
+    }
+
+    /** Toglie lo schermo in quel posto; null = l'ultimo aggiunto. */
+    fun removeScreen(c: Context, place: Place? = null) {
+        val now = extras
+        setScreens(c, if (place == null) now.dropLast(1) else now - place)
+    }
+
+    fun hasScreen(place: Place) = place in extras
+
+    private fun setScreens(c: Context, places: List<Place>) {
+        Prefs.extras = places.joinToString(",") { it.name }
         Prefs.save()
-        DesktopSession.setCount(Prefs.screens)
-        Log.i("RayNeoDesk", "schermi: ${Prefs.screens}")
+        DesktopSession.setExtras(places)
+        Log.i("RayNeoDesk", "schermi: ${places.size + 1} (${Prefs.extras})")
         if (shown != null) showNotification(c)
     }
 
     /** Notifica fissa finché il desktop è acceso; senza permesso il sistema la ignora. */
     fun showNotification(c: Context) {
         val temps = Temps.text()
-        val key = "$temps|${Prefs.screens}"
+        val key = "$temps|${Prefs.extras}"
         if (key == shown) return
         shown = key
         val nm = c.getSystemService(NotificationManager::class.java)
@@ -70,9 +87,9 @@ object Recenter {
                 .setContentIntent(tap)
                 .addAction(Notification.Action.Builder(icon, "Ricentra", tap).build())
                 .apply {
-                    if (Prefs.screens < DesktopSession.MAX_SCREENS)
+                    if (extras.size < Place.EXTRA.size)
                         addAction(Notification.Action.Builder(icon, "＋ Schermo", send(ADD)).build())
-                    if (Prefs.screens > 1)
+                    if (extras.isNotEmpty())
                         addAction(Notification.Action.Builder(icon, "－ Schermo", send(REMOVE)).build())
                 }
                 .setOngoing(true)
@@ -92,8 +109,8 @@ class RecenterReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Prefs.init(context)
         when (intent.action) {
-            Recenter.ADD -> Recenter.changeScreens(context, 1)
-            Recenter.REMOVE -> Recenter.changeScreens(context, -1)
+            Recenter.ADD -> Recenter.addScreen(context)
+            Recenter.REMOVE -> Recenter.removeScreen(context)
             else -> Recenter.now("notifica")
         }
     }

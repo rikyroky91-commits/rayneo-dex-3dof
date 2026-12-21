@@ -1,5 +1,6 @@
 package com.rayneodex
 
+import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.shizuku.VolumeKeys
 import org.junit.Assert.assertEquals
@@ -7,25 +8,75 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenButtonsTest {
+    private val all = listOf(Place.CENTER) + Place.EXTRA
+    private fun configs() = (0..4).map { all.take(it + 1) }
+
     @Test
-    fun aggiungeFinoAlMassimoETogliSoloSeCenSonoPiuDiUno() {
-        assertEquals(listOf(1), ScreenButtons.layout(1, false).map { it.delta })
-        assertEquals(listOf(1, -1), ScreenButtons.layout(2, false).map { it.delta })
-        assertEquals(listOf(-1), ScreenButtons.layout(3, false).map { it.delta })
+    fun siAggiungeFincheCeUnLatoLiberoESiTogliSoloSeCenSonoPiuDiUno() {
+        fun actions(p: List<Place>) = ScreenButtons.layout(p, Place.CENTER, false, null).map { it.action }
+        assertEquals(listOf(ScreenButtons.Pick(false)), actions(all.take(1)))
+        assertEquals(listOf(ScreenButtons.Pick(false), ScreenButtons.Remove(null)), actions(all.take(2)))
+        assertEquals(listOf(ScreenButtons.Remove(null)), actions(all))
     }
 
     @Test
-    fun recentiHomeIndietroRestanoLiberi() {
-        for (n in 1..3) for (r in listOf(false, true)) for (b in ScreenButtons.layout(n, r)) {
-            for (x in listOf(54f, 104f, 154f)) assertTrue(!b.contains(x, 1052f)) // Recenti, Home, Indietro
-            assertTrue(!b.contains(1826f, 74f)) // menu ⋮ di Recenti
+    fun daUnoSchermoAggiuntoSiTogliQuello() {
+        val b = ScreenButtons.layout(all, Place.UP, false, null).single()
+        assertEquals(ScreenButtons.Remove(Place.UP), b.action)
+    }
+
+    @Test
+    fun laSceltaOffreSoloILatiLiberi() {
+        for (r in listOf(false, true)) {
+            val b = ScreenButtons.layout(listOf(Place.CENTER, Place.UP), Place.CENTER, r, ScreenButtons.Pick(r))
+            assertEquals(listOf(Place.RIGHT, Place.LEFT, Place.DOWN), b.mapNotNull { (it.action as? ScreenButtons.Add)?.place })
+            assertEquals(1, b.count { it.action == ScreenButtons.Cancel })
+        }
+    }
+
+    @Test
+    fun recentiHomeIndietroEAppRestanoLiberiENienteSiSovrappone() {
+        for (p in configs()) for (r in listOf(false, true)) for (k in listOf(null, ScreenButtons.Pick(r))) {
+            val list = ScreenButtons.layout(p, Place.CENTER, r, k)
+            for ((i, b) in list.withIndex()) {
+                for (x in listOf(54f, 104f, 154f, 830f)) assertTrue(!b.contains(x, 1052f)) // Recenti, Home, Indietro, cerca
+                assertTrue(!b.contains(1826f, 74f)) // menu ⋮ di Recenti
+                for (o in list.drop(i + 1)) {
+                    assertTrue(b.x + b.w <= o.x || o.x + o.w <= b.x || b.y + b.h <= o.y || o.y + o.h <= b.y)
+                }
+            }
         }
     }
 
     @Test
     fun inRecentiCopreIlPulsanteDesktopDiSamsung() {
-        val b = ScreenButtons.layout(1, true).last()
-        assertTrue(b.contains(1580f, 41f) && b.contains(1755f, 107f))
+        for (p in configs()) for (k in listOf(null, ScreenButtons.Pick(true))) {
+            val hits = ScreenButtons.layout(p, Place.CENTER, true, k).filter { it.contains(1580f, 41f) && it.contains(1755f, 107f) }
+            assertEquals(1, hits.size)
+        }
+    }
+
+    /** Uno schermo sopra non deve coprire quello centrale, nemmeno agli angoli, che da curvo sono i punti più vicini. */
+    @Test
+    fun gliSchermiSopraNonToccanoQuelloCentrale() {
+        val aspect = 16.0 / 9
+        for (deg in listOf(12f, 40f, 60f, 100f)) for (curved in listOf(false, true)) {
+            val step = Math.toRadians(Place.stepY(deg, curved, aspect.toFloat()).toDouble())
+            val half = Math.toRadians(deg / 2.0)
+            val h = if (curved) half / aspect else Math.tan(half) / aspect
+            for (a in listOf(0.0, half / 2, half)) {
+                val z = if (curved) Math.cos(a) else 1.0 // profondità del bordo a quell'altezza dello schermo
+                val top = Math.atan2(h, z)
+                val bottomOfUpper = step + Math.atan2(-h, z)
+                assertTrue("$deg $curved $a", bottomOfUpper > top)
+            }
+        }
+    }
+
+    @Test
+    fun postiSalvati() {
+        assertEquals(listOf(Place.UP, Place.RIGHT), Place.parse("UP,RIGHT,CENTER,boh,UP"))
+        assertEquals(emptyList<Place>(), Place.parse(""))
     }
 
     @Test

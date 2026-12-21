@@ -9,6 +9,7 @@ import android.view.Surface
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.desktop.Place
 import com.rayneodex.math.Mat3
 import com.rayneodex.pose.PoseHub
 import java.nio.ByteBuffer
@@ -156,10 +157,13 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         else Matrix.setIdentityM(view, 0)
         Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
 
-        // gli schermi stanno in fila sullo stesso arco, ognuno rivolto verso gli occhi
-        val step = Prefs.panelDeg * (1f + GAP)
+        // gli schermi stanno attorno a quello centrale, ognuno rivolto verso gli occhi
+        val stepX = Place.stepX(Prefs.panelDeg)
+        val stepY = Place.stepY(Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
         for (p in list) {
-            Matrix.setRotateM(model, 0, -p.screen.slot * step, 0f, 1f, 0f)
+            val place = p.screen.place
+            Matrix.setRotateM(model, 0, -place.col * stepX, 0f, 1f, 0f)
+            if (place.row != 0) Matrix.rotateM(model, 0, place.row * stepY, 1f, 0f, 0f)
             Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
             drawPanel(p)
             if (p.screen === DesktopSession.active) drawCursor()
@@ -281,8 +285,6 @@ class SpatialRenderer : GLSurfaceView.Renderer {
     companion object {
         /** Distanza virtuale dello schermo (metri). La dimensione apparente dipende solo dall'angolo. */
         private const val DISTANCE = 2f
-        /** Spazio tra uno schermo e l'altro, in frazione della larghezza. */
-        private const val GAP = 0.04f
         private val CURSOR_CORNERS = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
         private const val PANEL_VS = """#version 300 es

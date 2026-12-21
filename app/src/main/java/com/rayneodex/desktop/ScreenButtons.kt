@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.util.Log
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.ConcurrentHashMap
@@ -12,23 +13,49 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * «＋ Schermo» e «－ Schermo» sul desktop: nella barra di DeX, accanto a Recenti/Home/Indietro, e in Recenti sopra al
  * «＋ Desktop» di Samsung, che aggiunge un desktop di DeX e non uno schermo negli occhiali.
+ * «＋ Schermo» apre la scelta del lato; «－ Schermo» toglie lo schermo in cui si trova (dal centro, l'ultimo aggiunto).
  * Li disegna il servizio sopra a tutto; i clic li intercetta [InputSender] prima di mandarli al desktop.
  */
 object ScreenButtons {
-    class Button(val x: Int, val y: Int, val w: Int, val h: Int, val label: String, val delta: Int) {
+    sealed interface Action
+    /** Apre la scelta del lato ([recents]: dal pulsante in Recenti, altrimenti da quello nella barra). */
+    data class Pick(val recents: Boolean) : Action
+    data object Cancel : Action
+    data class Add(val place: Place) : Action
+    /** null = l'ultimo aggiunto. */
+    data class Remove(val place: Place?) : Action
+
+    class Button(val x: Int, val y: Int, val w: Int, val h: Int, val label: String, val action: Action) {
         fun contains(px: Float, py: Float) = px >= x && px < x + w && py >= y && py < y + h
     }
 
     private class Shown(val spec: String, val list: List<Button>)
+    private class State(val visible: Boolean, val recents: Boolean)
+    private class Picking(val displayId: Int, val pick: Pick, val until: Long)
 
     private val shown = ConcurrentHashMap<Int, Shown>()
+    private val states = ConcurrentHashMap<Int, State>()
+    @Volatile private var picking: Picking? = null
 
-    /** Chi aggiunge o toglie davvero lo schermo (delta +1 / -1). */
-    @Volatile var onPress: ((Int) -> Unit)? = null
+    /** Chi aggiunge o toglie davvero lo schermo. */
+    @Volatile var onPress: ((Action) -> Unit)? = null
+
+    /** Clic su un pulsante del desktop in cui si trova il cursore. */
+    fun press(b: Button) {
+        val id = DesktopSession.activeId
+        val a = b.action
+        picking = if (a is Pick) Picking(id, a, SystemClock.uptimeMillis() + PICK_MS) else null
+        if (a is Add || a is Remove) onPress?.invoke(a)
+        states[id]?.let { update(id, it.visible, it.recents) }
+    }
 
     /** Chiamato a ogni lettura delle finestre. [visible] falso = app a tutto schermo, niente pulsanti. */
     fun update(displayId: Int, visible: Boolean, recents: Boolean) {
-        val list = if (visible) layout(DesktopSession.screens.size, recents) else emptyList()
+        states[displayId] = State(visible, recents)
+        val p = picking?.takeIf { it.displayId == displayId && SystemClock.uptimeMillis() < it.until }
+        val screens = DesktopSession.screens
+        val here = screens.firstOrNull { it.displayId == displayId }?.place ?: Place.CENTER
+        val list = if (visible) layout(screens.map { it.place }, here, recents, p?.pick) else emptyList()
         val spec = list.joinToString("\n") { "${it.x}|${it.y}|${it.w}|${it.h}|${it.label}" }
         if ((shown[displayId]?.spec ?: "") == spec) return
         DesktopWindows.worker.execute {
@@ -64,25 +91,52 @@ object ScreenButtons {
 
     fun forget(displayId: Int) {
         shown.remove(displayId)
+        states.remove(displayId)
     }
 
     fun hit(displayId: Int, x: Float, y: Float): Button? =
         if (Cinema.active) null else shown[displayId]?.list?.firstOrNull { it.contains(x, y) }
 
-    /** Posizioni misurate su DeX a 1920x1080, 240 dpi. */
-    fun layout(screens: Int, recents: Boolean): List<Button> {
-        val add = screens < DesktopSession.MAX_SCREENS
+    /** Posizioni misurate su DeX a 1920x1080, 240 dpi. [here] = schermo su cui si disegna, [pick] = scelta aperta. */
+    fun layout(places: List<Place>, here: Place, recents: Boolean, pick: Pick?): List<Button> {
+        val free = Place.EXTRA.filter { it !in places }
+        val remove = Remove(here.takeIf { it != Place.CENTER })
         val out = ArrayList<Button>()
-        var x = BAR_X
-        if (add) {
-            out += Button(x, BAR_Y, BAR_W, BAR_H, "＋ Schermo", 1)
-            x += BAR_W + 10
+        if (pick?.recents == false) {
+            for ((i, p) in free.withIndex()) {
+                out += Button(BAR_X + i * (PICK_W + 8), BAR_Y, PICK_W, BAR_H, "${p.arrow} ${p.label}", Add(p))
+            }
+            out += Button(BAR_X + free.size * (PICK_W + 8), BAR_Y, BAR_H, BAR_H, "✕", Cancel)
+        } else {
+            var x = BAR_X
+            if (free.isNotEmpty()) {
+                out += Button(x, BAR_Y, BAR_W, BAR_H, "＋ Schermo", Pick(false))
+                x += BAR_W + 10
+            }
+            if (places.size > 1) out += Button(x, BAR_Y, BAR_W, BAR_H, "－ Schermo", remove)
         }
-        if (screens > 1) out += Button(x, BAR_Y, BAR_W, BAR_H, "－ Schermo", -1)
-        if (recents) out += Button(1576, 38, 184, 72, if (add) "＋ Schermo" else "－ Schermo", if (add) 1 else -1)
+        if (recents) {
+            if (pick?.recents == true) {
+                out += Button(TOP_X, TOP_Y, TOP_W, TOP_H, "✕ Annulla", Cancel)
+                for ((i, p) in free.withIndex()) {
+                    out += Button(TOP_X, TOP_Y + (i + 1) * (TOP_H + 8), TOP_W, TOP_H, "${p.arrow} ${p.label}", Add(p))
+                }
+            } else if (free.isNotEmpty()) {
+                out += Button(TOP_X, TOP_Y, TOP_W, TOP_H, "＋ Schermo", Pick(true))
+            } else {
+                out += Button(TOP_X, TOP_Y, TOP_W, TOP_H, "－ Schermo", remove)
+            }
+        }
         return out
     }
 
+    private const val PICK_MS = 10_000L
+    private const val PICK_W = 128
+    // sopra al «＋ Desktop» di Samsung
+    private const val TOP_X = 1576
+    private const val TOP_Y = 38
+    private const val TOP_W = 184
+    private const val TOP_H = 72
     private const val BAR_X = 190
     private const val BAR_Y = 1032
     private const val BAR_W = 150

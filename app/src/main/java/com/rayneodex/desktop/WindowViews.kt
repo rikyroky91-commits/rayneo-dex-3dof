@@ -43,7 +43,7 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
             label = appLabel(context, pkg)
             invalidate()
         }
-        if (focused != this.focused || maximized != this.maximized || drawnMulti != multi) {
+        if (focused != this.focused || maximized != this.maximized || drawnNext != windows.nextDirection()) {
             this.focused = focused
             this.maximized = maximized
             invalidate()
@@ -51,8 +51,8 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
     }
 
     /** Con più schermi compare il pulsante che porta la finestra su quello accanto. */
-    private val multi get() = DesktopSession.screens.size > 1
-    private var drawnMulti = false
+    private val multi get() = drawnNext != null
+    private var drawnNext: Float? = null
     private val btnW get() = DesktopWindows.BAR_H + 8
 
     private fun zoneAt(x: Float): Int = when {
@@ -73,7 +73,7 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
         val maxL = w - 2 * btnW
         val minL = w - 3 * btnW
         val nextL = w - 4 * btnW
-        drawnMulti = multi
+        drawnNext = windows.nextDirection()
         when (hoverZone) {
             ZONE_CLOSE -> {
                 hoverPaint.color = Color.rgb(196, 43, 28)
@@ -105,14 +105,17 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
         canvas.drawLine(nx - s, cy + 1, nx + s, cy + 1, icon)
 
         // allo schermo accanto: freccia
-        if (drawnMulti) {
+        drawnNext?.let { angle ->
             val ax = nextL + btnW / 2f
+            canvas.save()
+            canvas.rotate(angle, ax, cy)
             canvas.drawLine(ax - s - 1, cy, ax + s + 1, cy, icon)
             canvas.drawLine(ax + s - 4, cy - 5, ax + s + 1, cy, icon)
             canvas.drawLine(ax + s - 4, cy + 5, ax + s + 1, cy, icon)
+            canvas.restore()
         }
 
-        val maxText = (if (drawnMulti) nextL else minL) - 28f
+        val maxText = (if (multi) nextL else minL) - 28f
         var t = label
         while (t.isNotEmpty() && text.measureText(t) > maxText) t = t.dropLast(1)
         canvas.drawText(t, 16f, cy + 7f, text)

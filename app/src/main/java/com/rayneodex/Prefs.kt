@@ -12,8 +12,8 @@ object Prefs {
     private var sp: SharedPreferences? = null
 
     @Volatile var curved = true
-    /** Schermi virtuali affiancati (1-3). */
-    @Volatile var screens = 1
+    /** Schermi oltre a quello centrale, in ordine di aggiunta (nomi di Place separati da virgola). */
+    @Volatile var extras = ""
     @Volatile var panelDeg = 40f
     /**
      * Campo visivo ORIZZONTALE degli occhiali. Il produttore dà 201" a 6 m = 46° in diagonale, cioè 40,7° in
@@ -55,7 +55,8 @@ object Prefs {
         val p = context.applicationContext.getSharedPreferences("rayneo", Context.MODE_PRIVATE)
         sp = p
         curved = p.getBoolean("curved", curved)
-        screens = p.getInt("screens", screens)
+        // fino alla v0.1.44 c'era solo il numero: 2 = destra, 3 = destra e sinistra
+        extras = p.getString("extras", null) ?: when (p.getInt("screens", 1)) { 1 -> ""; 2 -> "RIGHT"; else -> "RIGHT,LEFT" }
         panelDeg = p.getFloat("panelDeg", panelDeg)
         hfovDeg = p.getFloat("hfovH", hfovDeg)
         predictionMs = p.getFloat("predMs", predictionMs)
@@ -77,7 +78,7 @@ object Prefs {
     fun save() {
         sp?.edit()
             ?.putBoolean("curved", curved)
-            ?.putInt("screens", screens)
+            ?.putString("extras", extras)
             ?.putFloat("panelDeg", panelDeg)
             ?.putFloat("hfovH", hfovDeg)
             ?.putFloat("predMs", predictionMs)

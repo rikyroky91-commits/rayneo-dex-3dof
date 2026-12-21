@@ -50,6 +50,7 @@ import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.pose.PhonePose
 import com.rayneodex.pose.PoseHub
@@ -111,12 +112,20 @@ class MainActivity : Activity() {
         Prefs.init(this)
         ShizukuBridge.init()
         DesktopWindows.init(this)
-        DesktopSession.setCount(Prefs.screens)
+        DesktopSession.setExtras(Place.parse(Prefs.extras))
         usb = getSystemService(UsbManager::class.java)
         displays = getSystemService(DisplayManager::class.java)
         phonePose = PhonePose(this)
         PoseHub.phone = phonePose
-        ScreenButtons.onPress = { delta -> ui.post { Recenter.changeScreens(this, delta) } }
+        ScreenButtons.onPress = { action ->
+            ui.post {
+                when (action) {
+                    is ScreenButtons.Add -> Recenter.addScreen(this, action.place)
+                    is ScreenButtons.Remove -> Recenter.removeScreen(this, action.place)
+                    else -> Unit
+                }
+            }
+        }
         InputSender.onClicked = {
             ui.removeCallbacks(refocus)
             ui.postDelayed(refocus, REFOCUS_MS)
@@ -266,10 +275,13 @@ class MainActivity : Activity() {
             button("Affianca") { DesktopWindows.tileAll() },
             button("Ricentra") { PoseHub.recenter(); Cursor.center() },
         ))
-        page.addView(row(
-            button("＋ Aggiungi schermo") { Recenter.changeScreens(this, 1) },
-            button("－ Togli schermo") { Recenter.changeScreens(this, -1) },
-        ))
+
+        section(page, "Schermi in più attorno a quello centrale")
+        page.addView(row(*listOf(Place.LEFT, Place.UP, Place.DOWN, Place.RIGHT).map { p ->
+            toggle({ if (Recenter.hasScreen(p)) "✓ ${p.label}" else "${p.arrow} ${p.label}" }) {
+                if (Recenter.hasScreen(p)) Recenter.removeScreen(this, p) else Recenter.addScreen(this, p)
+            }
+        }.toTypedArray()))
 
         section(page, "Schermo virtuale")
         page.addView(row(
@@ -558,6 +570,8 @@ class MainActivity : Activity() {
             if (!resumed || padOpen) return
             updatePhonePoseState()
             updateStatus()
+            // gli schermi si aggiungono anche dal desktop e dalla notifica
+            for ((b, label) in toggleButtons) label().let { if (b.text.toString() != it) b.text = it }
             ui.postDelayed(this, 250)
         }
     }

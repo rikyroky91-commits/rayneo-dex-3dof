@@ -717,6 +717,15 @@ class ScreenWindows(private val app: Context) {
         main.postDelayed({ refreshNow() }, 300)
     }
 
+    /** Verso dove punta la freccia nella barra del titolo, in gradi (0 = destra, 90 = giù); null = un solo schermo. */
+    fun nextDirection(): Float? {
+        val from = DesktopSession.screens.firstOrNull { it.displayId == displayId } ?: return null
+        val to = DesktopSession.nextScreen(displayId) ?: return null
+        val dx = (to.place.col - from.place.col).toDouble()
+        val dy = (from.place.row - to.place.row).toDouble()
+        return Math.toDegrees(kotlin.math.atan2(dy, dx)).toFloat()
+    }
+
     /** Porta la finestra sullo schermo accanto (se ce n'è più di uno). */
     fun toNextScreen(taskId: Int) {
         val target = DesktopSession.nextScreen(displayId) ?: return
