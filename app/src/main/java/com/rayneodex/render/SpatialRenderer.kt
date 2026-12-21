@@ -1,5 +1,6 @@
 package com.rayneodex.render
 
+import android.content.Context
 import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
@@ -29,7 +30,13 @@ import kotlin.math.tan
  * con la rotazione della testa e il cursore. La texture arriva dal display virtuale
  * direttamente in GPU (SurfaceTexture, nessuna copia).
  */
-class SpatialRenderer : GLSurfaceView.Renderer {
+class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
+    private var uPanelDepth = -1
+    private var uPanelPop = -1
+    private var capture: DepthCapture? = null
+    private var engine: DepthEngine? = null
+    private var estimatedAt = 0L
+    private var turn = 0
     private val surfaceLock = Any()
 
     private var panelProgram = 0
@@ -49,6 +56,10 @@ class SpatialRenderer : GLSurfaceView.Renderer {
             setOnFrameAvailableListener { frameAvailable = true }
         }
         val surface = Surface(surfaceTexture)
+        /** Mappa di profondità, 0 = non ancora. */
+        var depth = 0
+        /** Immagine cambiata dall'ultima stima. */
+        var changed = true
 
         fun release() {
             try {
@@ -80,6 +91,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
     private val eyeProj = FloatArray(16)
     private val crop = FloatArray(4)
     private var uPanelCrop = -1
+    private var pop = 0f
 
     /** Frequenza degli occhiali; 0 = anteprima sul telefono, senza disegno ritardato. */
     @Volatile var refreshHz = 0f
@@ -104,6 +116,9 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         uPanelCrop = GLES30.glGetUniformLocation(panelProgram, "uCrop")
         uCursorMvp = GLES30.glGetUniformLocation(cursorProgram, "uMvp")
 
+        uPanelDepth = GLES30.glGetUniformLocation(panelProgram, "uDepth")
+        uPanelPop = GLES30.glGetUniformLocation(panelProgram, "uPop")
+        capture = null // i vecchi oggetti OpenGL sono spariti col contesto
         synchronized(surfaceLock) { releaseLocked() }
         meshPanelDeg = -1f
         syncPanels()
@@ -120,6 +135,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
             for (p in gone) {
                 p.release()
                 GLES30.glDeleteTextures(1, intArrayOf(p.texture), 0)
+                if (p.depth != 0) GLES30.glDeleteTextures(1, intArrayOf(p.depth), 0)
             }
             panels = want.map { s -> keep.firstOrNull { it.screen === s } ?: Panel(s, newTexture()).also { fresh += it } }
             shownScreens = want
@@ -160,6 +176,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
             for (p in list) {
                 if (!p.frameAvailable) continue
                 p.frameAvailable = false
+                p.changed = true
                 try {
                     p.surfaceTexture.updateTexImage()
                     p.surfaceTexture.getTransformMatrix(p.texMatrix)
@@ -167,6 +184,8 @@ class SpatialRenderer : GLSurfaceView.Renderer {
                 }
             }
         }
+
+        estimateDepth(list)
 
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
@@ -198,6 +217,37 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         }
     }
 
+    private fun wantsDepth(p: Panel): Boolean {
+        if (!stereo || Prefs.depth3d == 0) return false
+        val alone = DesktopWindows.isFullscreen(p.screen.displayId)
+        // un video già in 3D non va convertito
+        return if (alone) Prefs.video3d == Stereo.FLAT else Prefs.depthWhere == 0
+    }
+
+    /** Una stima alla volta: quasi sempre lo schermo che si sta usando, ogni tanto uno degli altri. */
+    private fun estimateDepth(list: List<Panel>) {
+        if (!stereo || Prefs.depth3d == 0) {
+            engine?.stop()
+            engine = null
+            return
+        }
+        val e = engine ?: DepthEngine(context).also { engine = it }
+        val c = capture ?: DepthCapture().also { capture = it }
+        e.take()?.let { r -> list.firstOrNull { it === r.key }?.let { it.depth = DepthCapture.upload(it.depth, r.map) } }
+        c.poll()?.let { (key, px) -> e.submit(key, px) }
+        val now = System.nanoTime()
+        if (e.busy || c.pending || now - estimatedAt < e.intervalNs()) return
+        val alone = DesktopWindows.isFullscreen(DesktopSession.active.displayId)
+        val ready = list.filter { it.changed && wantsDepth(it) && (!alone || it.screen === DesktopSession.active) }
+        if (ready.isEmpty()) return
+        turn++
+        val main = ready.firstOrNull { it.screen === DesktopSession.active }
+        val p = if (main != null && turn % 4 != 0) main else ready[turn / 4 % ready.size]
+        p.changed = false
+        estimatedAt = now
+        c.start(p, p.texture, p.texMatrix)
+    }
+
     private fun drawScreens(list: List<Panel>, side: Int) {
         // gli schermi stanno attorno a quello centrale, ognuno rivolto verso gli occhi
         val stepX = Place.stepX(Prefs.panelDeg)
@@ -212,6 +262,7 @@ class SpatialRenderer : GLSurfaceView.Renderer {
             Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
             // un video 3D ha due immagini in una: ogni occhio vede la sua (senza 3D negli occhiali, solo la sinistra)
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
+            pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
             drawPanel(p)
             if (p.screen === active && !Cursor.hidden) drawCursor()
         }
@@ -261,6 +312,13 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p.texture)
         GLES30.glUniform1i(uPanelTexture, 0)
+        GLES30.glUniform1i(uPanelDepth, 1)
+        GLES30.glUniform1f(uPanelPop, pop)
+        if (pop != 0f) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, p.depth)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        }
         GLES30.glUniform1f(uPanelSpread, if (DesktopSession.scale > 1) 1f else 0f)
         fb.position(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, fb)
@@ -321,6 +379,8 @@ class SpatialRenderer : GLSurfaceView.Renderer {
     fun release() {
         synchronized(surfaceLock) {
             released = true
+            engine?.stop()
+            engine = null
             releaseLocked()
         }
     }
@@ -342,14 +402,12 @@ class SpatialRenderer : GLSurfaceView.Renderer {
 
         private const val PANEL_VS = """#version 300 es
 uniform mat4 uMvp;
-uniform mat4 uTex;
-uniform vec4 uCrop;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aUv;
 out vec2 vUv;
 void main() {
     gl_Position = uMvp * vec4(aPos, 1.0);
-    vUv = (uTex * vec4(uCrop.xy + aUv * uCrop.zw, 0.0, 1.0)).xy;
+    vUv = aUv;
 }"""
 
         private const val PANEL_FS = """#version 300 es
@@ -357,15 +415,52 @@ void main() {
 precision highp float;
 uniform samplerExternalOES uTexture;
 uniform float uSpread;
+uniform mat4 uTex;
+uniform vec4 uCrop;
+uniform highp sampler2D uDepth;
+uniform float uPop;
 in vec2 vUv;
 out vec4 fragColor;
+
+// 3D dal 2D: di quanto si sposta il punto p per questo occhio. Il piano dello schermo passa a 0.55: il più della scena
+// sta appena dietro, come da una finestra, e solo il primo piano viene avanti. Ai lati si annulla, per non bucare il bordo.
+float pop(vec2 p) {
+    float side = smoothstep(0.0, 0.04, p.x) * smoothstep(1.0, 0.96, p.x);
+    return (texture(uDepth, vec2(p.x, 1.0 - p.y)).r - 0.55) * abs(uPop) * 2.0 * side;
+}
+
+// il punto dell'immagine che cade in p: si cerca dal più vicino al più lontano, così il primo piano copre lo sfondo
+vec2 source(vec2 p) {
+    float dir = sign(uPop);
+    float top = 0.45 * abs(uPop) * 2.0;
+    float stepSize = abs(uPop) * 2.0 / 8.0;
+    float t = top;
+    float before = top;
+    float gap = 0.0;
+    for (int i = 0; i <= 8; i++) {
+        float d = pop(vec2(p.x - dir * t, p.y));
+        if (d >= t) {
+            float over = d - t;
+            t = i == 0 ? t : mix(t, before, over / max(over + gap, 1e-6));
+            break;
+        }
+        gap = t - d;
+        before = t;
+        t -= stepSize;
+    }
+    return vec2(clamp(p.x - dir * t, 0.0, 1.0), p.y);
+}
+
 void main() {
-    if (uSpread == 0.0) { fragColor = texture(uTexture, vUv); return; }
+    vec2 a = uPop == 0.0 ? vUv : source(vUv);
+    vec2 uv = (uTex * vec4(uCrop.xy + a * uCrop.zw, 0.0, 1.0)).xy;
+    if (uSpread == 0.0) { fragColor = texture(uTexture, uv); return; }
     // 4K visto da lontano: più punti per pixel, altrimenti il testo sfarfalla (niente mipmap su queste texture)
-    vec2 dx = dFdx(vUv) * uSpread;
-    vec2 dy = dFdy(vUv) * uSpread;
-    fragColor = 0.25 * (texture(uTexture, vUv + 0.125 * dx + 0.375 * dy) + texture(uTexture, vUv - 0.125 * dx - 0.375 * dy)
-        + texture(uTexture, vUv + 0.375 * dx - 0.125 * dy) + texture(uTexture, vUv - 0.375 * dx + 0.125 * dy));
+    vec2 flat2 = (uTex * vec4(uCrop.xy + vUv * uCrop.zw, 0.0, 1.0)).xy; // senza gli strappi del 3D
+    vec2 dx = dFdx(flat2) * uSpread;
+    vec2 dy = dFdy(flat2) * uSpread;
+    fragColor = 0.25 * (texture(uTexture, uv + 0.125 * dx + 0.375 * dy) + texture(uTexture, uv - 0.125 * dx - 0.375 * dy)
+        + texture(uTexture, uv + 0.375 * dx - 0.125 * dy) + texture(uTexture, uv - 0.375 * dx + 0.125 * dy));
 }"""
 
         private const val CURSOR_VS = """#version 300 es

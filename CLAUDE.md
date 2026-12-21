@@ -243,6 +243,14 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   che il viso si veda con gli occhiali addosso e col telefono poco inclinato (percentuale nello stato).
 - **3D** (`render/Stereo`): a 3840x1080 una vista per occhio, IPD 63 mm, ottica a 6 m (stima); «Video 3D» divide il video a schermo intero.
   In 3D il Cinema automatico è spento e il Cinema dal pulsante mostra l'immagine intera, senza 3DoF.
+- **3D dal 2D** (`render/DepthEngine`, `DepthMap`, `DepthCapture`, shader in `SpatialRenderer`): solo con gli occhiali in 3D. Rete MiDaS v2.1
+  small (MIT, 66 MB, scaricata da `scaricaModello` con impronta), 256x256, scheda grafica con ripiego sul processore; provata su immagini
+  vere con lo stesso shader in un browser. Una stima alla volta, soprattutto sullo schermo attivo; altri schermi a turno. Non vale per il
+  Cinema (lo strato del video non passa da OpenGL) né per i video protetti: lì c'è il 3D degli occhiali.
+- **Avvio senza Shizuku** (`shizuku/SelfStart`, `AdbLink`, `HelperMain`, `HelperProvider`): associazione al debug wireless col codice nella
+  notifica, poi `app_process` come shell; il servizio resta vivo ad app chiusa e si riprende da una porta locale con un segreto. Dopo un
+  riavvio l'app riaccende da sé il debug wireless (serve il Wi-Fi e `WRITE_SECURE_SETTINGS`, dato dal servizio). Registro:
+  `/data/local/tmp/rayneodesk.log`. Shizuku resta come ripiego. Da verificare tutto: associazione, consegna del servizio, ripresa.
 - Compilare un ramo senza Release: `gh workflow run build-apk.yml --ref <ramo>`.
 
 ## Base per il 6DoF (v0.1.55)
@@ -307,6 +315,9 @@ azzerano `autoMount` (tornano agli assi manuali).
   curvo/piatto, cursore), SpatialPresentation. `ui/` — MainActivity (pagina + superficie del mouse), PadView.
 
 ## Prossime fasi
+0. **Chiesto dall'utente per dopo (2026-12-21)**: mani riconosciute dalla camera frontale e «holo desk» / «touch OS» come in SimbioDeck.
+   Vincoli da decidere prima: il telefono va appoggiato (in mano vede solo il viso), le immagini andranno lette (oggi no), e i gesti devono
+   convivere col mouse aereo. LiteRT è già nell'app.
 1. ~~Prova con gli occhiali e correzione degli assi~~ fatta il 2026-12-21. Da rifinire: tremolio residuo, se c'è.
 2. ~~Gestione finestre~~ fatta. Idee: scelta della finestra per l'altra metà (Snap Assist con miniature), scorciatoie da tastiera.
 3. ~~Mouse aereo + schermo nero~~ fatto. Da tarare a mano: sensibilità, zona morta, filtro. Idea offerta all'utente:

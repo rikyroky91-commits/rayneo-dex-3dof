@@ -55,12 +55,17 @@ class DesktopService : IDesktopService.Stub {
     }
 
     override fun destroy() {
+        cleanUp()
+        exitProcess(0)
+    }
+
+    /** Toglie schermi e strati, restando pronto per la prossima volta. */
+    fun cleanUp() {
         spatialDisplay(-1, 0, 0)
         showPointer(-1)
         coverDisplay(-1, null)
         listenVolumeKeys(null)
         releaseDesktop()
-        exitProcess(0)
     }
 
     override fun getUid(): Int = Process.myUid()

@@ -1,6 +1,7 @@
 package com.rayneodex.shizuku
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
@@ -39,13 +40,8 @@ object ShizukuBridge {
                 status = "servizio Shizuku non valido"
                 return
             }
-            val svc = IDesktopService.Stub.asInterface(binder)
-            service = svc
-            val uid = try { svc.uid } catch (_: Throwable) { -1 }
-            status = "collegato (uid $uid${if (uid == 2000) ", shell" else ""})"
-            DesktopSession.onServiceReady()
-            GlassesCover.onServiceReady()
-            onReady?.invoke()
+            // il servizio proprio può essere arrivato prima
+            if (service == null) use(IDesktopService.Stub.asInterface(binder), "con Shizuku")
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -56,27 +52,60 @@ object ShizukuBridge {
         }
     }
 
-    fun init() {
+    private fun use(svc: IDesktopService, how: String) {
+        service = svc
+        val uid = try { svc.uid } catch (_: Throwable) { -1 }
+        status = "collegato $how${if (uid == 2000) "" else " (utente $uid)"}"
+        DesktopSession.onServiceReady()
+        GlassesCover.onServiceReady()
+        onReady?.invoke()
+    }
+
+    /** Arriva il servizio avviato dall'app stessa ([SelfStart]). */
+    internal fun attachHelper(binder: IBinder) {
+        if (service?.asBinder() !== binder) {
+            val svc = IDesktopService.Stub.asInterface(binder)
+            binder.linkToDeath({
+                if (service?.asBinder() === binder) {
+                    service = null
+                    status = "servizio chiuso"
+                    DesktopSession.onServiceLost()
+                }
+            }, 0)
+            use(svc, "senza Shizuku")
+        }
+        SelfStart.onDelivered()
+    }
+
+    fun init(context: Context) {
         if (initialized) return
         initialized = true
-        Shizuku.addBinderReceivedListenerSticky { connect() }
+        SelfStart.init(context)
+        Shizuku.addBinderReceivedListenerSticky { if (!SelfStart.paired) connectShizuku() }
         Shizuku.addBinderDeadListener {
-            service = null
+            val ours = bound
             bound = false
+            if (!ours) return@addBinderDeadListener // si usa il servizio proprio
+            service = null
             status = "Shizuku si è fermato"
             DesktopSession.onServiceLost()
         }
         Shizuku.addRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == REQUEST_CODE) {
-                if (grantResult == PackageManager.PERMISSION_GRANTED) connect()
+                if (grantResult == PackageManager.PERMISSION_GRANTED) connectShizuku()
                 else status = "permesso Shizuku negato"
             }
         }
     }
 
     fun connect() {
+        if (service != null) return
+        if (SelfStart.paired) SelfStart.start() else connectShizuku()
+    }
+
+    internal fun connectShizuku() {
         if (!Shizuku.pingBinder()) {
-            status = "Shizuku non attivo: aprilo e avvialo (debug wireless)"
+            status = if (SelfStart.paired) SelfStart.status else "non avviato: tocca «Associa» in Avvio, oppure avvia Shizuku"
             return
         }
         if (Shizuku.isPreV11()) {

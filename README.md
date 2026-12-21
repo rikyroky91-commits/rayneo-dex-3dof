@@ -32,6 +32,7 @@ Work, browse and watch films from the glasses, with the phone in your hand.
 | 🎬 **Cinema mode (HDR)** | Opens YouTube, Netflix, Prime Video, Disney+ or any other app **directly on the glasses' own display**, full screen, so HDR and DRM-protected streams work. The phone becomes a dark remote: air mouse, ⏪ 10 s, ⏯, 10 s ⏩, Back. *Prototype:* the picture can stay fixed in space while you turn your head (**3DoF** button; not tested on the glasses yet). |
 | 🌌 **Ambient room** *(untested)* | A video that goes full screen on the desktop moves to Cinema by itself, fixed in space in a dark room lit by the colours of the video. Choose light, a room with a reflection, stars or off. |
 | 🪑 **Seated 6DoF** *(untested)* | Lean in or to the side and the screens stay put. The phone's front camera finds your face; the app never reads or stores an image. Off by default. |
+| 🧊 **2D to 3D** *(untested)* | With the glasses in 3D, everything on the desktop gets depth, estimated on the phone by a neural network. Soft, natural or strong; everywhere or only for full-screen apps. |
 | 🥽 **3D** *(untested)* | With the glasses in 3D (3840×1080) every screen is drawn once per eye, and full-screen side-by-side or top-bottom videos are split between the eyes. |
 | 🔋 **Battery friendly** | Minimum brightness and refresh rate on the black pad, phone sensors off while the glasses' sensor is in use, screen-on lock only while the desktop runs. |
 
@@ -51,6 +52,10 @@ Work, browse and watch films from the glasses, with the phone in your hand.
   Bluetooth controller is the best way to play. *(Not tested yet.)*
 
 ## Install
+
+**Without Shizuku** *(untested)*: open the app, tap *Associa* (Pair) in the *Avvio* section, open *Pair device with pairing code* in
+Wireless debugging and type the six digits into the app's notification. After a reboot the app starts by itself; it needs Wi-Fi for that
+moment. Otherwise use Shizuku:
 
 1. Install [**Shizuku**](https://shizuku.rikka.app/) and start it with Wireless debugging
    (Developer options → Wireless debugging).
@@ -127,6 +132,8 @@ private key kept in the repository secrets (the CI refuses to publish an APK sig
 Local build: JDK 17 + Android SDK 35, then `gradle testDebugUnitTest assembleDebug` (signed with the debug key).
 
 ## Credits
+
+Third-party components and licences: [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md).
 
 The USB HID protocol of the RayNeo Air 4 Pro sensor is documented in
 [william2535/ray-neo-fix](https://github.com/william2535/ray-neo-fix). The code in this repository is written from

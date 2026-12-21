@@ -69,6 +69,10 @@ object Prefs {
     @Volatile var seatLevel = 0
     /** Video 3D a schermo intero (render/Stereo): 0 = no, 1 = affiancato, 2 = affiancato largo, 3 = sopra/sotto. */
     @Volatile var video3d = 0
+    /** 3D dal 2D (render/DepthMap): 0 = no, 1 = morbido, 2 = naturale, 3 = forte. Vale solo con gli occhiali in 3D. */
+    @Volatile var depth3d = 2
+    /** Dove: 0 = ovunque, 1 = solo con un'app a schermo intero. */
+    @Volatile var depthWhere = 0
     /** Montaggio del sensore trovato dal test guidato (righe destra, su, dietro); null = assi manuali. */
     @Volatile var autoMount: FloatArray? = null
 
@@ -118,6 +122,8 @@ object Prefs {
         ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
+        depth3d = p.getInt("depth3d", depth3d).coerceIn(0, 3)
+        depthWhere = p.getInt("depthWhere", depthWhere).coerceIn(0, 1)
         video3d = p.getInt("video3d", video3d).coerceIn(0, 3)
         autoMount = p.getString("autoMount", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
             ?.takeIf { it.size == 9 }?.toFloatArray()
@@ -153,6 +159,8 @@ object Prefs {
             ?.putFloat("cinemaDeg", cinemaDeg)
             ?.putInt("seatLevel", seatLevel)
             ?.putInt("video3d", video3d)
+            ?.putInt("depth3d", depth3d)
+            ?.putInt("depthWhere", depthWhere)
             ?.putString("autoMount", autoMount?.joinToString(","))
             ?.apply()
     }

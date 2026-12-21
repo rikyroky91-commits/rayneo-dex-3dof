@@ -62,10 +62,13 @@ import com.rayneodex.pose.PoseHub
 import com.rayneodex.pose.PoseLog
 import com.rayneodex.render.AmbientRoom
 import com.rayneodex.render.CinemaSpatial
+import com.rayneodex.render.DepthEngine
+import com.rayneodex.render.DepthMap
 import com.rayneodex.render.FramePacer
 import com.rayneodex.render.SpatialPresentation
 import com.rayneodex.render.SpatialRenderer
 import com.rayneodex.render.Stereo
+import com.rayneodex.shizuku.SelfStart
 import com.rayneodex.shizuku.ShizukuBridge
 import com.rayneodex.usb.GlassesImu
 import java.util.Locale
@@ -122,7 +125,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
-        ShizukuBridge.init()
+        ShizukuBridge.init(this)
         DesktopWindows.init(this)
         DesktopSession.setExtras(Place.parse(Prefs.extras))
         usb = getSystemService(UsbManager::class.java)
@@ -314,7 +317,15 @@ class MainActivity : Activity() {
 
         section(page, "3D (accendilo dagli occhiali: volume sinistro + luminosità destra)")
         page.addView(row(
-            toggle({ "Video 3D: " + Stereo.LABELS[Prefs.video3d] }) {
+            toggle({ "3D dal 2D: " + DepthMap.LABELS[Prefs.depth3d] }) {
+                Prefs.depth3d = (Prefs.depth3d + 1) % DepthMap.LABELS.size
+            },
+            toggle({ "Dove: " + DepthMap.WHERE[Prefs.depthWhere] }) {
+                Prefs.depthWhere = (Prefs.depthWhere + 1) % DepthMap.WHERE.size
+            },
+        ))
+        page.addView(row(
+            toggle({ "Film già in 3D: " + Stereo.LABELS[Prefs.video3d] }) {
                 Prefs.video3d = (Prefs.video3d + 1) % Stereo.LABELS.size
             },
         ))
@@ -437,7 +448,12 @@ class MainActivity : Activity() {
                 Prefs.phoneFallback = !Prefs.phoneFallback
                 updatePhonePoseState()
             },
-            button("Ricollega Shizuku") { ShizukuBridge.connect() },
+        ))
+
+        section(page, "Avvio (Shizuku non serve più, ma funziona ancora)")
+        page.addView(row(
+            toggle({ if (SelfStart.paired) "Associa di nuovo" else "Associa: avvio senza Shizuku" }) { startPairing() },
+            button("Ricollega il servizio") { ShizukuBridge.connect() },
         ))
 
         // dettagli tecnici, nascosti
@@ -725,6 +741,16 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun startPairing() {
+        val notify = "android.permission.POST_NOTIFICATIONS"
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(notify) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(notify), 1)
+            android.widget.Toast.makeText(this, "Consenti le notifiche: il codice si scrive lì. Poi tocca di nuovo «Associa»", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        SelfStart.beginPairing(this)
+    }
+
     /** La camera è accesa solo col desktop attivo, l'app davanti e l'opzione scelta. */
     private fun updateFaceCamera() {
         if (running && resumed && Prefs.seatLevel > 0) FaceCamera.start(this) else FaceCamera.stop()
@@ -752,7 +778,7 @@ class MainActivity : Activity() {
         val glasses = findGlassesDisplay()
         val sb = SpannableStringBuilder()
         val shizukuOk = ShizukuBridge.service != null
-        sb.line(if (shizukuOk) GOOD else WARN, "Shizuku", ShizukuBridge.status)
+        sb.line(if (shizukuOk) GOOD else WARN, "Servizio", ShizukuBridge.status)
         val deskId = DesktopSession.displayId
         val wins = DesktopWindows.windows.count { it.visible && it.type == 1 }
         when {
@@ -787,7 +813,7 @@ class MainActivity : Activity() {
             else "${FaceCamera.status}, ${(FaceCamera.seen * 100).toInt()}% del tempo, ${(FaceCamera.distance * 100).toInt()} cm",
         )
         if (glasses != null && Stereo.isSideBySide(glasses.mode.physicalWidth, glasses.mode.physicalHeight)) {
-            sb.line(GOOD, "3D", "acceso, una vista per occhio")
+            sb.line(GOOD, "3D", if (Prefs.depth3d == 0) "acceso" else "acceso, 3D dal 2D ${DepthMap.LABELS[Prefs.depth3d]} (${DepthEngine.status})")
         }
         Temps.poll(this)
         val temps = Temps.text()
@@ -810,7 +836,7 @@ class MainActivity : Activity() {
             val g = p.gyroDeg
             val ang = PoseHub.angles()
             val d = StringBuilder()
-            d.append("Shizuku: ${ShizukuBridge.status}\n")
+            d.append("Servizio: ${ShizukuBridge.status}; avvio proprio: ${SelfStart.status}\n")
             d.append("Desktop: ${DesktopSession.status}\n")
             d.append("Finestre: ${DesktopWindows.status}\n")
             for (w in DesktopWindows.windows.filter { it.visible && it.type == 1 }) {
@@ -822,6 +848,7 @@ class MainActivity : Activity() {
             d.append("IMU occhiali: ${GlassesImu.status} [${GlassesImu.transportMode}], ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
             d.append("Orologio occhiali: ${GlassesImu.clock.status}\n")
             d.append("Disegno ritardato: ${FramePacer.status}\n")
+            d.append("Profondità: ${DepthEngine.status}, ${DepthEngine.lastMs.toInt()} ms\n")
             d.append("Ambiente: ${AmbientRoom.status}\n")
             d.append("Calibrazione: ${p.status}\n")
             d.append("acc ${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])}  giro ${fmt(g[0])} ${fmt(g[1])} ${fmt(g[2])}\n")
@@ -1233,7 +1260,7 @@ class MainActivity : Activity() {
             showPreview()
             return
         }
-        val r = SpatialRenderer()
+        val r = SpatialRenderer(applicationContext)
         val p = SpatialPresentation(this, glasses, r)
         try {
             p.show()
@@ -1267,7 +1294,7 @@ class MainActivity : Activity() {
     }
 
     private fun showPreview() {
-        val r = SpatialRenderer()
+        val r = SpatialRenderer(applicationContext)
         renderer = r
         val view = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
