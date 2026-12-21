@@ -12,10 +12,27 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import com.rayneodex.shizuku.ShizukuBridge
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.sqrt
+
+private const val EDGE_OUT = 10 // fuori dalla finestra
+private const val EDGE_IN = 5 // dentro la finestra
+private const val CORNER = 28
+private const val TYPE_STANDARD = 1
+private const val MIN_W = 420
+private const val MIN_H = 300
+private const val SNAP_EDGE = 8 // distanza dal bordo dello schermo che fa scattare l'aggancio
+private const val SNAP_NONE = 0
+private const val SNAP_MAX = 1
+private const val SNAP_LEFT = 2
+private const val SNAP_RIGHT = 3
+private const val SNAP_TL = 4
+private const val SNAP_TR = 5
+private const val SNAP_BL = 6
+private const val SNAP_BR = 7
 
 /**
  * Gestione delle finestre del desktop virtuale, come su Windows. Samsung non disegna la barra del titolo su un
@@ -47,37 +64,56 @@ object DesktopWindows {
     const val EDGE_T = 2
     const val EDGE_R = 4
     const val EDGE_B = 8
-    private const val EDGE_OUT = 10 // fuori dalla finestra
-    private const val EDGE_IN = 5 // dentro la finestra
-    private const val CORNER = 28
 
-    private const val TYPE_STANDARD = 1
-    private const val MIN_W = 420
-    private const val MIN_H = 300
-    private const val SNAP_EDGE = 8 // distanza dal bordo dello schermo che fa scattare l'aggancio
+    internal val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "desktop-windows") }
+    private var app: Context? = null
+    private val screens = ConcurrentHashMap<Int, ScreenWindows>()
 
-    private const val SNAP_NONE = 0
-    private const val SNAP_MAX = 1
-    private const val SNAP_LEFT = 2
-    private const val SNAP_RIGHT = 3
-    private const val SNAP_TL = 4
-    private const val SNAP_TR = 5
-    private const val SNAP_BL = 6
-    private const val SNAP_BR = 7
+    /** Finestre di tutti gli schermi. */
+    val windows: List<Win> get() = screens.values.flatMap { it.windows }
+    val status: String get() = screens.entries.joinToString { "${it.key}: ${it.value.status}" }.ifEmpty { "spento" }
 
+    fun init(context: Context) {
+        app = context.applicationContext
+    }
+
+    /** Chiamato quando uno schermo virtuale è pronto. */
+    fun start(id: Int) {
+        val a = app ?: return
+        screens.getOrPut(id) { ScreenWindows(a) }.start(id)
+    }
+
+    fun stop(id: Int) {
+        screens.remove(id)?.stop()
+    }
+
+    fun stop() {
+        for (id in screens.keys.toList()) stop(id)
+    }
+
+    fun setPaused(pause: Boolean) = screens.values.forEach { it.setPaused(pause) }
+    fun refreshSoon() = screens.values.forEach { it.refreshSoon() }
+
+    /** Affianca le finestre dello schermo in cui si trova il cursore. */
+    fun tileAll() {
+        screens[DesktopSession.activeId]?.tileAll()
+    }
+}
+
+/** Le finestre di un singolo schermo virtuale. */
+class ScreenWindows(private val app: Context) {
     private val W get() = DesktopSession.WIDTH
     private val H get() = DesktopSession.HEIGHT
-    private val workBottom get() = H - TASKBAR_H
+    private val workBottom get() = H - DesktopWindows.TASKBAR_H
 
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "desktop-windows") }
+    private val worker = DesktopWindows.worker
 
-    private var app: Context? = null
     private var displayId = -1
     private var wctx: Context? = null
     private var wm: WindowManager? = null
 
-    @Volatile var windows: List<Win> = emptyList()
+    @Volatile var windows: List<DesktopWindows.Win> = emptyList()
         private set
     @Volatile var status = "spento"
         private set
@@ -106,10 +142,6 @@ object DesktopWindows {
 
     // ------------------------------------------------------------------ ciclo di vita
 
-    fun init(context: Context) {
-        app = context.applicationContext
-    }
-
     /** Mette in pausa il polling quando il desktop non è visibile (es. modalità cinema sugli occhiali). */
     fun setPaused(pause: Boolean) {
         main.post {
@@ -126,7 +158,7 @@ object DesktopWindows {
         main.post {
             if (running && displayId == id) return@post
             stopNow()
-            val a = app ?: return@post
+            val a = app
             val display = a.getSystemService(DisplayManager::class.java).getDisplay(id)
             if (display == null) {
                 status = "display $id non trovato"
@@ -213,14 +245,14 @@ object DesktopWindows {
         }
     }
 
-    private fun parse(text: String): List<Win> {
-        val out = ArrayList<Win>()
+    private fun parse(text: String): List<DesktopWindows.Win> {
+        val out = ArrayList<DesktopWindows.Win>()
         for (line in text.lineSequence()) {
             val p = line.split('|')
             if (p.size < 6) continue
             val b = p[4].split(',').mapNotNull { it.trim().toIntOrNull() }
             if (b.size != 4) continue
-            out += Win(
+            out += DesktopWindows.Win(
                 taskId = p[0].toIntOrNull() ?: continue,
                 mode = p[1].toIntOrNull() ?: 0,
                 type = p[2].toIntOrNull() ?: 0,
@@ -232,12 +264,12 @@ object DesktopWindows {
         return out
     }
 
-    private fun isWindow(w: Win) = w.visible && w.type == TYPE_STANDARD && w.mode == MODE_FREEFORM && !w.bounds.isEmpty
+    private fun isWindow(w: DesktopWindows.Win) = w.visible && w.type == TYPE_STANDARD && w.mode == DesktopWindows.MODE_FREEFORM && !w.bounds.isEmpty
 
     // ------------------------------------------------------------------ disegno delle barre
 
     /** L'elenco arriva dall'alto (finestra in primo piano) verso il basso. */
-    private fun apply(list: List<Win>) {
+    private fun apply(list: List<DesktopWindows.Win>) {
         windows = list
         if (!running || drag != null || SystemClock.uptimeMillis() < settleUntil) return
         val w = wm ?: return
@@ -248,14 +280,14 @@ object DesktopWindows {
         var resized = false
         for (win in list) {
             if (win.type != TYPE_STANDARD || !seen.add(win.taskId)) continue
-            if (win.mode != MODE_FREEFORM) continue
+            if (win.mode != DesktopWindows.MODE_FREEFORM) continue
             val b = win.bounds
             if (isFullSize(b)) {
                 applyBounds(win.taskId, cascadeRect())
                 resized = true
-            } else if (b.left < 0 || b.right > W || b.top < BAR_H || b.bottom > workBottom) {
+            } else if (b.left < 0 || b.right > W || b.top < DesktopWindows.BAR_H || b.bottom > workBottom) {
                 // arriva dal telefono (es. verticale) o esce dallo schermo: dentro lo schermo, o a cascata se non ci sta
-                val fits = b.width() <= W && b.height() <= workBottom - BAR_H
+                val fits = b.width() <= W && b.height() <= workBottom - DesktopWindows.BAR_H
                 applyBounds(win.taskId, if (fits) clampBounds(b) else cascadeRect())
                 resized = true
             }
@@ -268,25 +300,25 @@ object DesktopWindows {
 
         val above = ArrayList<Rect>()
         val keep = HashSet<Int>()
-        var topStandard: Win? = null
+        var topStandard: DesktopWindows.Win? = null
         var first = true
 
         for (win in list) {
             if (!win.visible || win.type != TYPE_STANDARD || win.bounds.isEmpty) continue
             if (topStandard == null) topStandard = win
-            if (win.mode == MODE_FREEFORM) {
+            if (win.mode == DesktopWindows.MODE_FREEFORM) {
                 val bar = barRect(win.bounds)
                 if (above.none { Rect.intersects(it, bar) }) {
                     val k = key(win.taskId, 0)
                     keep += k
-                    val v = place(w, k, bar) { TitleBarView(c, win.taskId) } as? TitleBarView
+                    val v = place(w, k, bar) { TitleBarView(c, this, win.taskId) } as? TitleBarView
                     v?.update(win.pkg, first, win.bounds == maxRect())
                 }
                 for ((mask, r) in edgeRects(win.bounds)) {
                     if (above.any { Rect.intersects(it, r) }) continue
                     val k = key(win.taskId, mask)
                     keep += k
-                    place(w, k, r) { ResizeEdgeView(c, win.taskId, mask) }
+                    place(w, k, r) { ResizeEdgeView(c, this, win.taskId, mask) }
                 }
                 above += Rect(win.bounds).apply { top = bar.top }
             } else {
@@ -299,10 +331,10 @@ object DesktopWindows {
         for (id in restoreBounds.keys.toList()) if (list.none { it.taskId == id }) restoreBounds.remove(id)
 
         // App a schermo intero in primo piano: striscia in alto che, al passaggio del mouse, mostra i comandi.
-        val fs = topStandard?.takeIf { it.mode == MODE_FULLSCREEN }
+        val fs = topStandard?.takeIf { it.mode == DesktopWindows.MODE_FULLSCREEN }
         if (fs != null) {
             if (topStrip == null) {
-                val strip = TopStripView(c)
+                val strip = TopStripView(c, this)
                 if (safeAdd(w, strip, params(Rect(0, 0, W, 4)))) topStrip = strip
             }
             pill?.taskId = fs.taskId
@@ -367,8 +399,8 @@ object DesktopWindows {
     }
 
     fun barRect(b: Rect): Rect {
-        val top = (b.top - BAR_H).coerceAtLeast(0)
-        return Rect(b.left, top, b.right, top + BAR_H)
+        val top = (b.top - DesktopWindows.BAR_H).coerceAtLeast(0)
+        return Rect(b.left, top, b.right, top + DesktopWindows.BAR_H)
     }
 
     /** Bordi e angoli attorno alla finestra (barra del titolo compresa). */
@@ -381,15 +413,15 @@ object DesktopWindows {
         val i = EDGE_IN
         val c = CORNER
         return listOf(
-            EDGE_L to Rect(l - o, t + c, l + i, bt - c),
-            EDGE_R to Rect(r - i, t + c, r + o, bt - c),
-            EDGE_B to Rect(l + c, bt - i, r - c, bt + o),
-            EDGE_T to Rect(l + c, t - o, r - c, t + 3),
-            (EDGE_L or EDGE_B) to Rect(l - o, bt - c, l + c, bt + o),
-            (EDGE_R or EDGE_B) to Rect(r - c, bt - c, r + o, bt + o),
+            DesktopWindows.EDGE_L to Rect(l - o, t + c, l + i, bt - c),
+            DesktopWindows.EDGE_R to Rect(r - i, t + c, r + o, bt - c),
+            DesktopWindows.EDGE_B to Rect(l + c, bt - i, r - c, bt + o),
+            DesktopWindows.EDGE_T to Rect(l + c, t - o, r - c, t + 3),
+            (DesktopWindows.EDGE_L or DesktopWindows.EDGE_B) to Rect(l - o, bt - c, l + c, bt + o),
+            (DesktopWindows.EDGE_R or DesktopWindows.EDGE_B) to Rect(r - c, bt - c, r + o, bt + o),
             // angoli in alto piccoli, per non coprire i pulsanti della barra
-            (EDGE_L or EDGE_T) to Rect(l - o, t - o, l + 6, t + 6),
-            (EDGE_R or EDGE_T) to Rect(r - 6, t - o, r + o, t + 6),
+            (DesktopWindows.EDGE_L or DesktopWindows.EDGE_T) to Rect(l - o, t - o, l + 6, t + 6),
+            (DesktopWindows.EDGE_R or DesktopWindows.EDGE_T) to Rect(r - 6, t - o, r + o, t + 6),
         )
     }
 
@@ -419,18 +451,18 @@ object DesktopWindows {
     // ------------------------------------------------------------------ aree di aggancio
 
     /** Area massimizzata: tutto lo schermo tranne la barra del titolo e la barra di DeX. */
-    fun maxRect() = Rect(0, BAR_H, W, workBottom)
+    fun maxRect() = Rect(0, DesktopWindows.BAR_H, W, workBottom)
 
     private fun snapRect(snap: Int): Rect {
         val midX = W / 2
         val midY = workBottom / 2
         return when (snap) {
-            SNAP_LEFT -> Rect(0, BAR_H, midX, workBottom)
-            SNAP_RIGHT -> Rect(midX, BAR_H, W, workBottom)
-            SNAP_TL -> Rect(0, BAR_H, midX, midY)
-            SNAP_TR -> Rect(midX, BAR_H, W, midY)
-            SNAP_BL -> Rect(0, midY + BAR_H, midX, workBottom)
-            SNAP_BR -> Rect(midX, midY + BAR_H, W, workBottom)
+            SNAP_LEFT -> Rect(0, DesktopWindows.BAR_H, midX, workBottom)
+            SNAP_RIGHT -> Rect(midX, DesktopWindows.BAR_H, W, workBottom)
+            SNAP_TL -> Rect(0, DesktopWindows.BAR_H, midX, midY)
+            SNAP_TR -> Rect(midX, DesktopWindows.BAR_H, W, midY)
+            SNAP_BL -> Rect(0, midY + DesktopWindows.BAR_H, midX, workBottom)
+            SNAP_BR -> Rect(midX, midY + DesktopWindows.BAR_H, W, workBottom)
             else -> maxRect()
         }
     }
@@ -488,7 +520,7 @@ object DesktopWindows {
             val r = if (restore != null && d.start != restore) {
                 // finestra agganciata o massimizzata: torna alla sua misura, sotto il cursore
                 val left = (rawX - d.grabFracX * restore.width()).toInt()
-                val top = (rawY - d.grabY).toInt() + BAR_H
+                val top = (rawY - d.grabY).toInt() + DesktopWindows.BAR_H
                 Rect(left, top, left + restore.width(), top + restore.height())
             } else {
                 Rect(d.start).apply { offset(dx, dy) }
@@ -497,12 +529,12 @@ object DesktopWindows {
             d.target = target
             d.snap = snapAt(rawX, rawY)
             val shown = if (d.snap != SNAP_NONE) snapRect(d.snap) else target
-            showOutline(Rect(shown).apply { top -= BAR_H })
+            showOutline(Rect(shown).apply { top -= DesktopWindows.BAR_H })
             if (d.snap == SNAP_NONE) moveOverlays(d.taskId, target)
         } else {
             val r = resizeFrom(d.start, d.mask, dx, dy)
             d.target = r
-            showOutline(Rect(r).apply { top -= BAR_H })
+            showOutline(Rect(r).apply { top -= DesktopWindows.BAR_H })
         }
     }
 
@@ -532,10 +564,10 @@ object DesktopWindows {
 
     private fun resizeFrom(s: Rect, mask: Int, dx: Int, dy: Int): Rect {
         val r = Rect(s)
-        if (mask and EDGE_L != 0) r.left = (s.left + dx).coerceIn(0, s.right - MIN_W)
-        if (mask and EDGE_R != 0) r.right = (s.right + dx).coerceIn(s.left + MIN_W, W)
-        if (mask and EDGE_T != 0) r.top = (s.top + dy).coerceIn(BAR_H, s.bottom - MIN_H)
-        if (mask and EDGE_B != 0) r.bottom = (s.bottom + dy).coerceIn(s.top + MIN_H, workBottom)
+        if (mask and DesktopWindows.EDGE_L != 0) r.left = (s.left + dx).coerceIn(0, s.right - MIN_W)
+        if (mask and DesktopWindows.EDGE_R != 0) r.right = (s.right + dx).coerceIn(s.left + MIN_W, W)
+        if (mask and DesktopWindows.EDGE_T != 0) r.top = (s.top + dy).coerceIn(DesktopWindows.BAR_H, s.bottom - MIN_H)
+        if (mask and DesktopWindows.EDGE_B != 0) r.bottom = (s.bottom + dy).coerceIn(s.top + MIN_H, workBottom)
         return r
     }
 
@@ -547,14 +579,14 @@ object DesktopWindows {
         for (o in windows) {
             if (o.taskId == taskId || !isWindow(o)) continue
             val ob = Rect(o.bounds)
-            val oTop = ob.top - BAR_H
-            val vOverlap = oTop < start.bottom && ob.bottom > start.top - BAR_H
+            val oTop = ob.top - DesktopWindows.BAR_H
+            val vOverlap = oTop < start.bottom && ob.bottom > start.top - DesktopWindows.BAR_H
             val hOverlap = ob.left < start.right && ob.right > start.left
             var changed = false
-            if (mask and EDGE_R != 0 && vOverlap && abs(ob.left - start.right) <= tol) { ob.left = target.right; changed = true }
-            if (mask and EDGE_L != 0 && vOverlap && abs(ob.right - start.left) <= tol) { ob.right = target.left; changed = true }
-            if (mask and EDGE_B != 0 && hOverlap && abs(oTop - start.bottom) <= tol) { ob.top = target.bottom + BAR_H; changed = true }
-            if (mask and EDGE_T != 0 && hOverlap && abs(ob.bottom - (start.top - BAR_H)) <= tol) { ob.bottom = target.top - BAR_H; changed = true }
+            if (mask and DesktopWindows.EDGE_R != 0 && vOverlap && abs(ob.left - start.right) <= tol) { ob.left = target.right; changed = true }
+            if (mask and DesktopWindows.EDGE_L != 0 && vOverlap && abs(ob.right - start.left) <= tol) { ob.right = target.left; changed = true }
+            if (mask and DesktopWindows.EDGE_B != 0 && hOverlap && abs(oTop - start.bottom) <= tol) { ob.top = target.bottom + DesktopWindows.BAR_H; changed = true }
+            if (mask and DesktopWindows.EDGE_T != 0 && hOverlap && abs(ob.bottom - (start.top - DesktopWindows.BAR_H)) <= tol) { ob.bottom = target.top - DesktopWindows.BAR_H; changed = true }
             if (changed && ob.width() >= MIN_W && ob.height() >= MIN_H) applyBounds(o.taskId, ob)
         }
     }
@@ -595,7 +627,7 @@ object DesktopWindows {
                     List(n) { i ->
                         val cx = i % cols
                         val cy = i / cols
-                        Rect(cx * cw, cy * rh + BAR_H, (cx + 1) * cw, (cy + 1) * rh)
+                        Rect(cx * cw, cy * rh + DesktopWindows.BAR_H, (cx + 1) * cw, (cy + 1) * rh)
                     }
                 }
             }
@@ -641,14 +673,14 @@ object DesktopWindows {
         if (out.height() < MIN_H) out.bottom = out.top + MIN_H
         // non più grande dell'area utile (sotto la barra del titolo, sopra la barra di DeX)
         if (out.width() > W) out.right = out.left + W
-        if (out.height() > workBottom - BAR_H) out.bottom = out.top + (workBottom - BAR_H)
+        if (out.height() > workBottom - DesktopWindows.BAR_H) out.bottom = out.top + (workBottom - DesktopWindows.BAR_H)
         // resta dentro lo schermo (così i bordi si raggiungono sempre)
-        if (out.bottom > workBottom) out.offset(0, -minOf(out.bottom - workBottom, out.top - BAR_H).coerceAtLeast(0))
+        if (out.bottom > workBottom) out.offset(0, -minOf(out.bottom - workBottom, out.top - DesktopWindows.BAR_H).coerceAtLeast(0))
         if (out.right > W) out.offset(-minOf(out.right - W, out.left).coerceAtLeast(0), 0)
         if (out.left < 0) out.offset(-out.left, 0)
         // la barra deve restare raggiungibile
-        if (out.top < BAR_H) out.offset(0, BAR_H - out.top)
-        if (out.top > workBottom - BAR_H) out.offset(0, workBottom - BAR_H - out.top)
+        if (out.top < DesktopWindows.BAR_H) out.offset(0, DesktopWindows.BAR_H - out.top)
+        if (out.top > workBottom - DesktopWindows.BAR_H) out.offset(0, workBottom - DesktopWindows.BAR_H - out.top)
         return out
     }
 
@@ -681,6 +713,18 @@ object DesktopWindows {
         main.postDelayed({ refreshNow() }, 300)
     }
 
+    /** Porta la finestra sullo schermo accanto (se ce n'è più di uno). */
+    fun toNextScreen(taskId: Int) {
+        val target = DesktopSession.nextScreen(displayId) ?: return
+        worker.execute {
+            try {
+                ShizukuBridge.service?.moveTask(taskId, target.displayId)
+            } catch (_: Throwable) {
+            }
+            main.postDelayed({ DesktopWindows.refreshSoon() }, 200)
+        }
+    }
+
     fun close(taskId: Int) = worker.execute {
         try {
             ShizukuBridge.service?.removeTask(taskId)
@@ -694,7 +738,7 @@ object DesktopWindows {
         val svc = ShizukuBridge.service ?: return@execute
         val target = Rect(240, 120, 1680, 900)
         try {
-            svc.setTaskWindowingMode(taskId, MODE_FREEFORM)
+            svc.setTaskWindowingMode(taskId, DesktopWindows.MODE_FREEFORM)
             svc.resizeTask(taskId, target.left, target.top, target.right, target.bottom)
         } catch (_: Throwable) {
         }
@@ -706,9 +750,9 @@ object DesktopWindows {
         val w = wm ?: return
         val c = wctx ?: return
         val fs = windows.firstOrNull { it.visible && it.type == TYPE_STANDARD } ?: return
-        if (fs.mode != MODE_FULLSCREEN) return
-        val r = Rect(W / 2 - 170, 6, W / 2 + 170, 6 + BAR_H)
-        val p = pill ?: FullscreenPillView(c).also {
+        if (fs.mode != DesktopWindows.MODE_FULLSCREEN) return
+        val r = Rect(W / 2 - 170, 6, W / 2 + 170, 6 + DesktopWindows.BAR_H)
+        val p = pill ?: FullscreenPillView(c, this).also {
             if (!safeAdd(w, it, params(r))) return
             pill = it
         }

@@ -16,7 +16,16 @@ object Cursor {
     @Volatile var y = DesktopSession.HEIGHT / 2f
 
     fun moveBy(dx: Float, dy: Float) {
-        x = (x + dx).coerceIn(0f, width - 1f)
+        var nx = x + dx
+        // oltre il bordo si passa allo schermo accanto, se c'è (non mentre si trascina una finestra)
+        if ((nx < 0f || nx > width - 1f) && !Cinema.active && !InputSender.dragging) {
+            val side = if (nx < 0f) -1 else 1
+            DesktopSession.screenAt(DesktopSession.active.slot + side)?.let {
+                DesktopSession.active = it
+                nx -= side * width
+            }
+        }
+        x = nx.coerceIn(0f, width - 1f)
         y = (y + dy).coerceIn(0f, height - 1f)
     }
 
@@ -26,7 +35,9 @@ object Cursor {
         center()
     }
 
+    /** Al centro dello schermo principale. */
     fun center() {
+        DesktopSession.active = DesktopSession.screens[0]
         x = width / 2f
         y = height / 2f
     }
@@ -41,7 +52,7 @@ object InputSender {
 
     private fun send(action: Int, buttonState: Int, actionButton: Int, v: Float = 0f, h: Float = 0f) {
         val svc = ShizukuBridge.service ?: return
-        val id = if (Cinema.active) Cinema.displayId else DesktopSession.displayId
+        val id = if (Cinema.active) Cinema.displayId else DesktopSession.activeId
         if (id < 0) return
         try {
             svc.injectMouse(id, action, Cursor.x, Cursor.y, buttonState, actionButton, v, h, downTime)
@@ -99,7 +110,7 @@ object InputSender {
     /** Zoom: pizzico di due dita attorno al cursore. [scale] = apertura rispetto all'inizio; [end] lo conclude. */
     fun pinch(scale: Float, end: Boolean = false) = worker.execute {
         val svc = ShizukuBridge.service ?: return@execute
-        val id = if (Cinema.active) Cinema.displayId else DesktopSession.displayId
+        val id = if (Cinema.active) Cinema.displayId else DesktopSession.activeId
         if (id < 0 || (end && pinchTime == 0L)) return@execute
         try {
             if (pinchTime == 0L) {

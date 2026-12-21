@@ -11,15 +11,20 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.util.Log
+import com.rayneodex.Prefs
 import com.rayneodex.R
 import com.rayneodex.Temps
 import com.rayneodex.desktop.Cursor
+import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.pose.PoseHub
 
 /** Rimettere la visuale dritta davanti senza passare dall'app: notifica e icona «Ricentra» (anche su DeX). */
 object Recenter {
     private const val CHANNEL = "desktop"
     private const val ID = 1
+    const val RECENTER = "com.rayneodex.RECENTER"
+    const val ADD = "com.rayneodex.ADD_SCREEN"
+    const val REMOVE = "com.rayneodex.REMOVE_SCREEN"
     private var shown: String? = null
 
     fun now(from: String) {
@@ -28,21 +33,32 @@ object Recenter {
         Cursor.center()
     }
 
+    /** Aggiunge (+1) o toglie (-1) uno schermo virtuale accanto al desktop. */
+    fun changeScreens(c: Context, delta: Int) {
+        Prefs.screens = (Prefs.screens + delta).coerceIn(1, DesktopSession.MAX_SCREENS)
+        Prefs.save()
+        DesktopSession.setCount(Prefs.screens)
+        Log.i("RayNeoDesk", "schermi: ${Prefs.screens}")
+        if (shown != null) showNotification(c)
+    }
+
     /** Notifica fissa finché il desktop è acceso; senza permesso il sistema la ignora. */
     fun showNotification(c: Context) {
         val temps = Temps.text()
-        if (temps == shown) return
-        shown = temps
+        val key = "$temps|${Prefs.screens}"
+        if (key == shown) return
+        shown = key
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Desktop acceso", NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
             },
         )
-        val tap = PendingIntent.getBroadcast(
-            c, 0, Intent(c, RecenterReceiver::class.java),
+        fun send(action: String) = PendingIntent.getBroadcast(
+            c, 0, Intent(c, RecenterReceiver::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val tap = send(RECENTER)
         val icon = Icon.createWithResource(c, R.drawable.ic_recenter)
         nm.notify(
             ID,
@@ -53,6 +69,12 @@ object Recenter {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(tap)
                 .addAction(Notification.Action.Builder(icon, "Ricentra", tap).build())
+                .apply {
+                    if (Prefs.screens < DesktopSession.MAX_SCREENS)
+                        addAction(Notification.Action.Builder(icon, "＋ Schermo", send(ADD)).build())
+                    if (Prefs.screens > 1)
+                        addAction(Notification.Action.Builder(icon, "－ Schermo", send(REMOVE)).build())
+                }
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -67,7 +89,14 @@ object Recenter {
 }
 
 class RecenterReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Recenter.now("notifica")
+    override fun onReceive(context: Context, intent: Intent) {
+        Prefs.init(context)
+        when (intent.action) {
+            Recenter.ADD -> Recenter.changeScreens(context, 1)
+            Recenter.REMOVE -> Recenter.changeScreens(context, -1)
+            else -> Recenter.now("notifica")
+        }
+    }
 }
 
 /** Icona «Ricentra» tra le app: non mostra niente, ricentra e si chiude. Si può fissare nella barra di DeX. */

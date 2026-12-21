@@ -26,7 +26,7 @@ import kotlin.math.tan
  * con la rotazione della testa e il cursore. La texture arriva dal display virtuale
  * direttamente in GPU (SurfaceTexture, nessuna copia).
  */
-class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableListener {
+class SpatialRenderer : GLSurfaceView.Renderer {
     private val surfaceLock = Any()
 
     private var panelProgram = 0
@@ -36,12 +36,34 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
     private var uPanelTexture = -1
     private var uCursorMvp = -1
 
-    private var texture = 0
-    private var surfaceTexture: SurfaceTexture? = null
-    private var surface: Surface? = null
-    @Volatile private var frameAvailable = false
+    /** Uno schermo virtuale disegnato nello spazio. */
+    private class Panel(val screen: DesktopSession.Screen, val texture: Int) {
+        @Volatile var frameAvailable = false
+        val texMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        val surfaceTexture = SurfaceTexture(texture).apply {
+            setDefaultBufferSize(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+            setOnFrameAvailableListener { frameAvailable = true }
+        }
+        val surface = Surface(surfaceTexture)
 
-    private val texMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        fun release() {
+            try {
+                surfaceTexture.setOnFrameAvailableListener(null)
+                surfaceTexture.release()
+            } catch (_: Throwable) {
+            }
+            try {
+                surface.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private var panels: List<Panel> = emptyList()
+    private var shownScreens: List<DesktopSession.Screen>? = null
+    private var released = false
+    private val model = FloatArray(16)
+    private val panelMvp = FloatArray(16)
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
     private val mvp = FloatArray(16)
@@ -65,28 +87,39 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
         uPanelTexture = GLES30.glGetUniformLocation(panelProgram, "uTexture")
         uCursorMvp = GLES30.glGetUniformLocation(cursorProgram, "uMvp")
 
+        synchronized(surfaceLock) { releaseLocked() }
+        meshPanelDeg = -1f
+        syncPanels()
+    }
+
+    /** Crea o toglie i pannelli quando cambia l'elenco degli schermi (thread OpenGL). */
+    private fun syncPanels() {
+        val want = DesktopSession.screens
+        if (want === shownScreens) return
+        val fresh = ArrayList<Panel>()
+        synchronized(surfaceLock) {
+            if (released) return
+            val (keep, gone) = panels.partition { it.screen in want }
+            for (p in gone) {
+                p.release()
+                GLES30.glDeleteTextures(1, intArrayOf(p.texture), 0)
+            }
+            panels = want.map { s -> keep.firstOrNull { it.screen === s } ?: Panel(s, newTexture()).also { fresh += it } }
+            shownScreens = want
+        }
+        for (p in fresh) DesktopSession.onRendererSurface(p.screen, p.surface)
+    }
+
+    private fun newTexture(): Int {
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0)
-        texture = ids[0]
-        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
-        GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-
-        val newSurface: Surface
-        synchronized(surfaceLock) {
-            releaseLocked()
-            val st = SurfaceTexture(texture)
-            st.setDefaultBufferSize(DesktopSession.WIDTH, DesktopSession.HEIGHT)
-            st.setOnFrameAvailableListener(this)
-            surfaceTexture = st
-            newSurface = Surface(st)
-            surface = newSurface
-            frameAvailable = false
-        }
-        meshPanelDeg = -1f
-        DesktopSession.onRendererSurface(newSurface)
+        val target = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
+        GLES30.glBindTexture(target, ids[0])
+        GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        return ids[0]
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -94,18 +127,18 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
         aspect = if (height > 0) width.toFloat() / height else 16f / 9f
     }
 
-    override fun onFrameAvailable(st: SurfaceTexture?) {
-        frameAvailable = true
-    }
-
     override fun onDrawFrame(gl: GL10?) {
+        syncPanels()
+        val list: List<Panel>
         synchronized(surfaceLock) {
-            val st = surfaceTexture ?: return
-            if (frameAvailable) {
-                frameAvailable = false
+            if (released) return
+            list = panels
+            for (p in list) {
+                if (!p.frameAvailable) continue
+                p.frameAvailable = false
                 try {
-                    st.updateTexImage()
-                    st.getTransformMatrix(texMatrix)
+                    p.surfaceTexture.updateTexImage()
+                    p.surfaceTexture.getTransformMatrix(p.texMatrix)
                 } catch (_: Throwable) {
                 }
             }
@@ -123,8 +156,14 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
         else Matrix.setIdentityM(view, 0)
         Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
 
-        drawPanel()
-        drawCursor()
+        // gli schermi stanno in fila sullo stesso arco, ognuno rivolto verso gli occhi
+        val step = Prefs.panelDeg + GAP_DEG
+        for (p in list) {
+            Matrix.setRotateM(model, 0, -p.screen.slot * step, 0f, 1f, 0f)
+            Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
+            drawPanel(p)
+            if (p.screen === DesktopSession.active) drawCursor()
+        }
     }
 
     /** Ricostruisce la geometria se cambiano dimensione o curvatura. */
@@ -162,13 +201,13 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
         meshVertices = (columns + 1) * 2
     }
 
-    private fun drawPanel() {
+    private fun drawPanel(p: Panel) {
         val fb = mesh ?: return
         GLES30.glUseProgram(panelProgram)
-        GLES30.glUniformMatrix4fv(uPanelMvp, 1, false, mvp, 0)
-        GLES30.glUniformMatrix4fv(uPanelTex, 1, false, texMatrix, 0)
+        GLES30.glUniformMatrix4fv(uPanelMvp, 1, false, panelMvp, 0)
+        GLES30.glUniformMatrix4fv(uPanelTex, 1, false, p.texMatrix, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p.texture)
         GLES30.glUniform1i(uPanelTexture, 0)
         fb.position(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, fb)
@@ -214,7 +253,7 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(cursorProgram)
-        GLES30.glUniformMatrix4fv(uCursorMvp, 1, false, mvp, 0)
+        GLES30.glUniformMatrix4fv(uCursorMvp, 1, false, panelMvp, 0)
         cursorBuffer.position(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, cursorBuffer)
         GLES30.glEnableVertexAttribArray(0)
@@ -228,28 +267,22 @@ class SpatialRenderer : GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableL
     /** Idempotente e sicuro rispetto al thread OpenGL. */
     fun release() {
         synchronized(surfaceLock) {
+            released = true
             releaseLocked()
         }
     }
 
     private fun releaseLocked() {
-        try {
-            surfaceTexture?.setOnFrameAvailableListener(null)
-            surfaceTexture?.release()
-        } catch (_: Throwable) {
-        }
-        surfaceTexture = null
-        try {
-            surface?.release()
-        } catch (_: Throwable) {
-        }
-        surface = null
-        frameAvailable = false
+        for (p in panels) p.release()
+        panels = emptyList()
+        shownScreens = null
     }
 
     companion object {
         /** Distanza virtuale dello schermo (metri). La dimensione apparente dipende solo dall'angolo. */
         private const val DISTANCE = 2f
+        /** Spazio tra uno schermo e l'altro. */
+        private const val GAP_DEG = 1.5f
         private val CURSOR_CORNERS = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
         private const val PANEL_VS = """#version 300 es

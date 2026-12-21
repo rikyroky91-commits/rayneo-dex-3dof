@@ -30,7 +30,8 @@ import kotlin.system.exitProcess
  */
 class DesktopService : IDesktopService.Stub {
     private var providedContext: Context? = null
-    private var virtualDisplay: VirtualDisplay? = null
+    /** Schermi virtuali aperti, per id del display. */
+    private val virtualDisplays = HashMap<Int, VirtualDisplay>()
     @Volatile private var error = ""
 
     constructor() : super() {
@@ -87,7 +88,6 @@ class DesktopService : IDesktopService.Stub {
 
     override fun createDesktop(surface: Surface?, width: Int, height: Int, dpi: Int, name: String?): Int {
         synchronized(this) {
-            releaseLocked()
             val dm: DisplayManager
             try {
                 val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java)
@@ -102,7 +102,7 @@ class DesktopService : IDesktopService.Stub {
                 try {
                     val vd = dm.createVirtualDisplay(name ?: "RayNeoDesk", width, height, dpi, surface, flags)
                     if (vd != null) {
-                        virtualDisplay = vd
+                        virtualDisplays[vd.display.displayId] = vd
                         error = if (errors.isEmpty()) "" else "flag ridotti: $errors"
                         return vd.display.displayId
                     }
@@ -115,10 +115,10 @@ class DesktopService : IDesktopService.Stub {
         }
     }
 
-    override fun setSurface(surface: Surface?) {
+    override fun setSurface(displayId: Int, surface: Surface?) {
         synchronized(this) {
             try {
-                virtualDisplay?.surface = surface
+                virtualDisplays[displayId]?.surface = surface
             } catch (t: Throwable) {
                 error = "setSurface: $t"
             }
@@ -130,11 +130,31 @@ class DesktopService : IDesktopService.Stub {
     }
 
     private fun releaseLocked() {
-        try {
-            virtualDisplay?.release()
-        } catch (_: Throwable) {
+        for (vd in virtualDisplays.values) {
+            try {
+                vd.release()
+            } catch (_: Throwable) {
+            }
         }
-        virtualDisplay = null
+        virtualDisplays.clear()
+    }
+
+    override fun releaseScreen(displayId: Int) {
+        synchronized(this) {
+            try {
+                virtualDisplays.remove(displayId)?.release()
+            } catch (t: Throwable) {
+                error = "releaseScreen: $t"
+            }
+        }
+    }
+
+    override fun moveTask(taskId: Int, displayId: Int): String = try {
+        atmCall("moveRootTaskToDisplay", taskId, displayId)
+        try { atmCall("setFocusedTask", taskId) } catch (_: Throwable) {}
+        "ok"
+    } catch (t: Throwable) {
+        "errore: ${t.cause ?: t}".also { error = it }
     }
 
     // ---------------------------------------------------------------- tastiera sul telefono

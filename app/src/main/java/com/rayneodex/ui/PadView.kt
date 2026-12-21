@@ -12,6 +12,7 @@ import android.view.ViewConfiguration
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.AirMouse
 import com.rayneodex.desktop.Cursor
+import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.InputSender
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -68,6 +69,7 @@ class PadView(
     /** Due dita: 0 = non ancora deciso, 1 = scorrimento, 2 = zoom (pizzico). */
     private var twoMode = 0
     private var downCx = 0f
+    private var downScreen = DesktopSession.active
     private var downCy = 0f
     private var lastTapUp = 0L
     private var lastTapX = 0f
@@ -187,7 +189,7 @@ class PadView(
             MotionEvent.ACTION_DOWN -> {
                 lastX = e.x; lastY = e.y; downX = e.x; downY = e.y
                 downAt = e.eventTime
-                downCx = Cursor.x; downCy = Cursor.y
+                downCx = Cursor.x; downCy = Cursor.y; downScreen = DesktopSession.active
                 moved = false
                 maxPointers = 1
                 twoMode = 0
@@ -311,6 +313,7 @@ class PadView(
                         else -> {
                             if (airMode) {
                                 // un tocco può far tremare il telefono: clic dove era il cursore
+                                if (downScreen in DesktopSession.screens) DesktopSession.active = downScreen
                                 Cursor.x = downCx; Cursor.y = downCy
                                 InputSender.hover()
                             }

@@ -8,7 +8,7 @@ interface IDesktopService {
     void destroy() = 16777114;
 
     int createDesktop(in Surface surface, int width, int height, int dpi, String name) = 1;
-    void setSurface(in Surface surface) = 2;
+    void setSurface(int displayId, in Surface surface) = 2;
     void releaseDesktop() = 3;
 
     boolean injectMouse(int displayId, int action, float x, float y, int buttonState,
@@ -38,4 +38,7 @@ interface IDesktopService {
     boolean injectPinch(int displayId, int phase, float x, float y, float half, long downTime) = 19;
     // Freccia del mouse sopra a tutto (anche barra e menu di DeX) su quel display; -1 = toglila. "ok" o l'errore.
     String showPointer(int displayId) = 20;
+    // Più schermi: chiude un solo schermo virtuale; sposta una finestra su un altro schermo ("ok" o l'errore).
+    void releaseScreen(int displayId) = 21;
+    String moveTask(int taskId, int displayId) = 22;
 }

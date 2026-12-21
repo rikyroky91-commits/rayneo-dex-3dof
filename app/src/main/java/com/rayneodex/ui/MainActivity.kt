@@ -105,6 +105,7 @@ class MainActivity : Activity() {
         Prefs.init(this)
         ShizukuBridge.init()
         DesktopWindows.init(this)
+        DesktopSession.setCount(Prefs.screens)
         usb = getSystemService(UsbManager::class.java)
         displays = getSystemService(DisplayManager::class.java)
         phonePose = PhonePose(this)
@@ -248,6 +249,10 @@ class MainActivity : Activity() {
             button("Indietro") { DesktopSession.key(KeyEvent.KEYCODE_BACK) },
             button("Affianca") { DesktopWindows.tileAll() },
             button("Ricentra") { PoseHub.recenter(); Cursor.center() },
+        ))
+        page.addView(row(
+            button("＋ Aggiungi schermo") { Recenter.changeScreens(this, 1) },
+            button("－ Togli schermo") { Recenter.changeScreens(this, -1) },
         ))
 
         section(page, "Schermo virtuale")
@@ -579,7 +584,8 @@ class MainActivity : Activity() {
         val settling = System.nanoTime() - GlassesImu.startedAt < 60_000_000_000L
         val g = GlassesImu.pose.gyroDeg
         val still = Math.sqrt((g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).toDouble()) < 20.0
-        val lost = settling && still && angles != null && GlassesImu.isStreaming() &&
+        val lost = settling && still && DesktopSession.screens.size == 1 && // con più schermi si guarda di lato apposta
+             angles != null && GlassesImu.isStreaming() &&
             Math.cos(Math.toRadians(angles[0].toDouble())) * Math.cos(Math.toRadians(angles[1].toDouble())) < 0.82 // > 35°
         lostTicks = if (lost) lostTicks + 1 else 0
         if (lostTicks >= 2) {
@@ -615,7 +621,8 @@ class MainActivity : Activity() {
         val deskId = DesktopSession.displayId
         val wins = DesktopWindows.windows.count { it.visible && it.type == 1 }
         when {
-            deskId >= 0 -> sb.line(GOOD, "Desktop", "attivo, ${if (wins == 1) "1 finestra" else "$wins finestre"}")
+            deskId >= 0 -> sb.line(GOOD, "Desktop", "attivo, ${if (wins == 1) "1 finestra" else "$wins finestre"}" +
+                if (DesktopSession.screens.size > 1) " su ${DesktopSession.screens.size} schermi" else "")
             running -> sb.line(WARN, "Desktop", DesktopSession.status)
             else -> sb.line(OFF, "Desktop", "fermo")
         }

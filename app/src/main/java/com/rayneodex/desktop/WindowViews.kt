@@ -21,7 +21,7 @@ private fun appLabel(context: Context, pkg: String): String {
 
 /** Barra del titolo: nome dell'app, riduci a icona, massimizza/ripristina, chiudi. Si trascina per spostare. */
 @SuppressLint("ViewConstructor")
-class TitleBarView(context: Context, private val taskId: Int) : View(context) {
+class TitleBarView(context: Context, private val windows: ScreenWindows, private val taskId: Int) : View(context) {
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 19f }
     private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -43,19 +43,23 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
             label = appLabel(context, pkg)
             invalidate()
         }
-        if (focused != this.focused || maximized != this.maximized) {
+        if (focused != this.focused || maximized != this.maximized || drawnMulti != multi) {
             this.focused = focused
             this.maximized = maximized
             invalidate()
         }
     }
 
+    /** Con più schermi compare il pulsante che porta la finestra su quello accanto. */
+    private val multi get() = DesktopSession.screens.size > 1
+    private var drawnMulti = false
     private val btnW get() = DesktopWindows.BAR_H + 8
 
     private fun zoneAt(x: Float): Int = when {
         x >= width - btnW -> ZONE_CLOSE
         x >= width - 2 * btnW -> ZONE_MAX
         x >= width - 3 * btnW -> ZONE_MIN
+        multi && x >= width - 4 * btnW -> ZONE_NEXT
         else -> ZONE_TITLE
     }
 
@@ -68,14 +72,16 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
         val closeL = w - btnW
         val maxL = w - 2 * btnW
         val minL = w - 3 * btnW
+        val nextL = w - 4 * btnW
+        drawnMulti = multi
         when (hoverZone) {
             ZONE_CLOSE -> {
                 hoverPaint.color = Color.rgb(196, 43, 28)
                 canvas.drawRect(closeL, 0f, w, h, hoverPaint)
             }
-            ZONE_MAX, ZONE_MIN -> {
+            ZONE_MAX, ZONE_MIN, ZONE_NEXT -> {
                 hoverPaint.color = Color.argb(60, 255, 255, 255)
-                val l = if (hoverZone == ZONE_MAX) maxL else minL
+                val l = when (hoverZone) { ZONE_MAX -> maxL; ZONE_MIN -> minL; else -> nextL }
                 canvas.drawRect(l, 0f, l + btnW, h, hoverPaint)
             }
         }
@@ -98,7 +104,15 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
         val nx = minL + btnW / 2f
         canvas.drawLine(nx - s, cy + 1, nx + s, cy + 1, icon)
 
-        val maxText = minL - 28f
+        // allo schermo accanto: freccia
+        if (drawnMulti) {
+            val ax = nextL + btnW / 2f
+            canvas.drawLine(ax - s - 1, cy, ax + s + 1, cy, icon)
+            canvas.drawLine(ax + s - 4, cy - 5, ax + s + 1, cy, icon)
+            canvas.drawLine(ax + s - 4, cy + 5, ax + s + 1, cy, icon)
+        }
+
+        val maxText = (if (drawnMulti) nextL else minL) - 28f
         var t = label
         while (t.isNotEmpty() && text.measureText(t) > maxText) t = t.dropLast(1)
         canvas.drawText(t, 16f, cy + 7f, text)
@@ -122,23 +136,24 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
                     if (e.eventTime - lastTitleDown < 350) {
                         lastTitleDown = 0L
                         pressZone = ZONE_NONE
-                        DesktopWindows.toggleMaximize(taskId)
+                        windows.toggleMaximize(taskId)
                         return true
                     }
                     lastTitleDown = e.eventTime
-                    DesktopWindows.dragBegin(taskId, 0, e.rawX, e.rawY, e.x, e.y, width)
+                    windows.dragBegin(taskId, 0, e.rawX, e.rawY, e.x, e.y, width)
                 } else {
-                    DesktopWindows.focus(taskId)
+                    windows.focus(taskId)
                 }
             }
-            MotionEvent.ACTION_MOVE -> if (pressZone == ZONE_TITLE) DesktopWindows.dragMove(e.rawX, e.rawY)
+            MotionEvent.ACTION_MOVE -> if (pressZone == ZONE_TITLE) windows.dragMove(e.rawX, e.rawY)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 when (pressZone) {
-                    ZONE_TITLE -> DesktopWindows.dragEnd(up, e.rawX, e.rawY)
-                    ZONE_CLOSE -> if (up && zoneAt(e.x) == ZONE_CLOSE) DesktopWindows.close(taskId)
-                    ZONE_MAX -> if (up && zoneAt(e.x) == ZONE_MAX) DesktopWindows.toggleMaximize(taskId)
-                    ZONE_MIN -> if (up && zoneAt(e.x) == ZONE_MIN) DesktopWindows.minimize(taskId)
+                    ZONE_TITLE -> windows.dragEnd(up, e.rawX, e.rawY)
+                    ZONE_CLOSE -> if (up && zoneAt(e.x) == ZONE_CLOSE) windows.close(taskId)
+                    ZONE_MAX -> if (up && zoneAt(e.x) == ZONE_MAX) windows.toggleMaximize(taskId)
+                    ZONE_MIN -> if (up && zoneAt(e.x) == ZONE_MIN) windows.minimize(taskId)
+                    ZONE_NEXT -> if (up && zoneAt(e.x) == ZONE_NEXT) windows.toNextScreen(taskId)
                 }
                 pressZone = ZONE_NONE
             }
@@ -152,12 +167,13 @@ class TitleBarView(context: Context, private val taskId: Int) : View(context) {
         private const val ZONE_MIN = 2
         private const val ZONE_MAX = 3
         private const val ZONE_CLOSE = 4
+        private const val ZONE_NEXT = 5
     }
 }
 
 /** Bordo o angolo per ridimensionare. Invisibile, si illumina al passaggio del mouse; l'angolo in basso a destra ha le righine. */
 @SuppressLint("ViewConstructor")
-class ResizeEdgeView(context: Context, private val taskId: Int, private val mask: Int) : View(context) {
+class ResizeEdgeView(context: Context, private val windows: ScreenWindows, private val taskId: Int, private val mask: Int) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2.5f }
     private val glow = Paint().apply { color = Color.argb(110, 120, 180, 255) }
     private var hover = false
@@ -190,10 +206,10 @@ class ResizeEdgeView(context: Context, private val taskId: Int, private val mask
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> DesktopWindows.dragBegin(taskId, mask, e.rawX, e.rawY, e.x, e.y, width)
-            MotionEvent.ACTION_MOVE -> DesktopWindows.dragMove(e.rawX, e.rawY)
-            MotionEvent.ACTION_UP -> DesktopWindows.dragEnd(true, e.rawX, e.rawY)
-            MotionEvent.ACTION_CANCEL -> DesktopWindows.dragEnd(false)
+            MotionEvent.ACTION_DOWN -> windows.dragBegin(taskId, mask, e.rawX, e.rawY, e.x, e.y, width)
+            MotionEvent.ACTION_MOVE -> windows.dragMove(e.rawX, e.rawY)
+            MotionEvent.ACTION_UP -> windows.dragEnd(true, e.rawX, e.rawY)
+            MotionEvent.ACTION_CANCEL -> windows.dragEnd(false)
         }
         return true
     }
@@ -213,21 +229,23 @@ class OutlineView(context: Context) : View(context) {
 }
 
 /** Striscia sottile in alto: per le app a schermo intero, al passaggio del mouse mostra i comandi. */
-class TopStripView(context: Context) : View(context) {
+@SuppressLint("ViewConstructor")
+class TopStripView(context: Context, private val windows: ScreenWindows) : View(context) {
     override fun onHoverEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked != MotionEvent.ACTION_HOVER_EXIT) DesktopWindows.showPill()
+        if (e.actionMasked != MotionEvent.ACTION_HOVER_EXIT) windows.showPill()
         return true
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) DesktopWindows.showPill()
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) windows.showPill()
         return true
     }
 }
 
 /** Comandi per un'app a schermo intero: "In finestra" e chiudi. */
-class FullscreenPillView(context: Context) : View(context) {
+@SuppressLint("ViewConstructor")
+class FullscreenPillView(context: Context, private val windows: ScreenWindows) : View(context) {
     var taskId = -1
     private var label = ""
     private var hoverZone = 0
@@ -258,7 +276,7 @@ class FullscreenPillView(context: Context) : View(context) {
     }
 
     override fun onHoverEvent(e: MotionEvent): Boolean {
-        DesktopWindows.keepPill()
+        windows.keepPill()
         val z = if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT) 0 else zoneAt(e.x)
         if (z != hoverZone) {
             hoverZone = z
@@ -270,9 +288,9 @@ class FullscreenPillView(context: Context) : View(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_UP && taskId >= 0) {
-            if (zoneAt(e.x) == 1) DesktopWindows.makeWindowed(taskId)
-            else DesktopWindows.close(taskId)
-            DesktopWindows.hidePill()
+            if (zoneAt(e.x) == 1) windows.makeWindowed(taskId)
+            else windows.close(taskId)
+            windows.hidePill()
         }
         return true
     }

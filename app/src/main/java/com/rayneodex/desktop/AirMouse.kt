@@ -80,6 +80,7 @@ object AirMouse : SensorEventListener {
     // posizioni recenti del cursore, per annullare lo scatto dovuto al colpetto
     private val histT = LongArray(64)
     private val histX = FloatArray(64)
+    private val histS = arrayOfNulls<DesktopSession.Screen>(64)
     private val histY = FloatArray(64)
     private var histN = 0
 
@@ -172,7 +173,7 @@ object AirMouse : SensorEventListener {
 
     private fun remember(nowNs: Long) {
         val i = histN % histT.size
-        histT[i] = nowNs; histX[i] = Cursor.x; histY[i] = Cursor.y
+        histT[i] = nowNs; histX[i] = Cursor.x; histY[i] = Cursor.y; histS[i] = DesktopSession.active
         histN++
     }
 
@@ -187,6 +188,7 @@ object AirMouse : SensorEventListener {
         if (best < 0) return
         // l'ultima posizione prima dello scatto è anche quella attuale se il cursore non si muoveva
         if (t - histT[best] > 1_000_000_000L && histN > 0) return
+        histS[best]?.let { if (it in DesktopSession.screens) DesktopSession.active = it }
         Cursor.x = histX[best]
         Cursor.y = histY[best]
         InputSender.hover()
