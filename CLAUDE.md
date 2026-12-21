@@ -175,6 +175,12 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   `colorMode=NATIVE`, quindi in quel momento l'HDR quasi certamente **non** arrivava agli occhiali. Sospetto (non provato): gli
   angoli arrotondati della finestra, perché anche con «Blocca rollio» gli strati senza angoli erano `DEVICE`. Rileggere con il
   video a tutto schermo.
+- **Difetti visti con gli occhiali e corretti nella v0.1.56 (da riprovare)**: Android scartava i clic («Dropping untrusted touch»:
+  sfondo nero e freccia coprivano l'app) → la freccia è `setTrustedOverlay` e gli eventi vanno nel punto dove si vede il video
+  (`SpatialLayer.place`; la copia riceve l'input e lo riporta nelle coordinate dell'app; lo sfondo nero resta apposta non fidato).
+  `moveAppToDisplay` spostava l'intero «Desk» di DeX, altre app comprese, e il video restava in finestra → ora sceglie la sola
+  finestra (`TaskPick`) e la toglie dal gruppo con `dumpsys activity service SystemUIService WMShell desktopmode
+  moveTaskOutOfDesk <id>` (provato a mano: diventa a tutto schermo). Pulsante «Touch/Aereo» nel telecomando (`Prefs.cinemaAir`).
 - **Da provare con gli occhiali**: HDR con il video a tutto schermo, video protetti, fluidità, anticipo (`LESS_AHEAD_NS`, 12 ms, a stima),
   freccia, ricentro automatico dopo 2,5 s, latenza.
 - Prova dal PC: `am broadcast -a com.rayneodex.SPATIAL --ei display 0 --ei secs 10 --ef yaw 3 --ef pitch 0 --ef roll 5`
@@ -188,10 +194,9 @@ Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spost
 rotazione, quindi senza deriva né ritardo. Impostazione «Profondità girando la testa»: no (default) / naturale / accentuata (x2);
 con «Segui la testa» è ferma. Con gli occhiali indossati, 5 schermi e «accentuata»: 60 fps, 0 fotogrammi saltati su 127, nessun
 errore. Giudizio di chi li porta: «il 6DoF non funziona». È atteso: il modello del collo non segue gli spostamenti del corpo,
-serve una fonte vera (sotto). Proposta: webcam del PC, perché il telefono in mano fa da mouse.
+serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-21): non riproporla.**
 - Scartato: sporgersi per ingrandire con l'accelerometro (il ritorno elastico riporta indietro lo schermo mentre si è ancora sporti).
-- Possibili fonti vere, solo da seduti: webcam del PC via OpenTrack (UDP, serve il permesso INTERNET), camera frontale del
-  telefono su un supporto. Una fonte esterna avrà bisogno anche di filtro, ricentro e ritorno dolce quando si perde.
+- Resta possibile solo la camera frontale del telefono su un supporto, da seduti (ma il telefono fa da mouse). Una fonte esterna avrà bisogno anche di filtro, ricentro e ritorno dolce quando si perde.
 
 ## Non ancora verificato
 - Più schermi e «avvicina/allontana» con gli occhiali **indossati** (provati con gli occhiali sul tavolo), trascinare una
