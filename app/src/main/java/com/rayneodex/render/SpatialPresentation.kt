@@ -5,9 +5,12 @@ import android.content.Context
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.Display
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.WindowManager
+import com.rayneodex.desktop.Gamepad
 
 /** Finestra a tutto schermo sul display degli occhiali con il renderer 3DoF. */
 class SpatialPresentation(
@@ -20,6 +23,7 @@ class SpatialPresentation(
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setCancelable(false) // «Indietro» (anche il tasto B di un joypad) chiuderebbe il 3DoF
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Frequenza di aggiornamento più alta disponibile a parità di risoluzione.
         val current = display.mode
@@ -49,6 +53,18 @@ class SpatialPresentation(
             }
         })
         setContentView(view)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!Gamepad.isFrom(event)) return super.dispatchKeyEvent(event)
+        Gamepad.onStray?.invoke()
+        return true
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!Gamepad.isFrom(event)) return super.dispatchGenericMotionEvent(event)
+        Gamepad.onStray?.invoke()
+        return true
     }
 
     override fun onStop() {

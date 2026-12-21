@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- notifica «Ricentra» mentre il desktop è acceso -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- il desktop resta acceso anche con un'altra app aperta sul telefono -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Barre del titolo sul desktop virtuale (concesso via Shizuku con appops). -->
     <!-- accelerometro a 400 Hz per il colpetto sul retro -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
@@ -58,6 +61,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".ui.DesktopRunService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Draws the desktop on the connected glasses" />
+        </service>
 
         <receiver
             android:name=".ui.RecenterReceiver"

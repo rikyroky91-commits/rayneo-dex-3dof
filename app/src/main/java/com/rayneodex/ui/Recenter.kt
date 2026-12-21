@@ -22,7 +22,7 @@ import com.rayneodex.pose.PoseHub
 /** Rimettere la visuale dritta davanti senza passare dall'app: notifica e icona «Ricentra» (anche su DeX). */
 object Recenter {
     private const val CHANNEL = "desktop"
-    private const val ID = 1
+    const val ID = 1
     const val RECENTER = "com.rayneodex.RECENTER"
     const val ADD = "com.rayneodex.ADD_SCREEN"
     const val REMOVE = "com.rayneodex.REMOVE_SCREEN"
@@ -64,7 +64,14 @@ object Recenter {
         val temps = Temps.text()
         val key = "$temps|${Prefs.extras}"
         if (key == shown) return
+        val first = shown == null
         shown = key
+        if (first) DesktopRunService.start(c) // mostra lui la notifica
+        c.getSystemService(NotificationManager::class.java).notify(ID, notification(c))
+    }
+
+    fun notification(c: Context): Notification {
+        val temps = Temps.text()
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Desktop acceso", NotificationManager.IMPORTANCE_LOW).apply {
@@ -77,9 +84,7 @@ object Recenter {
         )
         val tap = send(RECENTER)
         val icon = Icon.createWithResource(c, R.drawable.ic_recenter)
-        nm.notify(
-            ID,
-            Notification.Builder(c, CHANNEL)
+        return Notification.Builder(c, CHANNEL)
                 .setSmallIcon(icon)
                 .setContentTitle("Ricentra la visuale")
                 .setContentText(temps.ifEmpty { "Guarda dritto davanti e tocca qui" })
@@ -95,12 +100,13 @@ object Recenter {
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .build(),
-        )
+                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+                .build()
     }
 
     fun hideNotification(c: Context) {
         shown = null
+        DesktopRunService.stop()
         c.getSystemService(NotificationManager::class.java).cancel(ID)
     }
 }

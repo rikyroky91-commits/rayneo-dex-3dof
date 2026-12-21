@@ -49,12 +49,14 @@ import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
+import com.rayneodex.desktop.Gamepad
 import com.rayneodex.desktop.GlassesAudio
 import com.rayneodex.desktop.InputSender
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.pose.PhonePose
 import com.rayneodex.pose.PoseHub
+import com.rayneodex.pose.PoseLog
 import com.rayneodex.render.SpatialPresentation
 import com.rayneodex.render.SpatialRenderer
 import com.rayneodex.shizuku.ShizukuBridge
@@ -74,7 +76,7 @@ class MainActivity : Activity() {
 
     // schermata principale
     private lateinit var root: FrameLayout
-    private lateinit var mainPage: View
+    private lateinit var mainPage: ViewGroup
     private lateinit var startButton: Button
     private lateinit var statusView: TextView
     private lateinit var previewBox: FrameLayout
@@ -132,6 +134,7 @@ class MainActivity : Activity() {
             ui.removeCallbacks(refocus)
             ui.postDelayed(refocus, REFOCUS_MS)
         }
+        Gamepad.onStray = { ui.post { strayGamepad() } }
         ShizukuBridge.onReady = { ui.post { if (padOpen) listenKeys(true) } }
         buildUi()
 
@@ -200,6 +203,7 @@ class MainActivity : Activity() {
             current = null
             ScreenButtons.onPress = null
             InputSender.onClicked = null
+            Gamepad.onStray = null
             ShizukuBridge.onReady = null
         }
         keyWorker.shutdown()
@@ -614,6 +618,11 @@ class MainActivity : Activity() {
             }
             val a = PoseHub.angles()
             recenterIfLost(a)
+            val p = GlassesImu.pose
+            if (a != null && GlassesImu.isStreaming()) PoseLog.add(
+                (listOf((SystemClock.elapsedRealtime() / 1000).toFloat()) + a.toList() + p.biasDeg() + p.learnedDeg + GlassesImu.rateHz.toFloat())
+                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters}",
+            )
             GlassesAudio.poll(this@MainActivity, glasses != null)
             Temps.poll(this@MainActivity)
             Recenter.showNotification(this@MainActivity)
@@ -763,6 +772,9 @@ class MainActivity : Activity() {
         pad.blackScreen = black
         padPreview.visibility = if (black) View.GONE else View.VISIBLE
         padLayer.visibility = View.VISIBLE
+        // la pagina resta sotto: da tastiera non si devono poter premere i suoi pulsanti
+        mainPage.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        mainPage.clearFocus()
         imeBar.visibility = if (!cinemaOn && imeVisible) View.VISIBLE else View.GONE
         AirMouse.paused = imeVisible
         if (air) AirMouse.start(this) else AirMouse.stop()
@@ -785,6 +797,7 @@ class MainActivity : Activity() {
         if (InputSender.dragging) InputSender.dragEnd()
         imeBar.visibility = View.GONE
         padLayer.visibility = View.GONE
+        mainPage.descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
         applyPhoneScreenPowerMode()
         if (wantRenderer()) showRenderer()
         scheduleTickIfNeeded()
@@ -885,8 +898,28 @@ class MainActivity : Activity() {
         else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
+    /** Un tasto del joypad è arrivato qui invece che al gioco: il fuoco passa al gioco, qui non fa niente. */
+    private fun strayGamepad() {
+        if (!running || imeVisible) return
+        ui.removeCallbacks(refocus)
+        Gamepad.handOver("tasto arrivato all'app")
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (running && Gamepad.isFrom(event)) {
+            strayGamepad()
+            return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     /** Con il mouse aperto: Volume − = clic sinistro (tenuto = trascina), Volume + = clic destro. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // B = Indietro e A = OK: chiudevano il mouse e premevano «Ferma desktop»
+        if (running && Gamepad.isFrom(event)) {
+            strayGamepad()
+            return true
+        }
         if (volumeIsMouse() &&
             (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)
         ) {
@@ -966,6 +999,11 @@ class MainActivity : Activity() {
 
     private val refocus = Runnable {
         if (!padOpen || cinemaOn) return@Runnable
+        // col joypad il fuoco resta al gioco: i tasti volume li legge comunque il servizio
+        if (directKeys && !imeVisible && Gamepad.connected() && Gamepad.handOver("dopo il clic")) {
+            keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            return@Runnable
+        }
         val task = taskId
         keyWorker.execute {
             val r = try { ShizukuBridge.service?.focusPhone(task) } catch (t: Throwable) { "$t" }
@@ -984,6 +1022,7 @@ class MainActivity : Activity() {
         permissionAskedFor = null
         presentationFailures = 0
         startImu()
+        PoseLog.start(this)
         updatePhonePoseState()
         Recenter.showNotification(this)
         showRenderer()

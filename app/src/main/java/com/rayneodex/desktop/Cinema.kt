@@ -32,6 +32,9 @@ object Cinema {
     /** true = sullo schermo fisico degli occhiali; false = ripiego sul desktop virtuale. */
     @Volatile var onGlasses = false
         private set
+    /** Finestra dell'app aperta, -1 se non si sa. */
+    @Volatile var taskId = -1
+        private set
     @Volatile var appName = ""
         private set
     @Volatile var status = ""
@@ -52,6 +55,7 @@ object Cinema {
         displayId = id
         onGlasses = glasses
         appName = name
+        taskId = -1
         status = "apertura di $name..."
         if (glasses) DesktopWindows.setPaused(true)
         Cursor.setArea(target.mode.physicalWidth.coerceAtLeast(1), target.mode.physicalHeight.coerceAtLeast(1))
@@ -77,6 +81,7 @@ object Cinema {
                 Thread.sleep(700)
                 // se l'app era già aperta altrove (telefono o desktop) la porta qui, a tutto schermo
                 val moved = svc.moveAppToDisplay(pkg, id)
+                moved.split(' ').getOrNull(1)?.toIntOrNull()?.let { if (moved.startsWith("ok")) taskId = it }
                 status = if (moved.startsWith("ok")) "$name aperto" else "$name: $moved ${out.lines().lastOrNull() ?: ""}"
             } catch (t: Throwable) {
                 status = "errore: $t"

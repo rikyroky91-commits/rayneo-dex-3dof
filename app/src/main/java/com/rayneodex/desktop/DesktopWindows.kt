@@ -96,6 +96,12 @@ object DesktopWindows {
     fun setPaused(pause: Boolean) = screens.values.forEach { it.setPaused(pause) }
     fun refreshSoon() = screens.values.forEach { it.refreshSoon() }
 
+    /** La finestra più in alto sullo schermo col cursore, o su un altro schermo se lì non ce n'è. */
+    fun topTask(): Int? {
+        fun top(s: ScreenWindows?) = s?.windows?.firstOrNull { it.visible && it.type == 1 }?.taskId
+        return top(screens[DesktopSession.activeId]) ?: screens.values.firstNotNullOfOrNull { top(it) }
+    }
+
     /** Affianca le finestre dello schermo in cui si trova il cursore. */
     fun tileAll() {
         screens[DesktopSession.activeId]?.tileAll()

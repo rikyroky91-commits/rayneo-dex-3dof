@@ -8,7 +8,11 @@ import kotlin.math.sqrt
  * vengono mossi può restare un errore di 2-3 °/s (visto il 2026-12-21): lo schermo scivola e si inclina finché non
  * restano fermi sul tavolo. Qui: finestre di 1 s a testa quasi ferma (gravità costante, giroscopio regolare) in cui il
  * giroscopio segna comunque una rotazione. Serve la stessa rotazione per due finestre di fila; sotto 0,7 °/s non si
- * tocca niente, perché sono i piccoli movimenti della testa.
+ * corregge di colpo, perché possono essere i piccoli movimenti della testa.
+ *
+ * Sotto quella soglia si impara piano ([LEARN] a finestra): 0,3 °/s ignorati sono 18° di deriva al minuto. Le piccole
+ * oscillazioni della testa si annullano nel tempo, l'errore no. Conta solo la finestra in mezzo a tre quiete, così le
+ * code dei movimenti non entrano (sulle registrazioni vere del 2026-12-21 entrando creavano deriva).
  */
 class WornBias {
     private val sum = DoubleArray(3)
@@ -18,10 +22,16 @@ class WornBias {
     private var n = 0
     private var startT = 0L
     private var prev: FloatArray? = null
+    private val quiet = ArrayDeque<FloatArray>()
+    /** Quanto è stato corretto in tutto con l'apprendimento lento, °/s (per la diagnostica). */
+    @Volatile var learnedDeg = 0f
+        private set
 
     fun reset() {
         clear()
         prev = null
+        quiet.clear()
+        learnedDeg = 0f
     }
 
     private fun clear() {
@@ -47,7 +57,19 @@ class WornBias {
         }
         clear()
         val size = normDeg(mean[0], mean[1], mean[2])
-        if (!steady || size < MIN_ERROR_DEG || size > MAX_ERROR_DEG) {
+        if (steady && size < MIN_ERROR_DEG) {
+            prev = null
+            quiet.addLast(mean)
+            if (quiet.size > 3) quiet.removeFirst()
+            if (quiet.size < 3) return null
+            val e = FloatArray(3) { quiet[1][it] * LEARN }
+            // le finestre in attesa erano misurate col bias di prima
+            for (q in quiet) for (i in 0..2) q[i] -= e[i]
+            learnedDeg += normDeg(e[0], e[1], e[2]).toFloat()
+            return e
+        }
+        quiet.clear()
+        if (!steady || size > MAX_ERROR_DEG) {
             prev = null
             return null
         }
@@ -75,5 +97,6 @@ class WornBias {
         const val MIN_ERROR_DEG = 0.7
         const val MAX_ERROR_DEG = 12.0
         const val MAX_DIFF_DEG = 0.5
+        const val LEARN = 0.05f
     }
 }

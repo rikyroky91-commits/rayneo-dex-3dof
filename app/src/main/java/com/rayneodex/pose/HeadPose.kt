@@ -27,6 +27,12 @@ class HeadPose : PoseSource {
     @Volatile var status = "in attesa dei dati"
     /** Errore del giroscopio stimato, in gradi/s (per la diagnostica). */
     fun biasDeg() = bias.map { Math.toDegrees(it.toDouble()).toFloat() }
+    /** Correzione lenta del bias, buchi nei dati e ricentri dall'avvio (per il diario della posa). */
+    val learnedDeg get() = worn.learnedDeg
+    @Volatile var gaps = 0
+        private set
+    @Volatile var recenters = 0
+        private set
     val accel = FloatArray(3)
     val gyroDeg = FloatArray(3)
 
@@ -105,14 +111,23 @@ class HeadPose : PoseSource {
         }
 
         if (dt > 0.1f) filter.settle() // persi dei movimenti: l'inclinazione si riprende dalla gravità
-        if (dt <= 0f || dt > 0.1f) return
-
         val wx = gx - bias[0]
         val wy = gy - bias[1]
         val wz = gz - bias[2]
+        if (dt > 0.1f) {
+            gaps++
+            // L'imbardata persa nel buco non la ridà nessuno: si stima dalla velocità prima e dopo.
+            val s = snapshot
+            if (dt < 1f && s != null) {
+                val h = dt / 2
+                filter.q.set(filter.q * Quat.fromRotationVector((s.wx + wx) * h, (s.wy + wy) * h, (s.wz + wz) * h)).normalize()
+            }
+        }
+        if (dt <= 0f || dt > 0.1f) return
         worn.add(wx, wy, wz, ax, ay, az, t)?.let { e ->
             for (i in 0..2) bias[i] += e[i]
-            filter.settle() // l'inclinazione aveva assorbito l'errore
+            // un errore grande l'aveva assorbito l'inclinazione; per i ritocchi lenti basta la correzione normale
+            if (Vec3.length(e) > 0.01f) filter.settle()
         }
         filter.update(wx, wy, wz, ax, ay, az, dt)
         if (recenterRequested && recenterSince == 0L) {
@@ -123,6 +138,7 @@ class HeadPose : PoseSource {
         if (recenterRequested && (!filter.settling || t - recenterSince > 1_500_000_000L)) {
             recenterRequested = false
             recenterSince = 0L
+            recenters++
             // Chi ricentra guarda dritto davanti: la verticale di adesso vale come "su" del montaggio
             // (gli occhiali possono essere partiti appoggiati sul tavolo, inclinati).
             val r = FloatArray(9)
