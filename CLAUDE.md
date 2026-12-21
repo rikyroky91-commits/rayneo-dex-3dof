@@ -176,6 +176,16 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   (`--ez straight true` = senza rotazione; senza `yaw` usa la testa vera). HDR: `dumpsys SurfaceFlinger`, dataspace e «Comp Type».
 - Limiti: schermo piatto, niente prospettiva ai bordi.
 
+## Base per il 6DoF (v0.1.55)
+Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spostamento da una `PositionSource` a parte
+(`pose/PositionSource.kt`, scelta e limiti in `EyePosition`). La usano sia `SpatialRenderer` (`Mat3.toView` con `eye`) sia
+`FlatPose` (Cinema in 3DoF). Per ora c'è solo `NeckModel`: occhi 10 cm avanti e 11 cm sopra la base del collo, ricavati dalla
+rotazione, quindi senza deriva né ritardo. Impostazione «Profondità girando la testa»: no (default) / naturale / accentuata (x2);
+con «Segui la testa» è ferma. Provato con test JUnit; **con gli occhiali no**.
+- Scartato: sporgersi per ingrandire con l'accelerometro (il ritorno elastico riporta indietro lo schermo mentre si è ancora sporti).
+- Possibili fonti vere, solo da seduti: webcam del PC via OpenTrack (UDP, serve il permesso INTERNET), camera frontale del
+  telefono su un supporto. Una fonte esterna avrà bisogno anche di filtro, ricentro e ritorno dolce quando si perde.
+
 ## Non ancora verificato
 - Più schermi e «avvicina/allontana» con gli occhiali **indossati** (provati con gli occhiali sul tavolo), trascinare una
   finestra da uno schermo all'altro (non c'è: si usa la freccia), temperature con più schermi sotto carico.
