@@ -13,9 +13,9 @@ class HeadLevelTest {
     private var t = 1_000_000_000L
 
     /** Testa ferma per [n] campioni, con rollio [rollDeg] e sensore inclinato di 20° come sugli occhiali indossati. */
-    private fun still(h: HeadPose, rollDeg: Double, n: Int) {
+    private fun still(h: HeadPose, rollDeg: Double, n: Int, sensorDeg: Double = 20.0) {
         val r = Math.toRadians(rollDeg)
-        val m = Math.toRadians(20.0)
+        val m = Math.toRadians(sensorDeg)
         val ax = (9.81 * sin(r)).toFloat()
         val ay = (9.81 * cos(r) * cos(m)).toFloat()
         val az = (9.81 * cos(r) * sin(m)).toFloat()
@@ -42,6 +42,23 @@ class HeadLevelTest {
             still(h, 0.0, 15000)
             assertEquals(0.0, rollDeg(head(h)), 0.5)
         }
+    }
+
+    /** Visto il 2026-12-21: aprendo il mouse aereo i dati si fermano 0,7 s e il ricentro prendeva 10° di errore. */
+    @Test
+    fun recenterRightAfterDataGapIsNotSkewed() {
+        val h = HeadPose()
+        still(h, 0.0, 200)
+        t += 700_000_000L // la testa si è mossa di 12° mentre i dati erano fermi
+        h.recenter()
+        still(h, 0.0, 1000, sensorDeg = 32.0)
+        val soon = head(h)
+        assertEquals(1.0, soon[8].toDouble(), 0.001)
+        // e non deve scivolare dopo
+        still(h, 0.0, 10000, sensorDeg = 32.0)
+        val later = head(h)
+        assertEquals(0.0, Math.toDegrees(asin(later[5].toDouble().coerceIn(-1.0, 1.0))), 1.2)
+        assertEquals(0.0, rollDeg(later), 0.5)
     }
 
     @Test

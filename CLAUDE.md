@@ -81,10 +81,33 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   lancia IllegalStateException → la lettura si bloccava per sempre (in modalità polling subito). Ora la richiesta
   in sospeso si riprende al giro dopo; in caso di errore si passa a `bulkTransfer`. Non provato con gli occhiali.
 
+## Provato con gli occhiali (2026-12-21)
+- USB 1BBB:AF50, una sola interfaccia HID (0), endpoint 0x01 OUT / 0x81 IN. Dopo un solo `66 01` l'IMU manda dati da
+  sola a **~495 Hz**. I primi pacchetti possono tardare più di 35 ms: con un'attesa troppo corta si finiva in polling a
+  25 Hz. Bias del giroscopio da fermi ~0,01 °/s, rumore 0,07 °/s. Segni degli assi giusti senza inversioni; la scala
+  del giroscopio torna (errore 1,7° su rotazioni di 10-27°). Float a offset 28 = temperatura.
+- Display «SmartGlasses» separato (non in mirroring), 1920×1080, sul telefono solo 60 Hz, HDR10 e HLG.
+- Campo visivo: 46° è la **diagonale** (201" a 6 m) → 40,7° orizzontali (`Prefs.hfovDeg`). Disegno→schermo ~38 ms
+  (`dumpsys SurfaceFlinger --latency`) → `predictionMs` 35.
+- Errori trovati e corretti: apertura USB fallita al primo colpo senza riprovare → si usava di nascosto la posa del
+  telefono (ora `keepAlive` riprova ogni secondo, e con gli occhiali la posa del telefono non si usa mai);
+  `InvalidDisplayException` se la Presentation parte mentre c'è sopra una finestra di permesso (ora riprova);
+  la parte integrale del filtro si caricava nei movimenti e faceva ruotare l'imbardata da fermi, 12 °/min (tolta);
+  il bias si stima solo con occhiali davvero fermi (`StillCalibration`), non con la testa quasi ferma.
+- **Schermo storto**: il ricentro copiava anche il rollio della testa (7° misurati). Ora `HeadPose.levelRef` tiene
+  l'orizzonte secondo la gravità. Resta un limite: l'angolo del sensore si ricava dalla gravità nel momento del
+  ricentro, quindi bisogna ricentrare **guardando dritto avanti**, non in basso verso il telefono.
+- Ricentro: due dita ferme sulla superficie nera, notifica «Ricentra la visuale» (finché il desktop è acceso), icona
+  «Ricentra» tra le app (`RecenterActivity`), e da solo nel primo minuto se lo schermo è fuori vista. Nella barra di DeX
+  non si può disegnare: `DexTaskbarWindow` è NAVIGATION_BAR_PANEL, sopra a tutte le overlay delle app.
+- `Temps`: superficie e processore da `dumpsys thermalservice` via Shizuku, batteria, occhiali (dall'IMU).
+- Mouse aereo: il cursore ora segue sempre il telefono (`Prefs.airAlways`), la "frizione" è opzionale.
+- Registrare i sensori grezzi: `adb shell am broadcast -a com.rayneodex.RECORD --ei secs 30` →
+  `Android/data/com.rayneodex/files/imu.csv` (`t_ns,ax,ay,az,gx,gy,gz`).
+
 ## Non ancora verificato
-- Occhiali: lettura IMU (protocollo da `william2535/ray-neo-fix`, che **non ha licenza**: non copiarne il codice),
-  segni degli assi (pulsanti Assi A / Assi B / Giro inv.), Presentation sul display degli occhiali con DeX disattivato
-  per l'USB-C.
+- Movimento del mouse aereo col giroscopio, colpetto sul retro, modalità cinema sugli occhiali, test guidato.
+- Protocollo da `william2535/ray-neo-fix`, che **non ha licenza**: non copiarne il codice.
 
 ## Build e prova
 - Niente JDK/SDK in locale: l'APK lo compila GitHub Actions a ogni push su `main` (artefatto `rayneo-desk-apk`) e lo
@@ -102,7 +125,7 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   `adb mdns services` → `adb connect <ip>:<porta>` del servizio `_adb-tls-connect`. Serve il debug wireless attivo;
   se il PC non è mai stato autorizzato, prima `adb pair` col codice di associazione.
 - Scaricare e installare l'ultima build:
-  `gh run download <id> -n rayneo-desk-apk -D <cartella>` poi `adb install -r <cartella>/app-debug.apk`.
+  `gh run download <id> -n rayneo-desk-apk -D <cartella>` poi `adb install -r <cartella>/RayNeoDesk.apk`.
 - Shizuku deve essere avviato (debug wireless) dopo ogni riavvio del telefono.
 - Diagnostica: la schermata dell'app mostra stato Shizuku, desktop, display occhiali, IMU (Hz, acc, giro), posa.
   `adb exec-out screencap -p` per vederla; `adb shell dumpsys activity activities` per le app sul display virtuale.
@@ -130,7 +153,7 @@ azzerano `autoMount` (tornano agli assi manuali).
   curvo/piatto, cursore), SpatialPresentation. `ui/` — MainActivity (pagina + superficie del mouse), PadView.
 
 ## Prossime fasi
-1. Prova con gli occhiali e correzione degli assi.
+1. ~~Prova con gli occhiali e correzione degli assi~~ fatta il 2026-12-21. Da rifinire: tremolio residuo, se c'è.
 2. ~~Gestione finestre~~ fatta. Idee: scelta della finestra per l'altra metà (Snap Assist con miniature), scorciatoie da tastiera.
 3. ~~Mouse aereo + schermo nero~~ fatto. Da tarare a mano: sensibilità, zona morta, filtro. Idea offerta all'utente:
    ~~clic col secondo dito e colpetto sul retro~~ fatti, opzionali, da provare a mano. HDR: non possibile sul desktop (vedi sopra).

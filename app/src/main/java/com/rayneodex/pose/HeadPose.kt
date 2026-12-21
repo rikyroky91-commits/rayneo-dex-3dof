@@ -37,6 +37,7 @@ class HeadPose : PoseSource {
     @Volatile private var recenterRequested = false
     @Volatile private var recalibrateRequested = false
     private var lastT = 0L
+    private var recenterSince = 0L
 
     // partenza rapida: basta la direzione della gravità (~0,2 s), il bias si affina dopo, da fermi
     private val sumA = DoubleArray(3)
@@ -97,14 +98,18 @@ class HeadPose : PoseSource {
             biasReady = true
         }
 
+        if (dt > 0.1f) filter.settle() // persi dei movimenti: l'inclinazione si riprende dalla gravità
         if (dt <= 0f || dt > 0.1f) return
 
         val wx = gx - bias[0]
         val wy = gy - bias[1]
         val wz = gz - bias[2]
         filter.update(wx, wy, wz, ax, ay, az, dt)
-        if (recenterRequested) {
+        if (recenterRequested && recenterSince == 0L) recenterSince = t
+        // Durante l'assestamento la verticale non è affidabile: il ricentro aspetta (al massimo 1,5 s).
+        if (recenterRequested && (!filter.settling || t - recenterSince > 1_500_000_000L)) {
             recenterRequested = false
+            recenterSince = 0L
             // Chi ricentra guarda dritto davanti: la verticale di adesso vale come "su" del montaggio
             // (gli occhiali possono essere partiti appoggiati sul tavolo, inclinati).
             val r = FloatArray(9)
