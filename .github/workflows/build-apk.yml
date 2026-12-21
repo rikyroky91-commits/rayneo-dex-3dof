@@ -6,6 +6,11 @@ on:
     # solo documentazione: niente build né release nuova
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
+    inputs:
+      pagine:
+        description: Pubblica nel ramo «pagine» le schermate disegnate dai test
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -58,7 +63,7 @@ jobs:
 
       # sui rami di prova: le pagine disegnate dai test finiscono in un ramo a parte, da guardare e per il README
       - name: Pagine dell'app
-        if: always() && github.ref != 'refs/heads/main' && hashFiles('app/build/pagine/*.png') != ''
+        if: always() && inputs.pagine && github.ref != 'refs/heads/main' && hashFiles('app/build/pagine/*.png') != ''
         run: |
           cp -r app/build/pagine "$RUNNER_TEMP/pagine"
           cd "$RUNNER_TEMP/pagine"

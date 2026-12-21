@@ -253,6 +253,22 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   `/data/local/tmp/rayneodesk.log`. Shizuku resta come ripiego. Da verificare tutto: associazione, consegna del servizio, ripresa.
 - Compilare un ramo senza Release: `gh workflow run build-apk.yml --ref <ramo>`.
 
+## Mani, Holo Desk e interfaccia nuova (2026-12-22, stesso ramo): compila e passa i test, **mai provati su un dispositivo**
+- **Mani** (`hands/`): MediaPipe HandLandmarker sulla camera frontale, telefono in piedi a ~50 cm. Il puntatore sta sul raggio occhio → punta
+  dell'indice (`HandAim`; gli occhi li dà `FaceCamera`). Primo pizzico sul cerchio = allineamento; pizzico = tocco vero (`injectTouch`,
+  `PinchTouch` evita i tremolii); due mani = due dita; palmo aperto = Holo Desk. Le immagini si leggono solo a mani accese e non si salvano.
+  Nel Cinema valgono solo in 3DoF. Da verificare: precisione, stanchezza, mano fuori dal campo della camera, calore, ritardo.
+- **Holo Desk** (`desktop/HoloDesk`): pannello 1200x760 disegnato dal renderer davanti agli schermi; si apre con ☰ nella barra di DeX, 4 dita
+  sul telefono o il palmo. Finché è aperto il puntatore è suo (`InputSender`). Non esiste nel Cinema. L'elenco delle app video sta lì dentro
+  perché una finestra di scelta sul telefono nero non si vede: **niente dialoghi sul telefono dai comandi degli occhiali**.
+- **Interfaccia** (`ui/Kit`, `HomePage`, `SettingsPage`, `GuidePage`, `Menus`): tre pagine in basso. Ogni impostazione nuova va aggiunta in
+  `Menus.settings()` (nome semplice + cosa cambia per chi usa; `advanced = true` se serve a pochi) e, se è rapida, in `Menus.holo()`.
+  Testi con `tr("italiano", "inglese")`; stato dettagliato, diagnostica e test guidato sono ancora solo in italiano.
+- **Vedere le pagine senza telefono**: `PagesTest` (Robolectric) le disegna in `app/build/pagine`. Con
+  `gh workflow run build-apk.yml --ref <ramo> -f pagine=true` finiscono nel ramo `pagine`; da lì vengono le immagini in `docs/screens`.
+- Il README è uguale su `main` e sul ramo: le novità del ramo stanno in «Coming next». **All'unione** vanno spostate nelle funzioni e vanno
+  aggiornati nomi dei pulsanti e passi di installazione.
+
 ## Base per il 6DoF (v0.1.55)
 Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spostamento da una `PositionSource` a parte
 (`pose/PositionSource.kt`, scelta e limiti in `EyePosition`). La usano sia `SpatialRenderer` (`Mat3.toView` con `eye`) sia
@@ -315,9 +331,7 @@ azzerano `autoMount` (tornano agli assi manuali).
   curvo/piatto, cursore), SpatialPresentation. `ui/` — MainActivity (pagina + superficie del mouse), PadView.
 
 ## Prossime fasi
-0. **Chiesto dall'utente per dopo (2026-12-21)**: mani riconosciute dalla camera frontale e «holo desk» / «touch OS» come in SimbioDeck.
-   Vincoli da decidere prima: il telefono va appoggiato (in mano vede solo il viso), le immagini andranno lette (oggi no), e i gesti devono
-   convivere col mouse aereo. LiteRT è già nell'app.
+0. Mani e Holo Desk: fatti il 2026-12-22 (sotto), da provare.
 1. ~~Prova con gli occhiali e correzione degli assi~~ fatta il 2026-12-21. Da rifinire: tremolio residuo, se c'è.
 2. ~~Gestione finestre~~ fatta. Idee: scelta della finestra per l'altra metà (Snap Assist con miniature), scorciatoie da tastiera.
 3. ~~Mouse aereo + schermo nero~~ fatto. Da tarare a mano: sensibilità, zona morta, filtro. Idea offerta all'utente:
