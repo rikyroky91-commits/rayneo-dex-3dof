@@ -154,6 +154,7 @@ object GlassesImu {
         var pollEachFrame = false
         var modeDetected = false
         var gotFirst = false
+        var misses = 0
         var lastEnable = 0L
         var count = 0
         var rateStart = System.nanoTime()
@@ -171,7 +172,7 @@ object GlassesImu {
             }
 
             val timeoutMs = when {
-                gotFirst && !modeDetected -> 35 // verifica breve: arriva un secondo pacchetto da solo?
+                gotFirst && !modeDetected -> 100 // arriva un secondo pacchetto da solo?
                 pollEachFrame -> 100
                 else -> 150
             }
@@ -205,8 +206,13 @@ object GlassesImu {
             } else if (now - maxOf(lastPacketNanos, opened) > 7_000_000_000L) {
                 stalled = true
                 break
+            } else if (gotFirst && !modeDetected && ++misses < 12) {
+                // Gli Air 4 Pro trasmettono da soli a ~500 Hz, ma il primo pacchetto può essere un residuo e lo
+                // streaming partire dopo qualche decimo di secondo: a metà attesa ripete l'avvio.
+                // (Con 35 ms di attesa finiva in polling a 25 Hz: visto il 2026-12-21.)
+                if (misses == 6) sendCommand(conn, index, 0x01)
             } else if (gotFirst && !modeDetected) {
-                // Il primo pacchetto è arrivato, il secondo no entro 35 ms → firmware a polling per-frame.
+                // Nessun secondo pacchetto per oltre un secondo → firmware a polling per-frame.
                 modeDetected = true
                 pollEachFrame = true
                 transportMode = if (usbReq != null && !reqBroken) "polling (interrupt)" else "polling (bulk)"
@@ -214,6 +220,7 @@ object GlassesImu {
                 // Nessun dato: riprova l'avvio, alternando l'indice dell'interfaccia e 0.
                 index = if (index == iface.id) 0 else iface.id
                 gotFirst = false
+                misses = 0
                 modeDetected = false
                 sendCommand(conn, index, 0x01)
                 lastEnable = now

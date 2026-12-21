@@ -42,6 +42,7 @@ class HeadPose : PoseSource {
     // partenza rapida: basta la direzione della gravità (~0,2 s), il bias si affina dopo, a testa ferma
     private val sumA = DoubleArray(3)
     private var nA = 0
+    private var startA = 0L
     private var biasReady = false
 
     override fun recenter() {
@@ -78,8 +79,8 @@ class HeadPose : PoseSource {
             // Non serve stare fermi: con gli occhiali addosso la testa si muove sempre un po'.
             status = "avvio"
             sumA[0] += ax.toDouble(); sumA[1] += ay.toDouble(); sumA[2] += az.toDouble()
-            nA++
-            if (nA < 100) return
+            if (nA++ == 0) startA = t
+            if (nA < 5 || t - startA < 200_000_000L) return
             val up = floatArrayOf((sumA[0] / nA).toFloat(), (sumA[1] / nA).toFloat(), (sumA[2] / nA).toFloat())
             sumA.fill(0.0); nA = 0
             if (sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]) !in 8f..11.6f) return
