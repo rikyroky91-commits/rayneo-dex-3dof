@@ -16,8 +16,10 @@ object FlatPose {
     /**
      * [head] = orientamento della testa (3x3 a righe, come PoseSource). Scrive in [out] a, b, c, d, tx, ty in pixel:
      * x' = a·x + b·y + tx, y' = c·x + d·y + ty. Falso se lo schermo è dietro o fuori dalla vista.
+     * [straight]: solo spostamento e scala, che lo schermo sa fare da sé; con una rotazione, anche minima, lo strato
+     * passa dalla GPU.
      */
-    fun compute(head: FloatArray, w: Int, h: Int, hfovDeg: Float, panelDeg: Float, out: FloatArray): Boolean {
+    fun compute(head: FloatArray, w: Int, h: Int, hfovDeg: Float, panelDeg: Float, out: FloatArray, straight: Boolean = false): Boolean {
         val focal = w / 2.0 / tan(Math.toRadians(hfovDeg / 2.0))
         val half = tan(Math.toRadians(panelDeg.coerceAtMost(150f) / 2.0))
         val k = half / (w / 2.0) // pixel del video -> spazio, a distanza 1
@@ -63,9 +65,11 @@ object FlatPose {
         val b = solve(x0, xu, xv, 2) / (h / 2.0)
         val c = solve(y0, yu, yv, 1) / (w / 2.0)
         val d = solve(y0, yu, yv, 2) / (h / 2.0)
-        out[0] = a.toFloat(); out[1] = b.toFloat(); out[2] = c.toFloat(); out[3] = d.toFloat()
-        out[4] = (solve(x0, xu, xv, 0) + w / 2.0 - a * w / 2 - b * h / 2).toFloat()
-        out[5] = (solve(y0, yu, yv, 0) + h / 2.0 - c * w / 2 - d * h / 2).toFloat()
+        val sb = if (straight) 0.0 else b
+        val sc = if (straight) 0.0 else c
+        out[0] = a.toFloat(); out[1] = sb.toFloat(); out[2] = sc.toFloat(); out[3] = d.toFloat()
+        out[4] = (solve(x0, xu, xv, 0) + w / 2.0 - a * w / 2 - sb * h / 2).toFloat()
+        out[5] = (solve(y0, yu, yv, 0) + h / 2.0 - sc * w / 2 - d * h / 2).toFloat()
         return true
     }
 }

@@ -30,6 +30,7 @@ object CinemaSpatial {
 
     /** Solo per le prove dal PC: orientamento fisso della testa (3x3). */
     @Volatile var testHead: FloatArray? = null
+    @Volatile var testStraight = false
     @Volatile var active = false
         private set
     @Volatile var status = "spento"
@@ -70,7 +71,7 @@ object CinemaSpatial {
             else if (!PoseHub.computeHead(System.nanoTime() - LESS_AHEAD_NS, head)) {
                 for (i in 0..8) head[i] = if (i % 4 == 0) 1f else 0f
             }
-            val show = FlatPose.compute(head, width, height, Prefs.hfovDeg, Prefs.panelDeg, now)
+            val show = FlatPose.compute(head, width, height, Prefs.hfovDeg, Prefs.panelDeg, now, Prefs.lockRoll || testStraight)
             if (!fresh && show == sentShow && (!show || still())) return
             fresh = false
             sentShow = show

@@ -1252,9 +1252,11 @@ class MainActivity : Activity() {
         fun rad(k: String) = Math.toRadians(intent.getFloatExtra(k, 0f).toDouble()).toFloat()
         CinemaSpatial.testHead = if (!intent.hasExtra("yaw")) null
         else FloatArray(9).also { Quat.fromRotationVector(rad("pitch"), rad("yaw"), rad("roll")).toMatrix(it) }
+        CinemaSpatial.testStraight = intent.getBooleanExtra("straight", false)
         CinemaSpatial.start(d.displayId, m.widthPixels, m.heightPixels)
         ui.postDelayed({
             CinemaSpatial.testHead = null
+            CinemaSpatial.testStraight = false
             if (!(cinemaOn && Cinema.onGlasses)) CinemaSpatial.stop()
         }, intent.getIntExtra("secs", 10).coerceIn(1, 120) * 1000L)
     }

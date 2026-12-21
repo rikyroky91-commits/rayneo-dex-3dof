@@ -73,6 +73,15 @@ class FlatPoseTest {
     }
 
     @Test
+    fun senzaRollioSoloSpostamentoEScala() {
+        val o = FloatArray(6); val p = solve(head(3.0, 6.0, 0.0))
+        assertTrue(FlatPose.compute(head(3.0, 6.0, 0.0), w, h, fov, fov, o, straight = true))
+        assertEquals(0f, o[1], 0f); assertEquals(0f, o[2], 0f)
+        val (x, y) = map(o, 960f, 540f); val (px, py) = map(p, 960f, 540f)
+        assertEquals(px, x, 0.5f); assertEquals(py, y, 0.5f)
+    }
+
+    @Test
     fun dietroOFuoriVistaSparisce() {
         val o = FloatArray(6)
         assertFalse(FlatPose.compute(head(0.0, 180.0, 0.0), w, h, fov, fov, o))
