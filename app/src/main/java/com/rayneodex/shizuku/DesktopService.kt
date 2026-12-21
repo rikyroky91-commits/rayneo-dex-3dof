@@ -533,7 +533,7 @@ class DesktopService : IDesktopService.Stub {
 
     override fun setTaskWindowingMode(taskId: Int, mode: Int): Boolean {
         return try {
-            atmCall("setTaskWindowingMode", taskId, mode, true)
+            applyMode(taskId, mode)
             true
         } catch (t: Throwable) {
             error = "setTaskWindowingMode: ${t.cause ?: t}"
@@ -593,6 +593,21 @@ class DesktopService : IDesktopService.Stub {
         return error
     }
 
+    /** Finestra ↔ schermo intero. `setTaskWindowingMode` non esiste più: si passa da una transazione delle finestre. */
+    private fun applyMode(taskId: Int, mode: Int) {
+        val info = (atmCall("getTasks", 200, false, false, -1) as List<*>).firstOrNull { it != null && readField(it, "taskId") == taskId }
+            ?: throw IllegalStateException("finestra $taskId assente")
+        val token = readField(info, "token") ?: throw IllegalStateException("finestra $taskId senza token")
+        val type = Class.forName("android.window.WindowContainerTransaction")
+        val change = type.getConstructor().newInstance()
+        val tokenType = Class.forName("android.window.WindowContainerToken")
+        type.getMethod("setWindowingMode", tokenType, Int::class.java).invoke(change, token, mode)
+        // a tutto schermo le misure della finestra non devono restare
+        if (mode == 1) type.getMethod("setBounds", tokenType, Rect::class.java).invoke(change, token, Rect())
+        val organizer = atmCall("getWindowOrganizerController") ?: throw IllegalStateException("WindowOrganizer assente")
+        organizer.javaClass.methods.first { it.name == "applyTransaction" && it.parameterTypes.size == 1 }.invoke(organizer, change)
+    }
+
     /** Una finestra e il gruppo che la contiene ([root] == [id] se è da sola). */
     private class AppTask(val id: Int, val root: Int, val display: Int, val mode: Int)
 
@@ -627,7 +642,7 @@ class DesktopService : IDesktopService.Stub {
                 when {
                     task.root != task.id -> exec("dumpsys activity service SystemUIService WMShell desktopmode moveTaskOutOfDesk ${task.id}")
                     task.display != displayId -> atmCall("moveRootTaskToDisplay", task.id, displayId)
-                    else -> atmCall("setTaskWindowingMode", task.id, 1, true)
+                    else -> applyMode(task.id, 1)
                 }
                 Thread.sleep(400)
                 task = findTask(pkg) ?: return "finestra di $pkg chiusa"

@@ -9,6 +9,7 @@ import android.view.Surface
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.Place
 import com.rayneodex.math.Mat3
 import com.rayneodex.pose.EyePosition
@@ -165,13 +166,16 @@ class SpatialRenderer : GLSurfaceView.Renderer {
         // gli schermi stanno attorno a quello centrale, ognuno rivolto verso gli occhi
         val stepX = Place.stepX(Prefs.panelDeg)
         val stepY = Place.stepY(Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
+        val active = DesktopSession.active
+        val alone = DesktopWindows.isFullscreen(active.displayId)
         for (p in list) {
+            if (alone && p.screen !== active) continue
             val place = p.screen.place
             Matrix.setRotateM(model, 0, -place.col * stepX, 0f, 1f, 0f)
             if (place.row != 0) Matrix.rotateM(model, 0, place.row * stepY, 1f, 0f, 0f)
             Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
             drawPanel(p)
-            if (p.screen === DesktopSession.active) drawCursor()
+            if (p.screen === active && !Cursor.hidden) drawCursor()
         }
     }
 

@@ -35,12 +35,18 @@ object Cursor {
     @Volatile var y = DesktopSession.HEIGHT / 2f
 
     private val edge = StickyEdge()
+    private val idle = IdleHide()
+
+    /** Fermo da un po': non si disegna. */
+    val hidden get() = !InputSender.dragging && idle.hidden(SystemClock.uptimeMillis())
+    fun used() = idle.used(SystemClock.uptimeMillis())
 
     fun moveBy(dx: Float, dy: Float) {
         var nx = x + dx
         var ny = y + dy
         // oltre il bordo si passa allo schermo accanto, se c'è (non mentre si trascina una finestra)
-        if (!Cinema.active && !InputSender.dragging) {
+        // e con un'app a schermo intero si resta lì: gli altri schermi sono spenti
+        if (!Cinema.active && !InputSender.dragging && !DesktopWindows.isFullscreen(DesktopSession.activeId)) {
             val dCol = if (nx < 0f) -1 else if (nx > width - 1f) 1 else 0
             if (dCol != 0) DesktopSession.neighbor(DesktopSession.active, dCol, 0)?.let {
                 DesktopSession.active = it
@@ -54,6 +60,7 @@ object Cursor {
         }
         x = nx.coerceIn(0f, width - 1f)
         y = ny.coerceIn(0f, height - 1f)
+        idle.moved(x, y, SystemClock.uptimeMillis())
     }
 
     fun setArea(w: Int, h: Int) {
@@ -113,6 +120,7 @@ object InputSender {
     private fun ownButton() = ScreenButtons.hit(DesktopSession.activeId, Cursor.x, Cursor.y)
 
     fun click(button: Int = MotionEvent.BUTTON_PRIMARY) = worker.execute {
+        Cursor.used()
         val own = ownButton()
         if (own != null) {
             if (button == MotionEvent.BUTTON_PRIMARY) ScreenButtons.press(own)
@@ -138,6 +146,7 @@ object InputSender {
     }
 
     fun dragEnd() = worker.execute {
+        Cursor.used()
         pressed?.let {
             pressed = null
             if (ownButton() === it) ScreenButtons.press(it)
@@ -183,6 +192,7 @@ object InputSender {
 
     /** Positivo = rotella verso l'alto; anche frazioni di scatto, per uno scorrimento fluido. */
     fun scroll(vertical: Float, horizontal: Float = 0f) = worker.execute {
+        Cursor.used()
         send(MotionEvent.ACTION_SCROLL, 0, 0, vertical, horizontal)
     }
 }

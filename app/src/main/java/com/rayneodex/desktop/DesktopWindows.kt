@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -93,6 +94,9 @@ object DesktopWindows {
         for (id in screens.keys.toList()) stop(id)
     }
 
+    /** Vero se su quello schermo c'è davanti un'app a schermo intero: restano spenti gli altri, come al cinema. */
+    fun isFullscreen(id: Int) = screens[id]?.fullscreen == true
+
     fun setPaused(pause: Boolean) = screens.values.forEach { it.setPaused(pause) }
     fun refreshSoon() = screens.values.forEach { it.refreshSoon() }
 
@@ -124,6 +128,8 @@ class ScreenWindows(private val app: Context) {
     @Volatile var windows: List<DesktopWindows.Win> = emptyList()
         private set
     @Volatile var status = "spento"
+        private set
+    @Volatile var fullscreen = false
         private set
 
     private class Placed(val view: View, val rect: Rect)
@@ -214,6 +220,7 @@ class ScreenWindows(private val app: Context) {
         wm = null; wctx = null
         displayId = -1
         windows = emptyList()
+        fullscreen = false
         status = "spento"
     }
 
@@ -352,6 +359,7 @@ class ScreenWindows(private val app: Context) {
             hidePill()
         }
         val recents = list.any { it.visible && it.type == TYPE_RECENTS }
+        fullscreen = fs != null && !recents
         ScreenButtons.update(displayId, fs == null || recents, recents)
     }
 
@@ -752,17 +760,30 @@ class ScreenWindows(private val app: Context) {
         main.postDelayed({ refreshNow() }, 300)
     }
 
-    /** Da schermo intero a finestra. */
-    fun makeWindowed(taskId: Int) = worker.execute {
+    /** Da finestra a schermo intero: niente barra del titolo né barra di DeX, gli altri schermi si spengono. */
+    fun makeFullscreen(taskId: Int) {
+        val now = boundsOf(taskId)
+        if (now != null && now != maxRect() && !restoreBounds.containsKey(taskId)) restoreBounds[taskId] = now
+        setMode(taskId, DesktopWindows.MODE_FULLSCREEN, null)
+    }
+
+    private fun setMode(taskId: Int, mode: Int, bounds: Rect?) = worker.execute {
         val svc = ShizukuBridge.service ?: return@execute
-        val target = Rect(240, 120, 1680, 900)
         try {
-            svc.setTaskWindowingMode(taskId, DesktopWindows.MODE_FREEFORM)
-            svc.resizeTask(taskId, target.left, target.top, target.right, target.bottom)
-        } catch (_: Throwable) {
+            val ok = svc.setTaskWindowingMode(taskId, mode)
+            Log.i("RayNeoDesk", "finestra $taskId ${if (mode == 1) "a schermo intero" else "in finestra"}: ${if (ok) "ok" else svc.lastError()}")
+            if (bounds != null) svc.resizeTask(taskId, bounds.left, bounds.top, bounds.right, bounds.bottom)
+            svc.focusTask(taskId)
+        } catch (t: Throwable) {
+            Log.w("RayNeoDesk", "schermo intero: $t")
         }
-        main.post { hidePill() }
         main.postDelayed({ refreshNow() }, 300)
+    }
+
+    /** Da schermo intero a finestra. */
+    fun makeWindowed(taskId: Int) {
+        hidePill()
+        setMode(taskId, DesktopWindows.MODE_FREEFORM, restoreBounds.remove(taskId) ?: Rect(240, 120, 1680, 900))
     }
 
     fun showPill() {

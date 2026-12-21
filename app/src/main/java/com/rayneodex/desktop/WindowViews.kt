@@ -19,7 +19,7 @@ private fun appLabel(context: Context, pkg: String): String {
     }
 }
 
-/** Barra del titolo: nome dell'app, riduci a icona, massimizza/ripristina, chiudi. Si trascina per spostare. */
+/** Barra del titolo: nome dell'app, schermo intero, riduci a icona, massimizza/ripristina, chiudi. Si trascina per spostare. */
 @SuppressLint("ViewConstructor")
 class TitleBarView(context: Context, private val windows: ScreenWindows, private val taskId: Int) : View(context) {
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -59,7 +59,8 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
         x >= width - btnW -> ZONE_CLOSE
         x >= width - 2 * btnW -> ZONE_MAX
         x >= width - 3 * btnW -> ZONE_MIN
-        multi && x >= width - 4 * btnW -> ZONE_NEXT
+        x >= width - 4 * btnW -> ZONE_FULL
+        multi && x >= width - 5 * btnW -> ZONE_NEXT
         else -> ZONE_TITLE
     }
 
@@ -72,16 +73,17 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
         val closeL = w - btnW
         val maxL = w - 2 * btnW
         val minL = w - 3 * btnW
-        val nextL = w - 4 * btnW
+        val fullL = w - 4 * btnW
+        val nextL = w - 5 * btnW
         drawnNext = windows.nextDirection()
         when (hoverZone) {
             ZONE_CLOSE -> {
                 hoverPaint.color = Color.rgb(196, 43, 28)
                 canvas.drawRect(closeL, 0f, w, h, hoverPaint)
             }
-            ZONE_MAX, ZONE_MIN, ZONE_NEXT -> {
+            ZONE_MAX, ZONE_MIN, ZONE_FULL, ZONE_NEXT -> {
                 hoverPaint.color = Color.argb(60, 255, 255, 255)
-                val l = when (hoverZone) { ZONE_MAX -> maxL; ZONE_MIN -> minL; else -> nextL }
+                val l = when (hoverZone) { ZONE_MAX -> maxL; ZONE_MIN -> minL; ZONE_FULL -> fullL; else -> nextL }
                 canvas.drawRect(l, 0f, l + btnW, h, hoverPaint)
             }
         }
@@ -104,6 +106,13 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
         val nx = minL + btnW / 2f
         canvas.drawLine(nx - s, cy + 1, nx + s, cy + 1, icon)
 
+        // schermo intero: quattro angoli
+        val fx = fullL + btnW / 2f
+        for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) {
+            canvas.drawLine(fx + sx * (s + 1), cy + sy * (s + 1), fx + sx * 3f, cy + sy * (s + 1), icon)
+            canvas.drawLine(fx + sx * (s + 1), cy + sy * (s + 1), fx + sx * (s + 1), cy + sy * 3f, icon)
+        }
+
         // allo schermo accanto: freccia
         drawnNext?.let { angle ->
             val ax = nextL + btnW / 2f
@@ -115,7 +124,7 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
             canvas.restore()
         }
 
-        val maxText = (if (multi) nextL else minL) - 28f
+        val maxText = (if (multi) nextL else fullL) - 28f
         var t = label
         while (t.isNotEmpty() && text.measureText(t) > maxText) t = t.dropLast(1)
         canvas.drawText(t, 16f, cy + 7f, text)
@@ -156,6 +165,7 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
                     ZONE_CLOSE -> if (up && zoneAt(e.x) == ZONE_CLOSE) windows.close(taskId)
                     ZONE_MAX -> if (up && zoneAt(e.x) == ZONE_MAX) windows.toggleMaximize(taskId)
                     ZONE_MIN -> if (up && zoneAt(e.x) == ZONE_MIN) windows.minimize(taskId)
+                    ZONE_FULL -> if (up && zoneAt(e.x) == ZONE_FULL) windows.makeFullscreen(taskId)
                     ZONE_NEXT -> if (up && zoneAt(e.x) == ZONE_NEXT) windows.toNextScreen(taskId)
                 }
                 pressZone = ZONE_NONE
@@ -171,6 +181,7 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
         private const val ZONE_MAX = 3
         private const val ZONE_CLOSE = 4
         private const val ZONE_NEXT = 5
+        private const val ZONE_FULL = 6
     }
 }
 
