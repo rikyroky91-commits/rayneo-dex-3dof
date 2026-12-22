@@ -56,6 +56,16 @@ class PinchTouch(private val slop: Float = 14f, private val backNs: Long = 110_0
         down = true
     }
 
+    /** Il bersaglio era già fermo (o agganciato): si tocca lì, qualunque cosa faccia la mano; [px],[py] = puntatore vero. */
+    fun pressHere(px: Float, py: Float) {
+        startX = if (n == 0) px else x
+        startY = if (n == 0) py else y
+        fromX = px; fromY = py
+        x = startX; y = startY
+        moved = false
+        down = true
+    }
+
     /** Vero se il dito si è spostato davvero. */
     fun drag(px: Float, py: Float): Boolean {
         val dx = px - fromX

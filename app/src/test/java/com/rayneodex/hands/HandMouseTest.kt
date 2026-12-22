@@ -1,0 +1,100 @@
+package com.rayneodex.hands
+
+import com.rayneodex.desktop.SnapTargets
+import com.rayneodex.desktop.SnapTargets.Box
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+class HandMouseTest {
+    private fun phone(out: DoubleArray, roll: Double): FloatArray {
+        val z = out.map { it / sqrt(out.sumOf { v -> v * v }) }.toDoubleArray()
+        fun cross(a: DoubleArray, b: DoubleArray) = doubleArrayOf(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+        val r0 = cross(doubleArrayOf(0.0, 0.0, 1.0), z).let { v -> val l = sqrt(v.sumOf { it * it }); DoubleArray(3) { v[it] / l } }
+        val u0 = cross(z, r0)
+        val a = roll * PI / 180
+        val y = DoubleArray(3) { u0[it] * cos(a) + r0[it] * sin(a) }
+        val x = cross(y, z)
+        return FloatArray(9) { listOf(x, y, z)[it % 3][it / 3].toFloat() }
+    }
+
+    /** La mano sta in [p] (destra, avanti, su): x, y nell'immagine girata e distanza. */
+    private fun see(r: FloatArray, spot: Int, turn: Int, p: DoubleArray): FloatArray {
+        val cam = if (spot == CameraSpot.BODY) doubleArrayOf(0.0, 0.05, -0.30) else doubleArrayOf(0.03, 0.6, -0.25)
+        val d = DoubleArray(3) { k -> (0..2).sumOf { r[it * 3 + k] * (p[it] - cam[it]) } }
+        val front = spot == CameraSpot.FRONT
+        val z = if (front) d[2] else -d[2]
+        val ix = (if (front) -d[0] else d[0]) / z
+        val iy = -d[1] / z
+        val a = turn * PI / 180
+        return floatArrayOf((ix * cos(a) - iy * sin(a)).toFloat(), (ix * sin(a) + iy * cos(a)).toFloat(), z.toFloat())
+    }
+
+    @Test
+    fun ilPuntatoreVaDoveVaLaMano() {
+        for (spot in 0..2) for (roll in listOf(0.0, 90.0, 270.0)) for (lean in listOf(0.0, 0.35)) {
+            val r = phone(if (spot == CameraSpot.FRONT) doubleArrayOf(0.1, -1.0, lean) else if (spot == CameraSpot.REAR) doubleArrayOf(0.1, -1.0, lean).let { doubleArrayOf(-it[0], 1.0, -lean) } else doubleArrayOf(0.1, -1.0, lean), roll)
+            val front = spot == CameraSpot.FRONT
+            val turn = PhoneTurn.quarter(r, front, 0)
+            val m = HandMouse()
+            m.put(0f, 0f)
+            for (i in 0..60) {
+                val k = (i / 30.0).coerceAtMost(1.0)
+                val s = see(r, spot, turn, doubleArrayOf(0.05 * k, 0.3, -0.1 + 0.03 * k))
+                m.move(r, spot, s[0], s[1], s[2], turn, front, 1 + i * 20_000_000L, 1f, false)
+            }
+            assertTrue("$spot $roll $lean destra ${m.yaw}", m.yaw in 5f..20f)
+            assertTrue("$spot $roll $lean su ${m.pitch}", m.pitch in 2f..13f)
+        }
+    }
+
+    @Test
+    fun mentreLeDitaSiChiudonoIlBersaglioNonSiMuove() {
+        val r = phone(doubleArrayOf(0.0, -1.0, 0.2), 0.0)
+        val m = HandMouse()
+        m.put(3f, 2f)
+        for (i in 0..30) m.move(r, 0, i * .01f, i * .01f, .4f, 0, true, 1 + i * 20_000_000L, 1f, true)
+        assertEquals(3f, m.yaw, 0f); assertEquals(2f, m.pitch, 0f)
+        // ripresa la mano altrove, nessun salto
+        m.lift()
+        m.move(r, 0, -.4f, .2f, .4f, 0, true, 2_000_000_000L, 1f, false)
+        assertEquals(3f, m.yaw, 0f)
+    }
+
+    @Test
+    fun siAgganciaAllIconaVicinaENonTrema() {
+        val a = Box(100f, 100f, 160f, 160f)
+        val b = Box(180f, 100f, 240f, 160f)
+        val page = Box(0f, 0f, 1600f, 900f)
+        val all = listOf(page, a, b)
+        assertSame(a, SnapTargets.pick(all, 90f, 130f, null))
+        // sul confine resta dov'era, da qualunque parte arrivi
+        assertSame(a, SnapTargets.pick(all, 172f, 130f, a))
+        assertSame(b, SnapTargets.pick(all, 168f, 130f, b))
+        // spostandosi davvero passa all'altra, e lontano da tutto si stacca
+        assertSame(b, SnapTargets.pick(all, 205f, 130f, a))
+        assertNull(SnapTargets.pick(all, 600f, 500f, a))
+        assertEquals(130f, a.x(90f), 0f)
+        // una riga larga aggancia solo in verticale
+        val row = Box(0f, 300f, 900f, 360f)
+        assertEquals(500f, row.x(500f), 0f); assertEquals(330f, row.y(310f), 0f)
+    }
+
+    @Test
+    fun ilToccoAgganciatoResta() {
+        val p = PinchTouch(slop = 24f)
+        p.hover(130f, 130f, 0)
+        p.pressHere(118f, 141f)
+        assertEquals(130f, p.x, 0f); assertEquals(130f, p.y, 0f)
+        assertFalse(p.drag(130f, 150f)); assertEquals(130f, p.x, 0f)
+        p.drag(150f, 141f)
+        assertTrue(p.drag(250f, 141f)); assertEquals(230f, p.x, .1f)
+    }
+}

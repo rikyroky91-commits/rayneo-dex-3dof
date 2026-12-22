@@ -276,8 +276,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
             drawPanel(p)
-            if (p.screen === active && !Cursor.hidden && !HoloDesk.modal && !HoloDesk.over && HoloDesk.message == null) drawCursor(easedX, easedY, HandInput.grabbing)
-            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.modal && HoloDesk.message == null) drawCursor(it.x, it.y, it.pinched) }
+            if (p.screen === active && !Cursor.hidden && !HoloDesk.takes && HoloDesk.message == null) drawCursor(easedX, easedY, HandInput.grabbing)
+            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.takes && HoloDesk.message == null) drawCursor(it.x, it.y, it.pinched) }
         }
         drawHolo()
     }
@@ -385,7 +385,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(GLES30.glGetUniformLocation(holoProgram, "uTexture"), 0)
         strip(holoBuffer)
         GLES30.glDisable(GLES30.GL_BLEND)
-        if (!HoloDesk.modal && !HoloDesk.over) return
+        if (!HoloDesk.takes) return
         val s = HoloDesk.DIST * 0.0049f
         quad(cursorBuffer, (HoloDesk.x / HoloDesk.W * 2 - 1) * hw, (1 - HoloDesk.y / image.height * 2) * hh, -HoloDesk.DIST + 0.01f, s, s)
         drawDot(false)

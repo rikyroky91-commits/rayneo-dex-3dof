@@ -24,17 +24,25 @@ class HandPose {
     var gap = 1f
         private set
 
-    enum class Sign(val ns: Long) {
-        NONE(0),
+    /** [still] = quanti metri si può spostare la mano senza ricominciare. */
+    enum class Sign(val ns: Long, val still: Float) {
+        NONE(0, 0f),
         /** Indice e medio aperti: menu contestuale. */
-        V(450_000_000L),
+        V(450_000_000L, 0.03f),
         /** Tre dita: Indietro. */
-        THREE(600_000_000L),
+        THREE(600_000_000L, 0.03f),
         /** Mano aperta: Holo Desk; con due mani, riallinea. */
-        PALM(700_000_000L),
+        PALM(1_100_000_000L, 0.02f), // lungo e fermo: a mano rilassata il menu si apriva da solo e fermava tutto
     }
 
     private var openFrames = 0
+    private var level = 0f
+    private var tight = 0f
+    private var lastT = 0L
+    private var closingAt = 0L
+    /** Pollice e indice si stanno avvicinando: il bersaglio si blocca adesso, prima del pizzico. */
+    var closing = false
+        private set
     private var since = 0L
     private var done = false
     private var other = 0
@@ -50,14 +58,24 @@ class HandPose {
         begun = false
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
         gap = dist(w, 4, 8) / hand
-        if (!pinched && gap < CLOSE) {
+        // quanto sono aperte di solito le dita di questa mano: un pizzico è una chiusura netta rispetto a lì, anche se la camera
+        // non le vede mai toccarsi (dal vivo si fermavano a 0,26-0,36)
+        val dt = if (lastT == 0L) 0f else ((t - lastT) / 1e9f).coerceIn(0f, 0.2f)
+        lastT = t
+        if (gap > level) level = gap else if (!pinched) level += (gap - level) * (dt / 1.5f)
+        if (!pinched && (gap < CLOSE || (gap < 0.5f && gap < level * 0.5f))) {
             pinched = true
+            tight = gap
             openFrames = 0
         } else if (pinched) {
+            tight = minOf(tight, gap)
             // un fotogramma sbagliato non deve lasciare la presa a metà trascinamento
-            openFrames = if (gap > OPEN) openFrames + 1 else 0
+            openFrames = if (gap > (tight + 0.12f).coerceIn(0.4f, OPEN)) openFrames + 1 else 0
             if (openFrames >= 2) pinched = false
         }
+        val near = !pinched && gap < level * 0.72f && gap < 0.8f
+        if (!near) closingAt = 0L else if (closingAt == 0L) closingAt = t
+        closing = near && t - closingAt < 700_000_000L
         val index = extended(w, 6, 8)
         // per puntare basta che non sia chiuso nel pugno: verso la camera, o mentre va al pollice, sembra più corto
         pointing = pinched || index || dist(w, 0, 8) > dist(w, 0, 6)
@@ -78,7 +96,7 @@ class HandPose {
         }
         other = 0
         if (sign == Sign.NONE) return
-        val moved = (x - atX) * (x - atX) + (y - atY) * (y - atY) > STILL * STILL
+        val moved = (x - atX) * (x - atX) + (y - atY) * (y - atY) > sign.still * sign.still
         if (done) {
             // gesto già partito: se la mano riparte, il puntatore la segue di nuovo
             if (moved) hold = 0f
@@ -104,7 +122,8 @@ class HandPose {
         // l'immagine è raddrizzata con la gravità: Y cresce verso il basso
         val raised = w[12 * 3 + 1] < w[1] - 0.05f
         return when {
-            ring && little && gap > 0.75f && raised -> Sign.PALM
+            // dita dritte verso l'alto: una mano rilassata che fa da mouse sta inclinata verso il telefono
+            ring && little && gap > 0.75f && w[1] - w[12 * 3 + 1] > dist(w, 0, 12) * 0.85f -> Sign.PALM
             ring && folded(w, 18, 20) && raised -> Sign.THREE
             // puntando verso la camera le dita si vedono di scorcio: soglie larghe, basta che le altre due siano meno distese
             !ring && !little && dist(w, 8, 12) > dist(w, 5, 9) * 1.1f -> Sign.V
@@ -127,8 +146,7 @@ class HandPose {
     }
 
     companion object {
-        const val CLOSE = 0.32f
-        const val OPEN = 0.46f
-        const val STILL = 0.03f // metri
+        const val CLOSE = 0.36f
+        const val OPEN = 0.55f
     }
 }

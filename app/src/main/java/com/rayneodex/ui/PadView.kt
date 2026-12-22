@@ -180,7 +180,7 @@ class PadView(
                     else -> tr("Telefono davanti a te, a mezzo metro.", "Phone in front of you, half a metre away.")
                 },
                 tr("In verticale o in orizzontale è uguale.", "Upright or sideways, both work."),
-                tr("Punta il cerchio negli occhiali e pizzica.", "Point at the circle in the glasses and pinch."),
+                tr("Alza una mano e muovila come un mouse.", "Raise a hand and move it like a mouse."),
                 "",
                 tr("indice = puntatore · pizzico = tocco", "index finger = pointer · pinch = touch"),
                 tr("V = menu contestuale · tre dita = indietro", "V = context menu · three fingers = back"),

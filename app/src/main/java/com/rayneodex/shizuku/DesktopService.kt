@@ -65,10 +65,23 @@ class DesktopService : IDesktopService.Stub {
         showPointer(-1)
         coverDisplay(-1, null)
         listenVolumeKeys(null)
+        clickTargets(-1)
         releaseDesktop()
     }
 
     override fun getUid(): Int = Process.myUid()
+
+    private val targets = ScreenTargets()
+
+    override fun clickTargets(displayId: Int): IntArray = synchronized(targets) {
+        try {
+            if (displayId < 0) { targets.close(); IntArray(0) } else targets.read(displayId)
+        } catch (t: Throwable) {
+            targets.close()
+            error = "bersagli: ${t.cause ?: t}"
+            throw IllegalStateException(error)
+        }
+    }
 
     override fun lastError(): String = error
 

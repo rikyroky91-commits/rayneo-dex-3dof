@@ -97,6 +97,8 @@ object HoloDesk {
      * un puntatore solo, quindi finché è aperta scrivono lì: si chiude col suo ✕ o col clic destro.
      */
     val modal get() = open && (!keyboard || !HandInput.enabled)
+    /** Il puntatore ora sta qui e non sul desktop. Con le mani solo se ci è sopra. */
+    val takes get() = over || (modal && !HandInput.inView())
     val height get() = if (keyboard) HoloKeys.H.toInt() else H
     private var menuTilt = 0f
     private val tilt get() = if (keyboard) KEYS_TILT else menuTilt
@@ -217,7 +219,7 @@ object HoloDesk {
     private fun moveDot() {
         val f = flat ?: return
         val k = scale(f)
-        val on = modal || over
+        val on = takes
         try { ShizukuBridge.service?.movePanelDot(if (on) x * k else -100f, y * k) } catch (_: Throwable) {}
     }
 

@@ -256,6 +256,7 @@ object FaceCamera : SensorEventListener {
 
     private val calm = FloatArray(3)
     private var calmAt = 0L
+    private var traced = 0
 
     /** Vero se il viso è saltato rispetto a dov'era in media nell'ultimo decimo di secondo. */
     private fun strange(t: Long, x: Float, y: Float, z: Float): Boolean {
@@ -328,9 +329,10 @@ object FaceCamera : SensorEventListener {
             status = "viso visto"
             PhoneTurn.toDevice(ix, iy, z, 0, front, face)
             // con la mano davanti il rettangolo si restringe e salta: tremavano schermi e mira
-            // (ma chi punta ha quasi sempre la mano lì: se la misura è regolare vale, altrimenti il 6DoF era sempre fermo)
             val jumped = strange(t, face[0] / z, face[1] / z, z)
-            if (hands && jumped && HandInput.covers(face[0] / z, face[1] / z, FACE_WIDTH / 2 / z)) {
+            val hidden = hands && (HandInput.covers(face[0] / z, face[1] / z, FACE_WIDTH / 2 / z) || (jumped && HandInput.inView()))
+            if (hands && traced++ % 3 == 0) Trace.add("v,%d,%.3f,%.3f,%.3f,%d,%s".format(java.util.Locale.US, t / 1_000_000, face[0], face[1], face[2], if (hidden) 1 else 0, tracker.text()))
+            if (hidden) {
                 covered++
                 return tracker.hold(t)
             }

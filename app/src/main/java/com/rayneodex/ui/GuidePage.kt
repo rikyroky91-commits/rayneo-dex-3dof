@@ -23,13 +23,13 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
         )),
         Topic("🤏", tr("Solo con le mani", "Hands only"), listOf(
             tr("Il telefono", "The phone") to tr("Davanti a te con lo schermo verso di te, oppure girato con la camera posteriore, oppure addosso nel taschino. In verticale o in orizzontale: si adatta da solo.", "In front of you with the screen facing you, or turned around with the rear camera, or in your chest pocket. Upright or sideways: it adapts by itself."),
-            tr("Allinea", "Align") to tr("Punta il cerchio che vedi negli occhiali e pizzica.", "Point at the circle you see in the glasses and pinch."),
-            tr("Indice", "Index finger") to tr("Il puntatore va dove vedi il tuo dito.", "The pointer goes where you see your finger."),
+            tr("Inizia", "Start") to tr("Alza una mano fra te e il telefono: il puntatore compare al centro.", "Raise a hand between you and the phone: the pointer appears in the centre."),
+            tr("Mano", "Hand") to tr("Muovila di pochi centimetri, come un mouse. Il puntatore si aggancia alle icone. Pugno chiuso = resta fermo.", "Move it a few centimetres, like a mouse. The pointer snaps to icons. Closed fist = it stays put."),
             tr("Pizzico", "Pinch") to tr("Pollice e indice = un tocco. Tieni e muovi = trascina o scorri. Con due mani = ingrandisci.", "Thumb and index = a touch. Hold and move = drag or scroll. With two hands = zoom."),
             "V" to tr("Indice e medio aperti per mezzo secondo = menu contestuale, dove stavi puntando.", "Index and middle finger open for half a second = context menu, where you were pointing."),
             tr("Tre dita", "Three fingers") to tr("Indietro.", "Back."),
             tr("Palmo", "Palm") to tr("Apre o chiude l'Holo Desk: finestre, copia e incolla, volume, schermi, film. Funziona anche nel Cinema.", "Opens or closes the Holo Desk: windows, copy and paste, volume, screens, films. Works in Cinema too."),
-            tr("Due palmi", "Two palms") to tr("Mira spostata? Guarda dritto, apri tutte e due le mani e rifai il cerchio.", "Aim off? Look straight ahead, open both hands and do the circle again."),
+            tr("Due palmi", "Two palms") to tr("Puntatore perso? Guarda dritto e apri tutte e due le mani: torna al centro.", "Lost the pointer? Look straight ahead and open both hands: it returns to the centre."),
             tr("Scrivere", "Typing") to tr("Tocca un campo di testo: la tastiera compare negli occhiali, sotto allo schermo.", "Touch a text field: the keyboard appears in the glasses, below the screen."),
         )),
         Topic("🗂️", tr("Finestre e schermi", "Windows and screens"), listOf(
@@ -45,7 +45,7 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
         )),
         Topic("❓", tr("Se qualcosa non va", "If something is wrong"), listOf(
             tr("Schermo storto o di lato", "Screen tilted or off to the side") to tr("Guarda dritto e ricentra. Se si muove al contrario, fai il test guidato.", "Look straight ahead and recenter. If it moves the wrong way, run the guided test."),
-            tr("Le mani puntano male", "Hands point wrong") to tr("Il telefono si è spostato: apri tutte e due le mani e rifai il cerchio.", "The phone has moved: open both hands and do the circle again."),
+            tr("Le mani puntano male", "Hands point wrong") to tr("Guarda dritto e apri tutte e due le mani: il puntatore torna al centro.", "The phone has moved: open both hands and do the circle again."),
             tr("Dopo un riavvio", "After a reboot") to tr("Apri l'app col Wi-Fi acceso e aspetta qualche secondo.", "Open the app with Wi-Fi on and wait a few seconds."),
             tr("Schermo nero in un'app video", "Black screen in a video app") to tr("È protetta: aprila dal Cinema.", "It is protected: open it from Cinema."),
         )),

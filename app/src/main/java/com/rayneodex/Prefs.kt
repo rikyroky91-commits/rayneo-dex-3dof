@@ -67,6 +67,9 @@ object Prefs {
     @Volatile var cinemaDeg = CINEMA_NORMAL
     /** 6DoF da seduti con la camera frontale: 0 = spento, 1 = naturale, 2 = accentuato. */
     @Volatile var seatLevel = 0
+    /** Le mani muovono il puntatore come un mouse; spento = va dove punta il dito (serve l'allineamento). */
+    @Volatile var handMouse = true
+    @Volatile var handGain = 1f
     /** Dove sta il telefono per mani e 6DoF (hands/CameraSpot); -1 = non ancora scelto. */
     @Volatile var cameraSpot = -1
     /** Video 3D a schermo intero (render/Stereo): 0 = no, 1 = affiancato, 2 = affiancato largo, 3 = sopra/sotto. */
@@ -124,6 +127,8 @@ object Prefs {
         ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
+        handMouse = p.getBoolean("handMouse", handMouse)
+        handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         cameraSpot = p.getInt("cameraSpot", cameraSpot).coerceIn(-1, 2)
         depth3d = p.getInt("depth3d", depth3d).coerceIn(0, 3)
         depthWhere = p.getInt("depthWhere", depthWhere).coerceIn(0, 1)
@@ -162,6 +167,8 @@ object Prefs {
             ?.putInt("ambient", ambient)
             ?.putFloat("cinemaDeg", cinemaDeg)
             ?.putInt("seatLevel", seatLevel)
+            ?.putBoolean("handMouse", handMouse)
+            ?.putFloat("handGain", handGain)
             ?.putInt("video3d", video3d)
             ?.putInt("depth3d", depth3d)
             ?.putInt("depthWhere", depthWhere)

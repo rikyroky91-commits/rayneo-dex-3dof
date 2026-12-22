@@ -577,6 +577,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         handsWanted = false
         openPad(air = false)
         PoseHub.recenter() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
+        com.rayneodex.pose.Trace.start(this)
         HandInput.start()
         pad.locked = Prefs.cameraSpot == CameraSpot.BODY
         pad.hands = true

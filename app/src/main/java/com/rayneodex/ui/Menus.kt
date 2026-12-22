@@ -48,14 +48,14 @@ class Menus(private val host: MenuHost) {
     private val spots = listOf(tr("Davanti a me, frontale", "Facing me, front camera"), tr("Davanti a me, posteriore", "Facing me, rear camera"), tr("Addosso, posteriore", "On my chest, rear camera"))
     private val spotNames = listOf(tr("Camera: frontale", "Camera: front"), tr("Camera: posteriore", "Camera: rear"), tr("Camera: addosso", "Camera: on chest"))
     private val gestures = listOf(
-        tr("Indice: muove il puntatore", "Index finger: moves the pointer"),
+        tr("Muovi la mano: il puntatore si sposta come con un mouse e si aggancia alle icone", "Move your hand: the pointer moves like with a mouse and snaps to icons"),
+        tr("Pugno: il puntatore resta fermo mentre riporti la mano al centro", "Fist: the pointer stays put while you bring your hand back"),
         tr("Pizzico: tocca. Tenuto: trascina e scorre", "Pinch: touches. Held: drags and scrolls"),
         tr("Due pizzichi: ingrandisce", "Two pinches: zooms"),
         tr("V con indice e medio: menu contestuale", "V sign: context menu"),
         tr("Tre dita: indietro", "Three fingers: back"),
-        tr("Palmo aperto: Holo Desk", "Open palm: Holo Desk"),
+        tr("Palmo aperto e fermo per un secondo: Holo Desk", "Open palm, still for a second: Holo Desk"),
         tr("Due palmi aperti: riallinea la mira", "Two open palms: realign the aim"),
-        tr("Mira spostata: spingi il puntatore contro il bordo della vista e si corregge", "Aim off: push the pointer against the edge of your view and it corrects itself"),
         tr("Tocchi un campo di testo: compare la tastiera", "Touch a text field: the keyboard appears"),
     ).joinToString("\n") { "• $it" }
     private val neck = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Accentuato", "Strong"))
@@ -105,6 +105,8 @@ class Menus(private val host: MenuHost) {
             Item.Pick(tr("Dove sta il telefono", "Where the phone is"), tr("In verticale o in orizzontale se ne accorge da solo. Vale anche per il 6DoF da seduti, che addosso non funziona: serve vedere il viso.", "Upright or sideways, it works that out by itself. Also applies to seated 6DoF, which cannot work on your chest: it needs to see your face."),
                 options = spots, get = { Prefs.cameraSpot.coerceAtLeast(0) }) { Prefs.cameraSpot = it; host.spotChanged() },
             Item.Act(tr("Usa le mani", "Use your hands"), tr("Le immagini della camera restano sul telefono e non vengono salvate.", "Camera images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
+            Item.Slide(tr("Velocità del puntatore con la mano", "Hand pointer speed"), tr("Più alta: basta muovere meno la mano.", "Higher: smaller hand movements are enough."), min = 0.4f, max = 2.5f, normal = 1f, show = { "×%.1f".format(it) }, curve = true, get = { Prefs.handGain }) { Prefs.handGain = it },
+            Item.Toggle(tr("La mano fa da mouse", "Hand works as a mouse"), tr("Spento: il puntatore va dove punta il dito, ma va allineato e trema di più.", "Off: the pointer goes where your finger points, but it needs aligning and shakes more."), true, { Prefs.handMouse }) { Prefs.handMouse = it; host.spotChanged() },
             Item.Live(tr("I gesti", "The gestures")) { gestures },
             Item.Act(tr("Allinea", "Align"), tr("Se la mira è spostata: punta il cerchio e pizzica. Con gli occhiali addosso basta aprire tutte e due le mani.", "If the aim is off: point at the circle and pinch. With the glasses on, just open both hands."), { tr("Allinea di nuovo", "Align again") }) { HandInput.recalibrate() },
         )),

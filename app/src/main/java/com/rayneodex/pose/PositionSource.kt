@@ -71,10 +71,12 @@ object EyePosition {
             natural.position(head, nowNanos, out)
             remember(nowNanos, out)
             val extra = seat.get()!!
-            if (FaceCamera.tracker.offset(nowNanos, extra)) for (i in 0..2) out[i] += extra[i]
-            // gli schermi sono disegnati a 2 m: a misura vera sporgersi si nota poco. Così si muovono come un monitor a 1 m
-            val k = if (Prefs.seatLevel >= 2) 3.5f else 2f
-            for (i in 0..2) out[i] *= k
+            if (FaceCamera.tracker.offset(nowNanos, extra)) {
+                // gli schermi sono disegnati a 2 m: a misura vera sporgersi si nota poco. Il collo invece resta com'è: girando la
+                // testa gli schermi ondeggiavano
+                val k = if (Prefs.seatLevel >= 2) 2.5f else 1.5f
+                for (i in 0..2) out[i] += k * extra[i]
+            }
         } else if (Prefs.neckLevel == 0 || !neck.position(head, nowNanos, out)) {
             out.fill(0f)
             return

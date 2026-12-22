@@ -104,6 +104,10 @@ object ScreenButtons {
     fun hit(displayId: Int, x: Float, y: Float): Button? =
         if (Cinema.active) null else shown[displayId]?.list?.firstOrNull { it.contains(x, y) }
 
+    fun boxes(displayId: Int): List<SnapTargets.Box> = if (Cinema.active) emptyList() else shown[displayId]?.list?.map {
+        SnapTargets.Box(it.x.toFloat(), it.y.toFloat(), (it.x + it.w).toFloat(), (it.y + it.h).toFloat())
+    } ?: emptyList()
+
     /** ☰ subito dopo gli altri pulsanti della barra. */
     fun menuButton(bar: List<Button>): Button {
         val last = bar.filter { it.h == BAR_H }.maxBy { it.x }

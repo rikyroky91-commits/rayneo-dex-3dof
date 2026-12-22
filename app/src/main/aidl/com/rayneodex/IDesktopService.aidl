@@ -68,4 +68,6 @@ interface IDesktopService {
     // null = toglilo. "ok" o l'errore.
     String showPanel(int displayId, int x, int y, in Bitmap image) = 32;
     oneway void movePanelDot(float x, float y) = 33;
+    // Mira assistita: l, t, r, b di ogni icona o pulsante su quel display (-1 = smetti e scollegati).
+    int[] clickTargets(int displayId) = 34;
 }
