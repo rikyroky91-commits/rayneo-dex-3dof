@@ -121,9 +121,11 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
 
     private fun welcome() {
         // il salotto riempie la parte alta, fin sotto alla barra di stato
-        val p = k.column().apply { setBackgroundColor(Kit.BACK); setPadding(k.dp(20), 0, k.dp(20), safeBottom + k.dp(16)) }
+        val p = k.column().apply { setBackgroundColor(Kit.BACK); setPadding(0, 0, 0, safeBottom + k.dp(16)) }
         val inside = k.column().apply {
-            addView(k.scene(R.drawable.room_dark_on, "", 300), LinearLayout.LayoutParams(Kit.MATCH, k.dp(300)).apply { marginStart = -k.dp(20); marginEnd = -k.dp(20) })
+            addView(k.scene(R.drawable.room_dark_on, "", 320, 0.41f))
+            addView(k.column().apply {
+            setPadding(k.dp(20), 0, k.dp(20), 0)
             addView(k.text(tr("Benvenuto in Real Dex for Glasses", "Welcome to Real Dex for Glasses"), 30f, bold = true).apply { letterSpacing = -0.015f; setPadding(0, k.dp(4), 0, k.dp(8)) })
             addView(k.text(Phone.pitch(), 16f))
             addView(k.column().apply {
@@ -138,13 +140,10 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
                 })
             }, wide(16))
             addView(link(k.label(R.drawable.ic_language, Languages.NAMES[Languages.current] ?: "", Kit.ACCENT_TEXT, 20)) { host.chooseLanguage() }, wide(8))
+            })
         }
-        p.addView(ScrollView(k.c).apply {
-            clipChildren = false
-            addView(inside.apply { clipChildren = false })
-        }, LinearLayout.LayoutParams(Kit.MATCH, 0, 1f))
-        p.clipChildren = false
-        p.addView(k.button(tr("Inizia: bastano due minuti", "Start: it takes two minutes"), Kit.ACCENT, 18f) { show(1) }, LinearLayout.LayoutParams(Kit.MATCH, k.dp(60)))
+        p.addView(ScrollView(k.c).apply { addView(inside) }, LinearLayout.LayoutParams(Kit.MATCH, 0, 1f))
+        p.addView(k.button(tr("Inizia: bastano due minuti", "Start: it takes two minutes"), Kit.ACCENT, 18f) { show(1) }, LinearLayout.LayoutParams(Kit.MATCH, k.dp(60)).apply { marginStart = k.dp(20); marginEnd = k.dp(20) })
         p.addView(link(tr("So già come si usa", "I already know how to use it")) { host.tourEnd() }, wide(6))
         addView(p, full())
     }
@@ -247,7 +246,7 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
         val p = page()
         p.addView(header())
         val body = k.column()
-        body.addView(k.scene(R.drawable.room_lit_on, "", 230))
+        body.addView(k.scene(R.drawable.room_lit_on, "", 230, 0.41f))
         body.addView(k.text(tr("Ora sai tutto quello che serve", "Now you know all you need"), 28f, bold = true).apply { setPadding(0, k.dp(8), 0, k.dp(16)) })
         val list = k.card(18)
         val service = k.text("", 16f, bold = true)

@@ -239,6 +239,35 @@ class PagesTest {
         assertFalse(t.back())
     }
 
+    /** La scrivania dei telefoni senza DeX, come si vede negli occhiali (1600x900). */
+    @Test
+    @Config(qualifiers = "it-rIT-w1600dp-h900dp-land-mdpi")
+    fun scrivania() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val pm = shadowOf(app.packageManager)
+        for (n in listOf("Chrome", "YouTube", "Files", "Gallery", "Gmail", "Calculator", "Clock", "Maps", "Notes", "Photos", "Spotify", "Settings")) {
+            val i = android.content.pm.ActivityInfo().apply { packageName = "app." + n.lowercase(); name = "Main"; nonLocalizedLabel = n; applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = packageName } }
+            pm.addOrUpdateActivity(i)
+            pm.addIntentFilterForActivity(android.content.ComponentName(i.packageName, "Main"), android.content.IntentFilter(android.content.Intent.ACTION_MAIN).apply { addCategory(android.content.Intent.CATEGORY_LAUNCHER) })
+        }
+        Prefs.deskRecent = "app.chrome,app.youtube,app.files,app.settings"
+        DeskActivity.drawing = true
+        try {
+            val a = Robolectric.buildActivity(DeskActivity::class.java).setup().get()
+            for (n in 0 until 20) { Thread.sleep(100); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+            assertFalse(a.isFinishing)
+            val v = a.window.decorView
+            val b = Bitmap.createBitmap(1600, 900, Bitmap.Config.ARGB_8888)
+            v.measure(MeasureSpec.makeMeasureSpec(1600, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(900, MeasureSpec.EXACTLY))
+            v.layout(0, 0, 1600, 900)
+            v.draw(Canvas(b))
+            save("scrivania", b)
+        } finally {
+            DeskActivity.drawing = false
+            Prefs.deskRecent = ""
+        }
+    }
+
     /** Ogni riquadro dell'Holo Desk risponde al centro, e i bordi non si confondono. */
     @Test
     fun riquadriHolo() {

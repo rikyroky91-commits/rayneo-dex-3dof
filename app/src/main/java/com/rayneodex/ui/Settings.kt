@@ -60,7 +60,7 @@ class SettingsPage(private val k: Kit, private val groups: List<Group>, private 
             addView(k.flat(k.text(k.label(R.drawable.ic_target, tr("Ricentra", "Recenter"), Kit.ACCENT_TEXT, 19), 16f, Kit.ACCENT_TEXT, true).apply { setPadding(k.dp(12), k.dp(10), k.dp(4), k.dp(10)) }) { recenter() },
                 LinearLayout.LayoutParams(Kit.WRAP, Kit.WRAP))
         }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
-        if (g.scene != 0) addView(k.scene(g.scene, "", 230))
+        if (g.scene != 0) addView(k.scene(g.scene, "", 330))
         addView(k.text(g.title, 30f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(2)) })
         addView(k.text(g.summary, 14f, Kit.MUTED).apply { setPadding(k.dp(4), 0, 0, k.dp(14)) })
         for (i in g.items) if (!i.advanced) addView(item(i, refresh), below())

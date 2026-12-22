@@ -1,4 +1,4 @@
-# RayNeo Desk — istruzioni per Claude
+# Real Dex for Glasses (prima «RayNeo Desk») — istruzioni per Claude
 
 Rispondi in italiano.
 
@@ -421,6 +421,18 @@ Chiesto dall'utente: «tutorial interattivo, una guida e tour per chi non sa usa
 - **Scrivimi** (`ui/Feedback`, in fondo alla Guida, con un collegamento in fondo a Inizio): l'app non ha un server. Prepara il testo e apre GitHub (issue, pubblica) o un messaggio
   Reddit privato all'account dell'utente; invia la persona. Versione, telefono e occhiali si vedono prima di inviare e si possono togliere. Niente `labels` nell'indirizzo di GitHub:
   senza permessi sulla repo dà errore 404.
+
+## Nuovo aspetto, nome e telefoni senza DeX (2026-12-22, ramo `tutorial-e-suggerimenti`): **solo test e pagine disegnate**
+- **Nome** scelto dall'utente: «Real Dex for Glasses». Pacchetto `com.rayneodex`, firma, `RayNeoDesk.apk`, tag del registro, nome dei display e dispositivo adb (`AdbLink`)
+  restano quelli di prima: cambiandoli si romperebbero aggiornamenti, associazione e link.
+- **Aspetto** (scelto dall'utente fra più proposte; quello di prima «sembra proprio fatto da un ia banale», e i disegni piatti di una stanza «fanno schifo»): l'app è il salotto. Inizio = la tv
+  (`ui/RoomView`, `HomePage`, misure in unità del disegno, 390 di larghezza), Impostazioni = il camino, Guida = la finestra, tutorial = tavolino. Foto `room_*.webp` fatte con
+  `tools/stanza/anteprima.html`. Riempimenti **scuri** (chiesto): colori solo da `Kit`. Niente emoji né titoli tutti maiuscoli: disegni `ic_*` con `Kit.icon`/`Kit.label`. `ic_recenter` è della notifica.
+- **Entrata nel salotto VR** (`vr/RoomIntro`, chiesta dall'utente): caricamento con la striscia di luce, poi la stanza affiora, gli schermi prendono la misura, si accendono le lampade. Solo sul
+  desktop; nel Cinema `RoomScene(context)` senza `intro` si comporta come prima.
+- **Telefoni senza DeX** (`desktop/Desk`, `ui/DeskActivity`, `Phone.dex`): **l'utente vuole che su Samsung non cambi niente**: ogni differenza passa da `Phone.dex` e un test lo controlla. La
+  scrivania è un'attività a schermo intero senza fuoco (toccandola Android la porterebbe davanti), sotto alle finestre. Senza `minimizeTaskById` la finestra va dietro alla scrivania. Le finestre
+  libere vogliono un riavvio (`needsReboot`). **Mai provato su un telefono vero**: da verificare avvio, ordine delle finestre, clic, uscita.
 
 ## Salotto 3D (2026-12-22, ramo di prova): calcolato e visto in anteprima, **mai provato negli occhiali**
 Chiesto dall'utente: una stanza «futuristica tech ma calda», divano, schermo centrale, oggetti da prendere e lanciare; «se graficamente viene abbozzato

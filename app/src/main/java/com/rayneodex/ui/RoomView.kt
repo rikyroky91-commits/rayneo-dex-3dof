@@ -98,7 +98,7 @@ class RoomView(private val k: Kit) : ViewGroup(k.c) {
         val u = w / W
         val b = Kit.BACK
         val clear = Color.argb(0, Color.red(b), Color.green(b), Color.blue(b))
-        shade.shader = LinearGradient(0f, 0f, 0f, 1f, intArrayOf(b, Color.argb(120, 20, 11, 7), clear, clear, b), floatArrayOf(0f, 0.08f, 0.2f, 0.9f, 1f), Shader.TileMode.CLAMP)
+        shade.shader = LinearGradient(0f, 0f, 0f, 1f, intArrayOf(b, Color.argb(215, 20, 11, 7), clear, clear, b), floatArrayOf(0f, 0.08f, 0.2f, 0.9f, 1f), Shader.TileMode.CLAMP)
             .apply { setLocalMatrix(Matrix().apply { setScale(1f, h.toFloat()) }) }
         strip.shader = LinearGradient(0f, STRIP * u - 14 * u, 0f, STRIP * u + 14 * u, intArrayOf(Color.argb(0, 255, 176, 77), Color.argb(220, 255, 206, 130), Color.argb(0, 255, 176, 77)), null, Shader.TileMode.CLAMP)
     }

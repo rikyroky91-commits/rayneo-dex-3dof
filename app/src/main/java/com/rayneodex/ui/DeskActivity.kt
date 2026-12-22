@@ -76,7 +76,7 @@ class DeskActivity : Activity() {
         super.onCreate(b)
         screen = display?.displayId ?: Display.DEFAULT_DISPLAY
         // sul telefono non serve: ci finirebbe chiudendo uno schermo
-        if (screen == Display.DEFAULT_DISPLAY || Phone.dex) return leave()
+        if ((screen == Display.DEFAULT_DISPLAY && !drawing) || Phone.dex) return leave()
         all += this
         window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
         window.setDecorFitsSystemWindows(false)
@@ -318,7 +318,12 @@ class DeskActivity : Activity() {
         try { menuWm?.removeViewImmediate(v) } catch (_: Throwable) {}
     }
 
+    /** Per disegnarla nei test, con l'elenco delle app aperto. */
+    internal fun openForTest() = toggleMenu().let { menu }
+
     companion object {
+        /** Solo nei test: si disegna anche sullo schermo principale. */
+        internal var drawing = false
         private val all = java.util.concurrent.CopyOnWriteArraySet<DeskActivity>()
 
         /** Lo schermo [id] sta per chiudersi. */

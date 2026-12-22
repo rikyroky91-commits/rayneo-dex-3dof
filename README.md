@@ -1,9 +1,12 @@
-# RayNeo Desk
+# Real Dex for Glasses
 
 ### A full desk of screens, in your pocket.
 
 Plug RayNeo Air 4 Pro glasses into a Samsung Galaxy and the **real Samsung DeX** opens in front of you, on up to **five big screens that stay
 where you put them** when you turn your head. The phone goes black in your hand and becomes the mouse. No PC, no dock, no root.
+Other Android phones with USB-C video get the app's own desktop instead (new, untested).
+
+*Formerly RayNeo Desk. An independent project, not affiliated with or endorsed by Samsung or RayNeo. Samsung DeX is a trademark of Samsung.*
 
 [![Download APK](https://img.shields.io/badge/Download-RayNeoDesk.apk-2e6ee6?style=for-the-badge&logo=android&logoColor=white)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest/download/RayNeoDesk.apk)
 [![Latest release](https://img.shields.io/github/v/release/rikyroky91-commits/rayneo-dex-3dof?label=version)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest)
@@ -53,7 +56,7 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 **These features are new and only partly tried on real glasses: expect rough edges.** They pass the automated tests, and
 [the table below](#what-has-been-tested) says what has been tried. Everything above works without them.
 
-![The new app: setup, home, settings and head movement](docs/screens/app.png)
+![The new app: home, the VR lounge, settings and the tutorial](docs/screens/app.png)
 
 | | |
 |---|---|
@@ -62,6 +65,8 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 | 🪑 **Lean in** | Seated 6DoF: move closer or to the side and the screens stay put. The glasses have no camera, so the phone's finds your face. |
 | 🌌 **A room for your films** | Put a video in full screen and it moves to Cinema by itself, in a dark room lit by the colours of the film. |
 | 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |
+| 🛋️ **Sit in the VR lounge** | Swap the black for a real room: sofa, fireplace, a lake outside, lit by the colours of your screen. The lights come up as it loads. It is also the look of the app itself. |
+| 📲 **Phones without DeX (experimental)** | On other Android phones with USB-C video the app brings its own desktop: taskbar, all your apps, windows. **Nobody has tried it on a real phone yet.** On Samsung nothing changes: it is still DeX. |
 | ⚡ **Start without Shizuku** | Pair once with a six-digit code. After a reboot the app starts its own service. |
 | ✨ **An app anyone can use** | One step at a time to get going, plain words for every setting, advanced options tucked away but all there. English, Italian, Spanish, French, German and Brazilian Portuguese: tap 🌐 on the first page. |
 | 🎓 **Learn it in two minutes** | A hands-on tutorial opens the first time: practise every gesture on a pretend desktop, no glasses needed. It is always there in Settings. |
@@ -79,6 +84,9 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 ## What you need
 
 - A **Samsung Galaxy with DeX**. Developed on a Galaxy S26+ with Android 17 and One UI 8.5; other models are untested.
+- Or, **experimental and untested**, any phone with Android 12 or later, a 64-bit processor and **video output over USB-C** (DisplayPort). Many budget phones
+  lack it. The first time, restart the phone once so apps can open in windows. On Xiaomi also turn on *USB debugging (Security settings)*, on OPPO,
+  OnePlus and realme *Disable permission monitoring*. This leaves two of Android's developer settings on: `enable_freeform_support` and `force_resizable_activities`.
 - **RayNeo Air 4 Pro** glasses. XREAL Air, Air 2 and Air 2 Pro are experimental and untested. Without them you get a 3D preview on the phone.
 - **Wi-Fi** the first time and after each reboot, to turn on the app's own service. No other app needed. If you already use
   [Shizuku](https://shizuku.rikka.app/), that works too.

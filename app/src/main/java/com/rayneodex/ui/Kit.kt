@@ -2,13 +2,16 @@ package com.rayneodex.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.SpannableString
 import android.text.Spanned
-import android.text.style.ImageSpan
+import android.text.style.ReplacementSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -46,16 +49,39 @@ class Kit(val c: Context) {
         val d = c.getDrawable(res)!!.mutate()
         d.setTint(color)
         d.setBounds(0, 0, dp(size), dp(size))
-        setSpan(ImageSpan(d, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(Middle(d), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    /** Al centro delle lettere maiuscole: quello di Android sta al centro della riga, più in alto. */
+    private class Middle(private val d: Drawable) : ReplacementSpan() {
+        override fun getSize(p: Paint, t: CharSequence?, s: Int, e: Int, m: Paint.FontMetricsInt?) = d.bounds.width()
+        override fun draw(c: Canvas, t: CharSequence?, s: Int, e: Int, x: Float, top: Int, y: Int, bottom: Int, p: Paint) {
+            val save = c.save()
+            c.translate(x, y - p.textSize * 0.35f - d.bounds.height() / 2f)
+            d.draw(c)
+            c.restoreToCount(save)
+        }
+    }
+
+    /** La foto riempie la larghezza e tiene al centro il punto [focus] della sua altezza. */
+    private class Photo(c: Context, private val focus: Float) : ImageView(c) {
+        init { scaleType = ScaleType.MATRIX; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+        override fun setFrame(l: Int, t: Int, r: Int, b: Int): Boolean {
+            val d = drawable ?: return super.setFrame(l, t, r, b)
+            val s = maxOf((r - l).toFloat() / d.intrinsicWidth, (b - t).toFloat() / d.intrinsicHeight)
+            val h = d.intrinsicHeight * s
+            imageMatrix = Matrix().apply {
+                setScale(s, s)
+                postTranslate((r - l - d.intrinsicWidth * s) / 2, ((b - t) / 2f - h * focus).coerceIn(b - t - h, 0f))
+            }
+            return super.setFrame(l, t, r, b)
+        }
     }
 
     /** Un angolo del salotto in cima alla pagina, col titolo che ci sta sopra. */
-    fun scene(image: Int, title: String, height: Int) = FrameLayout(c).apply {
-        addView(ImageView(c).apply {
-            setImageResource(image)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, FrameLayout.LayoutParams(MATCH, dp(height)))
+    fun scene(image: Int, title: String, height: Int, focus: Float = 0.5f) = FrameLayout(c).apply {
+        addView(Photo(c, focus).apply { setImageResource(image) }, FrameLayout.LayoutParams(MATCH, dp(height)))
         addView(View(c).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(130, 20, 11, 7), Color.argb(40, 20, 11, 7), BACK))
         }, FrameLayout.LayoutParams(MATCH, dp(height)))

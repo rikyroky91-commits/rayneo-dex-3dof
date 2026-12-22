@@ -77,7 +77,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
     /** Durante il tutorial si vede tutto, anche quello che di solito aspetta il servizio. */
     var touring = false
     private var drawn = false
-    private var inRoom = false
+    private var tvOn = false
     private val dotViews = ArrayList<Triple<View, TextView, TextView>>()
     private val around = LinkedHashMap<Place, TextView>()
     lateinit var preview: FrameLayout
@@ -270,7 +270,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
     }
 
     private fun light(ms: Long) = room.light(
-        if (Prefs.vrRoom) (if (inRoom) R.drawable.room_lit_on else R.drawable.room_lit) else if (inRoom) R.drawable.room_dark_on else R.drawable.room_dark, ms)
+        if (Prefs.vrRoom) (if (tvOn) R.drawable.room_lit_on else R.drawable.room_lit) else if (tvOn) R.drawable.room_dark_on else R.drawable.room_dark, ms)
 
     /** Le tappe del tutorial su questa pagina, dall'alto in basso; [nav] = la barra in fondo. */
     fun spots(nav: View) = listOf(
@@ -300,8 +300,10 @@ class HomePage(private val k: Kit, private val act: Actions) {
 
     fun update(s: State) {
         // il desktop può spegnersi o la stanza accendersi anche dagli occhiali
-        val changed = inRoom != s.running
-        inRoom = s.running
+        // la tv della foto è accesa solo con gli occhiali: senza, al suo posto c'è l'anteprima
+        val lit = s.running && s.glasses
+        val changed = tvOn != lit
+        tvOn = lit
         showRoom()
         light(if (!drawn) 0 else if (changed) 600 else if (Prefs.vrRoom) 1700 else 700)
         drawn = true
