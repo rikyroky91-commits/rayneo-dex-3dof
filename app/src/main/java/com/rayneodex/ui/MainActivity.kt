@@ -56,6 +56,7 @@ import com.rayneodex.desktop.InputSender
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.desktop.VideoWatch
+import com.rayneodex.desktop.GlassesSize
 import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandInput
 import com.rayneodex.pose.FaceCamera
@@ -955,6 +956,28 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         leave = VideoWatch.Leave()
         cinemaOn = true
         hideRenderer()
+        val home = displays.getDisplay(from)
+        if (!VideoWatch.isGame(pkg) || home == null) return enterCinemaFromDesktop(glasses, pkg, name, aside)
+        // un gioco non deve accorgersi di aver cambiato schermo
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        home.getRealMetrics(m)
+        keyWorker.execute {
+            val ok = try { ShizukuBridge.service?.let { GlassesSize.match(it, glasses.displayId, m.widthPixels, m.heightPixels, m.densityDpi) } == true }
+                catch (t: Throwable) { Log.w(TAG, "misure degli occhiali: $t"); false }
+            ui.postDelayed({
+                val now = findGlassesDisplay()
+                when {
+                    !cinemaOn || cinemaPkg != pkg || cinemaHome != from -> Cinema.restoreSize(glasses.displayId)
+                    ok && now != null -> enterCinemaFromDesktop(now, pkg, name, aside)
+                    // meglio la partita sul desktop, dov'era, che riavviata
+                    else -> { VideoWatch.disarm(task); cinemaOn = false; cinemaHome = -1; Cinema.restoreSize(glasses.displayId); if (wantRenderer()) showRenderer() }
+                }
+            }, 300)
+        }
+    }
+
+    private fun enterCinemaFromDesktop(glasses: Display, pkg: String, name: String, aside: Boolean) {
         Cinema.start(this, glasses, true, pkg, "", name, moveOnly = true)
         HoloDesk.enterCinema(Cinema.displayId, Cursor.width.toInt(), Cursor.height.toInt())
         setCinemaPad(Prefs.cinemaAir)
@@ -971,9 +994,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         if (!cinemaOn || cinemaHome < 0 || !Cinema.onGlasses) return
         val id = Cinema.displayId
         val pkg = cinemaPkg
+        if (Cinema.failed) return exitCinema()
         keyWorker.execute {
             val svc = ShizukuBridge.service ?: return@execute
-            val hiding = pkg in VideoWatch.hidingBars(svc, id)
+            val hiding = pkg in VideoWatch.hidingBars(svc, id, VideoWatch.isGame(pkg))
             ui.post { if (cinemaOn && cinemaHome >= 0 && Cinema.displayId == id && leave.tick(hiding)) exitCinema() }
         }
     }
@@ -1240,6 +1264,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             showPreview()
             return
         }
+        if (Prefs.glassesDpi >= 0) Cinema.restoreSize(glasses.displayId)
         val r = SpatialRenderer(applicationContext)
         val p = SpatialPresentation(this, glasses, r)
         try {
@@ -1400,7 +1425,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 return
             }
             if (intent.hasExtra("colori")) {
-                Prefs.colors = intent.getIntExtra("colori", 0).coerceIn(0, Prefs.COLORS_HDR)
+                Prefs.colors = intent.getIntExtra("colori", 0).coerceIn(0, Prefs.COLORS_HDR_FULL)
                 return HdrVeil.refresh()
             }
             val dir = getExternalFilesDir(null) ?: return

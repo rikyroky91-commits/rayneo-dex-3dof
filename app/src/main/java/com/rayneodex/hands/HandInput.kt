@@ -285,7 +285,7 @@ object HandInput {
         val was = o.pose.pinched
         val z = HandAim.depth(h.world, h.px, focal)
         // alzando la mano, o spostandola in fretta, non si clicca
-        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > SETTLE_NS && (!Prefs.handMouse || o.mouse.speed < 40f))
+        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > (if (o.pose.calm) CALM_NS else SETTLE_NS) && (!Prefs.handMouse || o.mouse.speed < 40f))
         if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         record?.add(h, o.pose, t)
         val facing = Prefs.cameraSpot != CameraSpot.BODY
@@ -634,6 +634,8 @@ object HandInput {
 
     /** Mano appena comparsa: niente clic. A 0,6 s ne partivano da soli alzandola, quasi tutti entro 1,3 s (2026-12-22). */
     private const val SETTLE_NS = 1_300_000_000L
+    /** Se nel frattempo è rimasta ben aperta. Al bordo dell'immagine la mano sparisce spesso, e ogni volta si aspettava 1,3 s. */
+    private const val CALM_NS = 600_000_000L
     private var goneAt = 0L
     private var goneX = 0f
     private var goneY = 0f

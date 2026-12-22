@@ -73,6 +73,16 @@ class HandPose {
     private var dipX = 0f
     private var dipY = 0f
     private var restUntil = 0L
+    // pizzico in cui si raccolgono anche le altre dita: per un attimo sembra un pugno
+    private var curlFrom = 0L
+    private var curlLow = 0f
+    private var curlMove = 0f
+    private var curlX = 0f
+    private var curlY = 0f
+    private var wideSince = 0L
+    /** Da quando si vede, la mano è rimasta ben aperta per un po': non sta passando per caso, si può cliccare prima. */
+    var calm = false
+        private set
     private var since = 0L
     private var wideAt = 0L
     private var mayFist = false
@@ -95,6 +105,11 @@ class HandPose {
         // chiudendo il pugno pollice e indice si toccano: non è un clic. Chi trascina può invece stringere le altre dita
         val fist = fist(w, if (pinched) 1.2f else 1.1f) && !(pinched && t - pinchedAt > 300_000_000L)
         if (fist) {
+            if (curlFrom == 0L && steady && sign != Sign.FIST && (pinched || closing || dipAt != 0L)) {
+                curlFrom = if (pinched) pinchedAt else if (dipAt != 0L) dipAt else closingAt
+                curlLow = gap; curlMove = 0f
+                curlX = x; curlY = y
+            }
             if (pinched) cancel()
             closing = false
             armed = false
@@ -105,6 +120,8 @@ class HandPose {
         val index = extended(w, 6, 8)
         // per puntare basta che non sia chiuso nel pugno: verso la camera, o mentre va al pollice, sembra più corto
         pointing = pinched || index || dist(w, 0, 8) > dist(w, 0, 6)
+        curled(t, x, y, fist)
+        if (gap < 0.6f) wideSince = 0L else if (wideSince == 0L) wideSince = t else if (t - wideSince >= 300_000_000L) calm = true
         fired = Sign.NONE
         // il pugno vale solo se prima la mano era aperta, e una volta sola per apertura: a dita piegate il menu si apriva e chiudeva da solo
         if (!index || fist) wideAt = 0L else if (wideAt == 0L) wideAt = t else if (t - wideAt >= 400_000_000L) mayFist = true
@@ -240,6 +257,32 @@ class HandPose {
                 restUntil = t + 300_000_000L
             }
             dipAt = 0L
+        }
+    }
+
+    /**
+     * Pizzicando in fretta molti raccolgono tutta la mano: le dita si toccavano (0,07) ma il clic si annullava come un pugno
+     * (letto il 2026-12-22). Se la mano si riapre subito e non si è spostata era un pizzico; chi chiude il pugno per spostare la
+     * mano lo tiene di più, o la muove.
+     */
+    private fun curled(t: Long, x: Float, y: Float, fist: Boolean) {
+        if (curlFrom == 0L) return
+        curlLow = minOf(curlLow, gap)
+        curlMove = maxOf(curlMove, kotlin.math.hypot(x - curlX, y - curlY))
+        val late = t - curlFrom > 450_000_000L
+        if (late || curlMove > 0.03f) {
+            if (curlLow < CLOSE) missed = "come un pugno %.2f mano %.1f cm".format(java.util.Locale.US, curlLow, curlMove * 100)
+            curlFrom = 0L
+        } else if (!fist && pointing && gap > curlLow + 0.15f) {
+            if (curlLow < CLOSE) {
+                flick = true
+                flickFrom = curlFrom
+                cancelled = false
+                armed = false
+                openSince = 0L
+                restUntil = t + 300_000_000L
+            }
+            curlFrom = 0L
         }
     }
 

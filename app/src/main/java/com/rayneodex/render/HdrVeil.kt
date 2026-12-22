@@ -20,11 +20,17 @@ import java.util.concurrent.Executors
  * tutto il desktop sembrava più ricco. Sopra alla superficie 3DoF c'è un «video» nero quasi invisibile (opacità 1 su 255), uguale
  * a uno vero per formato, spazio colore e dati HDR. La prima versione, un quadratino RGB senza quei dati, arrivava agli
  * occhiali ma non cambiava niente (provato dall'utente il 2026-12-22); resta come ripiego. Il desktop è SDR come prima.
+ * Con la seconda i colori sono diventati «super carichi»: SurfaceFlinger manda i valori sRGB come sono e gli occhiali li leggono
+ * probabilmente nella gamma larga BT.2020. [wide] è quanto lo shader li riporta indietro.
  */
 object HdrVeil {
     /** Cosa è successo davvero, per i dettagli tecnici. */
     @Volatile var status = "spento"
         private set
+
+    /** Quanta correzione serve (0..1): un po' di colore in più resta, perché piaceva. */
+    val wide get() = if (Prefs.colors == Prefs.COLORS_HDR && lit) 0.7f else 0f
+    @Volatile private var lit = false
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "velo-hdr") }
     private var parent: SurfaceControl? = null
@@ -43,12 +49,13 @@ object HdrVeil {
 
     private fun apply() {
         val p = parent
-        val want = Prefs.colors == Prefs.COLORS_HDR && p != null && p.isValid
+        val want = Prefs.colors >= Prefs.COLORS_HDR && p != null && p.isValid
         if (want == (layer != null)) return
         if (!want) { drop(); return }
         status = try {
             try {
                 openVideo(p!!)
+                lit = true
                 "acceso, come un video"
             } catch (t: Throwable) {
                 Log.w("RayNeoDesk", "velo HDR come video: $t")
@@ -69,6 +76,7 @@ object HdrVeil {
         buffer = null
         val l = layer ?: return
         layer = null
+        lit = false
         if (l.isValid) SurfaceControl.Transaction().use { it.setVisibility(l, false).reparent(l, null).apply() }
         surface?.release()
         surface = null

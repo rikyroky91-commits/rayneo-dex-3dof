@@ -8,6 +8,8 @@ import com.rayneodex.desktop.Cinema
 object Prefs {
     const val COLORS_VIVID = 1
     const val COLORS_HDR = 2
+    /** HDR senza correzione dei colori. */
+    const val COLORS_HDR_FULL = 3
     const val PANEL_MIN = 12f // tre schermi interi nel campo visivo
     const val PANEL_MAX = 100f
     const val PANEL_NORMAL = 40f
@@ -65,6 +67,8 @@ object Prefs {
     @Volatile var colors = 0
     /** Un video a schermo intero sul desktop passa da solo nel Cinema. */
     @Volatile var autoCinema = true
+    /** Densità degli occhiali da rimettere dopo un gioco nel Cinema (0 = di serie, -1 = niente da rimettere). */
+    @Volatile var glassesDpi = -1
     /** Stanza attorno al video: 0 = spenta, 1 = luce, 2 = sala con riflesso, 3 = stelle. */
     @Volatile var ambient = 1
     /** Larghezza dello schermo del Cinema in gradi: più stretta del campo visivo, così attorno si vede la luce. */
@@ -136,8 +140,9 @@ object Prefs {
         lockRoll = p.getBoolean("lockRoll", lockRoll)
         neckLevel = p.getInt("neckLevel", neckLevel)
         lateDraw = p.getBoolean("lateDraw", lateDraw)
-        colors = p.getInt("colors", colors).coerceIn(0, COLORS_HDR)
+        colors = p.getInt("colors", colors).coerceIn(0, COLORS_HDR_FULL)
         autoCinema = p.getBoolean("autoCinema", autoCinema)
+        glassesDpi = p.getInt("glassesDpi", glassesDpi)
         ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
@@ -185,6 +190,7 @@ object Prefs {
             ?.putBoolean("lateDraw", lateDraw)
             ?.putInt("colors", colors)
             ?.putBoolean("autoCinema", autoCinema)
+            ?.putInt("glassesDpi", glassesDpi)
             ?.putInt("ambient", ambient)
             ?.putFloat("cinemaDeg", cinemaDeg)
             ?.putInt("seatLevel", seatLevel)

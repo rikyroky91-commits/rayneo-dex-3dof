@@ -46,7 +46,7 @@ interface MenuHost {
 /** Tutte le voci dell'app, in un posto solo: pagina Impostazioni e Holo Desk usano le stesse [Prefs]. */
 class Menus(private val host: MenuHost) {
     private val size = listOf(tr("Grandi", "Large"), tr("Normali", "Normal"), tr("Piccole, 4K", "Small, 4K"))
-    private val colors = listOf(tr("Normali", "Normal"), tr("Vivaci", "Vivid"), "HDR")
+    private val colors = listOf(tr("Normali", "Normal"), tr("Vivaci", "Vivid"), "HDR", tr("HDR forte", "Strong HDR"))
     private val snap = listOf(tr("Spento", "Off"), tr("Leggero", "Light"), tr("Forte", "Strong"))
     private val room = listOf(tr("Spento", "Off"), tr("Luce", "Glow"), tr("Sala", "Theatre"), tr("Stelle", "Stars"))
     private val depth = listOf(tr("Spento", "Off"), tr("Morbido", "Soft"), tr("Naturale", "Natural"), tr("Forte", "Strong"))
@@ -74,7 +74,7 @@ class Menus(private val host: MenuHost) {
             Item.Slide(tr("Grandezza degli schermi", "Screen size"), tr("Come avvicinarsi o allontanarsi. Anche con tre dita sul telefono.", "Like stepping closer or back. Also with three fingers on the phone."),
                 min = Prefs.PANEL_MIN, max = Prefs.PANEL_MAX, normal = Prefs.PANEL_NORMAL, show = ::deg, curve = true, get = { Prefs.panelDeg }) { Prefs.panelDeg = it },
             Item.Toggle(tr("Schermi curvi", "Curved screens"), tr("I bordi vengono verso di te, come un monitor curvo.", "The edges come towards you, like a curved monitor."), get = { Prefs.curved }) { Prefs.curved = it },
-            Item.Pick(tr("Colori del desktop", "Desktop colours"), tr("Vivaci: più contrasto e colore. HDR: tiene gli occhiali in modalità HDR anche fuori dai video (in prova).", "Vivid: more contrast and colour. HDR: keeps the glasses in HDR mode outside videos too (experimental)."), options = colors, get = { Prefs.colors }) { Prefs.colors = it; HdrVeil.refresh() },
+            Item.Pick(tr("Colori del desktop", "Desktop colours"), tr("Vivaci: più contrasto e colore. HDR: tiene gli occhiali in modalità HDR anche fuori dai video, con i colori corretti. HDR forte: senza correzione, molto carichi (in prova).", "Vivid: more contrast and colour. HDR: keeps the glasses in HDR mode outside videos too, with corrected colours. Strong HDR: no correction, very saturated (experimental)."), options = colors, get = { Prefs.colors }) { Prefs.colors = it; HdrVeil.refresh() },
             Item.Toggle(tr("Lo schermo mi segue", "Screen follows me"), tr("Segue piano lo sguardo invece di restare fermo. Comodo camminando o in treno. Con le mani o il 6DoF accesi si mette in pausa.", "Slowly follows your gaze instead of staying put. Handy when walking or on a train. Pauses while hands or 6DoF are on."), get = { Prefs.smoothFollow }) { Prefs.smoothFollow = it; PoseHub.recenter() },
             Item.Pick(tr("Barra e icone di DeX", "DeX taskbar and icons"), tr("Più grandi sono, meno spazio c'è per le finestre.", "The bigger they are, the less room for windows.") + restart, options = size, get = { Prefs.deskSize }) { Prefs.deskSize = it },
             Item.Pick(tr("Testi nelle finestre", "Text in windows"), tr("Ingrandisce il contenuto delle app.", "Makes the content of apps bigger.") + restart, options = listOf("100%", "125%", "150%"), get = { (Prefs.deskDpi - 100) / 25 }) { Prefs.deskDpi = 100 + it * 25 },
@@ -83,7 +83,7 @@ class Menus(private val host: MenuHost) {
                 34f, 50f, 40.7f, { "%.1f°".format(it) }, get = { Prefs.hfovDeg }) { Prefs.hfovDeg = it },
         )),
         Group("🎬", tr("Video e Cinema", "Video and Cinema"), tr("HDR, stanza buia, luce dai colori del film", "HDR, dark room, light from the film's colours"), listOf(
-            Item.Toggle(tr("Cinema automatico", "Automatic Cinema"), tr("Un video a schermo intero sul desktop passa da solo nel Cinema, in HDR.", "A video that goes full screen on the desktop moves to Cinema by itself, in HDR."), get = { Prefs.autoCinema }) { Prefs.autoCinema = it },
+            Item.Toggle(tr("Cinema automatico", "Automatic Cinema"), tr("Un video o un gioco a schermo intero sul desktop passa da solo nel Cinema; i video in HDR.", "A video or game that goes full screen on the desktop moves to Cinema by itself; videos in HDR."), get = { Prefs.autoCinema }) { Prefs.autoCinema = it },
             Item.Pick(tr("Ambiente attorno al video", "Room around the video"), tr("La luce prende i colori del film. Spegnilo se l'HDR sembra meno brillante.", "The light takes the colours of the film. Turn it off if HDR looks less bright."), options = room, get = { Prefs.ambient }) { Prefs.ambient = it; host.roomChanged() },
             Item.Slide(tr("Grandezza dello schermo del Cinema", "Cinema screen size"), tr("Più piccolo lascia vedere la stanza attorno. Durante il film: pizzica con due mani, o con due dita sul telefono, e allarga.", "Smaller lets you see the room around it. During the film: pinch with both hands, or two fingers on the phone, and spread."), min = Prefs.PANEL_MIN, max = Prefs.PANEL_MAX, curve = true, normal = Prefs.CINEMA_NORMAL, show = ::deg, get = { Prefs.cinemaDeg }) { Prefs.cinemaDeg = it },
             Item.Act(tr("Apri il Cinema", "Open Cinema"), tr("Scegli l'app: YouTube, Netflix, Prime Video...", "Pick an app: YouTube, Netflix, Prime Video..."), { tr("Scegli cosa guardare", "Choose what to watch") }) { host.chooseCinema() },
@@ -197,7 +197,7 @@ class Menus(private val host: MenuHost) {
                 Tile("⊕", { tr("Più vicini", "Closer") }) { save { Prefs.zoomAll(1.15f) } },
                 Tile("⊖", { tr("Più lontani", "Farther") }) { save { Prefs.zoomAll(1 / 1.15f) } },
                 Tile("◠", { if (Prefs.curved) tr("Curvi", "Curved") else tr("Piatti", "Flat") }, { Prefs.curved }) { save { Prefs.curved = !Prefs.curved } },
-                Tile("◐", { tr("Colori: ", "Colours: ") + if (Prefs.colors == Prefs.COLORS_HDR) "HDR" else colors[Prefs.colors].lowercase() }, { Prefs.colors > 0 }) { save { Prefs.colors = next(Prefs.colors, colors) }; HdrVeil.refresh() },
+                Tile("◐", { tr("Colori: ", "Colours: ") + if (Prefs.colors >= Prefs.COLORS_HDR) colors[Prefs.colors] else colors[Prefs.colors].lowercase() }, { Prefs.colors > 0 }) { save { Prefs.colors = next(Prefs.colors, colors) }; HdrVeil.refresh() },
                 Tile("⌖", { tr("Aggancio: ", "Snap: ") + snap[Prefs.snapLevel].lowercase() }, { Prefs.snapLevel > 0 }) { save { Prefs.snapLevel = next(Prefs.snapLevel, snap) } },
                 Tile("⇄", { tr("Mi seguono", "Follow me") }, { Prefs.smoothFollow }) { save { Prefs.smoothFollow = !Prefs.smoothFollow }; PoseHub.recenter() },
             )),

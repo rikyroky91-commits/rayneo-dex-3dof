@@ -130,6 +130,35 @@ class HandsTest {
         see(.07f, 10); h.update(hand(.08f, fingers = false, index = false), t + 1); assertFalse(h.pointing) // pugno
     }
 
+    /** Pizzicando in fretta si raccoglie tutta la mano: vale se si riapre subito e resta ferma (letto il 2026-12-22). */
+    @Test
+    fun ilPizzicoConLaManoRaccoltaVale() {
+        fun clicks(shut: Int, move: Float): Int {
+            val h = HandPose()
+            var t = 0L
+            var n = 0
+            fun see(gap: Float, times: Int, fist: Boolean = false, dx: Float = 0f) = repeat(times) { i ->
+                t += 25_000_000L
+                h.update(hand(gap, fingers = !fist, index = !fist), t, dx * (i + 1) / times, 0f)
+                if (h.flick || (h.pinched && !fist)) n++
+            }
+            see(.09f, 20); see(.05f, 2); see(.02f, shut, fist = true, dx = move); see(.09f, 10)
+            return n
+        }
+        assertEquals("riaperta subito", 1, clicks(5, 0f))
+        assertEquals("pugno tenuto", 0, clicks(30, 0f))
+        assertEquals("mano spostata", 0, clicks(8, .08f))
+    }
+
+    @Test
+    fun manoApertaPerUnPo() {
+        val h = HandPose()
+        for (i in 1..8) h.update(hand(.09f), i * 25_000_000L)
+        assertFalse(h.calm)
+        for (i in 9..20) h.update(hand(.09f), i * 25_000_000L)
+        assertTrue(h.calm)
+    }
+
     /** Mano con le sole dita [up] distese (0 = indice ... 3 = mignolo), V larga. */
     private fun fingers(vararg up: Int): FloatArray {
         val w = hand(.09f)

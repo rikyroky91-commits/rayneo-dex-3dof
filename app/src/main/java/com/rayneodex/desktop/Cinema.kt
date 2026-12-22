@@ -56,6 +56,7 @@ object Cinema {
         onGlasses = glasses
         appName = name
         taskId = -1
+        failed = false
         status = "apertura di $name..."
         if (glasses) DesktopWindows.setPaused(true)
         Cursor.setArea(target.mode.physicalWidth.coerceAtLeast(1), target.mode.physicalHeight.coerceAtLeast(1))
@@ -84,12 +85,24 @@ object Cinema {
                 val moved = svc.moveAppToDisplay(pkg, id)
                 Log.i("RayNeoDesk", "cinema, finestra di $name: $moved")
                 moved.split(' ').getOrNull(1)?.toIntOrNull()?.let { if (moved.startsWith("ok")) taskId = it }
+                failed = !moved.startsWith("ok")
                 status = if (moved.startsWith("ok")) "$name aperto" else "$name: $moved ${out.lines().lastOrNull() ?: ""}"
             } catch (t: Throwable) {
                 status = "errore: $t"
+                failed = true
             }
         }
     }
+
+    /** Rimette le misure degli occhiali, in coda ai comandi già dati: prima il gioco deve essere tornato sul desktop. */
+    fun restoreSize(display: Int) = worker.execute {
+        val svc = ShizukuBridge.service ?: return@execute
+        if (displayId != display) try { GlassesSize.restore(svc, display) } catch (t: Throwable) { Log.w("RayNeoDesk", "misure degli occhiali: $t") }
+    }
+
+    /** L'app non è arrivata sugli occhiali. */
+    @Volatile var failed = false
+        private set
 
     /** Mette in pausa e chiude la modalità cinema (l'app resta aperta sotto), o la riporta in finestra su [home]. */
     fun stop(home: Int = -1) {

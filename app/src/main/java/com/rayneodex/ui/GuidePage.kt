@@ -1,5 +1,6 @@
 package com.rayneodex.ui
 
+import android.app.AlertDialog
 import android.view.View
 import android.widget.LinearLayout
 import com.rayneodex.tr
@@ -53,6 +54,18 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
     )
     private var openTopic = 0
 
+    /** I testi stanno nell'APK ([copiaLicenze] in build.gradle.kts): si leggono anche senza rete. */
+    private fun licences() {
+        val files = k.c.assets.list("licenses").orEmpty().sorted()
+        AlertDialog.Builder(k.c).setTitle(tr("Licenze", "Licences"))
+            .setItems(files.map { it.substringBeforeLast('.') }.toTypedArray()) { _, i ->
+                val body = k.c.assets.open("licenses/" + files[i]).bufferedReader().use { it.readText() }
+                AlertDialog.Builder(k.c).setTitle(files[i].substringBeforeLast('.')).setMessage(body)
+                    .setPositiveButton(tr("Indietro", "Back")) { _, _ -> licences() }.show()
+            }
+            .setNegativeButton(tr("Chiudi", "Close"), null).show()
+    }
+
     fun view(refresh: () -> Unit): View = k.column(16).apply {
         addView(k.text(tr("Guida", "Guide"), 28f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(14)) })
         for ((i, t) in topics.withIndex()) {
@@ -71,5 +84,7 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
             addView(k.clickable(box) { openTopic = if (on) -1 else i; refresh() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { bottomMargin = k.dp(10) })
         }
         addView(k.button(tr("Test guidato degli occhiali", "Guided glasses test"), Kit.SOFT) { test() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(6) })
+        addView(k.button(tr("Licenze", "Licences"), Kit.SOFT) { licences() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(10) })
+        addView(k.text(tr("© 2026 rikyroky91-commits. Tutti i diritti riservati.", "© 2026 rikyroky91-commits. All rights reserved."), 13f, Kit.MUTED).apply { setPadding(k.dp(4), k.dp(14), 0, 0) })
     }
 }

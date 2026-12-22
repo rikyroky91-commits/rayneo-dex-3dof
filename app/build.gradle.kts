@@ -33,7 +33,14 @@ val scaricaModello by tasks.registering {
         }
     }
 }
-tasks.named("preBuild") { dependsOn(scaricaModello) }
+/** Licenza dell'app e delle parti di altri: devono viaggiare dentro all'APK. */
+val copiaLicenze by tasks.registering(Copy::class) {
+    from(rootProject.file("LICENSE.md")) { rename { "1 RayNeo Desk.md" } }
+    from(rootProject.file("docs/THIRD-PARTY.md")) { rename { "2 Third-party components.md" } }
+    from(rootProject.file("docs/licenses"))
+    into(layout.buildDirectory.dir("avvisi/licenses"))
+}
+tasks.named("preBuild") { dependsOn(scaricaModello, copiaLicenze) }
 
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
@@ -91,6 +98,7 @@ android {
     }
 
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("modello"))
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("avvisi"))
     androidResources { noCompress += "tflite" }
     packaging { resources.excludes += listOf("META-INF/versions/**", "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA") }
 

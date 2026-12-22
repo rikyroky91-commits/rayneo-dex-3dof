@@ -39,6 +39,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uPanelPop = -1
     private var uPanelDim = -1
     private var uPanelVivid = -1
+    private var uPanelWide = -1
     private var capture: DepthCapture? = null
     private var engine: DepthEngine? = null
     private var estimatedAt = 0L
@@ -134,6 +135,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelDim = GLES30.glGetUniformLocation(panelProgram, "uDim")
         uPanelPop = GLES30.glGetUniformLocation(panelProgram, "uPop")
         uPanelVivid = GLES30.glGetUniformLocation(panelProgram, "uVivid")
+        uPanelWide = GLES30.glGetUniformLocation(panelProgram, "uWide")
         capture = null // i vecchi oggetti OpenGL sono spariti col contesto
         synchronized(surfaceLock) { releaseLocked() }
         meshPanelDeg = -1f
@@ -338,6 +340,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(uPanelDepth, 1)
         GLES30.glUniform1f(uPanelPop, pop)
         GLES30.glUniform1f(uPanelVivid, if (Prefs.colors == Prefs.COLORS_VIVID) 1f else 0f)
+        GLES30.glUniform1f(uPanelWide, HdrVeil.wide)
         GLES30.glUniform1f(uPanelDim, if (HoloDesk.message != null) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.8f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
@@ -546,6 +549,7 @@ uniform highp sampler2D uDepth;
 uniform float uPop;
 uniform float uDim; // dietro all'Holo Desk gli schermi si abbassano
 uniform float uVivid;
+uniform float uWide;
 in vec2 vUv;
 out vec4 fragColor;
 
@@ -578,8 +582,15 @@ vec2 source(vec2 p) {
     return vec2(clamp(p.x - dir * t, 0.0, 1.0), p.y);
 }
 
+// da sRGB alla gamma larga BT.2020, in luce lineare: grigi e bianco non cambiano
+const mat3 WIDE = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0114, 0.8956);
+
 // colori vivaci: più contrasto a metà scala e più saturazione dove ce n'è poca; grigi, bianco e nero restano tali
 vec4 tint(vec4 c) {
+    if (uWide > 0.0) {
+        vec3 wide = pow(WIDE * pow(clamp(c.rgb, 0.0, 1.0), vec3(2.2)), vec3(1.0 / 2.2));
+        return vec4(uDim * mix(c.rgb, wide, uWide), uDim * c.a);
+    }
     if (uVivid == 0.0) return uDim * c;
     vec3 v = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.35 * uVivid);
     float hi = max(v.r, max(v.g, v.b));

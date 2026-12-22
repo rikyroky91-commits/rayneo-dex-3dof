@@ -6,7 +6,8 @@ import com.rayneodex.Prefs
 /**
  * Riconosce quando un video va a schermo intero sul desktop, per portarlo da solo nel Cinema (HDR, ambiente scuro).
  * Segnali: l'app ha chiesto di nascondere le barre di sistema (il pulsante a schermo intero del lettore), oppure è un'app
- * video messa a schermo intero dalla barra del titolo.
+ * video messa a schermo intero dalla barra del titolo. Vale anche per i giochi: finestra a schermo intero che nasconde
+ * sia la barra di stato sia quella di navigazione.
  */
 object VideoWatch {
     /** App in cui anche lo schermo intero della finestra basta. */
@@ -23,6 +24,9 @@ object VideoWatch {
     )
 
     fun isVideo(pkg: String) = pkg in VIDEO
+
+    /** Né app video né browser: un gioco. Le sue misure non devono cambiare ([GlassesSize]). */
+    fun isGame(pkg: String) = pkg !in VIDEO && pkg !in BROWSERS
 
     /** (pacchetto, finestra, schermo da cui arriva). */
     @Volatile var onVideo: ((String, Int, Int) -> Unit)? = null
@@ -46,8 +50,10 @@ object VideoWatch {
         if (!Prefs.autoCinema || onVideo == null || Cinema.active) return
         val top = list.firstOrNull { it.visible && it.type == 1 } ?: return
         val video = top.pkg in VIDEO
-        if (!video && top.pkg !in BROWSERS) return
-        val full = (video && top.mode == DesktopWindows.MODE_FULLSCREEN) || top.pkg in hidingBars(svc, displayId)
+        val game = isGame(top.pkg)
+        // un gioco in finestra resta dov'è: si evita anche di leggere l'elenco lungo per ogni app
+        val full = if (game) top.mode == DesktopWindows.MODE_FULLSCREEN && top.pkg != "com.rayneodex" && top.pkg in hidingBars(svc, displayId, true)
+            else (video && top.mode == DesktopWindows.MODE_FULLSCREEN) || top.pkg in hidingBars(svc, displayId)
         if (!full) {
             if (done == top.taskId) done = -1
             if (candidate == top.taskId) hits = 0
@@ -63,9 +69,9 @@ object VideoWatch {
         onVideo?.invoke(top.pkg, top.taskId, displayId)
     }
 
-    /** App che in quel momento tengono nascosta la barra di stato su quello schermo. */
-    fun hidingBars(svc: IDesktopService, displayId: Int): Set<String> = try {
-        parse(svc.exec("dumpsys window windows | grep -E 'Window #|mDisplayId=|Requested (non-default-)?visib|isOnScreen='"), displayId)
+    /** App che in quel momento tengono nascosta la barra di stato su quello schermo; [both] = anche quella di navigazione. */
+    fun hidingBars(svc: IDesktopService, displayId: Int, both: Boolean = false): Set<String> = try {
+        parse(svc.exec("dumpsys window windows | grep -E 'Window #|mDisplayId=|Requested (non-default-)?visib|isOnScreen='"), displayId, both)
     } catch (_: Throwable) {
         emptySet()
     }
@@ -73,7 +79,7 @@ object VideoWatch {
     private val WINDOW = Regex("""Window #\d+ Window\{\S+ u\d+ ([\w.]+)/""")
     private val DISPLAY = Regex("""mDisplayId=(\d+)""")
 
-    fun parse(text: String, displayId: Int): Set<String> {
+    fun parse(text: String, displayId: Int, both: Boolean = false): Set<String> {
         val out = HashSet<String>()
         var pkg = ""
         var here = false
@@ -90,7 +96,8 @@ object VideoWatch {
             }
             DISPLAY.find(line)?.let { here = it.groupValues[1].toInt() == displayId }
             // Android 14+: «Requested non-default-visibility types: statusBars navigationBars»; prima «!ITYPE_STATUS_BAR»
-            if ("Requested" in line && ("statusBars" in line || "STATUS_BAR" in line)) hides = true
+            if ("Requested" in line && ("statusBars" in line || "STATUS_BAR" in line) &&
+                (!both || "navigationBars" in line || "NAVIGATION_BAR" in line)) hides = true
             if ("isOnScreen=false" in line) close(false)
         }
         close(true)

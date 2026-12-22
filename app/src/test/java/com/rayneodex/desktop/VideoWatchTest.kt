@@ -31,6 +31,17 @@ class VideoWatchTest {
         assertEquals(setOf("com.google.android.youtube"), VideoWatch.parse(dump, 12))
         assertEquals(setOf("org.videolan.vlc"), VideoWatch.parse(dump, 0))
         assertEquals(emptySet<String>(), VideoWatch.parse("", 12))
+        // un gioco deve nascondere tutte e due le barre
+        assertEquals(setOf("com.google.android.youtube"), VideoWatch.parse(dump, 12, true))
+        assertEquals(emptySet<String>(), VideoWatch.parse(dump, 0, true))
+    }
+
+    @Test
+    fun densitaDaRimettere() {
+        assertEquals(160, GlassesSize.override("Physical density: 100\nOverride density: 160\n"))
+        assertEquals(null, GlassesSize.override("Physical density: 100\n"))
+        assertTrue(VideoWatch.isGame("org.esempio.gioco"))
+        assertFalse(VideoWatch.isGame("com.android.chrome"))
     }
 
     @Test
