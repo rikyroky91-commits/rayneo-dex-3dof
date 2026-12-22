@@ -36,7 +36,7 @@ function film(k){const x=document.createElement('canvas');x.width=1600;x.height=
 layout(location=0) in vec4 a;uniform mat4 m;uniform vec4 r;out vec2 v;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);v=q;gl_Position=m*vec4((q*2.-1.)*r.zw+vec2(0,r.x),r.y,1);}`,`#version 300 es
 precision highp float;uniform sampler2D t;uniform float b;in vec2 v;out vec4 o;void main(){o=b>.5?vec4(.02,.02,.024,1):texture(t,v);}`);
  const M=(x,y,z,ry=0)=>{const a=Math.cos(ry),b=Math.sin(ry);return new Float32Array([a,0,-b,0,0,1,0,0,b,0,a,0,x,y,z,1])},top=.4275-1.15;
- window.pose=[M(0,0,0),M(.37,top+.066,-1.36,1.2),M(-.20,top+.049,-1.17,-.7),M(.10,top+.020,-1.20),M(-.44,top+.060,-1.36),M(.50,top+.041,-1.42,.6)];
+ window.pose=[M(0,0,0),M(.37,top+.066,-1.36,2.3),M(-.20,top+.049,-1.17,-.7),M(.10,top+.020,-1.20),M(-.44,top+.060,-1.36,.4),M(.50,top+.041,-1.42,.6)];
  const draw=()=>{const w=window.view,W=c.width,H=c.height,f=1/Math.tan(w.fov*Math.PI/360),n=.03,z=30,P=new Float32Array([f,0,0,0,0,f*W/H,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0]),cy=Math.cos(w.yaw*Math.PI/180),sy=Math.sin(w.yaw*Math.PI/180),cp=Math.cos(w.pitch*Math.PI/180),s=-Math.sin(w.pitch*Math.PI/180);
   // destra e su positivi
   const R=new Float32Array([cy,sy*s,-sy*cp,0, 0,cp,s,0, sy,-cy*s,cy*cp,0, 0,0,0,1]);const T0=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,-w.eye[0],-w.eye[1],-w.eye[2],1]),mvp=mul(P,mul(R,T0));

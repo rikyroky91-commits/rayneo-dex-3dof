@@ -399,6 +399,21 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - Il README è uguale su `main` e sul ramo: le novità del ramo stanno in «Coming next». **All'unione** vanno spostate nelle funzioni e vanno
   aggiornati nomi dei pulsanti e passi di installazione.
 
+## Salotto 3D (2026-12-22, ramo di prova): calcolato e visto in anteprima, **mai provato negli occhiali**
+Chiesto dall'utente: una stanza «futuristica tech ma calda», divano, schermo centrale, oggetti da prendere e lanciare; «se graficamente viene abbozzato
+perde l'immedesimazione», e i riflessi dello schermo in tutto l'ambiente. Il realismo viene prima delle funzioni.
+- **Creata dal nostro codice**, senza modelli né immagini di altri: `tools/stanza/Stanza.cs` (forme, materiali, luce con 4 rimbalzi) → `crea.ps1` →
+  `app/src/main/assets/stanza`. Calcolo finale `-Raggi 150 -Foglio 2048`; bozza `-Raggi 24 -Foglio 512`. Suoni: `suoni.py`.
+- **Anteprima sul PC**: `tools/stanza/anteprima.html` da un server locale, con gli stessi file e lo stesso shader dell'app. Guardare lì ogni modifica prima di compilare.
+- **Luce**: `luce` = lampade, già calcolata. `schermo` = luce di uno schermo bianco, un canale per terzo (sinistra, centro, destra): nell'app si moltiplica per i
+  colori medi del momento (`uZones`). I riflessi vengono dallo schermo rimpicciolito a 256x144 con le mipmap: nitidi sul lucido, sfumati sul ruvido.
+- **Misure**: la stanza è in metri, gli schermi restano a 2 unità dagli occhi = 3,2 m (`Toys.UNIT` 1,6). Così puntatore e mira non cambiano. 6DoF a misura vera.
+- `render/RoomScene` disegna per il desktop (`SpatialRenderer`, `Prefs.vrRoom`) e per il Cinema (`AmbientRoom`, `Prefs.ambient` = `ROOM_3D`). Immagine a parte con 4 campioni:
+  il formato deve essere identico a quello della finestra (`GL_ALPHA_BITS`), altrimenti la copia viene rifiutata.
+- `vr/Toys` = fisica, presa, lancio e canestro (solo conti, con i test); `HandInput.toy` = prende col pizzico **o chiudendo la mano**, lascia aprendola. Quelli finiti lontano tornano da soli.
+- **Limiti da dire all'utente**: gli occhiali coprono ~41° di larghezza, quindi la stanza si scopre girando la testa; gli oggetti si prendono a distanza col puntatore.
+- **Da provare**: fotogrammi e calore, copia con i bordi lisci, grandezza dello schermo (28° di serie nella stanza), forza del lancio, HDR nel Cinema col salotto acceso.
+
 ## Base per il 6DoF (v0.1.55)
 Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spostamento da una `PositionSource` a parte
 (`pose/PositionSource.kt`, scelta e limiti in `EyePosition`). La usano sia `SpatialRenderer` (`Mat3.toView` con `eye`) sia

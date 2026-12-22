@@ -91,7 +91,7 @@ object Prefs {
     }
 
     /** Ci si trova nella stanza, sul desktop o nel Cinema. */
-    val inRoom get() = if (inCinema()) ambient == ROOM_3D else vrRoom
+    val inRoom get() = (vrRoom || ambient == ROOM_3D) && (if (inCinema()) ambient == ROOM_3D else vrRoom)
 
     /** Larghezza dello schermo del Cinema in gradi: più stretta del campo visivo, così attorno si vede la luce. */
     @Volatile var cinemaDeg = CINEMA_NORMAL

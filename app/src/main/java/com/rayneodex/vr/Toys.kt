@@ -316,7 +316,7 @@ class Toys(solids: List<FloatArray>, shapes: List<FloatArray>) {
 
     private fun upright(o: Toy, k: Float) {
         // asse su dell'oggetto (seconda colonna) verso l'alto
-        val ax = o.rot[7]; val az = -o.rot[1] // su x (0,1,0), al contrario
+        val ax = -o.rot[7]; val az = o.rot[1] // su x (0,1,0)
         val s = hypot(ax, az)
         if (s < 1e-5f) { if (o.rot[4] < 0f) turn(o.rot, floatArrayOf(1f, 0f, 0f), 0.05f); return }
         val angle = atan2(s, o.rot[4])

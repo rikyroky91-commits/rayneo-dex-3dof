@@ -26,7 +26,7 @@ uniform float uGlow;           // oggetto indicato o preso
 in vec3 vPos;
 in vec3 vNormal;
 in vec3 vLocal;
-in vec2 vLight;
+centroid in vec2 vLight; // centroid: sul bordo di una faccia non deve prendere la luce della pezza accanto nel foglio
 in vec2 vDetail;
 flat in int vMat;
 out vec4 fragColor;
@@ -113,7 +113,13 @@ void main() {
     vec3 V = normalize(uEye - vPos);
     vec3 N = normalize(vNormal);
     vec3 col;
-    if (kind == 1) col = a.rgb * mix(0.25, 1.0, uLamp) * (0.55 + 0.45 * max(dot(N, V), 0.0));
+    if (kind == 1 && distance(vPos.xz, vec2(2.35, -3.25)) < 0.34 && vPos.y < 0.7) {
+        // la lampada di carta: più chiara dove la lampadina è vicina, stecche sottili, fibre
+        float c = max(dot(N, V), 0.0), rib = abs(fract(vPos.y * 26.0) - 0.5) * 2.0;
+        float w = fwidth(vPos.y * 26.0) * 2.0;
+        vec3 paper = mix(vec3(0.62, 0.27, 0.09), vec3(1.25, 0.86, 0.52), smoothstep(0.05, 0.95, c * (1.0 - 0.25 * N.y)));
+        col = paper * (1.0 - 0.32 * smoothstep(0.90 - w, 0.97, rib)) * (0.92 + 0.16 * fbm(vec2(atan(N.x, N.z) * 22.0, vPos.y * 60.0))) * mix(0.18, 1.0, uLamp);
+    } else if (kind == 1) col = a.rgb * mix(0.25, 1.0, uLamp) * (0.55 + 0.45 * max(dot(N, V), 0.0));
     else if (kind == 3) col = flame(vDetail);
     else {
         vec3 base = a.rgb;
@@ -136,6 +142,10 @@ void main() {
             coat = b.x < 0.3 ? N : M;
             N = M;
         }
+        // sugli spigoli arrotondati il riflesso cambia dentro a un solo punto: lo si allarga, altrimenti sfarfalla
+        vec3 n1 = dFdx(vNormal), n2 = dFdy(vNormal);
+        rough = sqrt(rough * rough + min(0.8 * (dot(n1, n1) + dot(n2, n2)), 0.25));
+        float curve = sqrt((dot(n1, n1) + dot(n2, n2)) / max(dot(dFdx(vPos), dFdx(vPos)) + dot(dFdy(vPos), dFdy(vPos)), 1e-12));
         float shade = 1.0;
         if (uObject < 0.5) {
             vec3 l = dec(texture(uLuce, vLight).rgb) * uLamp;
@@ -164,10 +174,12 @@ void main() {
         vec3 R = reflect(-V, coat);
         vec3 far = leave(vPos, R);
         vec3 spec = around(normalize(far), rough * 7.0) * uLamp;
+        // su uno spigolo stretto un faretto riflesso diventa un filo chiaro che sembra un graffio
+        if (uObject < 0.5 && f0 < 0.3) spec = mix(min(spec, vec3(0.35)), spec, 1.0 / (1.0 + curve * curve * 0.01));
         // un riflesso non può venire da dove non arriva luce
         float lum = dot(light, vec3(0.3, 0.59, 0.11));
         float occ = uObject > 0.5 ? 1.0 : clamp(lum * 3.0 + (f0 > 0.3 ? 0.45 : 0.10), 0.0, 1.0) * shade;
-        vec4 m = mirrored(vPos, R, rough);
+        vec4 m = mirrored(vPos, R, b.x < 0.3 ? rough * 0.62 : rough); // sulla lacca si riconosce l'immagine
         spec = mix(spec * occ, m.rgb, m.a);
         if (kind == 2) {
             // vetro: fuori, e appena il riflesso della stanza
@@ -179,10 +191,13 @@ void main() {
         } else if (kind == 5) {
             vec3 p = abs(vLocal) / 0.028;
             float grid = smoothstep(0.86, 0.98, max(max(min(p.x, p.y), min(p.y, p.z)), min(p.x, p.z)));
-            vec3 q = vLocal * 160.0;
-            float swirl = fbm(q.xy + q.z + uTime * 0.6) + 0.6 * pow(1.0 - nv, 2.0);
-            vec3 hue = mix(vec3(0.05, 0.55, 0.75), vec3(0.9, 0.35, 0.12), smoothstep(0.35, 0.95, swirl + 0.25 * sin(uTime * 0.7)));
-            col = hue * (0.10 + 0.55 * swirl * swirl) + vec3(0.35, 0.80, 1.0) * grid * 0.55 + spec * F * 2.0;
+            // vetro scuro con una nebulosa che si muove piano
+            vec3 q = vLocal * 62.0;
+            float drift = uTime * 0.12;
+            float cloud = fbm(q.xy + q.z * vec2(0.8, -0.6) + drift) * 1.5 - 0.35;
+            float veins = pow(1.0 - abs(2.0 * fbm(q.yz + q.x * vec2(-0.7, 0.9) - drift * 1.7) - 0.95), 6.0);
+            vec3 hue = mix(vec3(0.02, 0.10, 0.34), vec3(0.42, 0.10, 0.55), smoothstep(0.1, 0.7, cloud));
+            col = hue * (0.05 + 0.55 * max(cloud, 0.0)) + vec3(0.10, 0.55, 0.80) * veins * 0.35 + vec3(0.25, 0.75, 1.0) * grid * 0.7 + spec * F;
         } else col = base * light * (1.0 - f0) + spec * F;
         col += uGlow * (vec3(0.25, 0.65, 1.0) * pow(1.0 - nv, 2.0) * 0.9 + base * 0.10);
     }

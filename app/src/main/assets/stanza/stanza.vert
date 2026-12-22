@@ -12,7 +12,7 @@ layout(location = 3) in vec2 aDetail;
 out vec3 vPos;
 out vec3 vNormal;
 out vec3 vLocal;
-out vec2 vLight;
+centroid out vec2 vLight;
 out vec2 vDetail;
 flat out int vMat;
 void main() {

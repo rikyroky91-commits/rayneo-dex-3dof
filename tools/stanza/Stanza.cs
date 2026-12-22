@@ -644,6 +644,8 @@ static class Program {
     }
 
     // ---------------------------------------------------------------- file per il telefono
+    /// Posizioni: il piccolo scarto evita che lo stesso spigolo, calcolato da due facce, finisca su due valori vicini (si vedevano fessure).
+    static short At(float v, float k) { return S(v + 0.137f / k, k); }
     static short S(float v, float k) { return (short)Math.Round(Clamp(v * k, -32767, 32767)); }
     static void Write() {
         using (var f = new BinaryWriter(File.Create(Path.Combine(outDir, "stanza.bin")))) {
@@ -652,7 +654,7 @@ static class Program {
                 first[g] = idx.Count; float ps = g == 0 ? 4000 : 200000; V off = g == 0 ? new V(0, EYE, 0) : new V(0, 0, 0);
                 foreach (var q in patches) { if (q.group != g) continue;
                     for (int j = 0; j <= q.nv; j++) for (int i = 0; i <= q.nu; i++) {
-                        int k = q.I(i, j); V p = q.p[k] - off, m = q.n[k]; vw.Write(S(p.x, ps)); vw.Write(S(p.y, ps)); vw.Write(S(p.z, ps)); vw.Write((short)q.mat);
+                        int k = q.I(i, j); V p = q.p[k] - off, m = q.n[k]; vw.Write(At(p.x, ps)); vw.Write(At(p.y, ps)); vw.Write(At(p.z, ps)); vw.Write((short)q.mat);
                         vw.Write((sbyte)Math.Round(m.x * 127)); vw.Write((sbyte)Math.Round(m.y * 127)); vw.Write((sbyte)Math.Round(m.z * 127)); vw.Write((sbyte)0);
                         float lu = g == 0 ? (q.lx + 0.5f + q.us[i] * (q.lw - 1)) / LM : 0, lv = g == 0 ? (q.ly + 0.5f + q.vs[j] * (q.lh - 1)) / LM : 0; vw.Write((ushort)(lu * 65535)); vw.Write((ushort)(lv * 65535)); vw.Write(S(q.du[k], g == 0 ? 2048 : 32000)); vw.Write(S(q.dv[k], g == 0 ? 2048 : 32000));
                     }
