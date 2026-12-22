@@ -9,6 +9,17 @@ where you put them** when you turn your head. The phone goes black in your hand 
 [![Latest release](https://img.shields.io/github/v/release/rikyroky91-commits/rayneo-dex-3dof?label=version)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/rikyroky91-commits/rayneo-dex-3dof/build-apk.yml?branch=main&label=build)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/actions)
 
+[![Looking around five floating DeX screens](docs/demo/tour.webp)](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/download/demo/rayneo-desk-demo.mp4)
+
+**[▶ Watch the 31-second video](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/download/demo/rayneo-desk-demo.mp4)**
+
+*Captured from the picture sent to the glasses, with the preview build. The head movement is scripted and the pages are samples.*
+
+| | |
+|---|---|
+| ![Two DeX windows side by side](docs/demo/desk.jpg) | ![A wide window on the screen to the left](docs/demo/code.jpg) |
+| ![A report and the calculator on the screen to the right](docs/demo/report.jpg) | ![A landscape on the screen above](docs/demo/film.jpg) |
+
 ![How it works](docs/how-it-works.svg)
 
 ## Why it is different
@@ -39,7 +50,8 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 
 ## Coming next: the preview
 
-These are built and pass the automated tests, but **nobody has tried them on real glasses yet**. They are not in the download above.
+These are built and pass the automated tests, and **the first trials on real glasses have started**: expect rough edges. They are not in the
+download above.
 [Where to get the preview](#try-the-preview).
 
 ![The new app: setup, home, settings and head movement](docs/screens/app.png)
@@ -56,7 +68,9 @@ These are built and pass the automated tests, but **nobody has tried them on rea
 
 ![Holo Desk and the keyboard, both inside the glasses](docs/screens/holo-desk.png)
 
-*Pictures drawn by the app's own code. Photos through the glasses will follow.*
+*Pictures drawn by the app's own code. Below, the real Holo Desk captured from the glasses' picture, in Italian because it follows the phone's language.*
+
+![Holo Desk floating over two windows](docs/demo/holo-desk.jpg)
 
 **Your camera stays yours.** It is off until you turn on hands or seated 6DoF. Images are processed on the phone, never saved and never sent.
 
@@ -104,7 +118,7 @@ while signed in to GitHub and download `rayneo-desk-apk` at the bottom. It insta
 | ✅ **On the glasses** | DeX in 3DoF, level horizon and recentering, air mouse, five screens at 60 fps, sound, Cinema opening and returning, Cinema fixed in space at about 60 fps |
 | ✅ **On the phone** | Windows, snapping and tiling, keyboard, touchpad, volume keys, scroll and zoom gestures and controller buttons (both simulated) |
 | ⚠️ **Still being judged** | How HDR looks in Cinema, protected streams while fixed in space, slow drift over long sessions, back-tap click, real games, the guided test |
-| 🧪 **Never tried on a device** | Everything under [Coming next](#coming-next-the-preview) |
+| 🧪 **In early trials** | Everything under [Coming next](#coming-next-the-preview): some parts tried briefly on the glasses, others not yet |
 
 **Known limits.** The glasses run at 60 Hz from the phone. HDR and protected video cannot appear on the virtual desktop, only in Cinema.
 Android hides the window bars while its own Settings app is open. Netflix and similar cannot be converted to 3D by the app.
