@@ -47,7 +47,7 @@ These are built and pass the automated tests, but **nobody has tried them on rea
 | | |
 |---|---|
 | 🤏 **Use your hands** | No mouse, no keyboard, nothing to hold. Point at a window through the lenses and pinch to touch it. A V sign opens the context menu, three fingers go back, two hands zoom, and a keyboard appears in the glasses when you touch a text field. The phone tracks you with its front or rear camera, upright or sideways, on a stand or in your chest pocket. |
-| ☰ **Holo Desk** | A menu that floats in front of the screens. Open your palm, tap with four fingers or press ☰ in the taskbar. Windows, copy and paste, volume, screens and films, in Cinema too. |
+| ☰ **Holo Desk** | A menu that floats in front of the screens. Hold a fist for a second, tap with four fingers or press ☰ in the taskbar. Windows, copy and paste, volume, screens and films, in Cinema too. |
 | 🪑 **Lean in** | Seated 6DoF: move closer or to the side and the screens stay put. The glasses have no camera, so the phone's finds your face. |
 | 🌌 **A room for your films** | Put a video in full screen and it moves to Cinema by itself, in a dark room lit by the colours of the film. |
 | 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |

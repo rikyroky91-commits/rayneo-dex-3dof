@@ -274,7 +274,8 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Pizzico**: la camera spesso non vede le dita toccarsi (minimo 0,26-0,36 lunghezze di mano), quindi vale anche la chiusura netta rispetto a
   quanto erano aperte. Il bersaglio si blocca quando le dita cominciano ad avvicinarsi (`HandPose.closing`) e il tocco va lì (`pressAt`).
   A mano rilassata l'apertura è 0,45-0,55: la prima versione (v0.1.90) ci cliccava da sola, 32 volte in 70 s. Ora mediana di 3, due letture di
-  fila, riapertura obbligatoria, mano ferma e in vista da 0,6 s: ripassando la stessa prova, 14.
+  fila, riapertura obbligatoria, mano ferma e in vista da 0,6 s: ripassando la stessa prova, 14. Provata dal vivo (v0.1.91): nessun clic da solo in
+  40 s, ma un pizzico da 1,39 a 0,48 perso: da dita spalancate ora la soglia sale fino a 0,52, e se le dita restano socchiuse non è un clic.
 - **Mai pressioni lunghe con le mani**: il clic parte riaprendo le dita (`HandInput.tap`), il dito si appoggia prima solo per trascinare o con due
   mani. Una pressione lunga apriva il menu dell'icona e il clic dopo ha premuto «Rimuovi» (v0.1.90: cartella tolta dal desktop dell'utente).
 - **Icone e cartelle di DeX si rimettono via adb**: il registro di `HoneySpace.DataCache` elenca posizione e contenuto (`init items`, `deleteItem`);
@@ -284,8 +285,8 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   Verticale, orizzontale e capovolto li decide la gravità (`PhoneTurn.quarter`), **non** la rotazione dello schermo, che è bloccata. Tutta la
   catena punto → camera → immagine → angoli è provata nei test per 3 posizioni x 6 rotazioni x 2 inclinazioni. Vale anche per il 6DoF.
 - **Gesti** (`HandPose.Sign`): pizzico = tocco vero (`injectTouch`), due mani = due dita, V (0,45 s) = clic destro dove si mirava prima del
-  gesto, tre dita (0,6 s) = Indietro, palmo (1,1 s, dita dritte in su e mano ferma) = Holo Desk, due palmi = ricentra. Con 0,7 s il menu si apriva da solo
-  6 volte in 17 s e bloccava i tocchi: ora un tocco fuori dal menu lo chiude e arriva sotto.
+  gesto, tre dita (0,6 s) = Indietro, pugno fermo (1,2 s) = Holo Desk, due pugni = ricentra. **Mai il palmo aperto**: è la posa di chi punta, il menu si apriva da solo
+  (2 volte in 40 s anche con 1,1 s, dita dritte e mano ferma, v0.1.91) e il puntatore si fermava a tratti. Un tocco fuori dal menu lo chiude e arriva sotto.
 - **Tastiera negli occhiali** (`HoloKeys`, `HoloDesk.showKeyboard`, `desktop/Typing`): si apre quando Android apre la sua sul telefono, o dal
   menu. Sta sotto allo sguardo e non blocca il desktop quando si usano le mani. Con mouse o touchpad invece prende lei il puntatore (`HoloDesk.modal`): prima non si premeva
   né si chiudeva. Accenti = tasto morto + lettera, da verificare.
@@ -311,10 +312,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   prova l'altra camera (`FaceCamera.onBlind`).
 - MediaPipe manda statistiche d'uso a Google: tolto `TransportBackendDiscovery` dal manifest.
 - **Holo Desk** (`desktop/HoloDesk`): pannello 1200x440, 24° di larghezza, poco sotto allo sguardo. Quello di prima (34°, quasi tutta la vista)
-  non piaceva: «riempie lo schermo»; ☰ nella barra di DeX, 4 dita sul telefono o il palmo.
+  non piaceva: «riempie lo schermo»; ☰ nella barra di DeX, 4 dita sul telefono o il pugno fermo.
   Nel Cinema non c'è il disegno 3D: lo mostra il servizio sopra al video, fermo davanti agli occhi (`shizuku/PanelLayer`, `cinemaPages`).
   **Niente dialoghi sul telefono dai comandi degli occhiali**: è nero e non si vede. Uscendo dal Cinema le mani restano accese.
-- Da verificare con gli occhiali: precisione, stanchezza, mano fuori dalla vista, calore, ritardo, V scambiata per il palmo, se la tastiera
+- Da verificare con gli occhiali: precisione, stanchezza, mano fuori dalla vista, calore, ritardo, pugno fermo preso per sbaglio, se la tastiera
   resta aperta mentre si scrive, scala della vista allargata, pannello sopra a un video HDR.
 - **Interfaccia** (`ui/Kit`, `HomePage`, `SettingsPage`, `GuidePage`, `Menus`): tre pagine in basso. Ogni impostazione nuova va aggiunta in
   `Menus.settings()` (nome semplice + cosa cambia per chi usa; `advanced = true` se serve a pochi) e, se è rapida, in `Menus.holo()`.

@@ -3,7 +3,7 @@ package com.rayneodex.hands
 import kotlin.math.sqrt
 
 /**
- * Cosa sta facendo una mano, dai suoi 21 punti in metri (MediaPipe): pizzico, dito che punta, V, tre dita, palmo aperto.
+ * Cosa sta facendo una mano, dai suoi 21 punti in metri (MediaPipe): pizzico, dito che punta, V, tre dita, pugno.
  * Soglie diverse per iniziare e finire il pizzico, così al limite non tremola. Solo conti, niente Android.
  */
 class HandPose {
@@ -31,8 +31,9 @@ class HandPose {
         V(450_000_000L, 0.03f),
         /** Tre dita: Indietro. */
         THREE(600_000_000L, 0.03f),
-        /** Mano aperta: Holo Desk; con due mani, riallinea. */
-        PALM(1_100_000_000L, 0.02f), // lungo e fermo: a mano rilassata il menu si apriva da solo e fermava tutto
+        /** Pugno tenuto fermo: Holo Desk; con due mani, riallinea. Era il palmo aperto, cioè la posa di chi sta solo puntando:
+         * il menu si apriva da solo e il puntatore si fermava a tratti (2026-12-22). */
+        FIST(1_200_000_000L, 0.025f),
     }
 
     private val last = FloatArray(3)
@@ -46,6 +47,10 @@ class HandPose {
     private var shut = 0
     private var opened = 0
     private var tight = 0f
+    private var pinchedAt = 0L
+    /** L'ultimo pizzico è finito senza valere: mano chiusa a pugno, o dita solo socchiuse. */
+    var cancelled = false
+        private set
     private var closingAt = 0L
     /** Pollice e indice si stanno avvicinando: il bersaglio si blocca adesso, prima del pizzico. */
     var closing = false
@@ -66,11 +71,20 @@ class HandPose {
         begun = false
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
         pinch(dist(w, 4, 8) / hand, t, steady)
+        // chiudendo il pugno pollice e indice si toccano: non è un clic. Chi trascina può invece stringere le altre dita
+        val fist = fist(w) && !(pinched && t - pinchedAt > 300_000_000L)
+        if (fist) {
+            if (pinched) cancel()
+            closing = false
+            armed = false
+            openSince = 0L
+            shut = 0
+        }
         val index = extended(w, 6, 8)
         // per puntare basta che non sia chiuso nel pugno: verso la camera, o mentre va al pollice, sembra più corto
         pointing = pinched || index || dist(w, 0, 8) > dist(w, 0, 6)
         fired = Sign.NONE
-        val now = if (pinched || !index) Sign.NONE else read(w, gap)
+        val now = if (fist) Sign.FIST else if (pinched || !index) Sign.NONE else read(w)
         if (now != sign) {
             // qualche fotogramma letto male non azzera un gesto già tenuto
             if (sign != Sign.NONE && !pinched) {
@@ -124,6 +138,8 @@ class HandPose {
             tight = minOf(tight, gap)
             opened = if (gap > (tight + 0.16f).coerceIn(0.44f, 0.55f)) opened + 1 else 0
             if (opened >= 2) { pinched = false; openSince = 0L }
+            // mai chiuse davvero e non si riaprono: la mano si è solo rilassata
+            else if (tight >= DIP && t - pinchedAt > 400_000_000L) cancel()
             closing = false
             return
         }
@@ -131,9 +147,12 @@ class HandPose {
             if (openSince == 0L) openSince = t
             if (t - openSince >= 100_000_000L) armed = true
         } else openSince = 0L
-        val low = gap < CLOSE || (gap < DIP && peak > 0.62f)
+        // da dita spalancate basta che crollino: un pizzico vero da 1,39 a 0,48 non veniva preso
+        val low = gap < CLOSE || (peak > 0.62f && gap < (peak * 0.42f).coerceIn(DIP, 0.52f))
         if (!low) shut = 0 else if (armed && steady && ++shut >= 2) {
             pinched = true
+            pinchedAt = t
+            cancelled = false
             armed = false
             tight = gap
             shut = 0
@@ -144,15 +163,22 @@ class HandPose {
         closing = near && t - closingAt < 400_000_000L
     }
 
-    private fun read(w: FloatArray, gap: Float): Sign {
+    private fun cancel() {
+        pinched = false
+        cancelled = true
+        openSince = 0L
+    }
+
+    private fun fist(w: FloatArray) = dist(w, 0, 8) < dist(w, 0, 6) * 0.95f && dist(w, 0, 12) < dist(w, 0, 10) &&
+        dist(w, 0, 16) < dist(w, 0, 14) && dist(w, 0, 20) < dist(w, 0, 18)
+
+    private fun read(w: FloatArray): Sign {
         if (!extended(w, 10, 12)) return Sign.NONE
         val ring = extended(w, 14, 16)
         val little = extended(w, 18, 20)
         // l'immagine è raddrizzata con la gravità: Y cresce verso il basso
         val raised = w[12 * 3 + 1] < w[1] - 0.05f
         return when {
-            // dita dritte verso l'alto: una mano rilassata che fa da mouse sta inclinata verso il telefono
-            ring && little && gap > 0.75f && w[1] - w[12 * 3 + 1] > dist(w, 0, 12) * 0.85f -> Sign.PALM
             ring && folded(w, 18, 20) && raised -> Sign.THREE
             // puntando verso la camera le dita si vedono di scorcio: soglie larghe, basta che le altre due siano meno distese
             !ring && !little && dist(w, 8, 12) > dist(w, 5, 9) * 1.1f -> Sign.V

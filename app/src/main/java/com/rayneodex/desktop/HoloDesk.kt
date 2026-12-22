@@ -27,7 +27,7 @@ import kotlin.math.tan
 
 /**
  * Holo Desk: il menu nello spazio, davanti agli schermi, con comandi e impostazioni rapide. Si apre col pulsante ☰ nella
- * barra di DeX, con quattro dita sul telefono o col palmo aperto; dentro si usa con mouse, touchpad o mani. Finché è aperto
+ * barra di DeX, con quattro dita sul telefono o tenendo fermo il pugno; dentro si usa con mouse, touchpad o mani. Finché è aperto
  * il puntatore è suo. Per scrivere diventa una tastiera ([showKeyboard]), nel Cinema sta sopra al video ([enterCinema]). Lo stesso pannello mostra i messaggi ([hint]), per esempio l'allineamento delle mani.
  */
 object HoloDesk {

@@ -22,7 +22,7 @@ import kotlin.math.abs
 /**
  * Le mani comandano il desktop: l'indice sposta il puntatore dov'è il dito (visto attraverso gli occhiali), il pizzico è un
  * dito appoggiato sullo schermo. Con due mani sono due dita: ingrandire, ruotare, scorrere li fa l'app stessa. V = menu
- * contestuale, tre dita = Indietro, palmo aperto = Holo Desk, due palmi = riallinea: non serve toccare altro. Tutto sul thread di MediaPipe; gli eventi partono dal thread di [InputSender].
+ * contestuale, tre dita = Indietro, pugno fermo = Holo Desk, due pugni = riallinea: non serve toccare altro. Tutto sul thread di MediaPipe; gli eventi partono dal thread di [InputSender].
  */
 object HandInput {
     private class One(val key: String) {
@@ -430,7 +430,7 @@ object HandInput {
             o.touch.down && !o.pose.pinched -> {
                 // Il clic parte aprendo le dita: tenerle chiuse non fa una pressione lunga, che apriva il menu dell'icona col suo
                 // «Rimuovi» (2026-12-22: cancellata una cartella dal desktop). Il clic destro è la V.
-                if (o.contact < 0 && !o.touch.moved && t - o.pinchedAt < 2_000_000_000L) tap(o, screen)
+                if (o.contact < 0 && !o.pose.cancelled && !o.touch.moved && t - o.pinchedAt < 2_000_000_000L) tap(o, screen)
                 release(o)
             }
             o.touch.down -> {
@@ -454,9 +454,9 @@ object HandInput {
 
     private fun gesture(o: One) {
         when (o.pose.fired) {
-            HandPose.Sign.PALM ->
-                // tutte e due aperte: mira persa, si ricomincia da dove si guarda (si può fare anche quando non si centra più niente)
-                if (hands.values.count { it.pose.sign == HandPose.Sign.PALM } > 1) {
+            HandPose.Sign.FIST ->
+                // tutti e due chiusi: mira persa, si ricomincia da dove si guarda (si può fare anche quando non si centra più niente)
+                if (hands.values.count { it.pose.sign == HandPose.Sign.FIST } > 1) {
                     if (System.nanoTime() - alignedAt < 2_000_000_000L) return
                     alignedAt = System.nanoTime()
                     releaseAll()

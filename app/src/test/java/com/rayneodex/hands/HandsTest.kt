@@ -143,26 +143,52 @@ class HandsTest {
 
     @Test
     fun ogniGestoScattaUnaVoltaSola() {
-        assertEquals(listOf(HandPose.Sign.PALM), held(HandPose(), fingers(0, 1, 2, 3), 1, 60))
+        assertEquals("mano aperta: si punta e basta", emptyList<HandPose.Sign>(), held(HandPose(), fingers(0, 1, 2, 3), 1, 90))
+        assertEquals(listOf(HandPose.Sign.FIST), held(HandPose(), fist, 1, 60))
         assertEquals(listOf(HandPose.Sign.THREE), held(HandPose(), fingers(0, 1, 2), 1, 60))
         assertEquals(listOf(HandPose.Sign.V), held(HandPose(), fingers(0, 1), 1, 60))
         assertEquals(emptyList<HandPose.Sign>(), held(HandPose(), fingers(0), 1, 60)) // solo indice: si punta
-        assertEquals(emptyList<HandPose.Sign>(), held(HandPose(), fingers(0, 1, 2, 3), 1, 10)) // troppo breve
+        assertEquals(emptyList<HandPose.Sign>(), held(HandPose(), fist, 1, 20)) // troppo breve
     }
 
     @Test
     fun aprendoLaManoNonParteIlMenuContestuale() {
-        // si passa per V e tre dita prima di arrivare al palmo
+        // si passa per V e tre dita prima di arrivare alla mano aperta
         val h = HandPose()
         val out = held(h, fingers(0, 1), 1, 6) + held(h, fingers(0, 1, 2), 300_000_000L, 6) + held(h, fingers(0, 1, 2, 3), 600_000_000L, 40)
-        assertEquals(listOf(HandPose.Sign.PALM), out)
+        assertEquals(emptyList<HandPose.Sign>(), out)
     }
+
+    @Test
+    fun chiudendoIlPugnoNonSiClicca() {
+        val h = HandPose()
+        var t = 0L
+        fun see(w: FloatArray, times: Int) = repeat(times) { t += 22_000_000L; h.update(w, t) }
+        see(hand(.07f), 15); see(hand(.015f), 4); assertTrue(h.pinched)
+        see(fist, 1); assertFalse(h.pinched); assertTrue(h.cancelled); assertFalse(h.pointing)
+        see(fist, 10); assertFalse(h.pinched)
+        // trascinando si può stringere tutta la mano
+        see(hand(.07f), 15); see(hand(.015f), 20); see(fist, 5); assertTrue(h.pinched); assertFalse(h.cancelled)
+    }
+
+    @Test
+    fun daDitaSpalancateBastaUnaChiusuraNetta() {
+        val h = HandPose()
+        var t = 0L
+        fun see(gap: Float, times: Int) = repeat(times) { t += 22_000_000L; h.update(hand(gap), t) }
+        see(.125f, 15); see(.043f, 5); assertTrue(h.pinched)
+        see(.125f, 4); assertFalse(h.pinched); assertFalse("riaperte: è un clic", h.cancelled)
+        see(.125f, 15); see(.043f, 5); assertTrue(h.pinched)
+        see(.045f, 20); assertFalse(h.pinched); assertTrue("rimaste socchiuse: mano rilassata", h.cancelled)
+    }
+
+    private val fist get() = hand(.07f, fingers = false, index = false)
 
     @Test
     fun spostandoLaManoNonPartonoGesti() {
         val h = HandPose()
         for (i in 0..60) {
-            h.update(fingers(0, 1, 2, 3), 1 + i * 33_000_000L, i * .01f, 0f)
+            h.update(fist, 1 + i * 33_000_000L, i * .01f, 0f)
             assertEquals(HandPose.Sign.NONE, h.fired)
             assertFalse("il puntatore deve seguirla", h.waving)
         }

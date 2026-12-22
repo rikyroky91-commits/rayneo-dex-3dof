@@ -54,8 +54,8 @@ class Menus(private val host: MenuHost) {
         tr("Due pizzichi: ingrandisce", "Two pinches: zooms"),
         tr("V con indice e medio: menu contestuale", "V sign: context menu"),
         tr("Tre dita: indietro", "Three fingers: back"),
-        tr("Palmo aperto e fermo per un secondo: Holo Desk", "Open palm, still for a second: Holo Desk"),
-        tr("Due palmi aperti: riallinea la mira", "Two open palms: realign the aim"),
+        tr("Pugno fermo per poco più di un secondo: Holo Desk", "Still fist for just over a second: Holo Desk"),
+        tr("Due pugni fermi: riallinea la mira", "Two still fists: realign the aim"),
         tr("Tocchi un campo di testo: compare la tastiera", "Touch a text field: the keyboard appears"),
     ).joinToString("\n") { "• $it" }
     private val neck = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Accentuato", "Strong"))
