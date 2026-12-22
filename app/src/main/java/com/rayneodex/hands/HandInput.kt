@@ -1,5 +1,6 @@
 package com.rayneodex.hands
 
+import android.util.Log
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
@@ -52,6 +53,21 @@ object HandInput {
         private set
     @Volatile private var calibrating = false
 
+    /** Cosa manca perché la mano funzioni, detto a chi la usa (sotto al cerchio dell'allineamento). */
+    @Volatile var guide = ""
+        private set
+
+    // contatori per il registro: si capisce dove si ferma senza guardare le immagini
+    private var logAt = 0L
+    private var frames = 0
+    private var withHand = 0
+    private var badDepth = 0
+    private var folded = 0
+    private var aimed = 0
+    private var pinches = 0
+    private var missed = 0
+    private var lastZ = 0f
+
     val aim = HandAim()
     private val hands = LinkedHashMap<String, One>()
     private val eye = floatArrayOf(0f, 0.05f, 0.55f)
@@ -69,6 +85,9 @@ object HandInput {
             enabled = true
             calibrating = true
             status = "cerco le mani"
+            guide = tr("Accendo la camera…", "Starting the camera…")
+            logAt = System.nanoTime()
+            frames = 0; withHand = 0; badDepth = 0; folded = 0; aimed = 0; pinches = 0; missed = 0
         }
         hint()
     }
@@ -115,6 +134,8 @@ object HandInput {
         synchronized(this) {
             val rot = FaceCamera.rotation() ?: return
             PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)
+            frames++
+            if (list.isEmpty()) advise(tr("Non vedo la mano: alzala fra te e il telefono", "I can't see your hand: raise it between you and the phone")) else withHand++
             for (h in list) {
                 val one = hands.getOrPut(h.label) { One(h.label) }
                 step(one, h, rot, focal, turn, front, t)
@@ -132,7 +153,27 @@ object HandInput {
                 else -> "${hands.size} ${if (hands.size == 1) "mano" else "mani"}, ${HandTracker.costMs.toInt()} ms"
             }
             show()
+            log()
         }
+    }
+
+    private fun advise(s: String) {
+        if (s == guide) return
+        guide = s
+        if (calibrating) HoloDesk.redraw()
+    }
+
+    private fun log() {
+        val now = System.nanoTime()
+        if (now - logAt < 3_000_000_000L) return
+        val secs = (now - logAt) / 1e9f
+        Log.i(
+            "RayNeoDesk", "mani: %.0f immagini/s, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d, %s, viso %d%%, camera %d"
+                .format(frames / secs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches,
+                    if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot),
+        )
+        logAt = now
+        frames = 0; withHand = 0; badDepth = 0; folded = 0; aimed = 0; pinches = 0; missed = 0
     }
 
     private fun step(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, turn: Int, front: Boolean, t: Long) {
@@ -145,10 +186,19 @@ object HandInput {
         if (still && o.pose.waving) o.touch.aimed(t, o.target)
         if (o.pose.fired != HandPose.Sign.NONE) return gesture(o)
         val z = HandAim.depth(h.world, h.px, focal)
+        lastZ = z
         if (z !in 0.08f..1.2f || !o.pose.pointing) {
+            if (z !in 0.08f..1.2f) {
+                badDepth++
+                advise(if (z < 0.08f) tr("Mano troppo vicina al telefono", "Your hand is too close to the phone") else tr("Mano troppo lontana dal telefono", "Your hand is too far from the phone"))
+            } else {
+                folded++
+                advise(tr("Mano vista: stendi l'indice verso il cerchio", "I see your hand: point your index finger at the circle"))
+            }
             if (o.touch.down) release(o)
             return
         }
+        advise(tr("Perfetto: ora unisci pollice e indice", "Perfect: now touch thumb and index finger"))
         // dita aperte: la punta dell'indice; chiuse: il punto in cui si toccano
         val px = if (o.pose.pinched) (h.px[16] + h.px[8]) / 2 else h.px[16]
         val py = if (o.pose.pinched) (h.px[17] + h.px[9]) / 2 else h.px[17]
@@ -158,6 +208,8 @@ object HandInput {
         val yaw = o.fx.filter(ang[0], dt)
         val pitch = o.fy.filter(ang[1], dt)
         val pressed = o.pose.pinched && !was
+        aimed++
+        if (pressed) pinches++
 
         if (calibrating) {
             if (pressed) {
@@ -199,7 +251,10 @@ object HandInput {
         val hit = if (!glued) HandAim.hit(yaw, pitch, rest, wall, reach)
             else if (HandAim.onView(yaw, pitch, head, Prefs.hfovDeg, Cursor.width / Cursor.height, reach, ang)) HandAim.Hit(Place.CENTER, ang[0], ang[1])
             else null
-        if (hit == null) return
+        if (hit == null) {
+            missed++
+            return
+        }
         val screen = if (cinema) screens[0] else screens.firstOrNull { it.place == hit.place } ?: return
         val x = hit.u * (Cursor.width - 1)
         val y = hit.v * (Cursor.height - 1)

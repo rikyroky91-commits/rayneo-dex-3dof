@@ -33,6 +33,12 @@ object PoseHub {
     private val followMatA = FloatArray(9)
     private val followMatH = FloatArray(9)
 
+    /**
+     * «Lo schermo mi segue», ma non mentre si usano le mani o il 6DoF: tutti e due hanno senso solo con gli schermi fermi
+     * nello spazio. Con lo schermo che seguiva la testa la mira delle mani scappava e il 6DoF era azzerato (2026-12-22).
+     */
+    val follows get() = Prefs.smoothFollow && !HandInput.enabled && !(Prefs.seatLevel > 0 && FaceCamera.following)
+
     fun active(): PoseSource? {
         val g = GlassesImu.pose
         if (GlassesImu.isStreaming() && g.calibrated) return g
@@ -55,7 +61,7 @@ object PoseHub {
             if (advanceFollow) resetFollow()
             return false
         }
-        if (Prefs.smoothFollow) {
+        if (follows) {
             applySmoothFollow(nowNanos, out, advanceFollow)
         } else if (advanceFollow && followInit) {
             resetFollow()

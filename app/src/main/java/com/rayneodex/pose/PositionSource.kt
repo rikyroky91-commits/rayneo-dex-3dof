@@ -61,7 +61,7 @@ object EyePosition {
 
     fun compute(head: FloatArray, nowNanos: Long, out: FloatArray) {
         // con «Segui la testa» lo schermo non è fermo nello spazio: lo spostamento non ha senso
-        if (Prefs.smoothFollow) {
+        if (PoseHub.follows) {
             out.fill(0f)
             return
         }

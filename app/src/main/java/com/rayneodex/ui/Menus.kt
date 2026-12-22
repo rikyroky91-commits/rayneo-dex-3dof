@@ -9,6 +9,7 @@ import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.HoloDesk.Tile
 import com.rayneodex.desktop.Place
 import com.rayneodex.hands.HandInput
+import com.rayneodex.pose.FaceCamera
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.tr
 import com.rayneodex.usb.GlassesImu
@@ -66,7 +67,7 @@ class Menus(private val host: MenuHost) {
             Item.Slide(tr("Grandezza degli schermi", "Screen size"), tr("Come avvicinarsi o allontanarsi. Anche con tre dita sul telefono.", "Like stepping closer or back. Also with three fingers on the phone."),
                 min = Prefs.PANEL_MIN, max = Prefs.PANEL_MAX, normal = Prefs.PANEL_NORMAL, show = ::deg, curve = true, get = { Prefs.panelDeg }) { Prefs.panelDeg = it },
             Item.Toggle(tr("Schermi curvi", "Curved screens"), tr("I bordi vengono verso di te, come un monitor curvo.", "The edges come towards you, like a curved monitor."), get = { Prefs.curved }) { Prefs.curved = it },
-            Item.Toggle(tr("Lo schermo mi segue", "Screen follows me"), tr("Segue piano lo sguardo invece di restare fermo. Comodo camminando o in treno.", "Slowly follows your gaze instead of staying put. Handy when walking or on a train."), get = { Prefs.smoothFollow }) { Prefs.smoothFollow = it; PoseHub.recenter() },
+            Item.Toggle(tr("Lo schermo mi segue", "Screen follows me"), tr("Segue piano lo sguardo invece di restare fermo. Comodo camminando o in treno. Con le mani o il 6DoF accesi si mette in pausa.", "Slowly follows your gaze instead of staying put. Handy when walking or on a train. Pauses while hands or 6DoF are on."), get = { Prefs.smoothFollow }) { Prefs.smoothFollow = it; PoseHub.recenter() },
             Item.Pick(tr("Barra e icone di DeX", "DeX taskbar and icons"), tr("Più grandi sono, meno spazio c'è per le finestre.", "The bigger they are, the less room for windows.") + restart, options = size, get = { Prefs.deskSize }) { Prefs.deskSize = it },
             Item.Pick(tr("Testi nelle finestre", "Text in windows"), tr("Ingrandisce il contenuto delle app.", "Makes the content of apps bigger.") + restart, options = listOf("100%", "125%", "150%"), get = { (Prefs.deskDpi - 100) / 25 }) { Prefs.deskDpi = 100 + it * 25 },
             Item.Toggle(tr("Tieni l'orizzonte dritto", "Keep the horizon level"), tr("Lo schermo resta orizzontale anche se inclini la testa.", "The screen stays level even when you tilt your head."), true, { Prefs.lockRoll }) { Prefs.lockRoll = it },
@@ -189,7 +190,7 @@ class Menus(private val host: MenuHost) {
                 Tile("3D", { tr("3D dal 2D: ", "2D to 3D: ") + depth[Prefs.depth3d].lowercase() }, { Prefs.depth3d > 0 }) { save { Prefs.depth3d = next(Prefs.depth3d, depth) } },
                 Tile("⛶", { if (Prefs.depthWhere == 0) tr("3D ovunque", "3D everywhere") else tr("3D a schermo intero", "3D full screen only") }) { save { Prefs.depthWhere = 1 - Prefs.depthWhere } },
                 Tile("◫", { if (Prefs.video3d == 0) tr("Film in 3D: no", "3D films: off") else tr("Film in 3D: tipo ", "3D films: type ") + Prefs.video3d }, { Prefs.video3d > 0 }) { save { Prefs.video3d = (Prefs.video3d + 1) % 4 } },
-                Tile("⤢", { tr("6DoF: ", "6DoF: ") + seat[Prefs.seatLevel].lowercase() }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
+                Tile("⤢", { if (FaceCamera.following && FaceCamera.seen < 0.2f) tr("6DoF: viso non visto", "6DoF: face not seen") else tr("6DoF: ", "6DoF: ") + seat[Prefs.seatLevel].lowercase() }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
                 Tile("♪", { tr("Suono negli occhiali", "Sound in the glasses") }, { Prefs.glassesAudio }) { host.audio(!Prefs.glassesAudio) },
             )),
         )

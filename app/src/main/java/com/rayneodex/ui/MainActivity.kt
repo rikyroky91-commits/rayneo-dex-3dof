@@ -549,6 +549,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     override fun cameraChanged() {
         if (Prefs.seatLevel > 0 && !FaceCamera.allowed(this)) askCamera() else updateFaceCamera()
+        if (Prefs.seatLevel > 0) PoseHub.recenter()
     }
 
     private fun askCamera() = requestPermissions(arrayOf(android.Manifest.permission.CAMERA), CAMERA_REQUEST)
@@ -564,6 +565,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         }
         handsWanted = false
         openPad(air = false)
+        PoseHub.recenter() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
         HandInput.start()
         pad.locked = Prefs.cameraSpot == CameraSpot.BODY
         pad.hands = true
@@ -741,9 +743,9 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             d.append("Posa da: ${PoseHub.sourceName()}")
             if (ang != null) d.append("  imb ${fmt(ang[0])}° becc ${fmt(ang[1])}° roll ${fmt(ang[2])}°")
             d.append("\nSchermo ${Prefs.panelDeg.toInt()}°, campo visivo ${fmt(Prefs.hfovDeg)}°, previsione ${Prefs.predictionMs.toInt()} ms")
-            if (Prefs.smoothFollow) d.append(", segui testa")
+            if (Prefs.smoothFollow) d.append(if (PoseHub.follows) ", segui testa" else ", segui testa (in pausa: mani o 6DoF)")
             if (Prefs.lockRoll) d.append(", rollio bloccato")
-            if (Prefs.neckLevel > 0) d.append(if (Prefs.smoothFollow) ", profondità ferma (segui testa)" else ", profondità ${DEPTH[Prefs.neckLevel.coerceIn(0, 2)]}")
+            if (Prefs.neckLevel > 0) d.append(if (PoseHub.follows) ", profondità ferma (segui testa)" else ", profondità ${DEPTH[Prefs.neckLevel.coerceIn(0, 2)]}")
             d.append("\nMouse aereo: ${fmt(Prefs.airGain)} px/°, giroscopio ${fmt(AirMouse.rateHz)} Hz, touchpad ×${fmt(Prefs.touchSensitivity)}, colpetti sul retro ${AirMouse.backTaps}\n")
             d.append("Cursore: ${Cursor.x.toInt()}, ${Cursor.y.toInt()}")
             return d

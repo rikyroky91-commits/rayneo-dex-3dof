@@ -327,7 +327,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(uPanelTexture, 0)
         GLES30.glUniform1i(uPanelDepth, 1)
         GLES30.glUniform1f(uPanelPop, pop)
-        GLES30.glUniform1f(uPanelDim, if (HoloDesk.modal && !HoloDesk.keyboard || HoloDesk.message != null) 0.3f else 1f)
+        GLES30.glUniform1f(uPanelDim, if (HoloDesk.message != null) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.8f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, p.depth)
@@ -373,7 +373,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         Matrix.setRotateM(model, 0, -HoloDesk.yaw, 0f, 1f, 0f)
         if (frame.tilt != 0f) Matrix.rotateM(model, 0, frame.tilt, 1f, 0f, 0f)
         Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
-        val hw = HoloDesk.DIST * tan(Math.toRadians(HoloDesk.DEG / 2.0)).toFloat()
+        val hw = HoloDesk.DIST * tan(Math.toRadians(frame.deg / 2.0)).toFloat()
         val hh = hw * image.height / image.width
         quad(holoBuffer, 0f, 0f, -HoloDesk.DIST, hw, hh)
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -385,7 +385,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         strip(holoBuffer)
         GLES30.glDisable(GLES30.GL_BLEND)
         if (!HoloDesk.modal && !HoloDesk.over) return
-        val s = hw * 0.016f
+        val s = HoloDesk.DIST * 0.0049f
         quad(cursorBuffer, (HoloDesk.x / HoloDesk.W * 2 - 1) * hw, (1 - HoloDesk.y / image.height * 2) * hh, -HoloDesk.DIST + 0.01f, s, s)
         drawDot(false)
     }

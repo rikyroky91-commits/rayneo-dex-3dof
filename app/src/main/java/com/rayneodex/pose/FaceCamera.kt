@@ -210,6 +210,8 @@ object FaceCamera : SensorEventListener {
         }
     }
 
+    private var logAt = 0L
+
     private val results = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
             if (spot == CameraSpot.BODY) return
@@ -238,6 +240,10 @@ object FaceCamera : SensorEventListener {
             if (!forSeat) return
             EyePosition.neckAt(t, neck)
             tracker.sample(m, ix, iy, z, t, neck, front)
+            if (t - logAt > 5_000_000_000L) {
+                logAt = t
+                Log.i(TAG, "6DoF: viso visto ${(seen * 100).toInt()}%, a ${(z * 100).toInt()} cm, spostamento cm ${tracker.text()}")
+            }
         }
     }
 

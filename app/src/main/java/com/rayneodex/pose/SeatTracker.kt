@@ -100,6 +100,10 @@ class SeatTracker {
         }
     }
 
+    /** Spostamento attuale in cm, per il registro. */
+    @Synchronized
+    fun text() = still.joinToString(" ") { "%.0f".format(it * 100) }
+
     private fun resetFilters() {
         fx.reset(); fy.reset(); fz.reset()
     }

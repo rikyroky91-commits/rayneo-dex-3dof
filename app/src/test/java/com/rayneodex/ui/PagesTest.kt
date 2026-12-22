@@ -116,6 +116,7 @@ class PagesTest {
             HoloDesk.showPage(i)
             save("$lang-holo-$i", Bitmap.createBitmap(HoloDesk.W, HoloDesk.H, Bitmap.Config.ARGB_8888).also { HoloDesk.drawMenu(Canvas(it)) })
         }
+        save("$lang-holo-hint", Bitmap.createBitmap(HoloDesk.W, 520, Bitmap.Config.ARGB_8888).also { HoloDesk.drawHint(Canvas(it), "Punta il cerchio con l'indice e pizzica") })
         HoloDesk.showPage(0)
         HoloDesk.visible = true
         HoloDesk.showKeyboard()
@@ -149,9 +150,10 @@ class PagesTest {
     fun riquadriHolo() {
         HoloDesk.pages = Menus(host).holo()
         for (p in HoloDesk.pages + Menus(host).holoCinema()) assertTrue(p.title, p.tiles.size <= 12)
-        assertTrue(HoloDesk.at(170f, 200f) == 0)
-        assertTrue(HoloDesk.at(1030f, 200f) == 3)
-        assertTrue(HoloDesk.at(300f, 720f) == 101)
-        assertTrue(HoloDesk.at(5f, 200f) == -1)
+        assertTrue(HoloDesk.at(126f, 140f) == 0)
+        assertTrue(HoloDesk.at(1074f, 140f) == 5)
+        assertTrue(HoloDesk.at(126f, 290f) == 6)
+        assertTrue(HoloDesk.at(300f, 405f) == 101)
+        assertTrue(HoloDesk.at(5f, 140f) == -1)
     }
 }

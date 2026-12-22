@@ -3,9 +3,7 @@ package com.rayneodex.desktop
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.HandlerThread
@@ -34,23 +32,29 @@ import kotlin.math.tan
  */
 object HoloDesk {
     const val W = 1200
-    const val H = 760
-    /** Larghezza in gradi e distanza in metri: più vicino degli schermi, così in 3D sta davvero davanti. */
-    const val DEG = 34f
+    /** Basso e largo poco più di metà vista: prima (34° x 21°) copriva tutto, e non piaceva (2026-12-22). */
+    const val H = 440
+    private const val HINT_H = 520
+    /** Larghezza in gradi: la tastiera è più grande perché i tasti sono piccoli. */
+    const val MENU_DEG = 24f
+    private const val KEYS_DEG = 34f
+    /** Metri: più vicino degli schermi, così in 3D sta davvero davanti. */
     const val DIST = 1.5f
+    /** Il menu si apre poco sotto allo sguardo: il centro resta libero. */
+    private const val MENU_DOWN = 6f
     /** La tastiera sta sotto allo sguardo, così si vede quello che si scrive. */
     private const val KEYS_TILT = -11f
-    private const val COLS = 4
-    private const val TOP = 132f
-    private const val GAP = 18f
+    private const val COLS = 6
+    private const val TOP = 72f
+    private const val GAP = 10f
     private const val SIDE = 36f
-    private const val TILE_H = 150f
-    private const val TABS_H = 76f
+    private const val TILE_H = 138f
+    private const val TABS_H = 64f
 
     class Tile(val icon: String, val label: () -> String, val on: () -> Boolean = { false }, val close: Boolean = false, val run: () -> Unit)
     class Page(val title: String, val tiles: List<Tile>)
     /** Dove e come disegnare un'immagine del pannello: cambiando pannello non si mischiano. */
-    class Frame(val image: Bitmap, val tilt: Float)
+    class Frame(val image: Bitmap, val tilt: Float, val deg: Float)
 
     /** Le riempie la schermata principale, che sa fare le cose. */
     @Volatile var pages: List<Page> = emptyList()
@@ -94,7 +98,9 @@ object HoloDesk {
      */
     val modal get() = open && (!keyboard || !HandInput.enabled)
     val height get() = if (keyboard) HoloKeys.H.toInt() else H
-    private val tilt get() = if (keyboard) KEYS_TILT else 0f
+    private var menuTilt = 0f
+    private val tilt get() = if (keyboard) KEYS_TILT else menuTilt
+    private val deg get() = if (keyboard) KEYS_DEG else MENU_DEG
 
     fun showKeyboard() {
         if (!visible || message != null) return
@@ -191,7 +197,10 @@ object HoloDesk {
     }
 
     /** Pixel del display per ogni pixel del pannello. */
-    private fun scale(f: Flat) = (f.w * tan(Math.toRadians(DEG / 2.0)) / tan(Math.toRadians(Prefs.hfovDeg / 2.0)) / W).toFloat()
+    private fun scale(f: Flat) = (f.w * tan(Math.toRadians(deg / 2.0)) / tan(Math.toRadians(Prefs.hfovDeg / 2.0)) / W).toFloat()
+
+    /** Dove comincia, dall'alto: menu e tastiera in basso, il cerchio da puntare al centro esatto. */
+    private fun topOf(f: Flat, h: Float) = if (message != null) (f.h - h) / 2 else f.h - h - if (keyboard) 24 else 70
 
     private fun place(f: Flat, b: Bitmap) {
         if (!shown) return
@@ -199,7 +208,7 @@ object HoloDesk {
         val w = (b.width * k).toInt()
         val h = (b.height * k).toInt()
         val big = Bitmap.createScaledBitmap(b, w, h, true)
-        val top = if (b.height == H) (f.h - h) / 2 else f.h - h - 24
+        val top = topOf(f, h.toFloat()).toInt()
         val r = try { ShizukuBridge.service?.showPanel(f.display, (f.w - w) / 2, top, big) } catch (t: Throwable) { "$t" }
         if (r != "ok") Log.w("RayNeoDesk", "Holo Desk nel Cinema: $r")
         moveDot()
@@ -224,7 +233,9 @@ object HoloDesk {
 
     fun show() {
         if (!visible || message != null) return
-        yaw = if (flat != null) 0f else PoseHub.angles()?.get(0) ?: 0f
+        val gaze = if (flat != null) null else PoseHub.angles()
+        yaw = gaze?.get(0) ?: 0f
+        menuTilt = ((gaze?.get(1) ?: 0f) - MENU_DOWN).coerceIn(-32f, 15f)
         keyboard = false
         x = W / 2f; y = H / 2f
         hover = -1
@@ -263,8 +274,8 @@ object HoloDesk {
     }
 
     fun move(dx: Float, dy: Float) {
-        x = (x + dx * 0.9f).coerceIn(0f, W - 1f)
-        y = (y + dy * 0.9f).coerceIn(0f, height - 1f)
+        x = (x + dx).coerceIn(0f, W - 1f)
+        y = (y + dy).coerceIn(0f, height - 1f)
         track()
     }
 
@@ -276,7 +287,7 @@ object HoloDesk {
             val uv = FloatArray(2)
             if (!HandAim.onView(yawDeg, pitchDeg, head, Prefs.hfovDeg, f.w.toFloat() / f.h, 0.05f, uv)) return false
             val k = scale(f)
-            val top = if (keyboard) f.h - height * k - 24 else (f.h - height * k) / 2
+            val top = topOf(f, height * k)
             return land((uv[0] * f.w - (f.w - W * k) / 2) / k, (uv[1] * f.h - top) / k)
         }
         val a = Math.toRadians((yawDeg - yaw).toDouble())
@@ -286,7 +297,7 @@ object HoloDesk {
         val far = cos(a) * cos(p)
         val z = far * cos(t) + sin(p) * sin(t)
         if (z < 0.2) return false
-        val half = tan(Math.toRadians(DEG / 2.0))
+        val half = tan(Math.toRadians(deg / 2.0))
         val u = sin(a) * cos(p) / z / half
         val v = (sin(p) * cos(t) - far * sin(t)) / z / (half * height / W)
         return land(((u + 1) / 2 * W).toFloat(), ((1 - v) / 2 * height).toFloat())
@@ -312,7 +323,7 @@ object HoloDesk {
     fun click() {
         if (keyboard) return press(at(x, y))
         when (val h = at(x, y)) {
-            -1 -> if (y < 90f && x > W - 110f) close()
+            -1 -> if (y < TOP && x > W - 110f) close()
             in 100..199 -> { page = h - 100; hover = -1; redraw() }
             else -> book.getOrNull(page)?.tiles?.getOrNull(h)?.let { t ->
                 if (t.close) close()
@@ -334,7 +345,7 @@ object HoloDesk {
     /** Riquadro sotto a un punto; 100 + n = linguetta n; -1 = niente. */
     fun at(px: Float, py: Float): Int {
         if (keyboard) return HoloKeys.at(keys, px, py)
-        if (py > H - TABS_H - 20f) {
+        if (py > H - TABS_H - 8f) {
             if (book.isEmpty()) return -1
             val w = (W - 2 * SIDE) / book.size
             val i = ((px - SIDE) / w).toInt()
@@ -361,10 +372,10 @@ object HoloDesk {
         if (!shown) return@Runnable
         val m = message
         val typing = keyboard && m == null
-        val b = Bitmap.createBitmap(W, if (typing) HoloKeys.H.toInt() else H, Bitmap.Config.ARGB_8888)
+        val b = Bitmap.createBitmap(W, if (typing) HoloKeys.H.toInt() else if (m != null) HINT_H else H, Bitmap.Config.ARGB_8888)
         if (m != null) drawHint(Canvas(b), m) else if (typing) drawKeys(Canvas(b)) else drawMenu(Canvas(b))
         val f = flat
-        if (f != null) place(f, b) else frame = Frame(b, if (typing) KEYS_TILT else 0f)
+        if (f != null) place(f, b) else frame = Frame(b, if (typing) KEYS_TILT else if (m != null) 0f else menuTilt, if (typing) KEYS_DEG else MENU_DEG)
         schedule()
     }
 
@@ -382,28 +393,30 @@ object HoloDesk {
             typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.create("sans-serif", Typeface.NORMAL)
         }
 
-    private fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float) {
-        c.drawRoundRect(l, t, r, b, 44f, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, t, 0f, b, Color.argb(242, 26, 30, 44), Color.argb(242, 14, 16, 26), Shader.TileMode.CLAMP)
-        })
-        c.drawRoundRect(l + 1.5f, t + 1.5f, r - 1.5f, b - 1.5f, 43f, 43f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.argb(150, 110, 160, 255)
+    private fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float, round: Float = 40f) {
+        c.drawRoundRect(l, t, r, b, round, round, fill(Color.argb(228, 20, 22, 28)))
+        c.drawRoundRect(l + 1f, t + 1f, r - 1f, b - 1f, round, round, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.argb(40, 255, 255, 255)
         })
     }
 
-    private fun drawHint(c: Canvas, m: String) {
-        panel(c, 90f, 150f, W - 90f, H - 60f)
-        // il cerchio sta al centro esatto: è il punto da indicare
-        c.drawCircle(W / 2f, H / 2f, 46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 9f; color = ACCENT })
-        c.drawCircle(W / 2f, H / 2f, 9f, fill(Color.WHITE))
-        fitted(c, m, W / 2f, 250f, W - 260f, text(46f, bold = true, align = Paint.Align.CENTER))
+    /** Solo il cerchio e, sotto, cosa fare e cosa vede la camera: il resto del desktop resta visibile. */
+    fun drawHint(c: Canvas, m: String) {
+        val cy = HINT_H / 2f // il cerchio sta al centro esatto: è il punto da indicare
+        c.drawCircle(W / 2f, cy, 44f, fill(Color.argb(150, 20, 22, 28)))
+        c.drawCircle(W / 2f, cy, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8f; color = ACCENT })
+        c.drawCircle(W / 2f, cy, 9f, fill(Color.WHITE))
+        panel(c, 150f, cy + 66f, W - 150f, HINT_H - 6f)
+        val room = W - 360f
+        fitted(c, m, W / 2f, cy + 118f, room, text(36f, bold = true, align = Paint.Align.CENTER))
+        fitted(c, HandInput.guide, W / 2f, cy + 168f, room, text(32f, GUIDE, align = Paint.Align.CENTER))
         fitted(
             c, when (Prefs.cameraSpot) {
                 CameraSpot.BODY -> tr("Telefono addosso, camera posteriore libera e rivolta in avanti", "Phone on your chest, rear camera clear and facing forward")
-                CameraSpot.REAR -> tr("Telefono davanti a te, camera posteriore verso di te", "Phone in front of you, rear camera facing you")
-                else -> tr("Telefono davanti a te, schermo verso di te", "Phone in front of you, screen facing you")
+                CameraSpot.REAR -> tr("Telefono fermo davanti a te, camera posteriore verso di te", "Phone still in front of you, rear camera facing you")
+                else -> tr("Telefono fermo davanti a te, schermo verso il viso", "Phone still in front of you, screen facing you")
             },
-            W / 2f, H - 130f, W - 260f, text(32f, MUTED, align = Paint.Align.CENTER),
+            W / 2f, cy + 214f, room, text(26f, MUTED, align = Paint.Align.CENTER),
         )
     }
 
@@ -422,32 +435,28 @@ object HoloDesk {
 
     fun drawMenu(c: Canvas) {
         panel(c, 0f, 0f, W.toFloat(), H.toFloat())
-        val now = Date()
-        c.drawText(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), SIDE + 4f, 88f, text(64f, bold = true))
-        c.drawText(SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now), SIDE + 210f, 62f, text(28f))
-        c.drawText(info(), SIDE + 210f, 98f, text(26f, MUTED))
-        c.drawText("✕", W - 62f, 78f, text(44f, MUTED, align = Paint.Align.CENTER))
+        c.drawText(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()), SIDE + 8f, 50f, text(34f, bold = true))
+        fitted(c, info(), W / 2f, 48f, W - 460f, text(24f, MUTED, align = Paint.Align.CENTER))
+        c.drawText("✕", W - 58f, 50f, text(34f, MUTED, align = Paint.Align.CENTER))
 
         val w = tileW()
         val tiles = book.getOrNull(page)?.tiles ?: emptyList()
         for ((i, t) in tiles.withIndex()) {
             val l = SIDE + (i % COLS) * (w + GAP)
             val top = TOP + (i / COLS) * (TILE_H + GAP)
-            val on = t.on()
-            c.drawRoundRect(l, top, l + w, top + TILE_H, 28f, 28f, fill(if (on) ACCENT else Color.argb(255, 44, 49, 68)))
-            if (i == hover) c.drawRoundRect(l + 2f, top + 2f, l + w - 2f, top + TILE_H - 2f, 26f, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE; strokeWidth = 5f; color = Color.WHITE
-            })
-            fitted(c, t.icon, l + w / 2, top + 66f, w - 40f, text(48f, align = Paint.Align.CENTER))
-            label(c, t.label(), l + w / 2, top + 106f, w - 28f)
+            val mid = l + w / 2
+            if (i == hover) c.drawRoundRect(l, top, l + w, top + TILE_H, 24f, 24f, fill(Color.argb(56, 255, 255, 255)))
+            c.drawCircle(mid, top + 42f, 34f, fill(if (t.on()) ACCENT else Color.argb(255, 58, 62, 74)))
+            fitted(c, t.icon, mid, top + 55f, 56f, text(34f, align = Paint.Align.CENTER))
+            label(c, t.label(), mid, top + 102f, w - 14f)
         }
         val tw = (W - 2 * SIDE) / book.size.coerceAtLeast(1)
         for ((i, p) in book.withIndex()) {
             val l = SIDE + i * tw
-            val top = H - TABS_H - 14f
-            if (i == page) c.drawRoundRect(l + 6f, top, l + tw - 6f, top + TABS_H - 10f, 30f, 30f, fill(Color.argb(255, 62, 70, 98)))
-            else if (hover == 100 + i) c.drawRoundRect(l + 6f, top, l + tw - 6f, top + TABS_H - 10f, 30f, 30f, fill(Color.argb(255, 40, 45, 62)))
-            fitted(c, p.title, l + tw / 2, top + 44f, tw - 30f, text(30f, if (i == page) Color.WHITE else MUTED, i == page, Paint.Align.CENTER))
+            val top = H - TABS_H - 4f
+            if (i == page || hover == 100 + i)
+                c.drawRoundRect(l + 6f, top, l + tw - 6f, top + TABS_H - 10f, 27f, 27f, fill(Color.argb(if (i == page) 60 else 30, 255, 255, 255)))
+            fitted(c, p.title, l + tw / 2, top + 36f, tw - 34f, text(25f, if (i == page) Color.WHITE else MUTED, i == page, Paint.Align.CENTER))
         }
     }
 
@@ -459,14 +468,14 @@ object HoloDesk {
 
     /** Una o due righe. */
     private fun label(c: Canvas, s: String, x: Float, y: Float, room: Float) {
-        val p = text(26f, align = Paint.Align.CENTER)
-        if (p.measureText(s) <= room || ' ' !in s) return fitted(c, s, x, y + 8f, room, p)
+        val p = text(23f, align = Paint.Align.CENTER)
+        if (p.measureText(s) <= room || ' ' !in s) return fitted(c, s, x, y, room, p)
         val cut = s.indices.filter { s[it] == ' ' }.minByOrNull { maxOf(p.measureText(s, 0, it), p.measureText(s, it + 1, s.length)) }!!
-        p.textSize = 24f
         fitted(c, s.substring(0, cut), x, y, room, Paint(p))
-        fitted(c, s.substring(cut + 1), x, y + 29f, room, Paint(p))
+        fitted(c, s.substring(cut + 1), x, y + 25f, room, Paint(p))
     }
 
     private val ACCENT = Color.rgb(47, 107, 255)
+    private val GUIDE = Color.rgb(140, 190, 255)
     private val MUTED = Color.rgb(170, 178, 200)
 }

@@ -274,7 +274,12 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Tastiera negli occhiali** (`HoloKeys`, `HoloDesk.showKeyboard`, `desktop/Typing`): si apre quando Android apre la sua sul telefono, o dal
   menu. Sta sotto allo sguardo e non blocca il desktop quando si usano le mani. Con mouse o touchpad invece prende lei il puntatore (`HoloDesk.modal`): prima non si premeva
   né si chiudeva. Accenti = tasto morto + lettera, da verificare.
-- **Holo Desk** (`desktop/HoloDesk`): pannello 1200x760 davanti agli schermi; ☰ nella barra di DeX, 4 dita sul telefono o il palmo.
+- **Mani e 6DoF vogliono schermi fermi** (`PoseHub.follows`): con «Lo schermo mi segue» la mira scappava e il 6DoF era azzerato, senza dirlo.
+  Ora quell'opzione va in pausa da sola. Provato dall'utente il 2026-12-22 (v0.1.78) con l'opzione accesa: «non funziona» per entrambi.
+- Il registro dice ogni 3 s dove si fermano le mani («mani: ...») e ogni 5 s il 6DoF; sotto al cerchio c'è scritto cosa vede la camera.
+- MediaPipe manda statistiche d'uso a Google: tolto `TransportBackendDiscovery` dal manifest.
+- **Holo Desk** (`desktop/HoloDesk`): pannello 1200x440, 24° di larghezza, poco sotto allo sguardo. Quello di prima (34°, quasi tutta la vista)
+  non piaceva: «riempie lo schermo»; ☰ nella barra di DeX, 4 dita sul telefono o il palmo.
   Nel Cinema non c'è il disegno 3D: lo mostra il servizio sopra al video, fermo davanti agli occhi (`shizuku/PanelLayer`, `cinemaPages`).
   **Niente dialoghi sul telefono dai comandi degli occhiali**: è nero e non si vede. Uscendo dal Cinema le mani restano accese.
 - Da verificare con gli occhiali: precisione, stanchezza, mano fuori dalla vista, calore, ritardo, V scambiata per il palmo, se la tastiera
