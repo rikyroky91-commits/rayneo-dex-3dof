@@ -95,6 +95,7 @@ object Cinema {
     fun stop(home: Int = -1) {
         val oldId = displayId
         val task = taskId
+        val onDesktop = !onGlasses
         if (oldId < 0) return
         // Stato azzerato subito sul chiamante: evita corse con wantRenderer() in MainActivity.exitCinema().
         displayId = -1
@@ -116,10 +117,7 @@ object Cinema {
                 try {
                     val r = svc.moveTask(task, home)
                     Thread.sleep(300)
-                    val k = DesktopSession.scale
-                    val w = DesktopSession.WIDTH * k
-                    val h = DesktopSession.HEIGHT * k
-                    svc.setTaskMode(task, DesktopWindows.MODE_FREEFORM, w / 8, h / 9, w * 7 / 8, h * 5 / 6)
+                    window(svc, task)
                     Log.i("RayNeoDesk", "video di nuovo sul desktop $home: $r")
                 } catch (t: Throwable) {
                     Log.w("RayNeoDesk", "ritorno del video: $t")
@@ -129,9 +127,18 @@ object Cinema {
             try {
                 svc.injectKey(oldId, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE, 0)
                 svc.injectKey(oldId, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE, 0)
+                // senza occhiali era sul desktop: resterebbe a tutto schermo sopra alle altre finestre
+                if (onDesktop && task >= 0) window(svc, task)
             } catch (_: Throwable) {
             }
         }
+    }
+
+    private fun window(svc: com.rayneodex.IDesktopService, task: Int) {
+        val k = DesktopSession.scale
+        val w = DesktopSession.WIDTH * k
+        val h = DesktopSession.HEIGHT * k
+        svc.setTaskMode(task, DesktopWindows.MODE_FREEFORM, w / 8, h / 9, w * 7 / 8, h * 5 / 6)
     }
 
     fun key(keyCode: Int, meta: Int = 0) {

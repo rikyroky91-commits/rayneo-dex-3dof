@@ -48,6 +48,7 @@ object GlassesImu {
     @Volatile private var running = false
     @Volatile private var thread: Thread? = null
     private const val TAG = "RayNeoDesk"
+    private const val RAW = 8
 
     fun isRunning() = running
     fun isStreaming() = running && lastPacketNanos != 0L && System.nanoTime() - lastPacketNanos < 500_000_000L
@@ -86,6 +87,7 @@ object GlassesImu {
     private class Recorder(val file: File, val max: Int) {
         val t = LongArray(max)
         val v = FloatArray(max * 6)
+        val raw = IntArray(max * RAW)
         @Volatile var n = 0
     }
     @Volatile private var recorder: Recorder? = null
@@ -95,13 +97,15 @@ object GlassesImu {
         Log.i(TAG, "registro $seconds s in $file")
     }
 
-    private fun recordSample(ax: Float, ay: Float, az: Float, gx: Float, gy: Float, gz: Float, t: Long) {
+    private fun recordSample(ax: Float, ay: Float, az: Float, gx: Float, gy: Float, gz: Float, t: Long, raw: ByteBuffer) {
         val r = recorder ?: return
         val i = r.n
         r.t[i] = t
         val k = i * 6
         r.v[k] = ax; r.v[k + 1] = ay; r.v[k + 2] = az
         r.v[k + 3] = gx; r.v[k + 4] = gy; r.v[k + 5] = gz
+        // il resto del pacchetto com'è: serve a capire il contatore degli occhiali
+        for (j in 0 until RAW) r.raw[i * RAW + j] = if (raw.limit() >= 36 + j * 4) raw.getInt(32 + j * 4) else 0
         r.n = i + 1
         if (r.n < r.max) return
         recorder = null
@@ -111,6 +115,7 @@ object GlassesImu {
                     for (j in 0 until r.max) {
                         w.write(r.t[j].toString())
                         for (c in 0 until 6) { w.write(","); w.write(r.v[j * 6 + c].toString()) }
+                        for (c in 0 until RAW) { w.write(","); w.write(Integer.toHexString(r.raw[j * RAW + c])) }
                         w.write("\n")
                     }
                 }
@@ -244,7 +249,7 @@ object GlassesImu {
                 // contatore degli occhiali: toglie l'irregolarità degli arrivi
                 val at = if (bb.limit() >= 44) clock.stamp(bb.getInt(40).toLong(), now) else now
                 pose.onSample(ax, ay, az, gx, gy, gz, at)
-                recordSample(ax, ay, az, gx, gy, gz, now)
+                recordSample(ax, ay, az, gx, gy, gz, now, bb)
                 probe?.invoke(ax, ay, az, gx, gy, gz, now)
                 temperature = bb.getFloat(28)
                 if (now - rateStart >= 1_000_000_000L) {

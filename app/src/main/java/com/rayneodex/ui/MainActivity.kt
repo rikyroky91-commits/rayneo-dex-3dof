@@ -900,7 +900,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun startCinemaFromDesktop(pkg: String, task: Int, from: Int) {
         val glasses = findGlassesDisplay()
         // in 3D ogni occhio vede metà schermo: il video resta sul desktop, che sa dividerlo
-        if (!running || cinemaOn || leavingCinema || imeVisible || glasses == null || glassesIn3d()) return
+        if (!running || cinemaOn || leavingCinema || imeVisible || glasses == null || glassesIn3d()) return VideoWatch.rearm(task)
         val name = try {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         } catch (_: Throwable) { pkg }

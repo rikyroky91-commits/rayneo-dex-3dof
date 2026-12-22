@@ -36,6 +36,11 @@ object VideoWatch {
         done = taskId
     }
 
+    /** Il Cinema non poteva partire (occhiali staccati, 3D, tastiera aperta): si riprova finché il video è a schermo intero. */
+    fun rearm(taskId: Int) {
+        if (done == taskId) done = -1
+    }
+
     /** Dal thread delle finestre, a ogni lettura dell'elenco. */
     fun check(svc: IDesktopService, displayId: Int, list: List<DesktopWindows.Win>) {
         if (!Prefs.autoCinema || onVideo == null || Cinema.active) return
