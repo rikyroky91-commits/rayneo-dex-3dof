@@ -51,7 +51,8 @@ class HandPose {
             if (openFrames >= 2) pinched = false
         }
         val index = extended(w, 6, 8)
-        pointing = pinched || index
+        // per puntare basta che non sia chiuso nel pugno: verso la camera, o mentre va al pollice, sembra più corto
+        pointing = pinched || index || dist(w, 0, 8) > dist(w, 0, 6)
         fired = Sign.NONE
         val now = if (pinched || !index) Sign.NONE else read(w, gap)
         if (now != sign) {

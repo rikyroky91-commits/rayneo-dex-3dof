@@ -37,6 +37,7 @@ object HandInput {
         var used = 0L
         /** Da quando punta senza interruzioni. */
         var since = 0L
+        var pointed = 0L
     }
 
     /** Seconda mano, da disegnare accanto al puntatore. */
@@ -224,11 +225,13 @@ object HandInput {
                 folded++
                 advise(tr("Mano vista: stendi l'indice verso il cerchio", "I see your hand: point your index finger at the circle"))
             }
-            o.since = 0L
+            // chiudendo le dita l'indice sembra piegato per un attimo: non è una pausa
+            if (t - o.pointed > 400_000_000L) o.since = 0L
             if (o.touch.down) release(o)
             return
         }
         if (o.since == 0L) o.since = t
+        o.pointed = t
         tightest = minOf(tightest, o.pose.gap)
         advise(tr("Perfetto: ora unisci pollice e indice", "Perfect: now touch thumb and index finger"))
         // dita aperte: la punta dell'indice; chiuse: il punto in cui si toccano
