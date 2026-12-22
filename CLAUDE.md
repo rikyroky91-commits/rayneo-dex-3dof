@@ -320,6 +320,19 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   sui salti faceva «impazzire» il 6DoF). Col puntatore a mouse la mano può stare bassa, così il viso resta libero.
 - **Camera sbagliata** = né mano né viso, e il 6DoF si ferma: «Mani» chiede ogni volta dove sta il telefono, e dopo 6 s senza vedere nessuno si
   prova l'altra camera (`FaceCamera.onBlind`).
+- **«Piano piano impazzisce tutto»** (letto dal vivo il 2026-12-22, dopo 10 minuti di mani, 5 schermi e video): superficie a 44°, livello termico 2,
+  processori a 1,3-1,5 GHz invece di 2,8-3,8; mani da 40 a 23 immagini al secondo, sensori degli occhiali da 495 a 465. Rimedi (provati solo nei test):
+  `Heat` (a caldo camera e mani a 30 fissi), senza mani in vista 12 occhiate al secondo e camera a 30 senza riaprirla (`FaceCamera.pace`), 16 `UsbRequest`
+  in coda, priorità dei thread: sensori > disegno > mani (prima il disegno negli occhiali veniva dopo le reti delle mani).
+- **Correttore della deriva che sbaglia** (`WornBias`): 13 correzioni in 8 minuti, spesso annullate subito dopo, perché girarsi piano somiglia a un errore. Ora
+  serve un secondo indizio uguale dopo 2 s (6 s se è piccolo) senza smentite; in simulazione da 48 falsi in 2 minuti a 0, e un salto vero si trova in ~6 s.
+- **Testa ferma = immagine ferma** (`StillHold`, chiesto dall'utente): a testa quieta l'imbardata torna piano dov'era. La media va presa su 2 s: con 1 s il
+  respiro sbloccava tutto. Anche il 6DoF: il ritorno al centro dopo 12 s ora aspetta un movimento della testa, prima sembrava una deriva.
+- **Scorrere col polso** (`WristScroll`, chiesto dall'utente): pizzico tenuto e mano piegata in su o in giù = rotella continua, più è piegata più va veloce. Se si sposta il polso
+  è un trascinamento. Da tarare sulla mano vera (soglie 13° e 8°).
+- **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non
+  piaceva («bruttissime»): dita affusolate su curve continue, palmo arrotondato, contorno sottile, polso che sfuma. Azzurra = pizzico, verde = scorre,
+  arancio = gesto in corso. Nel Cinema non c'è (lì il disegno OpenGL non si vede).
 - MediaPipe manda statistiche d'uso a Google: tolto `TransportBackendDiscovery` dal manifest.
 - **Holo Desk** (`desktop/HoloDesk`): pannello 1200x440, 24° di larghezza, poco sotto allo sguardo. Quello di prima (34°, quasi tutta la vista)
   non piaceva: «riempie lo schermo»; ☰ nella barra di DeX, 4 dita sul telefono o il pugno fermo.
