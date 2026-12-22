@@ -359,10 +359,11 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Sfondo nero**: gli schermi virtuali usano lo sfondo della Home del telefono; un tema scuro o ad alto contrasto lo cambia anche negli occhiali.
 - **Comandi alle finestre in ritardo** (visto il 2026-12-22 girando le demo, 5 schermi): agganciare una finestra ci metteva 13 s. `ScreenWindows.refreshNow` metteva in coda una
   lettura ogni 400 ms per schermo sullo stesso thread dei comandi, più in fretta di quanto finissero. Ora una sola lettura in attesa per schermo e `CommandFirst` fa passare
-  prima i comandi. Da rimisurare dal vivo. Corretto anche «doppio tocco e tieni» sul titolo: ingrandiva al secondo tocco invece di trascinare.
+  prima i comandi. Rimisurato (v0.1.107, 5 schermi): agganciata entro 0,02 s dal rilascio. Corretto anche «doppio tocco e tieni» sul titolo: ingrandiva al secondo tocco invece di trascinare.
 - **Un'app non si apre dal desktop** (2026-12-22, un'app di giochi in streaming): aveva già una finestra sul telefono, e aprendola dal desktop richiamava quella; 0,6 s dopo `refocus` riportava davanti la nostra app
   e la nascondeva. Ora `bringStray` (`bringFromPhone`, `PhoneStray`) la porta sullo schermo del cursore. Un'app lenta va poi ridimensionata di nuovo (`ScreenWindows.settle`).
-- **Desktop nero dopo 30 s con un'altra app davanti sul telefono**: lo standby del telefono spegne anche i display virtuali. `DesktopRunService` tiene lo schermo acceso al minimo.
+  Provato (v0.1.107) dal menu delle app col touchpad: mezzo secondo dopo il clic era negli occhiali, sotto la sua barra.
+- **Desktop nero dopo 30 s con un'altra app davanti sul telefono**: lo standby del telefono spegne anche i display virtuali. `DesktopRunService` tiene lo schermo acceso al minimo (blocco attivo, i 30 s non ancora aspettati).
 - **Girare le demo**: pagine finte servite dal PC (`adb reverse`), aperte in schede senza barra (`--esn android.support.customtabs.extra.SESSION`), testa finta (`giro`),
   `screenrecord --display-id` degli occhiali; il touchpad si guida con `input -d 0 swipe` (1,36 px per px a 400 px/s) e `draganddrop`.
 - **Aggancio meno forte** (`Prefs.snapLevel`, chiesto dall'utente): di serie «leggero» (14 px dal bordo, dentro all'icona ci si muove a metà velocità).
