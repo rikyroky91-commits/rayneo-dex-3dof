@@ -112,6 +112,22 @@ object DesktopWindows {
     fun tileAll() {
         screens[DesktopSession.activeId]?.tileAll()
     }
+
+    /** Comandi sulla finestra in uso, per chi non può centrare i pulsanti piccoli della barra del titolo. */
+    enum class Act { MAXIMIZE, MINIMIZE, FULLSCREEN, NEXT, CLOSE }
+
+    fun act(a: Act) {
+        val s = screens[DesktopSession.activeId] ?: return
+        val w = s.windows.firstOrNull { it.visible && it.type == 1 } ?: return
+        val full = w.mode == MODE_FULLSCREEN
+        when (a) {
+            Act.MAXIMIZE -> if (full) s.makeWindowed(w.taskId) else s.toggleMaximize(w.taskId)
+            Act.MINIMIZE -> s.minimize(w.taskId)
+            Act.FULLSCREEN -> if (full) s.makeWindowed(w.taskId) else s.makeFullscreen(w.taskId)
+            Act.NEXT -> s.toNextScreen(w.taskId)
+            Act.CLOSE -> s.close(w.taskId)
+        }
+    }
 }
 
 /** Le finestre di un singolo schermo virtuale. */

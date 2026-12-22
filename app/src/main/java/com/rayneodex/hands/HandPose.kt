@@ -3,7 +3,7 @@ package com.rayneodex.hands
 import kotlin.math.sqrt
 
 /**
- * Cosa sta facendo una mano, dai suoi 21 punti in metri (MediaPipe): pizzico, dito che punta, palmo aperto.
+ * Cosa sta facendo una mano, dai suoi 21 punti in metri (MediaPipe): pizzico, dito che punta, V, tre dita, palmo aperto.
  * Soglie diverse per iniziare e finire il pizzico, così al limite non tremola. Solo conti, niente Android.
  */
 class HandPose {
@@ -12,13 +12,29 @@ class HandPose {
     /** Indice disteso, o pizzico in corso: la mano sta comandando il puntatore. */
     var pointing = false
         private set
-    /** Palmo tenuto aperto e alto: vero una sola volta per gesto. */
-    var palm = false
+    /** Gesto tenuto abbastanza a lungo: vale una sola volta, finché la mano non cambia. */
+    var fired = Sign.NONE
+        private set
+    /** Gesto in corso, e quanto manca (0..1). */
+    var sign = Sign.NONE
+        private set
+    var hold = 0f
         private set
 
+    enum class Sign(val ns: Long) {
+        NONE(0),
+        /** Indice e medio aperti: menu contestuale. */
+        V(450_000_000L),
+        /** Tre dita: Indietro. */
+        THREE(600_000_000L),
+        /** Mano aperta: Holo Desk; con due mani, riallinea. */
+        PALM(700_000_000L),
+    }
+
     private var openFrames = 0
-    private var palmSince = 0L
-    private var palmDone = false
+    private var since = 0L
+    private var done = false
+    private var other = 0
 
     fun update(w: FloatArray, t: Long) {
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
@@ -33,23 +49,43 @@ class HandPose {
         }
         val index = extended(w, 6, 8)
         pointing = pinched || index
-        val open = !pinched && index && extended(w, 10, 12) && extended(w, 14, 16) && extended(w, 18, 20) && gap > 0.6f &&
-            w[12 * 3 + 1] < w[1] - 0.06f // dita verso l'alto (Y dell'immagine cresce verso il basso)
-        palm = false
-        if (!open) {
-            palmSince = 0L
-            palmDone = false
-        } else {
-            if (palmSince == 0L) palmSince = t
-            if (!palmDone && t - palmSince > PALM_NS) {
-                palmDone = true
-                palm = true
-            }
+        fired = Sign.NONE
+        val now = if (pinched || !index) Sign.NONE else read(w, gap)
+        if (now != sign) {
+            // un fotogramma letto male non azzera un gesto già tenuto
+            if (sign != Sign.NONE && !pinched && ++other < 3) return
+            sign = now
+            since = t
+            done = false
+            hold = 0f
+        }
+        other = 0
+        if (sign == Sign.NONE || done) return
+        hold = ((t - since).toFloat() / sign.ns).coerceAtMost(1f)
+        if (hold >= 1f) {
+            done = true
+            fired = sign
         }
     }
 
-    /** Il palmo aperto non deve muovere il puntatore mentre si aspetta il menu. */
-    val waving get() = palmSince != 0L
+    private fun read(w: FloatArray, gap: Float): Sign {
+        if (!extended(w, 10, 12)) return Sign.NONE
+        val ring = extended(w, 14, 16)
+        val little = extended(w, 18, 20)
+        // l'immagine è raddrizzata con la gravità: Y cresce verso il basso
+        val raised = w[12 * 3 + 1] < w[1] - 0.05f
+        return when {
+            ring && little && gap > 0.6f && raised -> Sign.PALM
+            ring && folded(w, 18, 20) && raised -> Sign.THREE
+            folded(w, 14, 16) && folded(w, 18, 20) && dist(w, 8, 12) > dist(w, 5, 9) * 1.25f -> Sign.V
+            else -> Sign.NONE
+        }
+    }
+
+    /** Mentre si fa un gesto il puntatore sta fermo. */
+    val waving get() = sign != Sign.NONE
+
+    private fun folded(w: FloatArray, joint: Int, tip: Int) = dist(w, 0, tip) < dist(w, 0, joint) * 1.04f
 
     private fun extended(w: FloatArray, joint: Int, tip: Int) = dist(w, 0, tip) > dist(w, 0, joint) * 1.12f
 
@@ -63,6 +99,5 @@ class HandPose {
     companion object {
         const val CLOSE = 0.27f
         const val OPEN = 0.42f
-        const val PALM_NS = 700_000_000L
     }
 }

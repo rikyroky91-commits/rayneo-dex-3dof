@@ -31,10 +31,22 @@ class PinchTouch(private val slop: Float = 14f, private val backNs: Long = 110_0
         x = px; y = py
     }
 
-    /** Dita chiuse adesso; [px],[py] = punto tra le dita. */
-    fun press(px: Float, py: Float, t: Long) {
+    /** Dove si mirava un attimo prima di [t]: cominciando un gesto la punta si sposta. */
+    fun aimed(t: Long, out: FloatArray) {
+        val i = before(t)
+        out[0] = if (i < 0) x else hx[i]
+        out[1] = if (i < 0) y else hy[i]
+    }
+
+    private fun before(t: Long): Int {
         var best = -1
         for (i in 0 until minOf(n, ht.size)) if (t - ht[i] >= backNs && t - ht[i] < 500_000_000L && (best < 0 || ht[i] > ht[best])) best = i
+        return best
+    }
+
+    /** Dita chiuse adesso; [px],[py] = punto tra le dita. */
+    fun press(px: Float, py: Float, t: Long) {
+        val best = before(t)
         startX = if (best < 0) x else hx[best]
         startY = if (best < 0) y else hy[best]
         if (n == 0) { startX = px; startY = py }

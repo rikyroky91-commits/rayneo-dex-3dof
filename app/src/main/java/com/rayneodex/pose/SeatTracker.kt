@@ -1,11 +1,13 @@
 package com.rayneodex.pose
 
+import com.rayneodex.hands.CameraSpot
+import com.rayneodex.hands.PhoneTurn
 import com.rayneodex.math.OneEuro
 import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * 6DoF da seduti: di quanto si è spostata la testa rispetto al ricentro, vista dalla camera frontale del telefono.
+ * 6DoF da seduti: di quanto si è spostata la testa rispetto al ricentro, vista dalla camera del telefono (frontale o posteriore).
  * La camera dice dov'è il viso rispetto al telefono; i sensori del telefono tolgono la sua rotazione. Lo spostamento
  * della mano invece non si può distinguere: si riduce contando la distanza dal polso, attorno a cui il telefono gira.
  *
@@ -20,6 +22,9 @@ class SeatTracker {
     private val shown = FloatArray(3)
     private val raw = FloatArray(3)
     private var heading = floatArrayOf(0f, 1f)
+    private val seen = FloatArray(3)
+    private var sideways = false
+    private var spot = CameraSpot.FRONT
     private var hasRef = false
     private var wantRef = true
     private var lastT = 0L
@@ -44,20 +49,28 @@ class SeatTracker {
      * [neck] = spostamento già previsto dal modello del collo in quell'istante, da non contare due volte.
      */
     @Synchronized
-    fun sample(rot: FloatArray, ix: Float, iy: Float, depth: Float, t: Long, neck: FloatArray) {
+    fun sample(rot: FloatArray, ix: Float, iy: Float, depth: Float, t: Long, neck: FloatArray, front: Boolean = true) {
         if (depth !in 0.12f..1.5f || (lastT != 0L && t <= lastT)) return
-        // la camera guarda come lo schermo (+Z); la sua destra è la sinistra del telefono
-        val dx = -ix * depth
-        val dy = -iy * depth + LEVER
-        val x = rot[0] * dx + rot[1] * dy + rot[2] * depth
-        val y = rot[3] * dx + rot[4] * dy + rot[5] * depth
-        val z = rot[6] * dx + rot[7] * dy + rot[8] * depth
+        PhoneTurn.toDevice(ix, iy, depth, 0, front, seen)
+        // in orizzontale il polso non sta sotto alla camera: si conta la camera stessa
+        val side = abs(rot[6]) > abs(rot[7]) + if (sideways) -0.3f else 0.3f
+        if (side != sideways) {
+            sideways = side
+            wantRef = true
+        }
+        spot = if (front) CameraSpot.FRONT else CameraSpot.REAR
+        val dx = seen[0]
+        val dy = seen[1] + if (side) 0f else LEVER
+        val dz = seen[2]
+        val x = rot[0] * dx + rot[1] * dy + rot[2] * dz
+        val y = rot[3] * dx + rot[4] * dy + rot[5] * dz
+        val z = rot[6] * dx + rot[7] * dy + rot[8] * dz
 
         val again = lastT == 0L || t - lastT > LOST_NS
         val dt = if (lastT == 0L) 0.033f else ((t - lastT) / 1e9f).coerceIn(0.005f, 0.2f)
         lastT = t
         if (wantRef || !hasRef) {
-            heading = forward(rot)
+            heading = PhoneTurn.forward(rot, spot) ?: heading
             wantRef = false
             hasRef = true
             strange = 0
@@ -96,16 +109,6 @@ class SeatTracker {
         raw[0] = x * fwy - y * fwx - neck[0] // destra = avanti × su
         raw[1] = z - neck[1]
         raw[2] = -(x * fwx + y * fwy) - neck[2]
-    }
-
-    /** Dove punta il telefono, in orizzontale: il lato alto o il dorso, quello meno inclinato (come il mouse aereo). */
-    private fun forward(r: FloatArray): FloatArray {
-        val a = r[1] * r[1] + r[4] * r[4]
-        val b = r[2] * r[2] + r[5] * r[5]
-        val x = if (a >= b) r[1] else -r[2]
-        val y = if (a >= b) r[4] else -r[5]
-        val l = sqrt(x * x + y * y)
-        return if (l < 0.05f) heading else floatArrayOf(x / l, y / l)
     }
 
     /** Spostamento da applicare adesso. Perso il viso torna a zero piano, senza scatti. Falso = niente da aggiungere. */

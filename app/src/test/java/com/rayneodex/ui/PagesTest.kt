@@ -33,6 +33,9 @@ class PagesTest {
         override fun pair() {}
         override fun reconnect() {}
         override fun startHands() {}
+        override fun spotChanged() {}
+        override fun leaveCinema() {}
+        override fun cinema3dof(on: Boolean) {}
         override fun chooseCinema() {}
         override fun videoApps() = listOf("a" to "YouTube", "b" to "Netflix", "c" to "Prime Video", "d" to "Plex")
         override fun watch(pkg: String, name: String) {}
@@ -114,6 +117,17 @@ class PagesTest {
             save("$lang-holo-$i", Bitmap.createBitmap(HoloDesk.W, HoloDesk.H, Bitmap.Config.ARGB_8888).also { HoloDesk.drawMenu(Canvas(it)) })
         }
         HoloDesk.showPage(0)
+        HoloDesk.visible = true
+        HoloDesk.showKeyboard()
+        save("$lang-keyboard", Bitmap.createBitmap(HoloDesk.W, HoloDesk.height, Bitmap.Config.ARGB_8888).also { HoloDesk.drawKeys(Canvas(it)) })
+        HoloDesk.close()
+        HoloDesk.cinemaPages = menus.holoCinema()
+        HoloDesk.enterCinema(9, 1920, 1080)
+        for (i in HoloDesk.cinemaPages.indices) {
+            HoloDesk.showPage(i)
+            save("$lang-holo-film-$i", Bitmap.createBitmap(HoloDesk.W, HoloDesk.H, Bitmap.Config.ARGB_8888).also { HoloDesk.drawMenu(Canvas(it)) })
+        }
+        HoloDesk.leaveCinema()
     }
 
     @Test
@@ -128,10 +142,10 @@ class PagesTest {
     @Test
     fun riquadriHolo() {
         HoloDesk.pages = Menus(host).holo()
-        for (p in HoloDesk.pages) assertTrue(p.title, p.tiles.size <= 12)
+        for (p in HoloDesk.pages + Menus(host).holoCinema()) assertTrue(p.title, p.tiles.size <= 12)
         assertTrue(HoloDesk.at(170f, 200f) == 0)
         assertTrue(HoloDesk.at(1030f, 200f) == 3)
-        assertTrue(HoloDesk.at(450f, 720f) == 101)
+        assertTrue(HoloDesk.at(300f, 720f) == 101)
         assertTrue(HoloDesk.at(5f, 200f) == -1)
     }
 }

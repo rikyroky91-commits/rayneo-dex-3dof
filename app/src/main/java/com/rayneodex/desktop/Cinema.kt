@@ -134,14 +134,14 @@ object Cinema {
         }
     }
 
-    fun key(keyCode: Int) {
+    fun key(keyCode: Int, meta: Int = 0) {
         val id = displayId
         if (id < 0) return
         worker.execute {
             val svc = ShizukuBridge.service ?: return@execute
             try {
-                svc.injectKey(id, KeyEvent.ACTION_DOWN, keyCode, 0)
-                svc.injectKey(id, KeyEvent.ACTION_UP, keyCode, 0)
+                svc.injectKey(id, KeyEvent.ACTION_DOWN, keyCode, meta)
+                svc.injectKey(id, KeyEvent.ACTION_UP, keyCode, meta)
             } catch (_: Throwable) {
             }
         }

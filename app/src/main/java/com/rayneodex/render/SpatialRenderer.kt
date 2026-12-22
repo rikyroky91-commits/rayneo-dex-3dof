@@ -275,8 +275,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
             drawPanel(p)
-            if (p.screen === active && !Cursor.hidden && !HoloDesk.shown) drawCursor(Cursor.x, Cursor.y, HandInput.grabbing)
-            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.shown) drawCursor(it.x, it.y, it.pinched) }
+            if (p.screen === active && !Cursor.hidden && !HoloDesk.modal && !HoloDesk.over && HoloDesk.message == null) drawCursor(Cursor.x, Cursor.y, HandInput.grabbing)
+            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.modal && HoloDesk.message == null) drawCursor(it.x, it.y, it.pinched) }
         }
         drawHolo()
     }
@@ -327,7 +327,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(uPanelTexture, 0)
         GLES30.glUniform1i(uPanelDepth, 1)
         GLES30.glUniform1f(uPanelPop, pop)
-        GLES30.glUniform1f(uPanelDim, if (HoloDesk.shown) 0.3f else 1f)
+        GLES30.glUniform1f(uPanelDim, if (HoloDesk.modal || HoloDesk.message != null) 0.3f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, p.depth)
@@ -351,7 +351,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     /** L'Holo Desk, davanti a tutto; il suo puntatore sta nel suo piano. */
     private fun drawHolo() {
         if (!HoloDesk.shown) return
-        val image = HoloDesk.image ?: return
+        val frame = HoloDesk.frame ?: return
+        val image = frame.image
         if (holoProgram == 0) holoProgram = GlUtil.program(CURSOR_VS, HOLO_FS)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         if (holoTexture == 0 || holoImage !== image) {
@@ -370,9 +371,10 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             holoImage = image
         }
         Matrix.setRotateM(model, 0, -HoloDesk.yaw, 0f, 1f, 0f)
+        if (frame.tilt != 0f) Matrix.rotateM(model, 0, frame.tilt, 1f, 0f, 0f)
         Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
         val hw = HoloDesk.DIST * tan(Math.toRadians(HoloDesk.DEG / 2.0)).toFloat()
-        val hh = hw * HoloDesk.H / HoloDesk.W
+        val hh = hw * image.height / image.width
         quad(holoBuffer, 0f, 0f, -HoloDesk.DIST, hw, hh)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA) // le immagini di Android sono premoltiplicate
@@ -382,9 +384,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(GLES30.glGetUniformLocation(holoProgram, "uTexture"), 0)
         strip(holoBuffer)
         GLES30.glDisable(GLES30.GL_BLEND)
-        if (!HoloDesk.open) return
+        if (!HoloDesk.modal && !HoloDesk.over) return
         val s = hw * 0.016f
-        quad(cursorBuffer, (HoloDesk.x / HoloDesk.W * 2 - 1) * hw, (1 - HoloDesk.y / HoloDesk.H * 2) * hh, -HoloDesk.DIST + 0.01f, s, s)
+        quad(cursorBuffer, (HoloDesk.x / HoloDesk.W * 2 - 1) * hw, (1 - HoloDesk.y / image.height * 2) * hh, -HoloDesk.DIST + 0.01f, s, s)
         drawDot(false)
     }
 

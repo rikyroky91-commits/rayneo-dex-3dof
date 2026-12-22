@@ -11,10 +11,10 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
 
 /**
- * Riconosce le mani nelle immagini della camera frontale (MediaPipe, modello Google Apache-2.0), tutto sul telefono:
+ * Riconosce le mani nelle immagini della camera (MediaPipe, modello Google Apache-2.0), tutto sul telefono:
  * l'immagine vive il tempo di leggerla e non viene salvata né mandata da nessuna parte. Tutto sul thread della camera.
  */
-internal class HandTracker(context: Context, private val turn: Int, private val focalPx: Float) {
+internal class HandTracker(context: Context, private val orientation: Int, private val front: Boolean, private val focalPx: Float) {
     /** Una mano: punti in metri (x, y, z) e in pixel dal centro dell'immagine raddrizzata (x a destra, y in giù). */
     class Hand(val label: String, val world: FloatArray, val px: FloatArray)
 
@@ -23,6 +23,8 @@ internal class HandTracker(context: Context, private val turn: Int, private val 
     private var planes = Array(3) { ByteArray(0) }
     @Volatile private var pending = 0L
     private var lastMs = 0L
+    /** Giro dell'immagine in lavorazione: ce n'è una sola alla volta. */
+    @Volatile private var sentTurn = 0
 
     private val net = HandLandmarker.createFromOptions(
         context,
@@ -38,8 +40,9 @@ internal class HandTracker(context: Context, private val turn: Int, private val 
     )
 
     /** [t] = istante dello scatto su System.nanoTime. Se sta ancora lavorando sull'immagine di prima, questa si salta. */
-    fun frame(image: Image, t: Long) {
+    fun frame(image: Image, t: Long, extra: Int) {
         if (pending != 0L && System.nanoTime() - pending < 500_000_000L) return
+        val turn = (orientation + extra) % 360
         val w = image.width
         val h = image.height
         val p = image.planes
@@ -58,11 +61,13 @@ internal class HandTracker(context: Context, private val turn: Int, private val 
         bm.setPixels(pixels, 0, ow, 0, 0, ow, oh)
         val ms = maxOf(t / 1_000_000, lastMs + 1)
         lastMs = ms
+        sentTurn = extra
         pending = System.nanoTime()
         net.detectAsync(BitmapImageBuilder(bm).build(), ms)
     }
 
     private fun found(r: HandLandmarkerResult, w: Int, h: Int) {
+        val turned = sentTurn
         val took = (System.nanoTime() - pending) / 1e6f
         pending = 0L
         costMs = if (costMs == 0f) took else costMs + (took - costMs) * 0.1f
@@ -82,7 +87,7 @@ internal class HandTracker(context: Context, private val turn: Int, private val 
             if (out.any { it.label == name }) name += " 2"
             out += Hand(name, wm, px)
         }
-        HandInput.onHands(out, focalPx, r.timestampMs() * 1_000_000)
+        HandInput.onHands(out, focalPx, turned, front, r.timestampMs() * 1_000_000)
     }
 
     fun close() {

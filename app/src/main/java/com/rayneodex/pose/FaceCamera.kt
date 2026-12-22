@@ -23,13 +23,16 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
 import android.util.Range
+import com.rayneodex.Prefs
+import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandInput
 import com.rayneodex.hands.HandTracker
+import com.rayneodex.hands.PhoneTurn
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Camera frontale del telefono, per il 6DoF da seduti e per le mani. Il viso lo trova la camera stessa (statistiche di
+ * Camera del telefono, frontale o posteriore ([Prefs.cameraSpot]), per il 6DoF da seduti e per le mani. Il viso lo trova la camera stessa (statistiche di
  * Camera2) e l'app riceve solo un rettangolo; le immagini si leggono soltanto con le mani accese ([HandTracker]), sul
  * telefono, senza salvarle né mandarle.
  */
@@ -53,6 +56,11 @@ object FaceCamera : SensorEventListener {
         private set
 
     private var hands = false
+    private var spot = CameraSpot.FRONT
+    private val front get() = spot == CameraSpot.FRONT
+    /** Giro dell'immagine oltre a quello per il telefono in verticale: segue la gravità. */
+    @Volatile private var turn = 0
+    private val face = FloatArray(3)
     @Volatile private var forSeat = false
     private var handNet: HandTracker? = null
     /** Dopo un errore non si riprova subito. */
@@ -80,9 +88,16 @@ object FaceCamera : SensorEventListener {
     @SuppressLint("MissingPermission")
     @Synchronized
     fun start(context: Context, seat: Boolean, withHands: Boolean) {
-        if (running && (withHands != hands || seat != forSeat)) stop()
+        val where = Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT)
+        if (where != spot) retryAt = 0L
+        if (running && (withHands != hands || seat != forSeat || where != spot)) stop()
         hands = withHands
         forSeat = seat
+        spot = where
+        if (spot == CameraSpot.BODY && !withHands) {
+            status = "col telefono addosso il viso non si vede"
+            return
+        }
         if (running || SystemClock.elapsedRealtime() < retryAt || !allowed(context)) return
         val cm = context.getSystemService(CameraManager::class.java) ?: return
         val sm = context.getSystemService(SensorManager::class.java) ?: return
@@ -93,19 +108,27 @@ object FaceCamera : SensorEventListener {
         running = true
         seen = 0f
         rotN = 0
+        turn = 0
+        latest = null
         tracker.reset()
         try {
             val id = cm.cameraIdList.firstOrNull {
-                cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
-            } ?: return fail("camera frontale assente")
+                cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
+                    if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
+            } ?: return fail(if (front) "camera frontale assente" else "camera posteriore assente")
             val ch = cm.getCameraCharacteristics(id)
-            val mode = ch.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)?.maxOrNull() ?: 0
+            val mode = if (spot == CameraSpot.BODY) 0 else ch.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)?.maxOrNull() ?: 0
             // per le mani il viso serve solo ad affinare la mira
             if (mode == 0 && !withHands) return fail("questa camera non riconosce i visi")
             val active = ch.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)!!
             val size = ch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)!!
             val focal = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)!!.first()
-            focalPx = focal / size.width * active.width()
+            // addosso le mani stanno vicine e larghe: si allarga la vista quanto la camera permette
+            val zoom = if (spot != CameraSpot.BODY) 1f
+                else (ch.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)?.lower ?: 1f).coerceIn(0.5f, 1f)
+            focalPx = focal / size.width * active.width() * zoom
+            val focus = ch.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+                ?.any { it == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO } == true
             cx = active.exactCenterX()
             cy = active.exactCenterY()
             orientation = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 270
@@ -119,11 +142,11 @@ object FaceCamera : SensorEventListener {
             if (withHands) {
                 // l'immagine è il ritaglio centrale del sensore, rimpicciolito
                 val shrink = minOf(active.width().toFloat() / out.width, active.height().toFloat() / out.height)
-                handNet = HandTracker(context.applicationContext, orientation, focalPx / shrink)
+                handNet = HandTracker(context.applicationContext, orientation, front, focalPx / shrink)
             }
             r.setOnImageAvailableListener({ from ->
                 try {
-                    from.acquireLatestImage()?.use { img -> handNet?.frame(img, toNano(img.timestamp)) }
+                    from.acquireLatestImage()?.use { img -> handNet?.frame(img, toNano(img.timestamp), turn) }
                 } catch (t: Throwable) {
                     Log.w(TAG, "immagine della camera: $t")
                 }
@@ -137,7 +160,7 @@ object FaceCamera : SensorEventListener {
                 override fun onOpened(d: CameraDevice) {
                     if (!running || handler !== h) { d.close(); return }
                     camera = d
-                    open(d, r, h, mode, fps)
+                    open(d, r, h, mode, fps, zoom, focus)
                 }
 
                 override fun onDisconnected(d: CameraDevice) {
@@ -151,17 +174,19 @@ object FaceCamera : SensorEventListener {
                 }
             }, h)
         } catch (t: Throwable) {
-            Log.w(TAG, "camera frontale", t)
+            Log.w(TAG, "camera", t)
             fail("camera: ${t.message}")
         }
     }
 
-    private fun open(d: CameraDevice, r: ImageReader, h: Handler, mode: Int, fps: Range<Int>) {
+    private fun open(d: CameraDevice, r: ImageReader, h: Handler, mode: Int, fps: Range<Int>, zoom: Float, focus: Boolean) {
         try {
             val req = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(r.surface)
                 set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, mode)
                 set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps)
+                if (zoom < 1f) set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom)
+                if (focus) set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
             }.build()
             d.createCaptureSession(SessionConfiguration(
                 SessionConfiguration.SESSION_REGULAR, listOf(OutputConfiguration(r.surface)), { h.post(it) },
@@ -169,7 +194,7 @@ object FaceCamera : SensorEventListener {
                     override fun onConfigured(s: CameraCaptureSession) {
                         if (!running || handler !== h) return
                         session = s
-                        status = "cerco il viso"
+                        status = if (spot == CameraSpot.BODY) "camera accesa" else "cerco il viso"
                         try {
                             s.setRepeatingRequest(req, results, h)
                         } catch (t: Throwable) {
@@ -187,10 +212,11 @@ object FaceCamera : SensorEventListener {
 
     private val results = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
+            if (spot == CameraSpot.BODY) return
             val f = r.get(CaptureResult.STATISTICS_FACES)?.maxByOrNull { it.bounds.width() }?.bounds
             seen += ((if (f != null) 1f else 0f) - seen) * 0.02f
             if (f == null || f.width() < 8) {
-                if (seen < 0.05f) status = "viso non visto: inclina il telefono verso di te"
+                if (seen < 0.05f) status = "viso non visto: gira la camera verso di te"
                 return
             }
             val stamp = r.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
@@ -207,10 +233,11 @@ object FaceCamera : SensorEventListener {
             val z = focalPx * FACE_WIDTH / w
             distance = z
             status = "viso visto"
-            if (hands) HandInput.onEyes(-ix * z, -iy * z, z)
+            PhoneTurn.toDevice(ix, iy, z, 0, front, face)
+            if (hands) HandInput.onEyes(face[0], face[1], face[2])
             if (!forSeat) return
             EyePosition.neckAt(t, neck)
-            tracker.sample(m, ix, iy, z, t, neck)
+            tracker.sample(m, ix, iy, z, t, neck, front)
         }
     }
 
@@ -221,6 +248,7 @@ object FaceCamera : SensorEventListener {
         SensorManager.getRotationMatrixFromVector(rot[i], e.values)
         rotT[i] = e.timestamp - (SystemClock.elapsedRealtimeNanos() - System.nanoTime())
         rotN++
+        turn = PhoneTurn.quarter(rot[i], front, turn)
         latest = rot[i].copyOf()
     }
 

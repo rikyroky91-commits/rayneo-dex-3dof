@@ -56,6 +56,7 @@ import com.rayneodex.desktop.InputSender
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.desktop.VideoWatch
+import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandInput
 import com.rayneodex.pose.FaceCamera
 import com.rayneodex.tr
@@ -268,6 +269,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         root.addView(mainPage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         HoloDesk.pages = menus.holo()
+        HoloDesk.cinemaPages = menus.holoCinema()
         HoloDesk.post = { ui.post(it) }
         HoloDesk.info = { Temps.text().ifEmpty { "RayNeo Desk" } }
 
@@ -372,6 +374,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
 
     private fun onImeVisibilityChanged() {
+        if (HandInput.enabled) if (imeVisible) HoloDesk.showKeyboard() else HoloDesk.hideKeyboard()
         AirMouse.paused = imeVisible
         imeBar.visibility = if (padOpen && !cinemaOn && imeVisible) View.VISIBLE else View.GONE
         applyPhoneScreenPowerMode()
@@ -379,7 +382,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** Luminosità e frequenza schermo telefono: minimo assoluto su OLED nero, normali con tastiera o pagina principale. */
     private fun applyPhoneScreenPowerMode() {
-        val blackIdle = padOpen && pad.blackScreen && !imeVisible
+        // con le mani si scrive sulla tastiera negli occhiali: quella sul telefono può restare al buio
+        val blackIdle = padOpen && pad.blackScreen && (!imeVisible || HandInput.enabled)
         window.insetsController?.let {
             if (padOpen && !imeVisible) {
                 it.hide(WindowInsets.Type.systemBars())
@@ -552,6 +556,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** Telefono appoggiato: le mani comandano, lo schermo nero resta un touchpad di riserva. */
     override fun startHands() {
+        if (Prefs.cameraSpot < 0) return chooseSpot()
         if (!FaceCamera.allowed(this)) {
             handsWanted = true
             return askCamera()
@@ -559,13 +564,38 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         handsWanted = false
         openPad(air = false)
         HandInput.start()
+        pad.locked = Prefs.cameraSpot == CameraSpot.BODY
         pad.hands = true
         updateFaceCamera()
     }
 
+    /** La prima volta si chiede dove sta il telefono; poi si cambia da Impostazioni o dall'Holo Desk. */
+    private fun chooseSpot() {
+        AlertDialog.Builder(this)
+            .setTitle(tr("Dove metti il telefono?", "Where will the phone be?"))
+            .setItems(arrayOf(
+                tr("Davanti a me, schermo verso di me\n(camera frontale)", "In front of me, screen facing me\n(front camera)"),
+                tr("Davanti a me, girato\n(camera posteriore, più nitida)", "In front of me, turned around\n(rear camera, sharper)"),
+                tr("Addosso, nel taschino o al collo\n(camera posteriore in avanti)", "On me, chest pocket or lanyard\n(rear camera facing forward)"),
+            )) { _, i -> Prefs.cameraSpot = i; Prefs.save(); startHands() }
+            .show()
+    }
+
+    /** Cambiata la posizione del telefono: altra camera, e la mira va rifatta. */
+    override fun spotChanged() {
+        pad.locked = HandInput.enabled && Prefs.cameraSpot == CameraSpot.BODY
+        pad.hands = HandInput.enabled
+        if (HandInput.enabled) HandInput.start()
+        updateFaceCamera()
+    }
+
+    override fun leaveCinema() = exitCinema()
+    override fun cinema3dof(on: Boolean) = setCinema3dof(on)
+
     private fun stopHands() {
         if (!HandInput.enabled) return
         HandInput.stop()
+        pad.locked = false
         pad.hands = false
         updateFaceCamera()
     }
@@ -851,6 +881,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         // con gli occhiali la Presentation 3DoF lascia il posto all'app video
         if (glasses != null) hideRenderer()
         Cinema.start(this, target, glasses != null, pkg, component, name)
+        if (glasses != null) HoloDesk.enterCinema(Cinema.displayId, Cursor.width.toInt(), Cursor.height.toInt())
         setCinemaPad(Prefs.cinemaAir)
         cinemaBar.visibility = View.VISIBLE
         cinemaMode.visibility = if (glasses != null) View.VISIBLE else View.GONE
@@ -881,6 +912,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         cinemaOn = true
         hideRenderer()
         Cinema.start(this, glasses, true, pkg, "", name, moveOnly = true)
+        HoloDesk.enterCinema(Cinema.displayId, Cursor.width.toInt(), Cursor.height.toInt())
         setCinemaPad(Prefs.cinemaAir)
         cinemaBar.visibility = View.VISIBLE
         cinemaMode.visibility = View.VISIBLE
@@ -910,7 +942,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             Prefs.save()
         }
         cinemaPad.text = if (air) "Touch" else tr("Aereo", "Air")
-        openPad(air)
+        // comandano le mani: il telefono è appoggiato o addosso, il mouse aereo farebbe scappare il puntatore
+        openPad(air && !HandInput.enabled)
     }
 
     private fun setCinema3dof(on: Boolean) {
@@ -945,7 +978,9 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         cinemaOn = false
         cinemaBar.visibility = View.GONE
         leavingCinema = true
-        closePad()
+        HoloDesk.leaveCinema()
+        // con le mani si continua: chiudere tutto vorrebbe dire riprendere in mano il telefono
+        if (HandInput.enabled && running) openPad(air = false) else closePad()
         presentationFailures = 0
         focusPhone {
             leavingCinema = false

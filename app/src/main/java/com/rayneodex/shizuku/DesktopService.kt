@@ -368,6 +368,27 @@ class DesktopService : IDesktopService.Stub {
         }
     }
 
+    private var panel: PanelLayer? = null
+
+    override fun showPanel(displayId: Int, x: Int, y: Int, image: Bitmap?): String = synchronized(buttons) {
+        try {
+            val old = panel
+            if (old != null && (image == null || old.displayId != displayId || old.width != image.width || old.height != image.height)) {
+                panel = null
+                old.release()
+            }
+            if (image != null) (panel ?: PanelLayer(displayId, image.width, image.height).also { panel = it }).show(x, y, image)
+            "ok"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}".also { error = it }
+        }
+    }
+
+    override fun movePanelDot(x: Float, y: Float) = synchronized(buttons) {
+        try { panel?.dot(x, y) } catch (_: Throwable) {}
+        Unit
+    }
+
     override fun listenVolumeKeys(listener: IKeyListener?): String = synchronized(buttons) {
         volumeKeys?.stop()
         volumeKeys = null

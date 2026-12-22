@@ -2,6 +2,7 @@ package com.rayneodex.ui
 
 import android.view.KeyEvent
 import com.rayneodex.Prefs
+import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.HoloDesk
@@ -22,6 +23,9 @@ interface MenuHost {
     fun pair()
     fun reconnect()
     fun startHands()
+    fun spotChanged()
+    fun leaveCinema()
+    fun cinema3dof(on: Boolean)
     fun chooseCinema()
     /** App video installate: pacchetto e nome. */
     fun videoApps(): List<Pair<String, String>>
@@ -40,6 +44,18 @@ class Menus(private val host: MenuHost) {
     private val room = listOf(tr("Spento", "Off"), tr("Luce", "Glow"), tr("Sala", "Theatre"), tr("Stelle", "Stars"))
     private val depth = listOf(tr("Spento", "Off"), tr("Morbido", "Soft"), tr("Naturale", "Natural"), tr("Forte", "Strong"))
     private val seat = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Ampio", "Wide"))
+    private val spots = listOf(tr("Davanti a me, frontale", "Facing me, front camera"), tr("Davanti a me, posteriore", "Facing me, rear camera"), tr("Addosso, posteriore", "On my chest, rear camera"))
+    private val spotNames = listOf(tr("Camera: frontale", "Camera: front"), tr("Camera: posteriore", "Camera: rear"), tr("Camera: addosso", "Camera: on chest"))
+    private val gestures = listOf(
+        tr("Indice: muove il puntatore", "Index finger: moves the pointer"),
+        tr("Pizzico: tocca. Tenuto: trascina e scorre", "Pinch: touches. Held: drags and scrolls"),
+        tr("Due pizzichi: ingrandisce", "Two pinches: zooms"),
+        tr("V con indice e medio: menu contestuale", "V sign: context menu"),
+        tr("Tre dita: indietro", "Three fingers: back"),
+        tr("Palmo aperto: Holo Desk", "Open palm: Holo Desk"),
+        tr("Due palmi aperti: riallinea la mira", "Two open palms: realign the aim"),
+        tr("Tocchi un campo di testo: compare la tastiera", "Touch a text field: the keyboard appears"),
+    ).joinToString("\n") { "• $it" }
     private val neck = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Accentuato", "Strong"))
     private val tap = listOf(tr("Spento", "Off"), tr("Leggero", "Light"), tr("Medio", "Medium"), tr("Forte", "Hard"))
     private val restart = tr(" Vale dal prossimo avvio del desktop.", " Applies the next time you start the desktop.")
@@ -71,7 +87,7 @@ class Menus(private val host: MenuHost) {
                 options = listOf(tr("No", "No"), tr("Affiancate", "Side by side"), tr("Affiancate, 32:9", "Side by side, 32:9"), tr("Sopra e sotto", "Top and bottom")), get = { Prefs.video3d }) { Prefs.video3d = it },
         )),
         Group("🪑", tr("Movimento della testa", "Head movement"), tr("Sporgersi, avvicinarsi, fluidità", "Leaning, getting closer, smoothness"), listOf(
-            Item.Pick(tr("6DoF da seduti", "Seated 6DoF"), tr("Ti sporgi e gli schermi restano dove sono. Usa la camera frontale solo per sapere dov'è il viso: niente viene salvato.", "Lean and the screens stay where they are. Uses the front camera only to know where your face is: nothing is saved."), options = seat, get = { Prefs.seatLevel }) { Prefs.seatLevel = it; host.cameraChanged() },
+            Item.Pick(tr("6DoF da seduti", "Seated 6DoF"), tr("Ti sporgi e gli schermi restano dove sono. Usa la camera solo per sapere dov'è il viso: niente viene salvato.", "Lean and the screens stay where they are. Uses the camera only to know where your face is: nothing is saved."), options = seat, get = { Prefs.seatLevel }) { Prefs.seatLevel = it; host.cameraChanged() },
             Item.Pick(tr("Profondità girando la testa", "Depth when turning your head"), tr("Imita lo spostamento degli occhi attorno al collo. Non usa la camera.", "Mimics how your eyes move around your neck. Does not use the camera."), options = neck, get = { Prefs.neckLevel }) { Prefs.neckLevel = it },
             Item.Toggle(tr("Risposta più pronta", "Quicker response"), tr("Disegna ogni immagine all'ultimo momento utile. Spegnila solo se vedi scatti.", "Draws each picture at the last possible moment. Turn off only if you see stutter."), true, { Prefs.lateDraw }) { Prefs.lateDraw = it },
             Item.Slide(tr("Anticipo del movimento", "Motion prediction"), tr("Se girando la testa lo schermo resta indietro, alza. Se trema o scappa avanti, abbassa.", "If the screen lags when you turn, raise it. If it shakes or runs ahead, lower it."), true, 0f, 60f, 35f, { "${it.toInt()} ms" }, get = { Prefs.predictionMs }) { Prefs.predictionMs = it },
@@ -83,9 +99,12 @@ class Menus(private val host: MenuHost) {
             Item.Pick(tr("Colpetto sul retro = clic", "Tap on the back = click"), tr("Quanto forte deve essere il colpetto.", "How hard the tap must be."), options = tap, get = { Prefs.backTapLevel }) { Prefs.backTapLevel = it },
             Item.Toggle(tr("Secondo dito = clic", "Second finger = click"), tr("Solo se il puntatore non segue sempre.", "Only when the pointer does not always follow."), true, { Prefs.secondFingerClick }) { Prefs.secondFingerClick = it },
         )),
-        Group("🤏", tr("Mani", "Hands"), tr("Indica e pizzica nell'aria", "Point and pinch in the air"), listOf(
-            Item.Act(tr("Usa le mani", "Use your hands"), tr("Appoggia il telefono in piedi davanti a te, a mezzo metro. Le immagini della camera restano sul telefono e non vengono salvate.", "Stand the phone in front of you, half a metre away. Camera images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
-            Item.Act(tr("Allinea", "Align"), tr("Rifallo quando sposti il telefono: punta il cerchio e pizzica.", "Do it again when you move the phone: point at the circle and pinch."), { tr("Allinea di nuovo", "Align again") }) { HandInput.recalibrate() },
+        Group("🤏", tr("Mani e camera", "Hands and camera"), tr("Tutto con le mani, senza toccare altro", "Everything with your hands, nothing to touch"), listOf(
+            Item.Pick(tr("Dove sta il telefono", "Where the phone is"), tr("In verticale o in orizzontale se ne accorge da solo. Vale anche per il 6DoF da seduti, che addosso non funziona: serve vedere il viso.", "Upright or sideways, it works that out by itself. Also applies to seated 6DoF, which cannot work on your chest: it needs to see your face."),
+                options = spots, get = { Prefs.cameraSpot.coerceAtLeast(0) }) { Prefs.cameraSpot = it; host.spotChanged() },
+            Item.Act(tr("Usa le mani", "Use your hands"), tr("Le immagini della camera restano sul telefono e non vengono salvate.", "Camera images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
+            Item.Live(tr("I gesti", "The gestures")) { gestures },
+            Item.Act(tr("Allinea", "Align"), tr("Se la mira è spostata: punta il cerchio e pizzica. Con gli occhiali addosso basta aprire tutte e due le mani.", "If the aim is off: point at the circle and pinch. With the glasses on, just open both hands."), { tr("Allinea di nuovo", "Align again") }) { HandInput.recalibrate() },
         )),
         Group("🔊", tr("Audio", "Sound"), tr("Da dove esce il suono", "Where the sound comes from"), listOf(
             Item.Toggle(tr("Suono dagli occhiali", "Sound from the glasses"), tr("Spento: resta sul telefono. Le cuffie hanno sempre la precedenza.", "Off: it stays on the phone. Headphones always come first."), get = { Prefs.glassesAudio }) { host.audio(it) },
@@ -113,21 +132,46 @@ class Menus(private val host: MenuHost) {
     /** Pagine dell'Holo Desk: le stesse cose, a portata di puntatore dentro gli occhiali. */
     fun holo(): List<HoloDesk.Page> {
         fun key(icon: String, name: String, code: Int) = Tile(icon, { name }, close = true) { DesktopSession.key(code) }
+        fun ctrl(icon: String, name: String, code: Int) = Tile(icon, { name }, close = true) { DesktopSession.key(code, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON) }
+        fun win(icon: String, name: String, act: DesktopWindows.Act) = Tile(icon, { name }, close = true) { DesktopWindows.act(act) }
         fun next(v: Int, list: List<String>) = (v + 1) % list.size
         fun save(f: () -> Unit) { f(); Prefs.save() }
         return listOf(
             HoloDesk.Page(tr("Comandi", "Controls"), listOf(
                 key("⌂", "Home", KeyEvent.KEYCODE_HOME),
                 key("↩", tr("Indietro", "Back"), KeyEvent.KEYCODE_BACK),
+                key("❐", tr("App aperte", "Open apps"), KeyEvent.KEYCODE_APP_SWITCH),
+                Tile("⌨", { tr("Tastiera", "Keyboard") }) { HoloDesk.showKeyboard() },
                 Tile("◎", { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
-                Tile("▦", { tr("Affianca finestre", "Tile windows") }, close = true) { DesktopWindows.tileAll() },
                 Tile("⏯", { tr("Play e pausa", "Play and pause") }) { DesktopSession.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
                 Tile("−", { tr("Volume giù", "Volume down") }) { host.volume(false) },
                 Tile("＋", { tr("Volume su", "Volume up") }) { host.volume(true) },
                 Tile("✋", { if (HandInput.enabled) tr("Allinea le mani", "Align hands") else tr("Usa le mani", "Use hands") }, { HandInput.enabled }, close = true) {
                     if (HandInput.enabled) HandInput.recalibrate() else host.startHands()
                 },
+                Tile("◉", { spotNames[Prefs.cameraSpot.coerceAtLeast(0)] }) {
+                    save { Prefs.cameraSpot = (Prefs.cameraSpot.coerceAtLeast(0) + 1) % 3 }
+                    host.spotChanged()
+                },
                 Tile("■", { tr("Ferma il desktop", "Stop the desktop") }, close = true) { host.stopDesktop() },
+            )),
+            HoloDesk.Page(tr("Finestra", "Window"), listOf(
+                Tile("▦", { tr("Affianca tutte", "Tile all") }, close = true) { DesktopWindows.tileAll() },
+                win("▢", tr("Ingrandisci o ripristina", "Maximise or restore"), DesktopWindows.Act.MAXIMIZE),
+                win("⛶", tr("Schermo intero", "Full screen"), DesktopWindows.Act.FULLSCREEN),
+                win("＿", tr("Riduci a icona", "Minimise"), DesktopWindows.Act.MINIMIZE),
+                win("⇥", tr("Schermo accanto", "Next screen"), DesktopWindows.Act.NEXT),
+                win("✕", tr("Chiudi finestra", "Close window"), DesktopWindows.Act.CLOSE),
+            )),
+            HoloDesk.Page(tr("Modifica", "Edit"), listOf(
+                ctrl("⧉", tr("Copia", "Copy"), KeyEvent.KEYCODE_C),
+                ctrl("⎘", tr("Incolla", "Paste"), KeyEvent.KEYCODE_V),
+                ctrl("✂", tr("Taglia", "Cut"), KeyEvent.KEYCODE_X),
+                ctrl("▤", tr("Seleziona tutto", "Select all"), KeyEvent.KEYCODE_A),
+                ctrl("↶", tr("Annulla", "Undo"), KeyEvent.KEYCODE_Z),
+                key("⎋", "Esc", KeyEvent.KEYCODE_ESCAPE),
+                key("⌦", tr("Cancella", "Delete"), KeyEvent.KEYCODE_FORWARD_DEL),
+                Tile("⌨", { tr("Tastiera", "Keyboard") }) { HoloDesk.showKeyboard() },
             )),
             HoloDesk.Page(tr("Schermi", "Screens"), Place.EXTRA.map { p ->
                 Tile(p.arrow, { HomePage.place(p) }, { host.hasScreen(p) }) { host.toggleScreen(p) }
@@ -147,6 +191,33 @@ class Menus(private val host: MenuHost) {
                 Tile("◫", { if (Prefs.video3d == 0) tr("Film in 3D: no", "3D films: off") else tr("Film in 3D: tipo ", "3D films: type ") + Prefs.video3d }, { Prefs.video3d > 0 }) { save { Prefs.video3d = (Prefs.video3d + 1) % 4 } },
                 Tile("⤢", { tr("6DoF: ", "6DoF: ") + seat[Prefs.seatLevel].lowercase() }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
                 Tile("♪", { tr("Suono negli occhiali", "Sound in the glasses") }, { Prefs.glassesAudio }) { host.audio(!Prefs.glassesAudio) },
+            )),
+        )
+    }
+
+    /** Durante un film: si comanda e si esce senza telefono. */
+    fun holoCinema(): List<HoloDesk.Page> {
+        fun key(icon: String, name: String, code: Int, close: Boolean = false) = Tile(icon, { name }, close = close) { Cinema.key(code) }
+        return listOf(
+            HoloDesk.Page("Film", listOf(
+                key("⏯", tr("Play e pausa", "Play and pause"), KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE),
+                key("«", tr("Indietro di 10 s", "Back 10 s"), KeyEvent.KEYCODE_DPAD_LEFT),
+                key("»", tr("Avanti di 10 s", "Forward 10 s"), KeyEvent.KEYCODE_DPAD_RIGHT),
+                key("↩", tr("Indietro", "Back"), KeyEvent.KEYCODE_BACK, true),
+                Tile("−", { tr("Volume giù", "Volume down") }) { host.volume(false) },
+                Tile("＋", { tr("Volume su", "Volume up") }) { host.volume(true) },
+                Tile("⌨", { tr("Tastiera", "Keyboard") }) { HoloDesk.showKeyboard() },
+                Tile("✕", { tr("Esci dal Cinema", "Leave Cinema") }, close = true) { host.leaveCinema() },
+            )),
+            HoloDesk.Page(tr("Vista", "View"), listOf(
+                Tile("◎", { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
+                Tile("◇", { if (Prefs.cinema3dof) tr("Fermo nello spazio", "Fixed in space") else tr("Segue la testa", "Follows your head") }, { Prefs.cinema3dof }) { host.cinema3dof(!Prefs.cinema3dof) },
+                Tile("⊕", { tr("Più grande", "Bigger") }) { Prefs.zoomAll(1.15f); Prefs.save() },
+                Tile("⊖", { tr("Più piccolo", "Smaller") }) { Prefs.zoomAll(1 / 1.15f); Prefs.save() },
+                Tile("☀", { tr("Ambiente: ", "Room: ") + room[Prefs.ambient].lowercase() }, { Prefs.ambient > 0 }) { Prefs.ambient = (Prefs.ambient + 1) % room.size; Prefs.save(); host.roomChanged() },
+                Tile("✋", { if (HandInput.enabled) tr("Allinea le mani", "Align hands") else tr("Usa le mani", "Use hands") }, { HandInput.enabled }, close = true) {
+                    if (HandInput.enabled) HandInput.recalibrate() else host.startHands()
+                },
             )),
         )
     }

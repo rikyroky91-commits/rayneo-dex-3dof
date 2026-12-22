@@ -64,4 +64,8 @@ interface IDesktopService {
     int[] sampleVideo(int cols, int rows) = 30;
     // Dita vere sullo schermo (mani): azione di MotionEvent con l'indice del dito, identificativi, x0, y0, x1, y1...
     boolean injectTouch(int displayId, int action, in int[] ids, in float[] xy, long downTime) = 31;
+    // Holo Desk nel Cinema: immagine sopra al video, con un puntino (dot = x, y nell'immagine; -1 = nascosto).
+    // null = toglilo. "ok" o l'errore.
+    String showPanel(int displayId, int x, int y, in Bitmap image) = 32;
+    oneway void movePanelDot(float x, float y) = 33;
 }

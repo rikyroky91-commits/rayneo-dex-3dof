@@ -123,15 +123,114 @@ class HandsTest {
         h.update(hand(.08f, fingers = false, index = false), 5); assertFalse(h.pointing) // pugno
     }
 
+    /** Mano con le sole dita [up] distese (0 = indice ... 3 = mignolo), V larga. */
+    private fun fingers(vararg up: Int): FloatArray {
+        val w = hand(.09f)
+        for (k in 0..3) if (k !in up) { val t = (k * 4 + 8) * 3; w[t + 1] = .02f }
+        if (up.size == 2) { w[8 * 3] -= .02f; w[12 * 3] += .02f }
+        return w
+    }
+
+    private fun held(h: HandPose, w: FloatArray, from: Long, frames: Int): List<HandPose.Sign> =
+        (0..frames).mapNotNull { h.update(w, from + it * 33_000_000L); h.fired.takeIf { f -> f != HandPose.Sign.NONE } }
+
     @Test
-    fun ilPalmoApreUnaVoltaSola() {
+    fun ogniGestoScattaUnaVoltaSola() {
+        assertEquals(listOf(HandPose.Sign.PALM), held(HandPose(), fingers(0, 1, 2, 3), 1, 60))
+        assertEquals(listOf(HandPose.Sign.THREE), held(HandPose(), fingers(0, 1, 2), 1, 60))
+        assertEquals(listOf(HandPose.Sign.V), held(HandPose(), fingers(0, 1), 1, 60))
+        assertEquals(emptyList<HandPose.Sign>(), held(HandPose(), fingers(0), 1, 60)) // solo indice: si punta
+        assertEquals(emptyList<HandPose.Sign>(), held(HandPose(), fingers(0, 1, 2, 3), 1, 10)) // troppo breve
+    }
+
+    @Test
+    fun aprendoLaManoNonParteIlMenuContestuale() {
+        // si passa per V e tre dita prima di arrivare al palmo
         val h = HandPose()
-        var n = 0
-        for (i in 0..60) { h.update(hand(.09f), 1 + i * 33_000_000L); if (h.palm) n++ }
-        assertEquals(1, n)
-        h.update(hand(.09f, fingers = false), 3_000_000_000L); assertFalse(h.waving)
-        for (i in 0..5) h.update(hand(.09f), 4_000_000_000L + i * 33_000_000L)
-        assertFalse(h.palm) // troppo breve
+        val out = held(h, fingers(0, 1), 1, 6) + held(h, fingers(0, 1, 2), 300_000_000L, 6) + held(h, fingers(0, 1, 2, 3), 600_000_000L, 40)
+        assertEquals(listOf(HandPose.Sign.PALM), out)
+    }
+
+    @Test
+    fun unFotogrammaSbagliatoNonAzzeraIlGesto() {
+        val h = HandPose()
+        val a = held(h, fingers(0, 1), 1, 8)
+        h.update(fingers(0), 300_000_000L)
+        assertEquals(listOf(HandPose.Sign.V), a + held(h, fingers(0, 1), 333_000_000L, 8))
+    }
+
+    /** Assi del telefono nel mondo (avanti = +Y, su = +Z): schermo verso [out], lato alto girato di [roll] gradi in senso orario. */
+    private fun phone(out: DoubleArray, roll: Double): FloatArray {
+        val z = out.map { it / sqrt(out.sumOf { v -> v * v }) }.toDoubleArray()
+        fun cross(a: DoubleArray, b: DoubleArray) = doubleArrayOf(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+        val r0 = cross(doubleArrayOf(0.0, 0.0, 1.0), z).let { v -> val l = sqrt(v.sumOf { it * it }); DoubleArray(3) { v[it] / l } }
+        val u0 = cross(z, r0)
+        val a = roll * PI / 180
+        val y = DoubleArray(3) { u0[it] * cos(a) + r0[it] * sin(a) }
+        val x = cross(y, z)
+        return FloatArray(9) { listOf(x, y, z)[it % 3][it / 3].toFloat() }
+    }
+
+    /** Tutta la catena: punto nel mondo → camera → immagine girata → assi del telefono → angoli. */
+    @Test
+    fun siPuntaUgualeInOgniPosizioneDelTelefono() {
+        for (spot in 0..2) for (roll in listOf(0.0, 90.0, 180.0, 270.0, 20.0, -75.0)) for (lean in listOf(0.0, 0.35)) {
+            val front = spot == CameraSpot.FRONT
+            val body = spot == CameraSpot.BODY
+            // davanti: schermo (frontale) o dorso (posteriore) verso chi guarda; addosso: dorso in avanti
+            val r = phone(if (spot == CameraSpot.REAR) doubleArrayOf(0.1, 1.0, -lean) else doubleArrayOf(0.1, -1.0, lean), roll)
+            val cam = if (body) doubleArrayOf(0.0, 0.05, -0.30) else doubleArrayOf(0.03, 0.6, -0.25)
+            fun shot(p: DoubleArray): FloatArray {
+                val d = FloatArray(3) { k -> (0..2).sumOf { r[it * 3 + k] * (p[it] - cam[it]) }.toFloat() }
+                val z = if (front) d[2] else -d[2]
+                assertTrue("dietro alla camera $spot $roll", z > 0)
+                val ix = (if (front) -d[0] else d[0]) / z // immagine dritta per il telefono in verticale
+                val iy = -d[1] / z
+                val turn = PhoneTurn.quarter(r, front, 0)
+                val a = turn * PI / 180
+                val x = (ix * cos(a) - iy * sin(a)).toFloat(); val y = (ix * sin(a) + iy * cos(a)).toFloat()
+                return FloatArray(3).also { PhoneTurn.toDevice(x, y, z, turn, front, it) }
+            }
+            fun tip(yaw: Double, pitch: Double) = shot(doubleArrayOf(.4 * sin(yaw * PI / 180) * cos(pitch * PI / 180), .4 * cos(yaw * PI / 180) * cos(pitch * PI / 180), .4 * sin(pitch * PI / 180)))
+            val eye = if (body) null else shot(DoubleArray(3))
+            val aim = HandAim()
+            val o = FloatArray(2)
+            assertTrue(aim.angles(r, eye, tip(0.0, 0.0), o, spot))
+            assertEquals("verso grosso modo giusto già prima di allineare", 0f, o[0], 8f)
+            aim.calibrate(o, floatArrayOf(0f, 0f))
+            for ((y, p) in listOf(12.0 to 6.0, -15.0 to -8.0)) {
+                aim.angles(r, eye, tip(y, p), o, spot)
+                assertEquals("$spot $roll $lean", y.toFloat(), o[0], 0.8f)
+                assertEquals("$spot $roll $lean", p.toFloat(), o[1], 0.8f)
+            }
+        }
+    }
+
+    @Test
+    fun lImmagineSiRaddrizzaConLaGravita() {
+        for (front in listOf(true, false)) for (roll in listOf(0.0, 90.0, 180.0, 270.0)) {
+            val r = phone(doubleArrayOf(0.0, -1.0, 0.2), roll)
+            val turn = PhoneTurn.quarter(r, front, 0)
+            // l'alto del mondo deve finire in alto nell'immagine
+            val ix = if (front) -r[6] else r[6]; val iy = -r[7]
+            val a = turn * PI / 180
+            assertTrue("$front $roll", ix * sin(a) + iy * cos(a) < -0.9)
+        }
+        val tilted = phone(doubleArrayOf(0.0, -1.0, 0.0), 50.0)
+        assertEquals(0, PhoneTurn.quarter(tilted, true, 0)) // a metà strada resta com'era
+        assertEquals(PhoneTurn.quarter(phone(doubleArrayOf(0.0, -1.0, 0.0), 90.0), true, 0), PhoneTurn.quarter(tilted, true, 90 * 3).let { if (it == 0) PhoneTurn.quarter(tilted, true, 90) else it })
+    }
+
+    @Test
+    fun puntoSullaVistaConLaTestaGirata() {
+        val o = FloatArray(2)
+        val q = Quat.fromRotationVector(0f, (-20 * PI / 180).toFloat(), 0f) // testa 20° a destra
+        val head = FloatArray(9).also { q.toMatrix(it) }
+        assertTrue(HandAim.onView(20f, 0f, head, 40.7f, 16f / 9, .1f, o))
+        assertEquals(.5f, o[0], 1e-3f); assertEquals(.5f, o[1], 1e-3f)
+        assertTrue(HandAim.onView(30f, 5f, head, 40.7f, 16f / 9, .1f, o))
+        assertTrue(o[0] > .6f && o[1] < .4f)
+        assertFalse(HandAim.onView(-20f, 0f, head, 40.7f, 16f / 9, .1f, o))
     }
 
     @Test

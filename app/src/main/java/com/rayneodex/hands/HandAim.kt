@@ -26,23 +26,31 @@ class HandAim {
     var pitchOff = 0f
         private set
 
-    /** Angoli in gradi (destra e su positivi) della linea da [eye] a [tip], in metri negli assi del telefono. */
-    fun angles(rot: FloatArray, eye: FloatArray, tip: FloatArray, out: FloatArray): Boolean {
-        val a = tip[0] - eye[0]
-        val b = tip[1] - eye[1]
-        val c = tip[2] - eye[2]
-        if (a * a + b * b + c * c < 0.0025f) return false // dito sul viso: la linea non significa niente
+    /**
+     * Angoli in gradi (destra e su positivi) della linea dall'occhio a [tip], in metri negli assi del telefono. [eye] null =
+     * telefono addosso: gli occhi non si vedono, stanno sopra alla camera e un po' indietro.
+     */
+    fun angles(rot: FloatArray, eye: FloatArray?, tip: FloatArray, out: FloatArray, spot: Int = CameraSpot.FRONT): Boolean {
         if (!ready) {
-            heading = phoneForward(rot) ?: return false
+            heading = PhoneTurn.forward(rot, spot) ?: return false
             ready = true
         }
+        val a = tip[0] - (eye?.get(0) ?: 0f)
+        val b = tip[1] - (eye?.get(1) ?: 0f)
+        val c = tip[2] - (eye?.get(2) ?: 0f)
         val x = rot[0] * a + rot[1] * b + rot[2] * c
         val y = rot[3] * a + rot[4] * b + rot[5] * c
-        val z = rot[6] * a + rot[7] * b + rot[8] * c
+        var z = rot[6] * a + rot[7] * b + rot[8] * c
         val right = x * heading[1] - y * heading[0]
-        val ahead = x * heading[0] + y * heading[1]
+        var ahead = x * heading[0] + y * heading[1]
+        if (eye == null) {
+            z -= EYES_UP
+            ahead += EYES_BACK
+        }
+        val far = right * right + ahead * ahead + z * z
+        if (far < 0.0025f) return false // dito sul viso: la linea non significa niente
         out[0] = Math.toDegrees(atan2(right, ahead).toDouble()).toFloat() + yawOff
-        out[1] = Math.toDegrees(asin((z / sqrt(right * right + ahead * ahead + z * z)).toDouble())).toFloat() + pitchOff
+        out[1] = Math.toDegrees(asin((z / sqrt(far)).toDouble())).toFloat() + pitchOff
         return true
     }
 
@@ -73,14 +81,26 @@ class HandAim {
     companion object {
         private const val D = 2f
 
-        /** Direzione orizzontale in cui «guarda» chi sta davanti al telefono: il dorso, o il lato alto se è quasi piatto. */
-        fun phoneForward(r: FloatArray): FloatArray? {
-            val a = r[1] * r[1] + r[4] * r[4]
-            val b = r[2] * r[2] + r[5] * r[5]
-            val x = if (a >= b) r[1] else -r[2]
-            val y = if (a >= b) r[4] else -r[5]
-            val l = sqrt(x * x + y * y)
-            return if (l < 0.05f) null else floatArrayOf(x / l, y / l)
+        /** Dal taschino agli occhi, metri: una stima, quello che manca lo toglie l'allineamento. */
+        private const val EYES_UP = 0.30f
+        private const val EYES_BACK = 0.05f
+
+        /** Direzione (gradi negli assi degli schermi) → punto 0..1 di un'immagine attaccata alla testa; null = fuori. */
+        fun onView(yaw: Float, pitch: Float, head: FloatArray, hfovDeg: Float, aspect: Float, reach: Float, out: FloatArray): Boolean {
+            val ry = Math.toRadians(yaw.toDouble())
+            val rp = Math.toRadians(pitch.toDouble())
+            val dx = sin(ry) * cos(rp)
+            val dy = sin(rp)
+            val dz = -cos(ry) * cos(rp)
+            val ahead = -(head[2] * dx + head[5] * dy + head[8] * dz)
+            if (ahead < 0.2) return false
+            val half = tan(Math.toRadians(hfovDeg / 2.0))
+            val u = (head[0] * dx + head[3] * dy + head[6] * dz) / ahead / half / 2 + 0.5
+            val v = 0.5 - (head[1] * dx + head[4] * dy + head[7] * dz) / ahead / half * aspect / 2
+            if (u < -reach || u > 1 + reach || v < -reach || v > 1 + reach) return false
+            out[0] = u.coerceIn(0.0, 1.0).toFloat()
+            out[1] = v.coerceIn(0.0, 1.0).toFloat()
+            return true
         }
 
         /**

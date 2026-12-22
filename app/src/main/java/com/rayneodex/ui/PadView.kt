@@ -15,6 +15,7 @@ import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.hands.CameraSpot
 import com.rayneodex.tr
 import kotlin.math.abs
 import kotlin.math.exp
@@ -56,6 +57,18 @@ class PadView(
             shownAt = SystemClock.uptimeMillis()
             invalidate()
         }
+
+    /** Telefono addosso: la stoffa tocca lo schermo, quindi conta solo il tocco con tre dita per uscire. */
+    var locked = false
+    private var lockedPointers = 0
+
+    private fun lockedTouch(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { lockedPointers = 1; downAt = e.eventTime }
+            MotionEvent.ACTION_POINTER_DOWN -> lockedPointers = max(lockedPointers, e.pointerCount)
+            MotionEvent.ACTION_UP -> if (lockedPointers == 3 && e.eventTime - downAt < 250) onExit()
+        }
+    }
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -161,13 +174,19 @@ class PadView(
         )
         val lines = when {
             hands -> listOf(
-                tr("Appoggia il telefono in piedi, a mezzo metro da te.", "Stand the phone up, half a metre from you."),
+                when (Prefs.cameraSpot) {
+                    CameraSpot.BODY -> tr("Telefono addosso, camera posteriore in avanti.", "Phone on you, rear camera facing forward.")
+                    CameraSpot.REAR -> tr("Telefono davanti a te, camera posteriore verso di te.", "Phone in front of you, rear camera facing you.")
+                    else -> tr("Telefono davanti a te, a mezzo metro.", "Phone in front of you, half a metre away.")
+                },
+                tr("In verticale o in orizzontale è uguale.", "Upright or sideways, both work."),
                 tr("Punta il cerchio negli occhiali e pizzica.", "Point at the circle in the glasses and pinch."),
                 "",
                 tr("indice = puntatore · pizzico = tocco", "index finger = pointer · pinch = touch"),
-                tr("due mani = zoom · palmo aperto = menu", "two hands = zoom · open palm = menu"),
+                tr("V = menu contestuale · tre dita = indietro", "V = context menu · three fingers = back"),
+                tr("palmo = Holo Desk · due palmi = riallinea", "palm = Holo Desk · two palms = realign"),
                 "",
-                tr("tocco con 3 dita o Indietro = esci", "tap with 3 fingers or Back = exit"),
+                tr("tocco con 3 dita sul telefono = esci", "tap the phone with 3 fingers = exit"),
             )
             airMode -> listOf(
                 if (Prefs.airAlways) tr("Muovi il telefono: il puntatore segue.", "Move the phone: the pointer follows.")
@@ -217,6 +236,10 @@ class PadView(
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (locked) {
+            lockedTouch(e)
+            return true
+        }
         if (e.actionMasked != MotionEvent.ACTION_MOVE) AirMouse.noteInput()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

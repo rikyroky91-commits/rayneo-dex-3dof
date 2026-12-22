@@ -50,7 +50,7 @@ object Cursor {
     }
 
     fun moveBy(dx: Float, dy: Float) {
-        if (HoloDesk.open) return HoloDesk.move(dx, dy)
+        if (HoloDesk.modal) return HoloDesk.move(dx, dy)
         var nx = x + dx
         var ny = y + dy
         // oltre il bordo si passa allo schermo accanto, se c'è (non mentre si trascina una finestra)
@@ -111,7 +111,7 @@ object InputSender {
 
     /** Muove il cursore. Le richieste si accorpano: col giroscopio arrivano a 200 al secondo. */
     fun hover() {
-        if (HoloDesk.open) return
+        if (HoloDesk.modal) return
         if (!hoverPending.compareAndSet(false, true)) return
         worker.execute {
             hoverPending.set(false)
@@ -135,7 +135,7 @@ object InputSender {
 
     fun click(button: Int = MotionEvent.BUTTON_PRIMARY) = worker.execute {
         Cursor.used()
-        if (HoloDesk.open) {
+        if (HoloDesk.modal) {
             if (button == MotionEvent.BUTTON_PRIMARY) HoloDesk.click() else HoloDesk.close()
             return@execute
         }
@@ -157,7 +157,7 @@ object InputSender {
     private var inMenu = false
 
     fun dragStart() = worker.execute {
-        inMenu = HoloDesk.open
+        inMenu = HoloDesk.modal
         if (inMenu) return@execute
         pressed = ownButton()
         if (pressed != null) return@execute
@@ -241,7 +241,7 @@ object InputSender {
     /** Positivo = rotella verso l'alto; anche frazioni di scatto, per uno scorrimento fluido. */
     fun scroll(vertical: Float, horizontal: Float = 0f) = worker.execute {
         Cursor.used()
-        if (HoloDesk.open) return@execute HoloDesk.scroll(vertical)
+        if (HoloDesk.modal) return@execute HoloDesk.scroll(vertical)
         send(MotionEvent.ACTION_SCROLL, 0, 0, vertical, horizontal)
     }
 }

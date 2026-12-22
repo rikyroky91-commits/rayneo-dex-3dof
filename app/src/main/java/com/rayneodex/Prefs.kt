@@ -67,6 +67,8 @@ object Prefs {
     @Volatile var cinemaDeg = CINEMA_NORMAL
     /** 6DoF da seduti con la camera frontale: 0 = spento, 1 = naturale, 2 = accentuato. */
     @Volatile var seatLevel = 0
+    /** Dove sta il telefono per mani e 6DoF (hands/CameraSpot); -1 = non ancora scelto. */
+    @Volatile var cameraSpot = -1
     /** Video 3D a schermo intero (render/Stereo): 0 = no, 1 = affiancato, 2 = affiancato largo, 3 = sopra/sotto. */
     @Volatile var video3d = 0
     /** 3D dal 2D (render/DepthMap): 0 = no, 1 = morbido, 2 = naturale, 3 = forte. Vale solo con gli occhiali in 3D. */
@@ -122,6 +124,7 @@ object Prefs {
         ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
+        cameraSpot = p.getInt("cameraSpot", cameraSpot).coerceIn(-1, 2)
         depth3d = p.getInt("depth3d", depth3d).coerceIn(0, 3)
         depthWhere = p.getInt("depthWhere", depthWhere).coerceIn(0, 1)
         video3d = p.getInt("video3d", video3d).coerceIn(0, 3)
@@ -134,6 +137,7 @@ object Prefs {
             ?.putBoolean("curved", curved)
             ?.putString("extras", extras)
             ?.putFloat("panelDeg", panelDeg)
+            ?.putInt("cameraSpot", cameraSpot)
             ?.putFloat("hfovH", hfovDeg)
             ?.putBoolean("cinema3dof", cinema3dof)
             ?.putFloat("predMs", predictionMs)

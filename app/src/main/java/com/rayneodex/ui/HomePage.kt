@@ -110,7 +110,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
             ))
             addView(k.gap(10))
             addView(k.side(
-                k.tile("🤏", tr("Mani", "Hands"), tr("Indica una finestra e pizzica. Telefono appoggiato", "Point at a window and pinch. Phone on a stand")) { act.hands() },
+                k.tile("🤏", tr("Mani", "Hands"), tr("Fai tutto indicando e pizzicando, senza toccare altro", "Do everything by pointing and pinching")) { act.hands() },
                 k.tile("🎬", "Cinema", tr("Un film in HDR, in una stanza buia", "A film in HDR, in a dark room"), Color.rgb(72, 40, 118)) { act.cinema() },
             ))
             addView(k.title(tr("COMANDI RAPIDI", "QUICK ACTIONS")))
