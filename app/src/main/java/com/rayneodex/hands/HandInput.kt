@@ -71,6 +71,10 @@ object HandInput {
     private var missed = 0
     private var lastZ = 0f
     private var tightest = 9f
+    private var frameAt = 0L
+    /** Tempo medio fra una mano e l'altra: il disegno scorre per altrettanto. */
+    @Volatile var gapS = 0.05f
+        private set
 
     val aim = HandAim()
     private val hands = LinkedHashMap<String, One>()
@@ -150,6 +154,8 @@ object HandInput {
             val rot = FaceCamera.rotation() ?: return
             PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)
             frames++
+            if (t - frameAt in 1..200_000_000L) gapS += ((t - frameAt) / 1e9f - gapS) * 0.1f
+            frameAt = t
             if (list.isEmpty()) advise(tr("Non vedo la mano: alzala fra te e il telefono", "I can't see your hand: raise it between you and the phone")) else withHand++
             if (list.isNotEmpty()) covers = list.map { h ->
                 val b = floatArrayOf(9f, -9f, 9f, -9f)
@@ -195,12 +201,13 @@ object HandInput {
         if (now - logAt < 3_000_000_000L) return
         val secs = (now - logAt) / 1e9f
         Log.i(
-            "RayNeoDesk", "mani: %.0f immagini/s da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d"
-                .format(frames / secs, HandTracker.costMs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches, tightest,
+            "RayNeoDesk", "mani: %.0f immagini/s (camera %.0f) da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d"
+                .format(frames / secs, HandTracker.fed / secs, HandTracker.costMs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches, tightest,
                     if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot),
         )
         logAt = now
         tightest = 9f
+        HandTracker.fed = 0
         frames = 0; withHand = 0; badDepth = 0; folded = 0; aimed = 0; pinches = 0; missed = 0
     }
 

@@ -141,9 +141,13 @@ object FaceCamera : SensorEventListener {
             cy = active.exactCenterY()
             orientation = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 270
             realtime = ch.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
-            // le mani si muovono in fretta: 30 fissi, anche se con poca luce l'immagine è più sgranata (con 15-30 in casa scendeva a 11-13)
+            // le mani si muovono in fretta: 60 fissi se la camera può, se no 30, anche se con poca luce l'immagine è più
+            // sgranata (lasciando 15-30, in casa scendeva a 11-13)
             val fps = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-                ?.filter { it.upper == 30 }?.let { r -> if (withHands) r.maxByOrNull { it.lower } else r.minByOrNull { it.lower } } ?: Range(15, 30)
+                ?.let { r ->
+                    if (withHands) r.filter { it.lower == it.upper && it.upper in 30..60 }.maxByOrNull { it.upper }
+                    else r.filter { it.upper == 30 }.minByOrNull { it.lower }
+                } ?: Range(15, 30)
             // per le mani serve la vista intera del sensore: a 16:9, col telefono in verticale, ai lati se ne perde un quarto
             val whole = active.width().toFloat() / active.height()
             val sizes = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.YUV_420_888)

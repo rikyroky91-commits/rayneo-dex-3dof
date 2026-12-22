@@ -425,11 +425,11 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var easedAt = 0L
     private var easedOn: Any? = null
 
-    /** La camera dà la mano al massimo 30 volte al secondo: fra una e l'altra il puntatore scorre invece di saltare. */
+    /** Le mani arrivano meno spesso dei fotogrammi: fra una e l'altra il puntatore scorre invece di saltare. */
     private fun easeCursor(now: Long) {
         val dt = (now - easedAt) / 1e9f
         easedAt = now
-        val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / 0.045f)
+        val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f))
         easedOn = DesktopSession.active
         easedX += k * (Cursor.x - easedX)
         easedY += k * (Cursor.y - easedY)

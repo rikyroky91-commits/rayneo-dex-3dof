@@ -16,54 +16,55 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
  * l'immagine vive il tempo di leggerla e non viene salvata né mandata da nessuna parte. Tutto sul thread della camera [on],
  * dove va anche creato: i thread di MediaPipe ne ereditano la priorità.
  *
- * Mentre la rete lavora, l'immagine più nuova si prepara già e parte appena la rete è libera: aspettando quella dopo, con la
- * camera a 15-30 al secondo si perdeva una su due (2026-12-22: 7-8 mani al secondo).
+ * Mentre le reti lavorano, l'immagine più nuova si prepara già e parte appena una è libera.
  *
- * Due reti: finché MediaPipe ne aspetta due e ne vede una, a ogni immagine rifà anche la ricerca dei palmi, la parte lenta.
- * Con una mano quindi lavora [one]; ogni [LOOK_NS] tocca a [two], e se le vede tutte e due resta lei.
+ * Quattro reti, al massimo due al lavoro insieme su immagini diverse. Finché MediaPipe aspetta due mani e ne vede una, a ogni
+ * immagine rifà anche la ricerca dei palmi, la parte lenta: con una mano lavorano quindi [ones]; ogni [LOOK_NS] tocca a una
+ * di [twos], e se le vede tutte e due restano loro.
  */
 internal class HandTracker(private val context: Context, private val orientation: Int, private val front: Boolean, private val focalPx: Float, private val on: Handler) {
     private class Slot { var bitmap: Bitmap? = null; var t = 0L; var extra = 0 }
-    private val slots = arrayOf(Slot(), Slot())
-    /** Quella che la rete sta (o stava) leggendo; nell'altra si può scrivere. */
-    private var inNet = 0
+    private inner class Lane(val hands: Int) {
+        var slot = Slot()
+        @Volatile var sent = 0L
+        @Volatile var extra = 0
+        var lastMs = 0L
+        val busy get() = sent != 0L && System.nanoTime() - sent < 500_000_000L
+        val net: HandLandmarker = create(this)
+    }
+    private var waiting = Slot()
     private var ready = false
-    private var closed = false
+    @Volatile private var closed = false
     /** Una mano: punti in metri (x, y, z) e in pixel dal centro dell'immagine raddrizzata (x a destra, y in giù). */
     class Hand(val label: String, val world: FloatArray, val px: FloatArray)
 
     private var pixels = IntArray(0)
     private var planes = Array(3) { ByteArray(0) }
-    @Volatile private var pending = 0L
-    private var lastMs = 0L
-    /** Giro dell'immagine in lavorazione: ce n'è una sola alla volta. */
-    @Volatile private var sentTurn = 0
-
-    private val one = create(1)
-    private val two = create(2)
+    private val boost = HandBoost(context)
+    private val ones = List(2) { Lane(1) }
+    private val twos = List(2) { Lane(2) }
     @Volatile private var both = false
     @Volatile private var bothAt = 0L
-    @Volatile private var sentTwo = false
     private var lookedAt = 0L
+    private var lastOut = 0L
 
     // sempre sul processore: sulla scheda grafica dell'S26 Plus la preparazione resta ferma oltre 15 secondi (2026-12-22)
-    private fun create(n: Int) = HandLandmarker.createFromOptions(
+    private fun create(lane: Lane) = HandLandmarker.createFromOptions(
         context,
         HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
             .setRunningMode(RunningMode.LIVE_STREAM)
-            .setNumHands(n)
+            .setNumHands(lane.hands)
             .setMinHandDetectionConfidence(0.55f)
             .setMinTrackingConfidence(0.5f)
-            .setResultListener { r, image -> found(r, image.width, image.height) }
-            .setErrorListener { e -> Log.w("RayNeoDesk", "mani", e); pending = 0L }
+            .setResultListener { r, image -> found(lane, r, image.width, image.height) }
+            .setErrorListener { e -> Log.w("RayNeoDesk", "mani", e); lane.sent = 0L }
             .build(),
     )
 
-    private val busy get() = pending != 0L && System.nanoTime() - pending < 500_000_000L
-
     /** [t] = istante dello scatto su System.nanoTime. */
     fun frame(image: Image, t: Long, extra: Int) {
+        fed++
         val turn = (orientation + extra) % 360
         val w = image.width
         val h = image.height
@@ -79,41 +80,50 @@ internal class HandTracker(private val context: Context, private val orientation
         val sideways = turn % 180 != 0
         val ow = if (sideways) h else w
         val oh = if (sideways) w else h
-        val s = slots[1 - inNet]
+        val s = waiting
         val bm = s.bitmap?.takeIf { it.width == ow && it.height == oh } ?: Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888).also { s.bitmap = it }
         bm.setPixels(pixels, 0, ow, 0, 0, ow, oh)
         s.t = t
         s.extra = extra
         ready = true
-        if (!busy) send()
+        send()
     }
 
     private fun send() {
-        if (closed || !ready || busy) return
-        ready = false
-        inNet = 1 - inNet
-        val s = slots[inNet]
-        val bm = s.bitmap ?: return
-        val ms = maxOf(s.t / 1_000_000, lastMs + 1)
-        lastMs = ms
-        sentTurn = s.extra
+        if (closed || !ready) return
+        val all = ones + twos
+        if (all.count { it.busy } >= 2) return
         val now = System.nanoTime()
-        sentTwo = both || now - lookedAt > LOOK_NS
-        if (sentTwo) lookedAt = now
-        pending = now
-        (if (sentTwo) two else one).detectAsync(BitmapImageBuilder(bm).build(), ms)
+        val look = both || (now - lookedAt > LOOK_NS && twos.none { it.busy })
+        val lane = (if (look) twos else ones).firstOrNull { !it.busy } ?: return
+        if (look) lookedAt = now
+        ready = false
+        val s = waiting
+        waiting = lane.slot
+        lane.slot = s
+        val ms = maxOf(s.t / 1_000_000, lane.lastMs + 1)
+        lane.lastMs = ms
+        lane.extra = s.extra
+        lane.sent = now
+        lane.net.detectAsync(BitmapImageBuilder(s.bitmap ?: return).build(), ms)
     }
 
-    private fun found(r: HandLandmarkerResult, w: Int, h: Int) {
-        val turned = sentTurn
-        if (sentTwo) {
-            val now = System.nanoTime()
+    @Synchronized
+    private fun found(lane: Lane, r: HandLandmarkerResult, w: Int, h: Int) {
+        val turned = lane.extra
+        val now = System.nanoTime()
+        if (lane.hands == 2) {
             if (r.landmarks().size > 1) { both = true; bothAt = now } else if (now - bothAt > 400_000_000L) both = false
         }
-        val took = (System.nanoTime() - pending) / 1e6f
-        pending = 0L
+        val tookNs = now - lane.sent
+        lane.sent = 0L
+        if (closed) return
         on.post { send() }
-        costMs = if (costMs == 0f) took else costMs + (took - costMs) * 0.1f
+        boost.worked(tookNs)
+        costMs = if (costMs == 0f) tookNs / 1e6f else costMs + (tookNs / 1e6f - costMs) * 0.1f
+        // due reti insieme: un risultato più vecchio di quello già mostrato non serve
+        if (r.timestampMs() <= lastOut) return
+        lastOut = r.timestampMs()
         val out = ArrayList<Hand>(2)
         val points = r.landmarks()
         val world = r.worldLandmarks()
@@ -135,12 +145,15 @@ internal class HandTracker(private val context: Context, private val orientation
 
     fun close() {
         closed = true
-        for (n in listOf(one, two)) try { n.close() } catch (t: Throwable) { Log.w("RayNeoDesk", "mani", t) }
+        boost.close()
+        for (n in ones + twos) try { n.net.close() } catch (t: Throwable) { Log.w("RayNeoDesk", "mani", t) }
     }
 
     companion object {
         private const val LOOK_NS = 500_000_000L
         @Volatile var costMs = 0f
             private set
+        /** Immagini arrivate dalla camera, per il registro. */
+        @Volatile var fed = 0
     }
 }
