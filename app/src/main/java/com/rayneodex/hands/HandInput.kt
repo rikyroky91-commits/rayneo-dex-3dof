@@ -168,8 +168,8 @@ object HandInput {
         if (now - logAt < 3_000_000_000L) return
         val secs = (now - logAt) / 1e9f
         Log.i(
-            "RayNeoDesk", "mani: %.0f immagini/s, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d, %s, viso %d%%, camera %d"
-                .format(frames / secs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches,
+            "RayNeoDesk", "mani: %.0f immagini/s da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d, %s, viso %d%%, camera %d"
+                .format(frames / secs, HandTracker.costMs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches,
                     if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot),
         )
         logAt = now

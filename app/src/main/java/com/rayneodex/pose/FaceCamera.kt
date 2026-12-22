@@ -133,8 +133,9 @@ object FaceCamera : SensorEventListener {
             cy = active.exactCenterY()
             orientation = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 270
             realtime = ch.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+            // le mani si muovono in fretta: 30 fissi, anche se con poca luce l'immagine è più sgranata (con 15-30 in casa scendeva a 11-13)
             val fps = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-                ?.filter { it.upper == 30 }?.minByOrNull { it.lower } ?: Range(15, 30)
+                ?.filter { it.upper == 30 }?.let { r -> if (withHands) r.maxByOrNull { it.lower } else r.minByOrNull { it.lower } } ?: Range(15, 30)
             val out = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.YUV_420_888)
                 .filter { it.width >= (if (withHands) 640 else 320) }.minByOrNull { it.width * it.height }!!
             // la camera vuole una destinazione: i fotogrammi si buttano senza leggerli
