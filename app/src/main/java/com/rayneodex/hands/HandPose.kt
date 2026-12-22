@@ -66,6 +66,10 @@ class HandPose {
     private var dipFrom = 0f
     private var dipLow = 0f
     private var dipMid = 0f
+    private var dipBend = 0f
+    private var dipMove = 0f
+    /** Perché l'ultimo pizzico veloce non è stato preso: per il registro. Chi lo legge lo azzera. */
+    var missed: String? = null
     private var dipX = 0f
     private var dipY = 0f
     private var restUntil = 0L
@@ -200,16 +204,24 @@ class HandPose {
             dipFrom = peak
             dipLow = gap
             dipMid = open
+            dipBend = 0f; dipMove = 0f
             dipX = x; dipY = y
             return
         }
         dipLow = minOf(dipLow, gap)
         val moved = (x - dipX) * (x - dipX) + (y - dipY) * (y - dipY) > 0.02f * 0.02f
-        if (!steady || moved || t - dipAt > 450_000_000L || kotlin.math.abs(mid - dipMid) > 0.3f) {
+        dipBend = maxOf(dipBend, kotlin.math.abs(mid - dipMid))
+        dipMove = maxOf(dipMove, kotlin.math.hypot(x - dipX, y - dipY))
+        if (!steady || moved || t - dipAt > 550_000_000L || dipBend > 0.3f) {
+            if (dipLow < dipFrom * LOOSE) missed = "%s %.2f>%.2f medio %.2f mano %.1f cm".format(java.util.Locale.US,
+                if (!steady) "in volo" else if (moved) "spostata" else if (dipBend > 0.3f) "medio piegato" else "lento", dipFrom, dipLow, dipBend, dipMove * 100)
             dipAt = 0L
             restUntil = t + 300_000_000L
         } else if (gap > dipLow + 0.6f * (dipFrom - dipLow)) {
-            if (dipLow < 0.6f && dipLow < dipFrom * 0.6f && t - dipAt >= 40_000_000L) {
+            // viste chiudersi poco: vale solo a mano immobile e medio fermo (4 persi su 12, tutti così, 2026-12-22)
+            val sure = dipLow < dipFrom * 0.6f || (dipLow < dipFrom * LOOSE && dipMove < 0.01f && dipBend < 0.2f)
+            if (dipLow < 0.6f && !sure && dipLow < dipFrom * LOOSE) missed = "incerto %.2f>%.2f medio %.2f mano %.1f cm".format(java.util.Locale.US, dipFrom, dipLow, dipBend, dipMove * 100)
+            if (dipLow < 0.65f && sure && t - dipAt >= 40_000_000L) {
                 flick = true
                 flickFrom = dipAt
                 cancelled = false
@@ -261,6 +273,8 @@ class HandPose {
     companion object {
         /** Dita chiuse, comunque ci siano arrivate. */
         const val CLOSE = 0.33f
+        /** Pizzico veloce visto solo in parte, rispetto a quanto erano aperte. */
+        const val LOOSE = 0.68f
         /** Basta questo se un attimo prima erano ben aperte: la camera spesso non le vede toccarsi. */
         const val DIP = 0.42f
     }

@@ -47,7 +47,15 @@ class SeatTracker {
     @Synchronized
     fun recenter() {
         wantRef = true
+        still.fill(0f) // anche se in questo momento il viso non si vede
     }
+
+    /** Il viso lo misura un altro riconoscimento: gli schermi restano dove sono, cambia il punto di partenza. */
+    @Synchronized
+    fun rebase() {
+        moveRef = true
+    }
+    private var moveRef = false
 
     /** Telefono in mano: come si muovono testa (assi degli schermi) e telefono (mondo). Nullo = telefono fermo su un supporto. */
     class InHand(val head: Motion, val phone: Motion)
@@ -78,6 +86,14 @@ class SeatTracker {
             split.start(neck, apart, t)
             return
         }
+        if (again || moveRef) {
+            // perso e ritrovato: non si sa chi si è mosso intanto, e gli schermi restano dove sono
+            moveRef = false
+            for (i in 0..2) raw[i] = still[i] + neck[i]
+            split.start(raw, apart, t)
+            resetFilters()
+            return
+        }
         split.face(apart, t, { at, out -> m.head.at(at, out) }) { at, out ->
             m.phone.at(at, w)
             out[0] = w[0] * heading[1] - w[1] * heading[0]
@@ -85,7 +101,6 @@ class SeatTracker {
             out[2] = -(w[0] * heading[0] + w[1] * heading[1])
         }
         for (i in 0..2) raw[i] = split.head[i] - neck[i]
-        if (again) resetFilters()
         settle(t, dt) { i, back -> split.shift(i, -back) }
     }
 
@@ -156,6 +171,14 @@ class SeatTracker {
         }
         toAxes(x, y, z, neck)
         for (i in 0..2) raw[i] -= ref[i]
+        if (moveRef) {
+            moveRef = false
+            held = false
+            for (i in 0..2) { ref[i] += raw[i] - still[i]; raw[i] = still[i] }
+            fade.fill(0f)
+            resetFilters()
+        }
+        if (again) held = true // ritrovato: ci si arriva piano
         if (held) {
             held = false
             for (i in 0..2) fade[i] = still[i] - raw[i]
@@ -232,13 +255,17 @@ class SeatTracker {
         raw[2] = -(x * fwx + y * fwy) - neck[2]
     }
 
-    /** Spostamento da applicare adesso. Perso il viso torna a zero piano, senza scatti. Falso = niente da aggiungere. */
+    /**
+     * Spostamento da applicare adesso. Falso = niente da aggiungere. Perso il viso si resta dov'era: tornare al centro ogni volta faceva
+     * scivolare gli schermi anche a testa ferma. Se non lo si ritrova si torna piano, e solo mentre la testa si muove.
+     */
     @Synchronized
     fun offset(now: Long, out: FloatArray): Boolean {
         val dt = if (lastOut == 0L) 0f else ((now - lastOut) / 1e9f).coerceIn(0f, 0.1f)
         lastOut = now
         val live = hasRef && lastT != 0L && now - lastT < LOST_NS
-        weight = (weight + if (live) dt / 0.5f else -dt / 1.5f).coerceIn(0f, 1f)
+        if (hasRef) weight = (weight + dt / 0.5f).coerceAtMost(1f)
+        if (hasRef && !live && now - lastT > GONE_NS && !calm) for (i in 0..2) still[i] *= 1 - dt / BACK_S
         val k = (dt / 0.05f).coerceAtMost(1f) // la camera va a 30 al secondo, gli occhiali a 60
         for (i in 0..2) {
             shown[i] += k * (still[i] - shown[i])
@@ -251,6 +278,7 @@ class SeatTracker {
         const val LEVER = 0.12f // dalla camera al polso
         const val CENTRE = 0.065f // dalla camera al sensore, al centro del telefono
         const val LOST_NS = 500_000_000L
+        const val GONE_NS = 20_000_000_000L
         const val JUMP = 0.25f
         const val REF_FRAMES = 12
         const val MOVING = 20f // gradi al secondo

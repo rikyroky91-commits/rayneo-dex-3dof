@@ -254,7 +254,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   nella finestra (strato `BT2020_ITU_PQ` sul display virtuale) e SurfaceFlinger lo converte in SDR. Il desktop resta SDR. All'utente piace: non toglierlo.
 - L'utente ha poi precisato che era più ricco **tutto il desktop**, non solo il video. Ipotesi: gli occhiali restano in modalità HDR dopo il video (né SurfaceFlinger né
   il modulo grafico Exynos dicono in che modalità è il collegamento). `render/HdrVeil` (`Prefs.colors` = HDR) lo tiene acceso con uno strato trasparente BT.2020 PQ
-  agganciato alla superficie 3DoF; «Vivaci» è invece un ritocco nello shader. Da giudicare a occhio. Via adb: `RECORD --ei colori 0|1|2`.
+  agganciato alla superficie 3DoF; «Vivaci» è invece un ritocco nello shader. Via adb: `RECORD --ei colori 0|1|2`.
+  **Provato dall'utente (v0.1.101): «da hdr a normale non cambia niente ma quando esco da un video hdr cambiano»**. Lo strato era `DEVICE` ma con `hdr metadata types=0`
+  (il video di YouTube ha 2): i dati passati con `eglSurfaceAttrib` si perdono. Ora è un buffer P010 1920x1080 BT.2020 PQ limitato, opacità 1/255, con i dati HDR
+  messi da `cpp/hdr.c`. Controllo: `dumpsys SurfaceFlinger`, riga `RayNeoHdr`, `hdr metadata types` diverso da 0 e «Comp Type» `DEVICE`. Poi giudica l'occhio.
 - **Video dimostrativi**: `RECORD --es giro 0:0:0,3:25:0` muove una testa finta (`pose/HeadTour`: secondi:destra:alto).
 - **Stanza** (`render/AmbientRoom`, `shizuku/VideoColors`, `Prefs.ambient`): strato SDR 960x540 dell'app sotto alla copia del video; colori
   con `captureLayers` (per riflessione) 8 volte al secondo. Shader eseguiti in un browser. Misurato (2026-12-22): con la stanza
@@ -266,6 +269,9 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   camera vede solo la distanza viso-telefono; chi si è mosso lo dicono gli accelerometri di occhiali e telefono (Kalman, velocità azzerate da fermi). In
   simulazione, spostando solo il telefono: da 6,5 a 1,3 cm di errore; muovendoli insieme di continuo da 7,7 a 4,3. Vale solo a mani spente e con i sensori degli
   occhiali attivi, sempre con la camera frontale. Riquadro «Touchpad con 6DoF» in Inizio e nell'Holo Desk. Da provare indossati: rumore vero, colpetti del dito, ritardo.
+- **6DoF che si perdeva** (v0.1.101, «lo schermo perdeva il tracking spesso»): a testa ferma e dritta, col telefono 65 cm sotto al viso, la camera lo riconosceva nel 2-30%
+  delle immagini e a ogni buco gli schermi tornavano al centro. Ora: perso il viso si resta dov'era (`SeatTracker.offset`), si torna piano solo dopo 20 s; e quando la camera
+  non lo vede lo cerca `pose/FaceFinder` (MediaPipe BlazeFace, 230 KB, mai con le mani accese). Nel registro «riserva N» = quante volte ha servito. Da provare dal vivo.
 - **3D sull'S26 Plus: gli occhiali restano neri** (2026-12-22). Passando al 3D si ricollegano e il telefono offre solo 640x480: scarta il 3840x1080
   (sotto Android, dove l'app non arriva). `MainActivity.check3d` avvisa e scrive nel registro l'EDID. Succede anche su altri telefoni.
 - **3D** (`render/Stereo`): a 3840x1080 una vista per occhio, IPD 63 mm, ottica a 6 m (stima); «Video 3D» divide il video a schermo intero.
@@ -341,6 +347,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Pizzichi persi** (letto dal vivo il 2026-12-22, v0.1.94-98): su 31 chiusure nette 10 prese; poi molte di quelle prese diventavano trascinamenti, perché chiudendo le
   dita la mano si sposta di 100-110 px e la soglia era 60. Ora `HandPose.dip`/`flick` riconosce il colpetto veloce (le dita si avvicinano di colpo e si riaprono, mano
   ferma, medio fermo) e la soglia è 130 px su un'icona agganciata, 80 altrove, infinita sui nostri pulsanti. Da rileggere nel registro: «pizzico veloce».
+  Con la v0.1.101: 8 presi, 4 persi, tutti a mano immobile e con le dita viste chiudersi solo al 58-65%. Ora a mano ferma basta il 68% (`LOOSE`); chi viene scartato lo
+  dice nel registro («pizzico scartato» e perché).
+- **Profilo «Light» del telefono** (2026-12-22, un minuto di mani): 41 immagini al secondo contro 43 con Standard, 44 ms contro 39; sensori sempre a 497 Hz. Calore 1 invece
+  di 2, ma la prova era più corta: non è un confronto pulito.
 - **Aggancio meno forte** (`Prefs.snapLevel`, chiesto dall'utente): di serie «leggero» (14 px dal bordo, dentro all'icona ci si muove a metà velocità).
 - **Non aprire finestre né installare mentre l'utente prova**: controllare prima il registro («mano in ...», viso) e chiedere.
 - **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non

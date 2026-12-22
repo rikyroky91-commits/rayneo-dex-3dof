@@ -66,20 +66,57 @@ class SeatTrackerTest {
     }
 
     @Test
-    fun persoIlVisoTornaPianoAZero() {
+    fun persoIlVisoGliSchermiRestanoDoveSono() {
         val s = SeatTracker()
         play(s, 0, 60, { phone(45.0) }, { base })
         val o = play(s, 60, 60, { phone(45.0) }, { doubleArrayOf(0.1, -0.35, 0.35) })
+        val there = o[0]
+        assertTrue(there > 0.08f)
+        var t = 1_000_000_000L + 119 * 33_000_000L
+        repeat(900) { t += 16_000_000; s.offset(t, o); assertEquals(there, o[0], 0.01f) } // 14 s
+        // mai più ritrovato: si torna piano al centro
         var before = o[0]
-        assertTrue(before > 0.08f)
-        var t = 1_000_000_000L + 120 * 33_000_000L
-        repeat(200) {
+        repeat(4000) {
             t += 16_000_000
             s.offset(t, o)
-            assertTrue("scatto da $before a ${o[0]}", before - o[0] < 0.004f)
+            assertTrue("scatto da $before a ${o[0]}", before - o[0] < 0.001f)
             before = o[0]
         }
-        assertEquals(0f, o[0], 1e-6f)
+        assertTrue(o[0] < 0.01f)
+        // ricentrando a viso perso si torna subito
+        play(s, 5000, 60, { phone(45.0) }, { doubleArrayOf(0.1, -0.35, 0.35) })
+        s.recenter()
+        t = 1_000_000_000L + 5060 * 33_000_000L
+        repeat(30) { t += 16_000_000; s.offset(t, o) }
+        assertEquals(0f, o[0], 0.002f)
+    }
+
+    @Test
+    fun perdereIlVisoATrattiNonMuoveGliSchermi() {
+        // due secondi sì e due no, e quando torna lo misura un riconoscimento che lo vede 3 cm più in là
+        val s = SeatTracker()
+        play(s, 0, 60, { phone(45.0) }, { base })
+        val o = FloatArray(3)
+        for (k in 0 until 6) {
+            s.rebase()
+            for (i in 0 until 120) {
+                val t = 1_000_000_000L + (60 + k * 120 + i) * 33_000_000L
+                if (i >= 60) see(s, phone(45.0), doubleArrayOf(if (k % 2 == 0) 0.03 else 0.0, -0.35, 0.35), t)
+                s.offset(t, o)
+                assertTrue("${o.toList()}", o.all { abs(it) < 0.01f })
+            }
+        }
+    }
+
+    @Test
+    fun ilRiconoscimentoDiRiservaUsaGliStessiAssi() {
+        val a = FloatArray(3); val b = FloatArray(3); val c = FloatArray(3)
+        for (turn in listOf(0, 90, 180, 270)) {
+            com.rayneodex.hands.PhoneTurn.toDevice(.2f, -.1f, .5f, turn, true, a)
+            FaceFinder.back(.2f, -.1f, turn, b)
+            com.rayneodex.hands.PhoneTurn.toDevice(b[0], b[1], .5f, 0, true, c)
+            for (i in 0..2) assertEquals(a[i], c[i], 1e-5f)
+        }
     }
 
     @Test

@@ -18,6 +18,8 @@ val scaricaModello by tasks.registering {
                 "93d871071edff1218973ce25ee27ce95ccd20450c70a55e1b89efa3f5a772cdd"),
             Triple("hand_landmarker.task", "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
                 "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"),
+            Triple("face_detector.tflite", "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+                "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f"),
         )) {
             val f = dir.get().file(nome).asFile
             f.parentFile.mkdirs()

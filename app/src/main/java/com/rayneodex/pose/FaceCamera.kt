@@ -34,8 +34,8 @@ import kotlin.math.sin
 
 /**
  * Camera del telefono, frontale o posteriore ([Prefs.cameraSpot]), per il 6DoF da seduti e per le mani. Il viso lo trova la camera stessa (statistiche di
- * Camera2) e l'app riceve solo un rettangolo; le immagini si leggono soltanto con le mani accese ([HandTracker]), sul
- * telefono, senza salvarle né mandarle.
+ * Camera2) e l'app riceve solo un rettangolo; le immagini si leggono soltanto con le mani accese ([HandTracker]) o quando la camera
+ * non riconosce il viso ([FaceFinder]), sul telefono, senza salvarle né mandarle.
  */
 object FaceCamera : SensorEventListener {
     private const val TAG = "RayNeoDesk"
@@ -90,6 +90,14 @@ object FaceCamera : SensorEventListener {
     private val face = FloatArray(3)
     @Volatile private var forSeat = false
     @Volatile private var handNet: HandTracker? = null
+    private var finder: FaceFinder? = null
+    /** Il viso lo sta dando [finder]: ci si resta finché la camera non lo rivede per mezzo secondo di fila, se no si salta di continuo. */
+    private var soft = false
+    private var plainAt = 0L
+    private var plainSince = 0L
+    private var lookedAt = 0L
+    private var helped = 0
+    private val found = FloatArray(3)
     /** Dopo un errore non si riprova subito. */
     private var retryAt = 0L
     private var thread: HandlerThread? = null
@@ -185,10 +193,10 @@ object FaceCamera : SensorEventListener {
             // per le mani serve la vista intera del sensore: a 16:9, col telefono in verticale, ai lati se ne perde un quarto
             val whole = active.width().toFloat() / active.height()
             val sizes = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.YUV_420_888)
-                .filter { it.width >= (if (withHands) 640 else 320) }
-            val out = (if (withHands) sizes.filter { kotlin.math.abs(it.width.toFloat() / it.height - whole) < 0.03f } else sizes).ifEmpty { sizes }
+                .filter { it.width >= (if (withHands) 640 else 480) }
+            val out = sizes.filter { kotlin.math.abs(it.width.toFloat() / it.height - whole) < 0.03f }.ifEmpty { sizes }
                 .minByOrNull { it.width * it.height }!!
-            // la camera vuole una destinazione: i fotogrammi si buttano senza leggerli
+            // la camera vuole una destinazione: quasi sempre i fotogrammi si buttano senza leggerli
             val r = ImageReader.newInstance(out.width, out.height, ImageFormat.YUV_420_888, 3)
             if (withHands) {
                 // l'immagine è il ritaglio centrale del sensore, rimpicciolito
@@ -205,9 +213,20 @@ object FaceCamera : SensorEventListener {
                     }
                 }
             }
+            if (seat && !withHands) {
+                val f = focalPx / minOf(active.width().toFloat() / out.width, active.height().toFloat() / out.height)
+                val app = context.applicationContext
+                h.post {
+                    if (running && handler === h) try { finder = FaceFinder(app, orientation, f) } catch (t: Throwable) { Log.w(TAG, "aiuto per il viso: $t") }
+                }
+            }
+            soft = false; plainAt = 0L; plainSince = 0L; lookedAt = 0L; helped = 0
             r.setOnImageAvailableListener({ from ->
                 try {
-                    from.acquireLatestImage()?.use { img -> handNet?.frame(img, toNano(img.timestamp), turn) }
+                    from.acquireLatestImage()?.use { img ->
+                        val at = toNano(img.timestamp)
+                        handNet?.frame(img, at, turn) ?: search(img, at)
+                    }
                 } catch (t: Throwable) {
                     Log.w(TAG, "immagine della camera: $t")
                 }
@@ -343,6 +362,7 @@ object FaceCamera : SensorEventListener {
             val stamp = r.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
             seen += ((if (f != null) 1f else 0f) - seen) * 0.02f
             val now = System.nanoTime()
+            tracker.calm = GlassesImu.isStreaming() && GlassesImu.pose.still
             if (hands && rhythm(now, f != null)) return
             if (seen > 0.2f || HandInput.seenAt > sightAt) {
                 sightAt = now
@@ -353,9 +373,10 @@ object FaceCamera : SensorEventListener {
                 onBlind?.invoke()
             }
             if (f == null || f.width() < 8) {
+                plainSince = 0L
                 // sparito mentre una mano è in vista: ci sta davanti
                 if (hands && HandInput.inView()) tracker.hold(toNano(stamp))
-                if (seen < 0.05f) status = "viso non visto: gira la camera verso di te"
+                if (seen < 0.05f && !soft) status = "viso non visto: gira la camera verso di te"
                 return
             }
             val t = toNano(stamp)
@@ -369,6 +390,15 @@ object FaceCamera : SensorEventListener {
             // con la testa di lato il rettangolo può essere girato rispetto al sensore: conta il lato «orizzontale» del viso
             val w = minOf(f.width(), f.height()) // vale anche col telefono in orizzontale
             val z = focalPx * FACE_WIDTH / w
+            if (finder != null) {
+                plainAt = t
+                if (plainSince == 0L) plainSince = t
+                if (soft) {
+                    if (t - plainSince < 500_000_000L) return
+                    soft = false
+                    tracker.rebase()
+                }
+            }
             distance = z
             status = "viso visto"
             PhoneTurn.toDevice(ix, iy, z, 0, front, face)
@@ -381,27 +411,52 @@ object FaceCamera : SensorEventListener {
                 return tracker.hold(t)
             }
             if (hands) HandInput.onEyes(face[0], face[1], face[2])
-            if (!forSeat) return
-            EyePosition.neckAt(t, neck)
-            if (inHand) {
-                // senza i sensori degli occhiali non si sa chi si muove: si torna al modo da appoggiato
-                val able = GlassesImu.isStreaming() && GlassesImu.pose.calibrated
-                if (able != (tracker.inHand != null)) {
-                    tracker.inHand = if (able) SeatTracker.InHand(GlassesImu.pose.motion, phoneMotion) else null
-                    tracker.recenter()
-                }
-                // il ricentro degli occhiali arriva fino a 1,5 s dopo, e cambia gli assi
-                if (GlassesImu.pose.recenters != centred) { centred = GlassesImu.pose.recenters; centredAt = now }
-                // e l'immagine è di qualche decina di ms fa
-                if (now - centredAt < 250_000_000L) tracker.recenter()
+            if (forSeat) seated(m, ix, iy, z, t, now)
+        }
+    }
+
+    /** La camera da sola non vede il viso: lo cerca [finder], al massimo 20 volte al secondo. */
+    private fun search(img: android.media.Image, t: Long) {
+        val net = finder ?: return
+        if ((!soft && t - plainAt < 150_000_000L) || t - lookedAt < 45_000_000L) return
+        lookedAt = t
+        val m = rotationAt(t) ?: return
+        if (!net.look(img, turn, found)) return
+        val now = System.nanoTime()
+        if (!soft) {
+            soft = true
+            // i due riconoscimenti non danno lo stesso identico rettangolo: niente salto
+            tracker.rebase()
+        }
+        helped++
+        sightAt = now
+        blind = 0
+        seen += (1f - seen) * 0.05f
+        distance = FACE_WIDTH / found[2]
+        status = "viso visto (riconoscimento di riserva)"
+        seated(m, found[0], found[1], distance, t, now)
+    }
+
+    private fun seated(m: FloatArray, ix: Float, iy: Float, z: Float, t: Long, now: Long) {
+        EyePosition.neckAt(t, neck)
+        if (inHand) {
+            // senza i sensori degli occhiali non si sa chi si muove: si torna al modo da appoggiato
+            val able = GlassesImu.isStreaming() && GlassesImu.pose.calibrated
+            if (able != (tracker.inHand != null)) {
+                tracker.inHand = if (able) SeatTracker.InHand(GlassesImu.pose.motion, phoneMotion) else null
+                tracker.recenter()
             }
-            tracker.calm = GlassesImu.isStreaming() && GlassesImu.pose.still
-            tracker.sample(m, ix, iy, z, t, neck, front)
-            if (t - logAt > 5_000_000_000L) {
-                logAt = t
-                Log.i(TAG, "6DoF: viso visto ${(seen * 100).toInt()}%, a ${(z * 100).toInt()} cm, spostamento cm ${tracker.text()}, mano davanti $covered")
-                covered = 0
-            }
+            // il ricentro degli occhiali arriva fino a 1,5 s dopo, e cambia gli assi
+            if (GlassesImu.pose.recenters != centred) { centred = GlassesImu.pose.recenters; centredAt = now }
+            // e l'immagine è di qualche decina di ms fa
+            if (now - centredAt < 250_000_000L) tracker.recenter()
+        }
+        tracker.sample(m, ix, iy, z, t, neck, front)
+        if (t - logAt > 5_000_000_000L) {
+            logAt = t
+            Log.i(TAG, "6DoF: viso visto ${(seen * 100).toInt()}%, a ${(z * 100).toInt()} cm, spostamento cm ${tracker.text()}, mano davanti $covered, riserva $helped")
+            covered = 0
+            helped = 0
         }
     }
 
@@ -461,6 +516,10 @@ object FaceCamera : SensorEventListener {
         try { camera?.close() } catch (_: Throwable) {}
         try { reader?.close() } catch (_: Throwable) {}
         session = null; camera = null; reader = null
+        finder?.let { f ->
+            finder = null
+            if (handler?.post { f.close() } != true) f.close()
+        }
         handNet?.let { t ->
             handNet = null
             // sul suo thread: può star leggendo un'immagine

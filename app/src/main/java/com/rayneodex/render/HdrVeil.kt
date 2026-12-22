@@ -1,11 +1,14 @@
 package com.rayneodex.render
 
 import android.graphics.PixelFormat
+import android.hardware.DataSpace
+import android.hardware.HardwareBuffer
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLSurface
 import android.opengl.GLES30
+import android.os.Build
 import android.util.Log
 import android.view.Surface
 import android.view.SurfaceControl
@@ -13,9 +16,10 @@ import com.rayneodex.Prefs
 import java.util.concurrent.Executors
 
 /**
- * Tiene in HDR il collegamento con gli occhiali anche sul desktop: un quadratino trasparente a 10 bit, dichiarato
- * BT.2020 PQ, agganciato in un angolo della superficie 3DoF ([Prefs.COLORS_HDR]). Dopo un video HDR a schermo intero
- * tutto il desktop sembrava più ricco: così resta sempre. Il desktop è SDR come prima, lo converte il telefono.
+ * Tiene in HDR il collegamento con gli occhiali anche sul desktop ([Prefs.COLORS_HDR]): dopo un video HDR a schermo intero
+ * tutto il desktop sembrava più ricco. Sopra alla superficie 3DoF c'è un «video» nero quasi invisibile (opacità 1 su 255), uguale
+ * a uno vero per formato, spazio colore e dati HDR. La prima versione, un quadratino RGB senza quei dati, arrivava agli
+ * occhiali ma non cambiava niente (provato dall'utente il 2026-12-22); resta come ripiego. Il desktop è SDR come prima.
  */
 object HdrVeil {
     /** Cosa è successo davvero, per i dettagli tecnici. */
@@ -26,6 +30,7 @@ object HdrVeil {
     private var parent: SurfaceControl? = null
     private var layer: SurfaceControl? = null
     private var surface: Surface? = null
+    private var buffer: HardwareBuffer? = null
 
     /** La superficie 3DoF è comparsa sugli occhiali. */
     fun attach(sc: SurfaceControl) = worker.execute { drop(); parent = sc; apply() }
@@ -42,8 +47,15 @@ object HdrVeil {
         if (want == (layer != null)) return
         if (!want) { drop(); return }
         status = try {
-            open(p!!)
-            "acceso"
+            try {
+                openVideo(p!!)
+                "acceso, come un video"
+            } catch (t: Throwable) {
+                Log.w("RayNeoDesk", "velo HDR come video: $t")
+                drop()
+                open(p!!)
+                "acceso, senza dati HDR"
+            }
         } catch (t: Throwable) {
             Log.w("RayNeoDesk", "velo HDR", t)
             drop()
@@ -59,7 +71,30 @@ object HdrVeil {
         surface?.release()
         surface = null
         l.release()
+        buffer?.close()
+        buffer = null
         status = "spento"
+    }
+
+    private external fun black(buffer: HardwareBuffer): Int
+    private external fun describe(transaction: SurfaceControl.Transaction, control: SurfaceControl): Int
+
+    private fun openVideo(p: SurfaceControl) {
+        check(Build.VERSION.SDK_INT >= 34) { "Android troppo vecchio" }
+        System.loadLibrary("rayneoframes")
+        val b = HardwareBuffer.create(WIDTH, HEIGHT, HardwareBuffer.YCBCR_P010, 1,
+            HardwareBuffer.USAGE_CPU_WRITE_RARELY or HardwareBuffer.USAGE_COMPOSER_OVERLAY or HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE)
+        buffer = b
+        black(b).let { check(it == 0) { "nero, passo $it" } }
+        val l = SurfaceControl.Builder().setName("RayNeoHdr").setParent(p).build()
+        layer = l
+        SurfaceControl.Transaction().use { tx ->
+            tx.setBuffer(l, b)
+            tx.setDataSpace(l, DataSpace.pack(DataSpace.STANDARD_BT2020, DataSpace.TRANSFER_ST2084, DataSpace.RANGE_LIMITED))
+            tx.setAlpha(l, 1f / 255).setLayer(l, 1).setVisibility(l, true)
+            describe(tx, l).let { check(it == 0) { "dati HDR, passo $it" } }
+            tx.apply()
+        }
     }
 
     private fun open(p: SurfaceControl) {
@@ -108,6 +143,8 @@ object HdrVeil {
         }
     }
 
+    private const val WIDTH = 1920
+    private const val HEIGHT = 1080
     private const val SIDE = 128
     private const val SCALE = 50000
 

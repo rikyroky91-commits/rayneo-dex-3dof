@@ -197,6 +197,9 @@ class HandsTest {
         }
         val quick = listOf(.075f, .055f, .047f, .048f, .06f, .085f) // mai sotto 0,5: prima si perdeva
         assertEquals(1, run(quick))
+        val half = listOf(.08f, .064f, .063f, .064f, .064f, .08f) // viste chiudersi solo a due terzi
+        assertEquals("mano immobile", 1, run(half))
+        assertEquals("a due terzi, mano che si sposta", 0, run(half, still = false))
         assertEquals("mano che si sposta", 0, run(quick, still = false))
         assertEquals("mano in volo", 0, run(quick, steady = false))
         assertEquals("si chiude tutta la mano", 0, run(quick, curl = true))

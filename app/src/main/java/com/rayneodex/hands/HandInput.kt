@@ -397,6 +397,7 @@ object HandInput {
         m.put(m.yaw.coerceIn(gaze[0] - h2, gaze[0] + h2), m.pitch.coerceIn(gaze[1] - v2, gaze[1] + v2))
         if (lead == null) { lastYaw = m.yaw; lastPitch = m.pitch }
         ang[0] = m.yaw; ang[1] = m.pitch
+        o.pose.missed?.let { Log.i("RayNeoDesk", "mani: pizzico scartato, $it"); o.pose.missed = null }
         if (rows++ % 2 == 0 || pressed) com.rayneodex.pose.Trace.add(
             "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
                 if (o.pose.closing) 1 else 0, if (o.pose.pinched) 1 else 0, o.pose.sign, o.pose.hold, z, m.yaw, m.pitch, o.touch.x, o.touch.y,
