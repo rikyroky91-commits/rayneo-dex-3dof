@@ -550,3 +550,77 @@ Advanced options (%d)  ▾	Erweiterte Optionen (%d)  ▾
 Back to normal	Zurück zum Normalwert
 Cinema	Kino
 Film	Film
+Write to me	Schreib mir
+An idea, something that does not work, a phone or glasses you have tried: I read everything.	Eine Idee, etwas, das nicht klappt, ein Telefon oder eine Brille, die du ausprobiert hast: Ich lese alles.
+What were you doing? What happened?	Was hast du gerade gemacht? Was ist passiert?
+I would like it to…	Ich hätte gern, dass…
+Idea	Idee
+Problem	Problem
+Add phone and version	Telefon und Version hinzufügen
+Write something first	Schreib zuerst etwas
+Continue on GitHub	Weiter auf GitHub
+Private message on Reddit	Private Nachricht auf Reddit
+The site opens with your text ready and you send it: you need an account. On GitHub everyone can read it. The text is also on your clipboard in case it is missing.	Die Website öffnet sich mit dem fertigen Text, abschicken musst du ihn selbst: Dafür brauchst du ein Konto. Auf GitHub können ihn alle lesen. Der Text liegt auch in der Zwischenablage, falls er fehlt.
+No browser: the text is on your clipboard	Kein Browser: Der Text liegt in der Zwischenablage
+Tutorial: try the gestures	Tutorial: Gesten ausprobieren
+Ideas or problems? Write to me	Ideen oder Probleme? Schreib mir
+It starts here	Hier geht es los
+This button turns the desktop on and off. If something is missing, the step to take appears above it.	Diese Taste schaltet den Desktop ein und aus. Fehlt etwas, erscheint darüber der nächste Schritt.
+All good?	Alles in Ordnung?
+Green means ready. Tap here if something is wrong: you will find the details.	Grün heißt bereit. Tippe hier, wenn etwas nicht stimmt: Dort findest du die Details.
+Choose how to control it	Wähle die Steuerung
+Air mouse: point with the phone. Touchpad: as you just practised. Hands: gestures only. Cinema: for films.	Luftmaus: Du zeigst mit dem Telefon. Touchpad: wie gerade geübt. Hände: nur mit Gesten. Kino: für Filme.
+Quick actions	Schnellaktionen
+Recenter if the screen has drifted, Tile to arrange the windows. Below, choose whether the screens stay put or follow you.	Zentrieren, wenn der Bildschirm zur Seite gerutscht ist, Kacheln zum Ordnen der Fenster. Darunter wählst du, ob die Bildschirme stehen bleiben oder dir folgen.
+Add screens	Bildschirme hinzufügen
+Up to five: tap a spot and the screen appears there, around you.	Bis zu fünf: Tippe auf einen Platz und der Bildschirm erscheint dort, um dich herum.
+Settings and Guide	Einstellungen und Anleitung
+In Settings you adjust size, speed and language. The Guide explains every gesture, hands included.	In den Einstellungen änderst du Größe, Geschwindigkeit und Sprache. Die Anleitung erklärt jede Geste, auch die mit den Händen.
+Replay the tutorial	Tutorial wiederholen
+Leave the tutorial	Tutorial verlassen
+Welcome to RayNeo Desk	Willkommen bei RayNeo Desk
+Samsung DeX on big screens fixed in space, controlled from your phone.	Samsung DeX auf großen Bildschirmen, die fest im Raum stehen, gesteuert mit dem Telefon.
+Practise the gestures on a pretend desktop. No glasses needed.	Übe die Gesten auf einem Probe-Desktop. Die Brille brauchst du dafür nicht.
+See where everything is in the app.	Sieh dir an, wo in der App alles ist.
+Set up what is missing and start.	Richte ein, was noch fehlt, und leg los.
+Start: it takes two minutes	Starten: dauert zwei Minuten
+I already know how to use it	Ich weiß schon, wie es geht
+Perfect!	Perfekt!
+Try it below, like on a touchpad	Probier es unten aus, wie auf einem Touchpad
+Next	Weiter
+Skip this one	Überspringen
+Move the pointer	Beweg den Zeiger
+Slide one finger and bring the arrow onto the circle. With the air mouse you move the phone instead; the rest is the same.	Zieh mit einem Finger den Pfeil auf den Kreis. Mit der Luftmaus bewegst du stattdessen das Telefon, der Rest ist gleich.
+Click	Klicken
+Bring the arrow onto the button, then tap quickly. The Volume − key clicks too.	Beweg den Pfeil auf die Taste und tippe kurz. Auch die Taste Lautstärke − klickt.
+Drag	Ziehen
+With the arrow on the card: tap, put your finger straight back down and take it to the box. This is how you move windows and select text.	Mit dem Pfeil auf der Karte: Tippe, setz den Finger sofort wieder auf und bring sie in den Rahmen. So verschiebst du Fenster und markierst Text.
+Scroll	Scrollen
+Two fingers upwards, down to the end of the page. Spread them instead to zoom in.	Zwei Finger nach oben, bis zum Ende der Seite. Spreizt du sie, zoomst du.
+Right click	Rechtsklick
+A quick tap with two fingers opens the menu of what you are pointing at. Volume + does the same.	Kurz mit zwei Fingern tippen öffnet das Menü zu dem, worauf du zeigst. Lautstärke + macht dasselbe.
+Bring the screen back in front of you	Hol den Bildschirm wieder vor dich
+The most useful gesture: look straight ahead and hold two fingers still until it buzzes.	Die nützlichste Geste: Schau geradeaus und halt zwei Finger ruhig, bis es vibriert.
+Bring the screens closer	Hol die Bildschirme näher
+Three fingers up bring all the screens closer, down push them away.	Drei Finger nach oben holen alle Bildschirme näher, nach unten schieben sie weg.
+Open the Holo Desk	Öffne das Holo Desk
+A tap with four fingers opens the menu inside the glasses: windows, volume, keyboard, screens. A tap with three leaves the touchpad.	Mit vier Fingern tippen öffnet das Menü in der Brille: Fenster, Lautstärke, Tastatur, Bildschirme. Mit drei Fingern verlässt du das Touchpad.
+Almost: tap, go straight back down and keep your finger down until the box	Fast: Tippe, setz sofort wieder auf und heb den Finger erst im Rahmen
+Almost: bring the arrow onto the button first	Fast: Beweg zuerst den Pfeil auf die Taste
+Now you know all you need	Jetzt weißt du alles, was du brauchst
+Only once: Wireless debugging opens, you tap “Pair device with pairing code” and type the 6 digits into the app's notification.	Nur einmal: „Debugging über WLAN“ öffnet sich, du tippst auf „Gerät mit einem Kopplungscode koppeln“ und gibst die 6 Ziffern in der Benachrichtigung der App ein.
+With the USB-C cable. Without them you can still start, with a preview on the phone.	Mit dem USB-C-Kabel. Ohne Brille kannst du trotzdem starten, mit einer Vorschau auf dem Telefon.
+Want to see the tutorial again? It is in Settings and in the Guide. At the bottom of the Guide you can write to me with ideas and problems.	Tutorial noch einmal ansehen? Es ist in den Einstellungen und in der Anleitung. Unten in der Anleitung kannst du mir Ideen und Probleme schreiben.
+Later	Später
+Service is on	Dienst ist an
+Glasses connected	Brille verbunden
+Finish	Fertigstellen
+Click me	Klick mich
+Here	Hierher
+Card	Karte
+Straight ahead	Direkt vor dir
+I drifted to the side	Ich bin zur Seite gerutscht
+Bring me closer	Hol mich näher
+Where is the menu?	Wo ist das Menü?
+End of the page	Ende der Seite
+Practice area	Übungsbereich

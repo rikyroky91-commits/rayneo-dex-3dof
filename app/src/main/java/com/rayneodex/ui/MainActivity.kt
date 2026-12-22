@@ -79,6 +79,7 @@ import com.rayneodex.render.Stereo
 import com.rayneodex.shizuku.SelfStart
 import com.rayneodex.shizuku.ShizukuBridge
 import com.rayneodex.usb.GlassesImu
+import com.rayneodex.usb.GlassesModel
 import java.util.Locale
 
 /**
@@ -102,6 +103,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private lateinit var guide: GuidePage
     private val kit by lazy { Kit(this) }
     private lateinit var menus: Menus
+    private var tour: Tour? = null
     /** Testi dei pulsanti che restano, da riscrivere cambiando lingua. */
     private val labels = ArrayList<Pair<Button, () -> String>>()
     /** Pagina in basso: 0 inizio, 1 impostazioni, 2 guida; [group] = argomento aperto nelle impostazioni, -1 = elenco. */
@@ -173,10 +175,87 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         registerRecordReceiver()
         displays.registerDisplayListener(displayListener, ui)
         ShizukuBridge.connect()
+        if (!Prefs.tourDone) startTour() else askNotifications() // il permesso non deve coprire il benvenuto
+    }
+
+    private fun askNotifications() {
         val notify = "android.permission.POST_NOTIFICATIONS"
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(notify) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(notify), 1)
         }
+    }
+
+    // ------------------------------------------------------------------ tutorial
+
+    private fun startTour() {
+        if (tour != null) return
+        tab = 0; group = -1
+        showPage()
+        mainPage.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        tour = Tour(kit, tourHost).also {
+            root.addView(it, FrameLayout.LayoutParams(Kit.MATCH, Kit.MATCH))
+            it.requestApplyInsets()
+        }
+    }
+
+    private fun endTour(ask: Boolean = true) {
+        val t = tour ?: return
+        tour = null
+        root.removeView(t)
+        mainPage.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        home.touring = false
+        val first = !Prefs.tourDone
+        Prefs.tourDone = true
+        Prefs.save()
+        showPage()
+        if (first && ask) askNotifications()
+    }
+
+    private val tourHost = object : Tour.Host {
+        override fun chooseLanguage() = language()
+        override fun service() = ShizukuBridge.service != null
+        override fun glasses() = findGlassesDisplay() != null
+        override fun running() = running
+        override fun spots(): List<Tour.Spot> {
+            home.touring = true
+            updateStatus()
+            return home.spots(navBar)
+        }
+        override fun reveal(v: View, then: () -> Unit) {
+            // prima si misura la pagina, appena resa visibile per intero
+            scroll.post {
+                val r = android.graphics.Rect(0, 0, v.width, v.height)
+                if (generateSequence(v.parent) { it.parent }.any { it === scroll }) {
+                    scroll.offsetDescendantRectToMyCoords(v, r)
+                    scroll.scrollTo(0, r.top - dp(20))
+                }
+                scroll.post(then)
+            }
+        }
+        override fun tourPair() { endTour(ask = false); startPairing() } // lo chiede già l'associazione
+        override fun tourStart() { endTour(); if (!running) startAll() }
+        override fun tourEnd() = endTour()
+    }
+
+    /** Quello che accompagna un messaggio, scritto per intero nella scheda prima di inviarlo. */
+    private fun feedbackInfo(): String {
+        val d = findGlassesDisplay()
+        return listOf(
+            "RayNeo Desk ${com.rayneodex.BuildConfig.VERSION_NAME}, ${Languages.current}",
+            "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
+            "Glasses: " + if (d == null && GlassesImu.find(usb) == null) "-" else
+                "${if (GlassesImu.find(usb) != null) GlassesModel.of(GlassesImu.find(usb))?.label else "?"}" + (d?.let { ", ${it.mode.physicalWidth}x${it.mode.physicalHeight}@${it.mode.refreshRate.toInt()}" } ?: ""),
+        ).joinToString("\n")
+    }
+
+    override fun feedback() {
+        tab = 2; group = -1
+        showPage()
+        val f = guide.feedback ?: return
+        scroll.postDelayed({
+            val r = android.graphics.Rect(0, 0, f.width, f.height)
+            if (f.isAttachedToWindow) { scroll.offsetDescendantRectToMyCoords(f, r); scroll.smoothScrollTo(0, r.top - dp(12)) }
+        }, 80)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -263,8 +342,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun buildPages() {
         menus = Menus(this)
         home = HomePage(kit, this)
-        settings = SettingsPage(kit, menus.settings(), ::recenterSoon) { group = it; showPage() }
-        guide = GuidePage(kit) { guidedTest() }
+        settings = SettingsPage(kit, menus.settings(), ::recenterSoon, ::startTour) { group = it; showPage() }
+        guide = GuidePage(kit, ::feedbackInfo, ::startTour) { guidedTest() }
         HoloDesk.pages = menus.holo()
         HoloDesk.cinemaPages = menus.holoCinema()
     }
@@ -275,6 +354,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         buildPages()
         for ((b, text) in labels) b.text = text()
         showPage(true)
+        tour?.rebuild()
         pad.invalidate()
         // l'anteprima senza occhiali stava nella pagina di prima
         if (running && previewView != null && !padOpen) showRenderer()
@@ -398,7 +478,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
         // Android 15+ disegna sotto le barre di sistema: lascia lo spazio della barra di stato e di navigazione.
         mainPage.setOnApplyWindowInsetsListener { v, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars())
+            // con la tastiera aperta il campo per scrivermi deve restare in vista
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
@@ -742,6 +823,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 }, listOf(Kit.GOOD, Kit.WARN, Kit.HOT)[Temps.level()]),
             ),
         ))
+        tour?.refresh()
         home.previewNote.text = if (padOpen) "" else tr("Anteprima", "Preview")
     }
 
@@ -1120,7 +1202,9 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (padOpen) closePad()
+        if (tour?.back() == true) return
+        if (tour != null) endTour()
+        else if (padOpen) closePad()
         else if (tab == 1 && group >= 0) { group = -1; showPage() }
         else if (tab != 0) { tab = 0; showPage() }
         else @Suppress("DEPRECATION") super.onBackPressed()

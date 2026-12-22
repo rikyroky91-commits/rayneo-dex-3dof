@@ -413,6 +413,15 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   **Nessuno l'ha provato su occhiali veri.** Da farsi mandare: Impostazioni → Occhiali → Test guidato → rapporto. Air 2 Ultra escluso (altra interfaccia,
   pacchetti da 512 byte). Campo visivo lasciato a quello dei RayNeo (anche per loro 46° in diagonale).
 
+## Tutorial e «Scrivimi» (2026-12-22, ramo `tutorial-e-suggerimenti`): **solo test e pagine disegnate, mai provati sul telefono**
+Chiesto dall'utente: «tutorial interattivo, una guida e tour per chi non sa usare l'app la prima volta», richiamabile, e un campo per mandargli idee e problemi.
+- **Tutorial** (`ui/Tour`, `TourViews`, `TourGame`): benvenuto → 8 esercizi su una scrivania finta (`Lesson`) → 6 tappe sulla prima pagina vera (`HomePage.spots`) → cosa manca per
+  partire. Si apre da solo se `Prefs.tourDone` è falso (quindi una volta anche a chi aggiorna); poi da Impostazioni e Guida. Sta sopra a `mainPage` e non manda niente al desktop.
+  `TourPad` ripete gesti e tempi di `PadView`: **cambiando un gesto lì va cambiato anche qui**, nella lezione e nelle traduzioni. Il permesso delle notifiche si chiede alla fine.
+- **Scrivimi** (`ui/Feedback`, in fondo alla Guida, con un collegamento in fondo a Inizio): l'app non ha un server. Prepara il testo e apre GitHub (issue, pubblica) o un messaggio
+  Reddit privato all'account dell'utente; invia la persona. Versione, telefono e occhiali si vedono prima di inviare e si possono togliere. Niente `labels` nell'indirizzo di GitHub:
+  senza permessi sulla repo dà errore 404.
+
 ## Salotto 3D (2026-12-22, ramo di prova): calcolato e visto in anteprima, **mai provato negli occhiali**
 Chiesto dall'utente: una stanza «futuristica tech ma calda», divano, schermo centrale, oggetti da prendere e lanciare; «se graficamente viene abbozzato
 perde l'immedesimazione», e i riflessi dello schermo in tutto l'ambiente. Il realismo viene prima delle funzioni.

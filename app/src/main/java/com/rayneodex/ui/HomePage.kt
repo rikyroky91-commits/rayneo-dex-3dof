@@ -35,6 +35,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
         fun screen(p: Place)
         fun diagnostics()
         fun language() {}
+        fun feedback() {}
     }
 
     class Dot(val name: String, val value: String, val color: Int)
@@ -53,6 +54,12 @@ class HomePage(private val k: Kit, private val act: Actions) {
     private lateinit var follow: TextView
     private lateinit var lounge: TextView
     private lateinit var controls: LinearLayout
+    private lateinit var status: View
+    private lateinit var modes: Array<View>
+    private lateinit var quick: Array<View>
+    private lateinit var places: View
+    /** Durante il tutorial si vede tutto, anche quello che di solito aspetta il servizio. */
+    var touring = false
     private val dotViews = ArrayList<Triple<View, TextView, TextView>>()
     private val around = HashMap<Place, TextView>()
     lateinit var preview: FrameLayout
@@ -103,10 +110,11 @@ class HomePage(private val k: Kit, private val act: Actions) {
                 addView(k.column().apply { addView(name); addView(value) }, LinearLayout.LayoutParams(0, Kit.WRAP, 1f))
             }
         }
-        addView(k.clickable(k.column(4).apply {
+        status = k.clickable(k.column(4).apply {
             addView(k.side(dots[0], dots[1], space = 0))
             addView(k.side(dots[2], dots[3], space = 0))
-        }) { act.diagnostics() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(12) })
+        }) { act.diagnostics() }
+        addView(status, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(12) })
 
         previewNote = k.text("", 14f, Kit.MUTED).apply { gravity = Gravity.CENTER; setPadding(k.dp(20), 0, k.dp(20), 0) }
         preview = object : FrameLayout(k.c) {
@@ -118,24 +126,27 @@ class HomePage(private val k: Kit, private val act: Actions) {
 
         controls = k.column().apply {
             addView(k.title(tr("COME VUOI COMANDARLO?", "HOW DO YOU WANT TO CONTROL IT?")))
-            addView(k.side(
+            val first = k.side(
                 k.tile("📱", tr("Mouse aereo", "Air mouse"), tr("Muovi il telefono, tocca per cliccare", "Move the phone, tap to click"), Color.rgb(30, 58, 128)) { act.air() },
                 k.tile("👆", "Touchpad", tr("Il telefono come quello di un portatile", "The phone as a laptop trackpad")) { act.touch() },
-            ))
+            )
+            addView(first)
             addView(k.gap(10))
             addView(k.side(
                 k.tile("🤏", tr("Mani", "Hands"), tr("Fai tutto indicando e pizzicando, senza toccare altro", "Do everything by pointing and pinching")) { act.hands() },
                 k.tile("🎬", tr("Cinema", "Cinema"), tr("Un film in HDR, in una stanza buia", "A film in HDR, in a dark room"), Color.rgb(72, 40, 118)) { act.cinema() },
             ))
             addView(k.gap(10))
-            addView(k.tile("🧍", tr("Touchpad con 6DoF", "Touchpad with 6DoF"), tr("Telefono in mano, senza gesti: ti sporgi e gli schermi restano fermi. La camera guarda solo dov'è il viso", "Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is")) { act.startInHand() },
-                LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
+            val seated = k.tile("🧍", tr("Touchpad con 6DoF", "Touchpad with 6DoF"), tr("Telefono in mano, senza gesti: ti sporgi e gli schermi restano fermi. La camera guarda solo dov'è il viso", "Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is")) { act.startInHand() }
+            modes = arrayOf(first, seated)
+            addView(seated, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
             addView(k.title(tr("COMANDI RAPIDI", "QUICK ACTIONS")))
-            addView(k.side(
+            val actions = k.side(
                 k.button(tr("Ricentra", "Recenter"), Kit.SOFT, 14f) { act.recenter() },
                 k.button("☰ Menu", Kit.SOFT, 14f) { act.menu() },
                 k.button(tr("Affianca", "Tile"), Kit.SOFT, 14f) { act.tile() }, space = 8,
-            ))
+            )
+            addView(actions)
             addView(k.gap(8))
             addView(k.side(
                 k.button("Home", Kit.SOFT, 14f) { act.home() },
@@ -156,19 +167,35 @@ class HomePage(private val k: Kit, private val act: Actions) {
                 Prefs.save()
                 showFollow()
             }
+            quick = arrayOf(actions, lounge)
             addView(lounge, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
             addView(k.title(tr("SCHERMI ATTORNO A TE", "SCREENS AROUND YOU")))
-            addView(k.card().apply {
+            places = k.card().apply {
                 addView(k.text(tr("Tocca un posto per aggiungere o togliere uno schermo", "Tap a spot to add or remove a screen"), 13.5f, Kit.MUTED).apply { setPadding(0, 0, 0, k.dp(12)) })
                 fun spot(p: Place) = k.button("", Kit.SOFT, 13.5f) { act.screen(p) }.also { around[p] = it }
                 fun line(vararg v: View) = addView(k.side(*v, space = 8), LinearLayout.LayoutParams(Kit.MATCH, k.dp(58)).apply { bottomMargin = k.dp(8) })
                 line(View(k.c), spot(Place.UP), View(k.c))
                 line(spot(Place.LEFT), k.button(tr("Centro", "Center"), Kit.ACCENT, 13.5f) {}, spot(Place.RIGHT))
                 line(View(k.c), spot(Place.DOWN), View(k.c))
-            })
+            }
+            addView(places)
         }
         addView(controls)
+        addView(k.flat(k.text("💬  " + tr("Idee o problemi? Scrivimi", "Ideas or problems? Write to me"), 14.5f, Kit.ACCENT_TEXT, true).apply {
+            gravity = Gravity.CENTER
+            minHeight = k.dp(52)
+        }) { act.feedback() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(14) })
     }
+
+    /** Le tappe del tutorial su questa pagina, dall'alto in basso; [nav] = la barra in fondo. */
+    fun spots(nav: View) = listOf(
+        Tour.Spot(tr("Si parte da qui", "It starts here"), tr("Questo pulsante accende e spegne il desktop. Se manca qualcosa, qui sopra compare il passo da fare.", "This button turns the desktop on and off. If something is missing, the step to take appears above it."), start),
+        Tour.Spot(tr("Tutto a posto?", "All good?"), tr("Verde vuol dire pronto. Tocca qui se qualcosa non va: trovi i dettagli.", "Green means ready. Tap here if something is wrong: you will find the details."), status),
+        Tour.Spot(tr("Scegli come comandarlo", "Choose how to control it"), tr("Mouse aereo: punti col telefono. Touchpad: come ti sei appena allenato. Mani: solo con i gesti. Cinema: per i film.", "Air mouse: point with the phone. Touchpad: as you just practised. Hands: gestures only. Cinema: for films."), *modes),
+        Tour.Spot(tr("Comandi rapidi", "Quick actions"), tr("Ricentra se lo schermo è finito di lato, Affianca per ordinare le finestre. Più sotto scegli se gli schermi stanno fermi o ti seguono.", "Recenter if the screen has drifted, Tile to arrange the windows. Below, choose whether the screens stay put or follow you."), *quick),
+        Tour.Spot(tr("Aggiungi schermi", "Add screens"), tr("Fino a cinque: tocca un posto e lo schermo compare lì, attorno a te.", "Up to five: tap a spot and the screen appears there, around you."), places),
+        Tour.Spot(tr("Impostazioni e Guida", "Settings and Guide"), tr("Nelle Impostazioni regoli grandezza, velocità e lingua. La Guida spiega ogni gesto, anche quelli con le mani.", "In Settings you adjust size, speed and language. The Guide explains every gesture, hands included."), nav),
+    )
 
     private fun showFollow() {
         lounge.text = if (Prefs.vrRoom) tr("Sei nel salotto 3D: torna allo sfondo nero", "You are in the 3D lounge: back to black") else tr("🛋️  Entra nel salotto 3D", "🛋️  Enter the 3D lounge")
@@ -214,7 +241,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
             d.third.text = v.value
         }
         preview.visibility = if (s.running && !s.glasses) View.VISIBLE else View.GONE
-        controls.visibility = if (s.service || s.running) View.VISIBLE else View.GONE
+        controls.visibility = if (s.service || s.running || touring) View.VISIBLE else View.GONE
         for ((p, b) in around) {
             val on = p in s.screens
             b.text = if (on) "✓ ${place(p)}" else "＋ ${place(p)}"

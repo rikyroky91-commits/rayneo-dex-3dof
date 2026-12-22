@@ -1,22 +1,33 @@
 package com.rayneodex.ui
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Looper
 import android.view.View
 import android.view.View.MeasureSpec
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
 import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.Place
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Duration
 
 /** Disegna ogni pagina come sul telefono (build/pagine/): si vedono testi tagliati e sovrapposti senza installare niente. */
 @RunWith(RobolectricTestRunner::class)
@@ -82,6 +93,7 @@ class PagesTest {
     }
 
     private fun all(lang: String) {
+        tour(lang)
         val c = ApplicationProvider.getApplicationContext<Context>()
         val k = Kit(c)
         val dots = listOf(
@@ -111,7 +123,7 @@ class PagesTest {
                 shoot("$lang-settings-$i", v)
             }
         }
-        shoot("$lang-guide", GuidePage(k) {}.view {})
+        shoot("$lang-guide", GuidePage(k, { "RayNeo Desk 0.1.120, en\nsamsung SM-S947B, Android 17\nGlasses: RayNeo Air 4 Pro, 1920x1080@60" }) {}.view {})
         HoloDesk.pages = menus.holo()
         HoloDesk.info = { "38 °C" }
         for (i in HoloDesk.pages.indices) {
@@ -162,6 +174,60 @@ class PagesTest {
     @Test
     @Config(qualifiers = "pt-rBR-w411dp-h891dp-xhdpi")
     fun portoghese() = all("pt")
+
+    /** Tutte le tappe del tutorial, sopra alla vera prima pagina e dentro a una finestra vera. */
+    private fun tour(lang: String) {
+        val a = Robolectric.buildActivity(Activity::class.java).also { it.get().setTheme(android.R.style.Theme_DeviceDefault_NoActionBar) }.setup().get()
+        val k = Kit(a)
+        val home = HomePage(k, actions)
+        val scroll = ScrollView(a).apply { addView(home.view) }
+        val nav = k.text("⌂      ⚙      ?", 20f)
+        val root = FrameLayout(a).apply {
+            addView(k.column().apply {
+                addView(scroll, LinearLayout.LayoutParams(Kit.MATCH, 0, 1f))
+                addView(nav, LinearLayout.LayoutParams(Kit.MATCH, k.dp(64)))
+            })
+        }
+        a.setContentView(root)
+        var service = false
+        val t = Tour(k, object : Tour.Host {
+            override fun chooseLanguage() {}
+            override fun service() = service
+            override fun glasses() = false
+            override fun running() = false
+            override fun spots(): List<Tour.Spot> {
+                home.touring = true
+                home.update(HomePage.State(service, "", false, false, emptyList()))
+                return home.spots(nav)
+            }
+            override fun reveal(v: View, then: () -> Unit) {
+                scroll.post {
+                    if (v !== nav) {
+                        val r = Rect()
+                        scroll.offsetDescendantRectToMyCoords(v, r)
+                        scroll.scrollTo(0, r.top - k.dp(20))
+                    }
+                    scroll.post(then)
+                }
+            }
+            override fun tourPair() {}
+            override fun tourStart() {}
+            override fun tourEnd() {}
+        })
+        root.addView(t, FrameLayout.LayoutParams(Kit.MATCH, Kit.MATCH))
+        assertEquals(1 + Lesson.entries.size + 6 + 1, t.steps)
+        for (i in 0 until t.steps) {
+            t.show(i)
+            // le animazioni si ripetono per sempre: si avanza di poco invece di aspettare che finiscano
+            repeat(6) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60)) }
+            save("$lang-tour-%02d".format(i), Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) })
+        }
+        service = true
+        t.refresh()
+        assertTrue(t.back())
+        t.show(0)
+        assertFalse(t.back())
+    }
 
     /** Ogni riquadro dell'Holo Desk risponde al centro, e i bordi non si confondono. */
     @Test

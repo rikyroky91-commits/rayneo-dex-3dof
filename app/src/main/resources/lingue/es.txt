@@ -550,3 +550,77 @@ Advanced options (%d)  ▾	Opciones avanzadas (%d)  ▾
 Back to normal	Volver a lo normal
 Cinema	Cine
 Film	Película
+Write to me	Escríbeme
+An idea, something that does not work, a phone or glasses you have tried: I read everything.	Una idea, algo que no funciona, un teléfono o unas gafas que has probado: lo leo todo.
+What were you doing? What happened?	¿Qué estabas haciendo? ¿Qué pasó?
+I would like it to…	Me gustaría que…
+Idea	Idea
+Problem	Problema
+Add phone and version	Añadir teléfono y versión
+Write something first	Primero escribe algo
+Continue on GitHub	Continuar en GitHub
+Private message on Reddit	Mensaje privado en Reddit
+The site opens with your text ready and you send it: you need an account. On GitHub everyone can read it. The text is also on your clipboard in case it is missing.	Se abre la web con el texto ya preparado y lo envías tú: hace falta una cuenta. En GitHub lo puede leer todo el mundo. El texto queda también en el portapapeles por si faltara.
+No browser: the text is on your clipboard	No hay navegador: el texto está en el portapapeles
+Tutorial: try the gestures	Tutorial: prueba los gestos
+Ideas or problems? Write to me	¿Ideas o problemas? Escríbeme
+It starts here	Se empieza aquí
+This button turns the desktop on and off. If something is missing, the step to take appears above it.	Este botón enciende y apaga el escritorio. Si falta algo, encima aparece el paso que toca.
+All good?	¿Todo bien?
+Green means ready. Tap here if something is wrong: you will find the details.	Verde significa listo. Toca aquí si algo falla: encontrarás los detalles.
+Choose how to control it	Elige cómo controlarlo
+Air mouse: point with the phone. Touchpad: as you just practised. Hands: gestures only. Cinema: for films.	Ratón aéreo: apuntas con el teléfono. Touchpad: como acabas de practicar. Manos: solo con gestos. Cine: para películas.
+Quick actions	Acciones rápidas
+Recenter if the screen has drifted, Tile to arrange the windows. Below, choose whether the screens stay put or follow you.	Centrar si la pantalla se ha ido a un lado, Mosaico para ordenar las ventanas. Debajo eliges si las pantallas se quedan fijas o te siguen.
+Add screens	Añade pantallas
+Up to five: tap a spot and the screen appears there, around you.	Hasta cinco: toca un sitio y la pantalla aparece ahí, a tu alrededor.
+Settings and Guide	Ajustes y Guía
+In Settings you adjust size, speed and language. The Guide explains every gesture, hands included.	En Ajustes cambias tamaño, velocidad e idioma. La Guía explica cada gesto, también los de las manos.
+Replay the tutorial	Repetir el tutorial
+Leave the tutorial	Salir del tutorial
+Welcome to RayNeo Desk	Bienvenido a RayNeo Desk
+Samsung DeX on big screens fixed in space, controlled from your phone.	Samsung DeX en grandes pantallas fijas en el espacio, controladas desde el teléfono.
+Practise the gestures on a pretend desktop. No glasses needed.	Practicas los gestos en un escritorio de prueba. No hacen falta las gafas.
+See where everything is in the app.	Ves dónde está cada cosa en la app.
+Set up what is missing and start.	Preparas lo que falta y empiezas.
+Start: it takes two minutes	Empezar: son dos minutos
+I already know how to use it	Ya sé cómo se usa
+Perfect!	¡Perfecto!
+Try it below, like on a touchpad	Pruébalo aquí abajo, como en un touchpad
+Next	Siguiente
+Skip this one	Saltar este
+Move the pointer	Mueve el puntero
+Slide one finger and bring the arrow onto the circle. With the air mouse you move the phone instead; the rest is the same.	Desliza un dedo y lleva la flecha al círculo. Con el ratón aéreo se mueve el teléfono; lo demás es igual.
+Click	Haz clic
+Bring the arrow onto the button, then tap quickly. The Volume − key clicks too.	Lleva la flecha al botón y da un toque rápido. La tecla Volumen − también hace clic.
+Drag	Arrastra
+With the arrow on the card: tap, put your finger straight back down and take it to the box. This is how you move windows and select text.	Con la flecha sobre la tarjeta: toca, vuelve a apoyar el dedo enseguida y llévala al recuadro. Así mueves ventanas y seleccionas texto.
+Scroll	Desplázate
+Two fingers upwards, down to the end of the page. Spread them instead to zoom in.	Dos dedos hacia arriba, hasta el final de la página. Si los separas, haces zoom.
+Right click	Clic derecho
+A quick tap with two fingers opens the menu of what you are pointing at. Volume + does the same.	Un toque rápido con dos dedos abre el menú de lo que estás señalando. Volumen + hace lo mismo.
+Bring the screen back in front of you	Vuelve a poner la pantalla frente a ti
+The most useful gesture: look straight ahead and hold two fingers still until it buzzes.	El gesto más útil: mira al frente y mantén dos dedos quietos hasta que vibre.
+Bring the screens closer	Acerca las pantallas
+Three fingers up bring all the screens closer, down push them away.	Tres dedos hacia arriba acercan todas las pantallas; hacia abajo las alejan.
+Open the Holo Desk	Abre el Holo Desk
+A tap with four fingers opens the menu inside the glasses: windows, volume, keyboard, screens. A tap with three leaves the touchpad.	Un toque con cuatro dedos abre el menú dentro de las gafas: ventanas, volumen, teclado, pantallas. Con tres dedos sales del touchpad.
+Almost: tap, go straight back down and keep your finger down until the box	Casi: toca, vuelve a bajar enseguida y no levantes el dedo hasta el recuadro
+Almost: bring the arrow onto the button first	Casi: primero lleva la flecha al botón
+Now you know all you need	Ya sabes todo lo que necesitas
+Only once: Wireless debugging opens, you tap “Pair device with pairing code” and type the 6 digits into the app's notification.	Solo una vez: se abre Depuración inalámbrica, tocas «Vincular dispositivo con código de vinculación» y escribes los 6 dígitos en la notificación de la app.
+With the USB-C cable. Without them you can still start, with a preview on the phone.	Con el cable USB-C. Sin ellas también puedes empezar, con una vista previa en el teléfono.
+Want to see the tutorial again? It is in Settings and in the Guide. At the bottom of the Guide you can write to me with ideas and problems.	¿Quieres repetir el tutorial? Está en Ajustes y en la Guía. Al final de la Guía puedes escribirme ideas y problemas.
+Later	Más tarde
+Service is on	Servicio activo
+Glasses connected	Gafas conectadas
+Finish	Terminar
+Click me	Púlsame
+Here	Aquí
+Card	Tarjeta
+Straight ahead	Justo frente a ti
+I drifted to the side	Me he ido a un lado
+Bring me closer	Acércame
+Where is the menu?	¿Dónde está el menú?
+End of the page	Fin de la página
+Practice area	Zona de práctica

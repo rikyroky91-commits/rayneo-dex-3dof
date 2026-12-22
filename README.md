@@ -64,6 +64,7 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 | 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |
 | ⚡ **Start without Shizuku** | Pair once with a six-digit code. After a reboot the app starts its own service. |
 | ✨ **An app anyone can use** | One step at a time to get going, plain words for every setting, advanced options tucked away but all there. English, Italian, Spanish, French, German and Brazilian Portuguese: tap 🌐 on the first page. |
+| 🎓 **Learn it in two minutes** | A hands-on tutorial opens the first time: practise every gesture on a pretend desktop, no glasses needed. It is always there in Settings. |
 | ✋ **Drag inside web pages** | Tap, put your finger straight back down and move: it selects text and moves cards and files, without clicking them first. |
 | 🕶️ **XREAL Air, Air 2 and Air 2 Pro (experimental)** | First support for their motion sensor, written from the public protocol. **Nobody has tried it on real glasses yet**: if you own a pair, please tell us. |
 
@@ -108,7 +109,7 @@ Tap **Stop** or close the app. The virtual screens go away and open apps return 
 
 ## Found a problem?
 
-Please [open an issue](https://github.com/rikyroky91-commits/rayneo-dex-3dof/issues) with your phone, glasses and app version.
+Write from the app, at the bottom of the **Guide**, or [open an issue](https://github.com/rikyroky91-commits/rayneo-dex-3dof/issues) with your phone, glasses and app version.
 The guided test ends with a report you can share: it helps a lot, above all with XREAL glasses.
 If this version gives you trouble, [v0.1.65](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/tag/v0.1.65) is the previous one,
 in Italian only and with Shizuku required: uninstall the app before going back to it.

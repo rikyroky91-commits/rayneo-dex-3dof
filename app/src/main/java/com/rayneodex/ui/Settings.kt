@@ -23,7 +23,7 @@ sealed class Item(val title: String, val help: String, val advanced: Boolean) {
 class Group(val icon: String, val title: String, val summary: String, val items: List<Item>)
 
 /** Disegna l'elenco degli argomenti e la pagina di ognuno. */
-class SettingsPage(private val k: Kit, private val groups: List<Group>, private val recenter: () -> Unit, private val open: (Int) -> Unit) {
+class SettingsPage(private val k: Kit, private val groups: List<Group>, private val recenter: () -> Unit, private val tour: () -> Unit = {}, private val open: (Int) -> Unit) {
     private val live = ArrayList<Pair<TextView, Item.Live>>()
     var advanced = false
         private set
@@ -31,6 +31,7 @@ class SettingsPage(private val k: Kit, private val groups: List<Group>, private 
     fun list(): View = k.column(16).apply {
         addView(k.text(tr("Impostazioni", "Settings"), 28f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(14)) })
         addView(k.button("◎  " + tr("Ricentra la vista", "Recenter the view"), Kit.ACCENT, 16f) { recenter() }, below())
+        addView(k.button("🎓  " + tr("Rivedi il tutorial", "Replay the tutorial"), Kit.SOFT, 16f) { tour() }, below())
         for ((i, g) in groups.withIndex()) {
             val r = k.row().apply { setPadding(k.dp(16), k.dp(14), k.dp(14), k.dp(14)) }
             r.addView(k.text(g.icon, 24f).apply { minWidth = k.dp(42) })

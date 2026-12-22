@@ -6,7 +6,11 @@ import android.widget.LinearLayout
 import com.rayneodex.tr
 
 /** Istruzioni brevi, un argomento per scheda: si apre quella che serve. */
-class GuidePage(private val k: Kit, private val test: () -> Unit) {
+class GuidePage(private val k: Kit, private val info: () -> String = { "" }, private val tour: () -> Unit = {}, private val test: () -> Unit) {
+    /** In fondo alla pagina: ci si arriva anche da Inizio. */
+    var feedback: View? = null
+        private set
+
     private class Topic(val icon: String, val title: String, val lines: List<Pair<String, String>>)
 
     private val topics = listOf(
@@ -69,6 +73,8 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
 
     fun view(refresh: () -> Unit): View = k.column(16).apply {
         addView(k.text(tr("Guida", "Guide"), 28f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(14)) })
+        isFocusableInTouchMode = true // altrimenti il campo in fondo si prende il fuoco e apre la tastiera
+        addView(k.button("🎓  " + tr("Tutorial: prova i gesti", "Tutorial: try the gestures"), Kit.ACCENT) { tour() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { bottomMargin = k.dp(12) })
         for ((i, t) in topics.withIndex()) {
             val on = i == openTopic
             val box = k.column(16)
@@ -86,6 +92,7 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
         }
         addView(k.button(tr("Test guidato degli occhiali", "Guided glasses test"), Kit.SOFT) { test() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(6) })
         addView(k.button(tr("Licenze", "Licences"), Kit.SOFT) { licences() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(10) })
+        feedback = Feedback.card(k, info).also { addView(it, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(22) }) }
         addView(k.text(tr("© 2026 rikyroky91-commits. Tutti i diritti riservati.", "© 2026 rikyroky91-commits. All rights reserved."), 13f, Kit.MUTED).apply { setPadding(k.dp(4), k.dp(14), 0, 0) })
     }
 }
