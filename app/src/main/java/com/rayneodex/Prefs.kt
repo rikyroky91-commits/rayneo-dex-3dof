@@ -10,6 +10,8 @@ object Prefs {
     const val COLORS_HDR = 2
     /** HDR senza correzione dei colori. */
     const val COLORS_HDR_FULL = 3
+    /** Valore di [ambient]: la stanza 3D. */
+    const val ROOM_3D = 4
     const val PANEL_MIN = 12f // tre schermi interi nel campo visivo
     const val PANEL_MAX = 100f
     const val PANEL_NORMAL = 40f
@@ -71,8 +73,26 @@ object Prefs {
     @Volatile var game1440 = true
     /** Densità degli occhiali da rimettere dopo un gioco nel Cinema (0 = di serie, -1 = niente da rimettere). */
     @Volatile var glassesDpi = -1
-    /** Stanza attorno al video: 0 = spenta, 1 = luce, 2 = sala con riflesso, 3 = stelle. */
+    /** Stanza attorno al video: 0 = spenta, 1 = luce, 2 = sala con riflesso, 3 = stelle, 4 = la stanza 3D ([ROOM_3D]). */
     @Volatile var ambient = 1
+    /** Stanza 3D attorno agli schermi del desktop (render/RoomScene); nel Cinema è [ambient] = 4. */
+    @Volatile var vrRoom = false
+        private set
+    /** Luci della stanza: 0 = quasi spente, 1 = soffuse, 2 = accese. */
+    @Volatile var roomLight = 2
+    /** Grandezza degli schermi nell'altra modalità: nella stanza servono più piccoli, per vederla attorno. */
+    private var otherDeg = 28f
+
+    /** Accende o spegne la stanza; ognuna delle due modalità ricorda la sua grandezza degli schermi. */
+    fun room(on: Boolean) {
+        if (on == vrRoom) return
+        panelDeg = otherDeg.also { otherDeg = panelDeg }
+        vrRoom = on
+    }
+
+    /** Ci si trova nella stanza, sul desktop o nel Cinema. */
+    val inRoom get() = if (inCinema()) ambient == ROOM_3D else vrRoom
+
     /** Larghezza dello schermo del Cinema in gradi: più stretta del campo visivo, così attorno si vede la luce. */
     @Volatile var cinemaDeg = CINEMA_NORMAL
     /** 6DoF da seduti con la camera frontale: 0 = spento, 1 = naturale, 2 = accentuato. */
@@ -114,8 +134,13 @@ object Prefs {
     /** Larghezza di quello che si sta guardando: gli schermi del desktop o il Cinema. */
     val shownDeg get() = if (inCinema()) cinemaDeg else panelDeg
 
+    /** Per leggere i file dell'app da dove non c'è una schermata. */
+    var app: Context? = null
+        private set
+
     fun init(context: Context) {
         if (sp != null) return
+        app = context.applicationContext
         val p = context.applicationContext.getSharedPreferences("rayneo", Context.MODE_PRIVATE)
         sp = p
         curved = p.getBoolean("curved", curved)
@@ -146,7 +171,10 @@ object Prefs {
         autoCinema = p.getBoolean("autoCinema", autoCinema)
         game1440 = p.getBoolean("game1440", game1440)
         glassesDpi = p.getInt("glassesDpi", glassesDpi)
-        ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
+        ambient = p.getInt("ambient", ambient).coerceIn(0, ROOM_3D)
+        vrRoom = p.getBoolean("vrRoom", vrRoom)
+        roomLight = p.getInt("roomLight", roomLight).coerceIn(0, 2)
+        otherDeg = p.getFloat("otherDeg", otherDeg)
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
         handMouse = p.getBoolean("handMouse", handMouse)
@@ -196,6 +224,9 @@ object Prefs {
             ?.putInt("glassesDpi", glassesDpi)
             ?.putBoolean("game1440", game1440)
             ?.putInt("ambient", ambient)
+            ?.putBoolean("vrRoom", vrRoom)
+            ?.putInt("roomLight", roomLight)
+            ?.putFloat("otherDeg", otherDeg)
             ?.putFloat("cinemaDeg", cinemaDeg)
             ?.putInt("seatLevel", seatLevel)
             ?.putBoolean("handMouse", handMouse)

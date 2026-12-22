@@ -49,6 +49,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
     private lateinit var guideOther: TextView
     private lateinit var start: TextView
     private lateinit var follow: TextView
+    private lateinit var lounge: TextView
     private lateinit var controls: LinearLayout
     private val dotViews = ArrayList<Triple<View, TextView, TextView>>()
     private val around = HashMap<Place, TextView>()
@@ -140,6 +141,13 @@ class HomePage(private val k: Kit, private val act: Actions) {
                 showFollow()
             }
             addView(follow, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
+            addView(k.gap(8))
+            lounge = k.button("", Kit.SOFT, 14f) {
+                Prefs.room(!Prefs.vrRoom)
+                Prefs.save()
+                showFollow()
+            }
+            addView(lounge, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
             addView(k.title(tr("SCHERMI ATTORNO A TE", "SCREENS AROUND YOU")))
             addView(k.card().apply {
                 addView(k.text(tr("Tocca un posto per aggiungere o togliere uno schermo", "Tap a spot to add or remove a screen"), 13.5f, Kit.MUTED).apply { setPadding(0, 0, 0, k.dp(12)) })
@@ -154,6 +162,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
     }
 
     private fun showFollow() {
+        lounge.text = if (Prefs.vrRoom) tr("Sei nel salotto 3D: torna allo sfondo nero", "You are in the 3D lounge: back to black") else tr("🛋️  Entra nel salotto 3D", "🛋️  Enter the 3D lounge")
         follow.text = when {
             !Prefs.smoothFollow -> tr("Schermi fermi nello spazio  ⇄", "Screens fixed in space  ⇄")
             PoseHub.follows -> tr("Schermi che seguono lo sguardo  ⇄", "Screens follow your gaze  ⇄")

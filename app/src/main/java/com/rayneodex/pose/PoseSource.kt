@@ -40,7 +40,7 @@ object PoseHub {
      * «Lo schermo mi segue», ma non mentre si usano le mani o il 6DoF: tutti e due hanno senso solo con gli schermi fermi
      * nello spazio. Con lo schermo che seguiva la testa la mira delle mani scappava e il 6DoF era azzerato (2026-12-22).
      */
-    val follows get() = Prefs.smoothFollow && !HandInput.enabled && !(Prefs.seatLevel > 0 && FaceCamera.following)
+    val follows get() = Prefs.smoothFollow && !Prefs.inRoom && !HandInput.enabled && !(Prefs.seatLevel > 0 && FaceCamera.following)
 
     fun active(): PoseSource? {
         val g = GlassesImu.pose

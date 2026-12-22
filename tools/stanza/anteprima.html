@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><title>Stanza</title>
+<style>body{margin:0;background:#000;overflow:hidden}canvas{width:100vw;height:auto;display:block}#e{position:fixed;left:8px;top:8px;color:#f88;font:14px monospace;white-space:pre-wrap}</style>
+<canvas id="c" width="1920" height="1080"></canvas><div id="e"></div>
+<script>
+// Stessi file e stessi shader dell'app. Trascina per guardarti attorno, rotella = campo visivo.
+const S='../../app/src/main/assets/stanza/', c=document.getElementById('c'), err=t=>document.getElementById('e').textContent+=t+'\n';
+const gl=c.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true});
+const V=Date.now(), txt=u=>fetch(u+'?'+V).then(r=>r.text()), img=async u=>createImageBitmap(await (await fetch(u+'?'+V)).blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o};
+window.view={yaw:0,pitch:0,fov:40.7,eye:[0,0,0],lamp:1,bright:2,deg:28,film:0,time:3,glow:-1,run:true};
+function shader(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))err(gl.getShaderInfoLog(x));return x}
+function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))err(gl.getProgramInfoLog(p));return p}
+function tex(im,mip,rep){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);if(mip)gl.generateMipmap(gl.TEXTURE_2D);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,rep?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+// immagini finte per lo schermo
+function film(k){const x=document.createElement('canvas');x.width=1600;x.height=900;const g=x.getContext('2d');
+ if(k==0){let a=g.createLinearGradient(0,0,0,900);a.addColorStop(0,'#0b2a5e');a.addColorStop(.5,'#e8743a');a.addColorStop(.62,'#ffd28a');a.addColorStop(.63,'#0d3a4c');a.addColorStop(1,'#06141f');g.fillStyle=a;g.fillRect(0,0,1600,900);g.fillStyle='#fff3d0';g.beginPath();g.arc(1050,470,70,0,7);g.fill();g.fillStyle='#120d18';g.beginPath();g.moveTo(0,570);for(let i=0;i<=16;i++)g.lineTo(i*100,430+90*Math.sin(i*1.7)+50*Math.sin(i*.6));g.lineTo(1600,570);g.fill()}
+ if(k==1){g.fillStyle='#e9eef5';g.fillRect(0,0,1600,900);g.fillStyle='#1f5fd0';g.fillRect(0,0,1600,70);g.fillStyle='#fff';g.fillRect(80,130,900,640);g.fillStyle='#334';for(let i=0;i<14;i++)g.fillRect(120,170+i*40,500+300*Math.abs(Math.sin(i*3)),14);g.fillStyle='#f0b429';g.fillRect(1040,130,470,300);g.fillStyle='#18a999';g.fillRect(1040,470,470,300)}
+ if(k==2){let a=g.createLinearGradient(0,0,1600,0);a.addColorStop(0,'#ff1530');a.addColorStop(.5,'#3a1060');a.addColorStop(1,'#0a6cff');g.fillStyle=a;g.fillRect(0,0,1600,900);g.fillStyle='#fff';g.font='bold 200px sans-serif';g.fillText('3 : 2',560,520)}
+ if(k==3){g.fillStyle='#000';g.fillRect(0,0,1600,900)}
+ return x}
+(async()=>{
+ const [vs,fs,bin,luce,sch,att,fuo,ogg,sup]=await Promise.all([txt(S+'stanza.vert'),txt(S+'stanza.frag'),fetch(S+'stanza.bin?'+V).then(r=>r.arrayBuffer()),...['luce','schermo','attorno','fuori','oggetti','superfici'].map(n=>img(S+n+'.webp'))]);
+ const p=program(vs,fs),u=n=>gl.getUniformLocation(p,n),d=new DataView(bin);let o=4;const I=()=>{o+=4;return d.getInt32(o-4,true)},F=()=>{o+=4;return d.getFloat32(o-4,true)};
+ const nm=I(),ng=I(),nv=I(),ni=I(),ns=I(),mats=new Float32Array(96*4);for(let i=0;i<nm*8;i++)mats[i]=F();const G=[];for(let i=0;i<ng;i++)G.push({first:I(),count:I(),r:F(),h:F()});o+=ns*24;
+ const va=gl.createVertexArray();gl.bindVertexArray(va);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(bin,o,nv*20),gl.STATIC_DRAW);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(bin,o+nv*20,ni*4),gl.STATIC_DRAW);
+ gl.vertexAttribPointer(0,4,gl.SHORT,false,20,0);gl.vertexAttribPointer(1,3,gl.BYTE,true,20,8);gl.vertexAttribPointer(2,2,gl.UNSIGNED_SHORT,true,20,12);gl.vertexAttribPointer(3,2,gl.SHORT,false,20,16);for(let i=0;i<4;i++)gl.enableVertexAttribArray(i);
+ const T={uLuce:tex(luce),uSchermo:tex(sch),uAttorno:tex(att,1,1),uFuori:tex(fuo,1),uOggetti:tex(ogg,1)};
+ const an=gl.getExtension('EXT_texture_filter_anisotropic'),arr=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,arr);{const x=new OffscreenCanvas(512,sup.height),g=x.getContext('2d');g.drawImage(sup,0,0);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA,512,512,sup.height/512,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(g.getImageData(0,0,512,sup.height).data.buffer))}
+ gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(an)gl.texParameterf(gl.TEXTURE_2D_ARRAY,an.TEXTURE_MAX_ANISOTROPY_EXT,8);
+ // lo schermo
+ gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);const films=[0,1,2,3].map(k=>{const f=film(k),s=document.createElement('canvas');s.width=256;s.height=144;const g=s.getContext('2d',{willReadFrequently:true});g.drawImage(f,0,0,256,144);
+  const z=[0,1,2].map(i=>{const q=g.getImageData(i*85,0,85,144).data;let a=[0,0,0];for(let j=0;j<q.length;j+=4)for(let e=0;e<3;e++)a[e]+=Math.pow(q[j+e]/255,2.2);return a.map(e=>e/(q.length/4))}).flat();const y=document.createElement('canvas');y.width=3;y.height=1;const h=y.getContext('2d');z.forEach((v,i)=>{if(i%3==0){h.fillStyle=`rgb(${z.slice(i,i+3).map(e=>Math.round(255*Math.sqrt(e)))})`;h.fillRect(i/3,0,1,1)}});return{big:tex(f,1),small:tex(s,1),zone:tex(y)}});gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+ const sp=program(`#version 300 es
+layout(location=0) in vec4 a;uniform mat4 m;uniform vec4 r;out vec2 v;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);v=q;gl_Position=m*vec4((q*2.-1.)*r.zw+vec2(0,r.x),r.y,1);}`,`#version 300 es
+precision highp float;uniform sampler2D t;uniform float b;in vec2 v;out vec4 o;void main(){o=b>.5?vec4(.02,.02,.024,1):texture(t,v);}`);
+ const M=(x,y,z,ry=0)=>{const a=Math.cos(ry),b=Math.sin(ry);return new Float32Array([a,0,-b,0,0,1,0,0,b,0,a,0,x,y,z,1])},top=.4275-1.15;
+ window.pose=[M(0,0,0),M(.37,top+.066,-1.36,1.2),M(-.20,top+.049,-1.17,-.7),M(.10,top+.020,-1.20),M(-.44,top+.060,-1.36),M(.50,top+.041,-1.42,.6)];
+ const draw=()=>{const w=window.view,W=c.width,H=c.height,f=1/Math.tan(w.fov*Math.PI/360),n=.03,z=30,P=new Float32Array([f,0,0,0,0,f*W/H,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0]),cy=Math.cos(w.yaw*Math.PI/180),sy=Math.sin(w.yaw*Math.PI/180),cp=Math.cos(w.pitch*Math.PI/180),s=-Math.sin(w.pitch*Math.PI/180);
+  // destra e su positivi
+  const R=new Float32Array([cy,sy*s,-sy*cp,0, 0,cp,s,0, sy,-cy*s,cy*cp,0, 0,0,0,1]);const T0=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,-w.eye[0],-w.eye[1],-w.eye[2],1]),mvp=mul(P,mul(R,T0));
+  const hw=3.2*Math.tan(w.deg*Math.PI/360),hh=hw*9/16,q=films[w.film];
+  gl.viewport(0,0,W,H);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.useProgram(p);gl.bindVertexArray(va);
+  gl.uniformMatrix4fv(u('uMvp'),false,mvp);gl.uniform4fv(u('uMat'),mats);let k=0;for(const a in T){gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,T[a]);gl.uniform1i(u(a),k++)}
+  gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D_ARRAY,arr);gl.uniform1i(u('uTrame'),k++);gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,q.small);gl.uniform1i(u('uImage'),k);
+  gl.activeTexture(gl.TEXTURE0+k+1);gl.bindTexture(gl.TEXTURE_2D,q.zone);gl.uniform1i(u('uZones'),k+1);gl.uniform1f(u('uImageW'),256);gl.uniform3fv(u('uEye'),w.eye);gl.uniform4f(u('uRect'),0,-3.2,hw,hh);gl.uniform1f(u('uLamp'),w.lamp);gl.uniform1f(u('uBright'),w.bright);gl.uniform1f(u('uTime'),w.time);gl.uniform1f(u('uWide'),0);
+  const B=(x,y,z,a,b,e)=>[x-a/2,y-1.15-b/2,z-e/2,0,x+a/2,y-1.15+b/2,z+e/2,0];gl.uniform4fv(u('uBlock'),[...B(0,.405,-1.3,1.35,.045,.66),...B(0,.36,-3.63,3.1,.27,.42),...B(.95,.26,-.74,.9,.37,.76)]);
+  gl.uniform4fv(u('uThing'),[1,2,3,4,5].flatMap(i=>[pose[i][12],pose[i][13],pose[i][14],Math.max(G[i].h,G[i].r)*.9]));gl.uniform1f(u('uThings'),5);
+  for(let i=0;i<ng;i++){gl.uniform1f(u('uUnit'),i?1/200000:1/4000);gl.uniform1f(u('uObject'),i?1:0);gl.uniform1f(u('uGlow'),i&&i==w.glow?1:0);gl.uniformMatrix4fv(u('uPose'),false,pose[i]);gl.drawElements(gl.TRIANGLES,G[i].count,gl.UNSIGNED_INT,G[i].first*4)}
+  gl.disable(gl.CULL_FACE);gl.useProgram(sp);gl.uniformMatrix4fv(gl.getUniformLocation(sp,'m'),false,mvp);gl.uniform4f(gl.getUniformLocation(sp,'r'),0,-3.2,hw,hh);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,q.big);gl.uniform1i(gl.getUniformLocation(sp,'t'),0);{const R=gl.getUniformLocation(sp,"r"),B=gl.getUniformLocation(sp,"b");gl.uniform1f(B,1);gl.uniform4f(R,0,-3.203,hw+.012,hh+.012);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.uniform1f(B,0);gl.uniform4f(R,0,-3.2,hw,hh);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+  const e=gl.getError();if(e)err('gl '+e)};
+ window.look=(o)=>{Object.assign(view,o);draw();return 'ok'};
+ // fotografa più viste in un foglio solo e lo consegna al server di prova
+ window.sheet=async(n,l,W=960)=>{const q=document.createElement('canvas'),k=l.length>1?2:1;q.width=W*k;q.height=W*9/16*Math.ceil(l.length/k);const g=q.getContext('2d');g.imageSmoothingQuality='high';l.forEach((o,i)=>{look(o);g.drawImage(c,(i%k)*W,Math.floor(i/k)*W*9/16,W,W*9/16)});await fetch('/'+n+'.jpg',{method:'POST',body:await new Promise(r=>q.toBlob(r,'image/jpeg',.93))});return document.getElementById('e').textContent||'ok'};
+ window.ready=true;draw();
+ let t0=performance.now();const loop=()=>{if(view.run){view.time=3+(performance.now()-t0)/1000;draw()}requestAnimationFrame(loop)};view.run=false;loop();
+ c.onpointermove=e=>{if(e.buttons){view.yaw-=e.movementX*.08;view.pitch+=e.movementY*.08;draw()}};c.onwheel=e=>{view.fov=Math.min(110,Math.max(15,view.fov+e.deltaY*.02));draw()};
+})().catch(e=>err(e.stack));
+</script>

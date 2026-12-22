@@ -48,7 +48,8 @@ class Menus(private val host: MenuHost) {
     private val size = listOf(tr("Grandi", "Large"), tr("Normali", "Normal"), tr("Piccole, 4K", "Small, 4K"))
     private val colors = listOf(tr("Normali", "Normal"), tr("Vivaci", "Vivid"), "HDR", tr("HDR forte", "Strong HDR"))
     private val snap = listOf(tr("Spento", "Off"), tr("Leggero", "Light"), tr("Forte", "Strong"))
-    private val room = listOf(tr("Spento", "Off"), tr("Luce", "Glow"), tr("Sala", "Theatre"), tr("Stelle", "Stars"))
+    private val room = listOf(tr("Spento", "Off"), tr("Luce", "Glow"), tr("Sala", "Theatre"), tr("Stelle", "Stars"), tr("Salotto 3D", "3D lounge"))
+    private val lights = listOf(tr("Spente", "Off"), tr("Soffuse", "Dim"), tr("Accese", "On"))
     private val depth = listOf(tr("Spento", "Off"), tr("Morbido", "Soft"), tr("Naturale", "Natural"), tr("Forte", "Strong"))
     private val seat = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Ampio", "Wide"))
     private val spots = listOf(tr("Davanti a me, frontale", "Facing me, front camera"), tr("Davanti a me, posteriore", "Facing me, rear camera"), tr("Addosso, posteriore", "On my chest, rear camera"))
@@ -81,6 +82,10 @@ class Menus(private val host: MenuHost) {
             Item.Toggle(tr("Tieni l'orizzonte dritto", "Keep the horizon level"), tr("Lo schermo resta orizzontale anche se inclini la testa.", "The screen stays level even when you tilt your head."), true, { Prefs.lockRoll }) { Prefs.lockRoll = it },
             Item.Slide(tr("Campo visivo degli occhiali", "Glasses field of view"), tr("Se girando la testa lo schermo ti segue un po', abbassa. Se scappa dalla parte opposta, alza.", "If the screen drifts along when you turn your head, lower it. If it runs the other way, raise it."), true,
                 34f, 50f, 40.7f, { "%.1f°".format(it) }, get = { Prefs.hfovDeg }) { Prefs.hfovDeg = it },
+        )),
+        Group("🛋️", tr("Salotto 3D", "3D lounge"), tr("Una stanza vera attorno agli schermi", "A real room around the screens"), listOf(
+            Item.Toggle(tr("Sei in salotto", "Sit in the lounge"), tr("Lo schermo sta davanti al divano e illumina la stanza con i suoi colori. Con le mani prendi e lanci gli oggetti sul tavolino. Per il Cinema: Ambiente attorno al video, Salotto 3D.", "The screen hangs in front of the sofa and lights the room with its colours. With your hands you can pick up and throw the things on the table. For Cinema: Room around the video, 3D lounge."), get = { Prefs.vrRoom }) { Prefs.room(it) },
+            Item.Pick(tr("Luci", "Lights"), tr("Soffuse o spente: i colori dello schermo si vedono di più in tutta la stanza.", "Dim or off: the colours of the screen show more across the room."), options = lights, get = { Prefs.roomLight }) { Prefs.roomLight = it },
         )),
         Group("🎬", tr("Video e Cinema", "Video and Cinema"), tr("HDR, stanza buia, luce dai colori del film", "HDR, dark room, light from the film's colours"), listOf(
             Item.Toggle(tr("Cinema automatico", "Automatic Cinema"), tr("Un video o un gioco a schermo intero sul desktop passa da solo nel Cinema; i video in HDR.", "A video or game that goes full screen on the desktop moves to Cinema by itself; videos in HDR."), get = { Prefs.autoCinema }) { Prefs.autoCinema = it },
@@ -202,6 +207,13 @@ class Menus(private val host: MenuHost) {
                 Tile("⌖", { tr("Aggancio: ", "Snap: ") + snap[Prefs.snapLevel].lowercase() }, { Prefs.snapLevel > 0 }) { save { Prefs.snapLevel = next(Prefs.snapLevel, snap) } },
                 Tile("⇄", { tr("Mi seguono", "Follow me") }, { Prefs.smoothFollow }) { save { Prefs.smoothFollow = !Prefs.smoothFollow }; PoseHub.recenter() },
             )),
+            HoloDesk.Page(tr("Salotto 3D", "3D lounge"), listOf(
+                Tile("⌂", { tr("Salotto", "Lounge") }, { Prefs.vrRoom }, close = true) { save { Prefs.room(!Prefs.vrRoom) } },
+                lightTile(),
+                Tile("↺", { tr("Riordina il tavolino", "Tidy the table") }, close = true) { HandInput.toys?.tidy() },
+                Tile("⊕", { tr("Schermo più grande", "Bigger screen") }) { save { Prefs.zoomAll(1.15f) } },
+                Tile("⊖", { tr("Schermo più piccolo", "Smaller screen") }) { save { Prefs.zoomAll(1 / 1.15f) } },
+            )),
             // l'elenco sta negli occhiali: sul telefono, nero, non si vedrebbe
             HoloDesk.Page("Cinema", host.videoApps().take(12).map { (pkg, name) -> Tile("▶", { name }, close = true) { host.watch(pkg, name) } }),
             HoloDesk.Page(tr("Video e 3D", "Video and 3D"), listOf(
@@ -216,6 +228,8 @@ class Menus(private val host: MenuHost) {
             )),
         )
     }
+
+    private fun lightTile() = Tile("☼", { tr("Luci: ", "Lights: ") + lights[Prefs.roomLight].lowercase() }, { Prefs.roomLight > 0 }) { Prefs.roomLight = (Prefs.roomLight + 2) % 3; Prefs.save() }
 
     /** Durante un film: si comanda e si esce senza telefono. */
     fun holoCinema(): List<HoloDesk.Page> {
@@ -237,6 +251,8 @@ class Menus(private val host: MenuHost) {
                 Tile("◎", { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
                 Tile("◇", { if (Prefs.cinema3dof) tr("Fermo nello spazio", "Fixed in space") else tr("Segue la testa", "Follows your head") }, { Prefs.cinema3dof }) { host.cinema3dof(!Prefs.cinema3dof) },
                 Tile("☀", { tr("Ambiente: ", "Room: ") + room[Prefs.ambient].lowercase() }, { Prefs.ambient > 0 }) { Prefs.ambient = (Prefs.ambient + 1) % room.size; Prefs.save(); host.roomChanged() },
+                lightTile(),
+                Tile("↺", { tr("Riordina il tavolino", "Tidy the table") }, close = true) { HandInput.toys?.tidy() },
                 Tile("✋", { if (HandInput.enabled) tr("Allinea le mani", "Align hands") else tr("Usa le mani", "Use hands") }, { HandInput.enabled }, close = true) {
                     if (HandInput.enabled) HandInput.recalibrate() else host.startHands()
                 },

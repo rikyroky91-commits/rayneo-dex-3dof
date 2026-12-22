@@ -19,6 +19,7 @@ import com.rayneodex.hands.HandInput
 import com.rayneodex.math.Mat3
 import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
+import com.rayneodex.vr.Toys
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -100,6 +101,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uPanelCrop = -1
     private var pop = 0f
     private var uCursorGrab = -1
+    private var room: RoomScene? = null
 
     /** Frequenza degli occhiali; 0 = anteprima sul telefono, senza disegno ritardato. */
     @Volatile var refreshHz = 0f
@@ -136,6 +138,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelPop = GLES30.glGetUniformLocation(panelProgram, "uPop")
         uPanelVivid = GLES30.glGetUniformLocation(panelProgram, "uVivid")
         uPanelWide = GLES30.glGetUniformLocation(panelProgram, "uWide")
+        room?.stop()
+        room = null
         capture = null // i vecchi oggetti OpenGL sono spariti col contesto
         synchronized(surfaceLock) { releaseLocked() }
         meshPanelDeg = -1f
@@ -204,9 +208,15 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
 
         estimateDepth(list)
+        val scene = if (Prefs.vrRoom && refreshHz > 0f) room ?: RoomScene(context).also { room = it } else null
+        if (scene == null) room?.let { it.free(); room = null }
+        list.firstOrNull { it.screen === DesktopSession.active }?.let { scene?.watch(it.texture, it.texMatrix) }
+        val inside = scene?.begin(viewWidth, viewHeight) == true
 
-        GLES30.glClearColor(0f, 0f, 0f, 1f)
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        if (!inside) {
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        }
 
         ensureMesh()
 
@@ -218,22 +228,28 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (PoseHub.computeHead(now, head)) {
             EyePosition.compute(head, now, eye)
             Mat3.toView(head, view, eye)
-        } else Matrix.setIdentityM(view, 0)
+        } else {
+            Matrix.setIdentityM(view, 0)
+            eye.fill(0f)
+        }
         easeCursor(now)
+        easeRoam(now)
         if (!stereo) {
             GLES30.glViewport(0, 0, viewWidth, viewHeight)
             Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
-            drawScreens(list, 0)
+            drawScreens(list, 0, if (inside) scene else null)
+            if (inside) scene?.end()
             return
         }
         for (side in 0..1) {
             GLES30.glViewport(side * viewWidth / 2, 0, viewWidth / 2, viewHeight)
             view.copyInto(eyeView)
             proj.copyInto(eyeProj)
-            Stereo.shift(eyeProj, eyeView, side)
+            Stereo.shift(eyeProj, eyeView, side, if (inside) Toys.UNIT else 1f)
             Matrix.multiplyMM(mvp, 0, eyeProj, 0, eyeView, 0)
-            drawScreens(list, side)
+            drawScreens(list, side, if (inside) scene else null)
         }
+        if (inside) scene?.end()
     }
 
     private fun wantsDepth(p: Panel): Boolean {
@@ -267,7 +283,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         c.start(p, p.texture, p.texMatrix)
     }
 
-    private fun drawScreens(list: List<Panel>, side: Int) {
+    private fun drawScreens(list: List<Panel>, side: Int, scene: RoomScene?) {
+        scene?.room(mvp, eye, Prefs.panelDeg, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT, HdrVeil.wide)
         // gli schermi stanno attorno a quello centrale, ognuno rivolto verso gli occhi
         val stepX = Place.stepX(Prefs.panelDeg)
         val stepY = Place.stepY(Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
@@ -282,15 +299,41 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // un video 3D ha due immagini in una: ogni occhio vede la sua (senza 3D negli occhiali, solo la sinistra)
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
+            if (scene != null) {
+                // la cornice: lo stesso schermo, nero, appena più grande e più indietro
+                panelMvp.copyInto(mvpKept)
+                Matrix.scaleM(panelMvp, 0, 1.0165f, 1.024f, 1.004f)
+                drawPanel(p, true)
+                mvpKept.copyInto(panelMvp)
+            }
             drawPanel(p)
-            if (!HoloDesk.takes && HoloDesk.message == null) for ((i, g) in hands.ghosts.withIndex()) {
+            val hand = roam == null
+            if (hand && !HoloDesk.takes && HoloDesk.message == null) for ((i, g) in hands.ghosts.withIndex()) {
                 val at = g.shape?.at
                 if (i == 0 && p.screen === active) drawHand(g, easedX, easedY) else if (i > 0 && at?.screen === p.screen) drawHand(g, at.x, at.y)
             }
-            if (p.screen === active && !Cursor.hidden && !HoloDesk.takes && HoloDesk.message == null) drawCursor(easedX, easedY, HandInput.grabbing)
+            if (hand && p.screen === active && !Cursor.hidden && !HoloDesk.takes && HoloDesk.message == null) drawCursor(easedX, easedY, HandInput.grabbing)
             HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.takes && HoloDesk.message == null) drawCursor(it.x, it.y, it.pinched) }
         }
+        if (scene != null) {
+            scene.things(mvp)
+            roam?.let { drawRoaming(it) }
+        }
         drawHolo()
+    }
+
+    private val mvpKept = FloatArray(16)
+
+    /** Mano o puntatore fuori dagli schermi, in giro per la stanza: destra, alto (gradi), distanza (metri), 1 = tiene qualcosa. */
+    private fun drawRoaming(r: FloatArray) {
+        val d = r[2] / Toys.UNIT
+        Matrix.setRotateM(model, 0, -r[0], 0f, 1f, 0f)
+        Matrix.rotateM(model, 0, r[1], 1f, 0f, 0f)
+        Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
+        if (Prefs.showHands) hands.draw(hands.ghosts[0], panelMvp, 0f, if (r[3] > 0f) -0.02f else 0f, -d, 1f, 0f, HAND_SCALE * d / DISTANCE)
+        if (r[3] > 0f) return
+        quad(cursorBuffer, 0f, 0f, -d + 0.01f, d * 0.0049f, d * 0.0049f)
+        drawDot(false)
     }
 
     /** Ricostruisce la geometria se cambiano dimensione o curvatura. */
@@ -328,7 +371,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         meshVertices = (columns + 1) * 2
     }
 
-    private fun drawPanel(p: Panel) {
+    private fun drawPanel(p: Panel, frame: Boolean = false) {
         val fb = mesh ?: return
         GLES30.glUseProgram(panelProgram)
         GLES30.glUniformMatrix4fv(uPanelMvp, 1, false, panelMvp, 0)
@@ -341,7 +384,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uPanelPop, pop)
         GLES30.glUniform1f(uPanelVivid, if (Prefs.colors == Prefs.COLORS_VIVID) 1f else 0f)
         GLES30.glUniform1f(uPanelWide, HdrVeil.wide)
-        GLES30.glUniform1f(uPanelDim, if (HoloDesk.message != null) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.8f else 1f)
+        GLES30.glUniform1f(uPanelDim, if (frame) 0f else if (HoloDesk.message != null) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.8f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, p.depth)
@@ -452,6 +495,18 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         easedY += k * (Cursor.y - easedY)
     }
 
+    private var roam: FloatArray? = null
+    private var roamAt = 0L
+
+    private fun easeRoam(now: Long) {
+        val to = HandInput.roaming()
+        val from = roam
+        val dt = (now - roamAt) / 1e9f
+        roamAt = now
+        roam = if (to == null || from == null || dt !in 0f..0.2f) to
+            else { val k = 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f)); FloatArray(4) { i -> if (i == 3) to[3] else from[i] + (to[i] - from[i]) * k } }
+    }
+
     private val hands = HandGhost()
     // punto dello schermo nello spazio, e verso destra lì
     private var cx = 0f
@@ -507,6 +562,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             released = true
             engine?.stop()
             engine = null
+            room?.stop()
             releaseLocked()
         }
     }

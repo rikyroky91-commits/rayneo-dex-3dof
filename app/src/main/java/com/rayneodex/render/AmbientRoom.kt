@@ -24,11 +24,17 @@ import kotlin.math.tan
  * I colori li legge il servizio shell, 16x9 punti otto volte al secondo; i video protetti danno nero → luce neutra.
  */
 class AmbientRoom(private val width: Int, private val height: Int) {
-    val layer: SurfaceControl = SurfaceControl.Builder().setName("RayNeoRoom").setBufferSize(BW, BH)
+    /** La stanza 3D ([RoomScene]) invece della sola luce: piena risoluzione, colori del video letti più fini, per i riflessi. */
+    val real = Prefs.ambient == Prefs.ROOM_3D
+    val bw = if (real) 1920 else 960
+    val bh = if (real) 1080 else 540
+    private val cols = if (real) 64 else 16
+    private val rows = if (real) 36 else 9
+    val layer: SurfaceControl = SurfaceControl.Builder().setName("RayNeoRoom").setBufferSize(bw, bh)
         .setFormat(PixelFormat.RGBA_8888).setOpaque(true).build()
     private val surface = Surface(layer)
     @Volatile private var running = true
-    private val target = FloatArray(COLS * ROWS * 3)
+    private val target = FloatArray(cols * rows * 3)
     @Volatile private var fresh = false
 
     private val draw = Thread({ loop() }, "ambiente")
@@ -49,8 +55,8 @@ class AmbientRoom(private val width: Int, private val height: Int) {
         var dark = 0
         var seen = false
         while (running) {
-            val px = try { ShizukuBridge.service?.sampleVideo(COLS, ROWS) } catch (_: Throwable) { null }
-            if (px == null || px.size != COLS * ROWS) {
+            val px = try { ShizukuBridge.service?.sampleVideo(cols, rows) } catch (_: Throwable) { null }
+            if (px == null || px.size != cols * rows) {
                 if (++failed >= 10) {
                     status = "luce neutra (colori non leggibili)"
                     neutral()
@@ -73,7 +79,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
     }
 
     private fun neutral() = synchronized(target) {
-        for (i in 0 until COLS * ROWS) { target[i * 3] = 0.10f; target[i * 3 + 1] = 0.13f; target[i * 3 + 2] = 0.22f }
+        for (i in 0 until cols * rows) { target[i * 3] = 0.10f; target[i * 3 + 1] = 0.13f; target[i * 3 + 2] = 0.22f }
         if (status == "luce dal video") status = "luce neutra"
         fresh = true
     }
@@ -84,19 +90,24 @@ class AmbientRoom(private val width: Int, private val height: Int) {
             val v = (px[i] shr (16 - 8 * k) and 0xFF) / 255f
             return v * v
         }
+        if (real) return synchronized(target) {
+            // ai riflessi serve l'immagine com'è
+            for (i in px.indices) for (k in 0..2) target[i * 3 + k] = c(i, k)
+            fresh = true
+        }
         val avg = FloatArray(3) { k -> (px.indices.sumOf { c(it, k).toDouble() } / px.size).toFloat() }
         synchronized(target) {
-            for (y in 0 until ROWS) for (x in 0 until COLS) for (k in 0..2) {
+            for (y in 0 until rows) for (x in 0 until cols) for (k in 0..2) {
                 var s = 0f
                 var n = 0f
                 for (dy in -2..2) for (dx in -2..2) {
                     val xx = x + dx
                     val yy = y + dy
-                    if (xx !in 0 until COLS || yy !in 0 until ROWS) continue
+                    if (xx !in 0 until cols || yy !in 0 until rows) continue
                     val w = 1f / (1 + dx * dx + dy * dy)
-                    s += w * c(yy * COLS + xx, k); n += w
+                    s += w * c(yy * cols + xx, k); n += w
                 }
-                target[(y * COLS + x) * 3 + k] = 0.6f * s / n + 0.4f * avg[k]
+                target[(y * cols + x) * 3 + k] = 0.6f * s / n + 0.4f * avg[k]
             }
             fresh = true
         }
@@ -117,6 +128,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
     private fun loop() {
         try {
             open()
+            if (real) return lounge()
             val p = GlUtil.program(VS, FS)
             GLES30.glUseProgram(p)
             fun u(n: String) = GLES30.glGetUniformLocation(p, n)
@@ -128,12 +140,12 @@ class AmbientRoom(private val width: Int, private val height: Int) {
                 GLES30.GL_TEXTURE_MIN_FILTER to GLES30.GL_LINEAR, GLES30.GL_TEXTURE_MAG_FILTER to GLES30.GL_LINEAR,
                 GLES30.GL_TEXTURE_WRAP_S to GLES30.GL_CLAMP_TO_EDGE, GLES30.GL_TEXTURE_WRAP_T to GLES30.GL_CLAMP_TO_EDGE,
             )) GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, k, v)
-            GLES30.glViewport(0, 0, BW, BH)
+            GLES30.glViewport(0, 0, bw, bh)
             val head = FloatArray(9)
             val eye = FloatArray(3)
             val goal = FloatArray(target.size)
             val shown = FloatArray(target.size)
-            val bytes = ByteBuffer.allocateDirect(COLS * ROWS * 4)
+            val bytes = ByteBuffer.allocateDirect(cols * rows * 4)
             var last = System.nanoTime()
             while (running) {
                 val now = System.nanoTime()
@@ -141,7 +153,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
                 last = now
                 if (fresh) synchronized(target) { target.copyInto(goal); fresh = false }
                 bytes.clear()
-                for (i in 0 until COLS * ROWS) {
+                for (i in 0 until cols * rows) {
                     for (c in 0..2) {
                         val j = i * 3 + c
                         shown[j] += k * (goal[j] - shown[j])
@@ -150,7 +162,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
                     bytes.put(-1)
                 }
                 bytes.position(0)
-                GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, COLS, ROWS, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bytes)
+                GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, cols, rows, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bytes)
 
                 if (!PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)) for (i in 0..8) head[i] = if (i % 4 == 0) 1f else 0f
                 EyePosition.compute(head, now, eye)
@@ -170,6 +182,53 @@ class AmbientRoom(private val width: Int, private val height: Int) {
         } finally {
             close()
         }
+    }
+
+    /** La stanza 3D: il video, sopra, sta esattamente dove qui c'è lo schermo. */
+    private fun lounge() {
+        val scene = RoomScene(Prefs.app!!)
+        try {
+            val head = FloatArray(9); val eye = FloatArray(3)
+            val view = FloatArray(16); val proj = FloatArray(16); val mvp = FloatArray(16)
+            val shown = FloatArray(target.size); val goal = FloatArray(target.size)
+            val bytes = ByteBuffer.allocateDirect(cols * rows * 4)
+            val aspect = width.toFloat() / height
+            var last = System.nanoTime()
+            while (running) {
+                val now = System.nanoTime()
+                val k = 1f - exp(-(now - last) / 0.09e9).toFloat()
+                last = now
+                if (fresh) synchronized(target) { target.copyInto(goal); fresh = false }
+                bytes.clear()
+                for (y in rows - 1 downTo 0) for (x in 0 until cols) { // per la scheda grafica la prima riga è in basso
+                    for (c in 0..2) {
+                        val j = (y * cols + x) * 3 + c
+                        shown[j] += k * (goal[j] - shown[j])
+                        bytes.put((kotlin.math.sqrt(shown[j]) * 255f + 0.5f).toInt().coerceIn(0, 255).toByte())
+                    }
+                    bytes.put(-1)
+                }
+                bytes.position(0)
+                scene.watch(bytes, cols, rows)
+                if (scene.begin(bw, bh)) {
+                    if (!PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)) for (i in 0..8) head[i] = if (i % 4 == 0) 1f else 0f
+                    EyePosition.compute(head, now, eye)
+                    com.rayneodex.math.Mat3.toView(head, view, eye)
+                    val tall = Math.toDegrees(2 * kotlin.math.atan(tan(Math.toRadians(Prefs.hfovDeg / 2.0)) / aspect)).toFloat()
+                    android.opengl.Matrix.perspectiveM(proj, 0, tall, aspect, 0.05f, 50f)
+                    android.opengl.Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
+                    GLES30.glViewport(0, 0, bw, bh)
+                    scene.room(mvp, eye, Prefs.cinemaDeg, aspect, 0f)
+                    scene.things(mvp)
+                    com.rayneodex.hands.HandInput.roaming()?.let { if (it[3] == 0f) scene.dot(mvp, it) }
+                    scene.end()
+                } else {
+                    GLES30.glClearColor(0f, 0f, 0f, 1f)
+                    GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                }
+                if (!EGL14.eglSwapBuffers(dpy, win)) break
+            }
+        } finally { scene.stop() }
     }
 
     private fun open() {
@@ -198,12 +257,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
     }
 
     companion object {
-        /** Mezza risoluzione: sono solo sfumature. Il compositore la ingrandisce. */
-        const val BW = 960
-        const val BH = 540
-        private const val COLS = 16
-        private const val ROWS = 9
-        val LABELS = listOf("spento", "luce", "sala con riflesso", "stelle")
+        val LABELS = listOf("spento", "luce", "sala con riflesso", "stelle", "salotto 3D")
         @Volatile var status = "spento"
             private set
 

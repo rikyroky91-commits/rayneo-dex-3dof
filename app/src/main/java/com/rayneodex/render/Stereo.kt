@@ -33,10 +33,10 @@ object Stereo {
         o[0] = a; o[1] = b; o[2] = c; o[3] = d
     }
 
-    /** Da prospettiva e vista «al centro» a quelle di un occhio (matrici OpenGL a colonne). */
-    fun shift(proj: FloatArray, view: FloatArray, eye: Int) {
+    /** Da prospettiva e vista «al centro» a quelle di un occhio (matrici OpenGL a colonne). [metres] = metri per unità. */
+    fun shift(proj: FloatArray, view: FloatArray, eye: Int, metres: Float = 1f) {
         val side = if (eye == 0) 1f else -1f // l'occhio sinistro vede tutto spostato a destra
-        view[12] += side * IPD / 2
+        view[12] += side * IPD / 2 / metres
         proj[8] += side * proj[0] * IPD / (2 * OPTICS)
     }
 }

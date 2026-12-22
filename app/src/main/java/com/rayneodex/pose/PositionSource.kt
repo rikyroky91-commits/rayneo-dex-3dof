@@ -65,6 +65,7 @@ object EyePosition {
             out.fill(0f)
             return
         }
+        val room = Prefs.inRoom
         val seated = Prefs.seatLevel > 0 && FaceCamera.following
         if (seated) {
             // il collo risponde subito; la camera, più lenta, aggiunge quello che il collo non spiega
@@ -74,13 +75,17 @@ object EyePosition {
             if (FaceCamera.tracker.offset(nowNanos, extra)) {
                 // gli schermi sono disegnati a 2 m: a misura vera sporgersi si nota poco. Il collo invece resta com'è: girando la
                 // testa gli schermi ondeggiavano
-                val k = if (Prefs.seatLevel >= 2) 2.5f else 1.5f
+                // nella stanza, con cose a un metro, a misura vera si nota eccome
+                val k = if (room) (if (Prefs.seatLevel >= 2) 1.5f else 1f) else if (Prefs.seatLevel >= 2) 2.5f else 1.5f
                 for (i in 0..2) out[i] += k * extra[i]
             }
+        } else if (room) {
+            natural.position(head, nowNanos, out)
         } else if (Prefs.neckLevel == 0 || !neck.position(head, nowNanos, out)) {
             out.fill(0f)
             return
         }
+        if (room) for (i in 0..2) out[i] /= com.rayneodex.vr.Toys.UNIT
         for (i in 0..2) out[i] = if (out[i].isFinite()) out[i].coerceIn(-MAX, MAX) else 0f
     }
 }

@@ -17,6 +17,7 @@ import com.rayneodex.pose.FaceCamera
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.render.CinemaSpatial
 import com.rayneodex.tr
+import com.rayneodex.vr.Toys
 import kotlin.math.abs
 
 /**
@@ -54,6 +55,9 @@ object HandInput {
         /** Centro della mano nell'immagine, in frazioni della distanza. */
         var x = 0f
         var y = 0f
+        /** Mano chiusa attorno a qualcosa, all'immagine prima; e da quante si è riaperta. */
+        var fist = true
+        var loose = 0
     }
 
     /** Seconda mano, da disegnare accanto al puntatore. */
@@ -99,6 +103,19 @@ object HandInput {
     /** Tempo medio fra una mano e l'altra: il disegno scorre per altrettanto. */
     @Volatile var gapS = 0.05f
         private set
+
+    /** Gli oggetti della stanza, quando c'è ([com.rayneodex.render.RoomScene]). */
+    @Volatile var toys: Toys? = null
+    @Volatile private var roam: FloatArray? = null
+    @Volatile private var roamAt = 0L
+
+    /** Puntatore fuori dagli schermi: destra, alto (gradi), distanza (metri), 1 = tiene qualcosa. Null = è su uno schermo. */
+    fun roaming() = roam?.takeIf { enabled && Prefs.inRoom && System.nanoTime() - roamAt < 400_000_000L }
+
+    private fun wander(yaw: Float, pitch: Float, dist: Float, held: Boolean) {
+        roam = floatArrayOf(yaw, pitch, dist, if (held) 1f else 0f)
+        roamAt = System.nanoTime()
+    }
 
     val aim = HandAim()
     private val hands = LinkedHashMap<String, One>()
@@ -238,6 +255,7 @@ object HandInput {
             // mano uscita dall'immagine: si molla la presa, ma non per un attimo perso mentre si trascina
             for (o in hands.values.toList()) if (t - o.t > if (o.touch.down) 450_000_000L else 300_000_000L) {
                 if (o.touch.down) release(o)
+                toys?.release(o.key, t, false)
                 hands.remove(o.key)
                 goneAt = o.t; goneX = o.x; goneY = o.y; goneOld = o.t - o.since > SETTLE_NS
             }
@@ -299,6 +317,7 @@ object HandInput {
                 if (idle && o.wrist.state == WristScroll.State.ON) Log.i("RayNeoDesk", "mani: scorre col polso")
             }
         }
+        if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
         if (o.pose.begun) o.touch.aimed(t, o.target)
@@ -363,6 +382,50 @@ object HandInput {
         }
         if (o.pose.closing) { yaw = o.seen[0]; pitch = o.seen[1] } else { o.seen[0] = yaw; o.seen[1] = pitch }
         land(o, yaw, pitch, pressed, t)
+    }
+
+    /**
+     * Oggetti della stanza: si prendono pizzicando o chiudendo tutta la mano, come si farebbe con una lattina, e si lasciano aprendola.
+     * Vero = la mano è impegnata lì: niente clic, niente gesti.
+     */
+    private fun toy(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, z: Float, turn: Int, front: Boolean, t: Long, wasOpen: Boolean): Boolean {
+        val all = toys?.takeIf { Prefs.inRoom } ?: return false
+        val m = o.mouse
+        val curl = o.pose.curl(h.world)
+        if (all.holds(o.key)) {
+            if (z !in 0.08f..1.2f) return true // letta male: l'oggetto resta in mano
+            val kx = (h.px[10] + h.px[18]) / 2 / focal
+            val ky = (h.px[11] + h.px[19]) / 2 / focal
+            m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, false)
+            keepInView(m)
+            lastYaw = m.yaw; lastPitch = m.pitch
+            all.carry(o.key, m.yaw, m.pitch, z, if (Prefs.cameraSpot == CameraSpot.BODY) -1 else 1, t)
+            wander(m.yaw, m.pitch, 0.62f, true)
+            o.loose = if (!o.pose.pinched && curl > 1.35f && o.pose.gap > 0.4f) o.loose + 1 else 0
+            if (o.loose >= 2) {
+                all.release(o.key, t)
+                o.fist = true
+                Log.i("RayNeoDesk", "mani: oggetto lasciato")
+            }
+            return true
+        }
+        val fist = curl < 1.2f
+        val closed = fist && !o.fist
+        o.fist = fist
+        if (!Prefs.handMouse || calibrating || HoloDesk.open || o.touch.down || !m.placed || z !in 0.08f..1.2f) return false
+        val seen = all.aim(m.yaw, m.pitch) ?: return false
+        if (!(o.pose.pinched && wasOpen) && !closed) return false
+        if (!all.grab(o.key, seen, z, t)) return false
+        o.loose = 0
+        Log.i("RayNeoDesk", "mani: preso l'oggetto ${seen.index}")
+        return true
+    }
+
+    private fun keepInView(m: HandMouse) {
+        val gaze = PoseHub.angles() ?: CENTER
+        val h = Prefs.hfovDeg / 2 - 0.7f
+        val v = Prefs.hfovDeg * 9 / 32 - 0.7f
+        m.put(m.yaw.coerceIn(gaze[0] - h, gaze[0] + h), m.pitch.coerceIn(gaze[1] - v, gaze[1] + v))
     }
 
     /** I punti come li vede chi muove la mano: la camera che lo guarda li ha a specchio. */
@@ -471,14 +534,17 @@ object HandInput {
                 Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT,
             )
         }
-        val reach = if (o.touch.down) 3f else 0.12f
+        val room = Prefs.inRoom && toys != null
+        val reach = if (o.touch.down) 3f else if (room) 0.03f else 0.12f
         val hit = if (!glued) HandAim.hit(yaw, pitch, rest, wall, reach)
             else if (HandAim.onView(yaw, pitch, head, Prefs.hfovDeg, Cursor.width / Cursor.height, reach, ang)) HandAim.Hit(Place.CENTER, ang[0], ang[1])
             else null
         if (hit == null) {
             missed++
+            if (room) wander(yaw, pitch, 1.5f, false)
             return
         }
+        roam = null
         val screen = if (cinema) screens[0] else screens.firstOrNull { it.place == hit.place } ?: return
         val x = hit.u * (Cursor.width - 1)
         val y = hit.v * (Cursor.height - 1)

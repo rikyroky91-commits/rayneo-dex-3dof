@@ -59,13 +59,15 @@ object CinemaSpatial {
     /** La scelta della stanza è cambiata a film aperto. */
     fun roomChanged() = handler.post {
         if (displayId < 0) return@post
-        if (Prefs.ambient == 0) closeRoom() else if (room == null) openRoom()
+        val now = room
+        if (now != null && (Prefs.ambient == 0 || now.real != (Prefs.ambient == Prefs.ROOM_3D))) closeRoom()
+        if (room == null) openRoom()
     }
 
     private fun openRoom() {
         if (Prefs.ambient == 0) return
         val r = try { AmbientRoom(width, height) } catch (t: Throwable) { Log.w("RayNeoDesk", "stanza", t); return }
-        val ok = try { ShizukuBridge.service?.setRoom(r.layer, AmbientRoom.BW, AmbientRoom.BH) } catch (t: Throwable) { "$t" }
+        val ok = try { ShizukuBridge.service?.setRoom(r.layer, r.bw, r.bh) } catch (t: Throwable) { "$t" }
         Log.i("RayNeoDesk", "stanza attorno al video: $ok")
         if (ok == "ok") room = r else r.stop()
     }
