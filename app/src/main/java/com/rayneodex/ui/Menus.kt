@@ -159,7 +159,7 @@ class Menus(private val host: MenuHost) {
                 Tile("▦", { tr("Affianca tutte", "Tile all") }, close = true) { DesktopWindows.tileAll() },
                 win("▢", tr("Ingrandisci o ripristina", "Maximise or restore"), DesktopWindows.Act.MAXIMIZE),
                 win("⛶", tr("Schermo intero", "Full screen"), DesktopWindows.Act.FULLSCREEN),
-                win("＿", tr("Riduci a icona", "Minimise"), DesktopWindows.Act.MINIMIZE),
+                win("—", tr("Riduci a icona", "Minimise"), DesktopWindows.Act.MINIMIZE),
                 win("⇥", tr("Schermo accanto", "Next screen"), DesktopWindows.Act.NEXT),
                 win("✕", tr("Chiudi finestra", "Close window"), DesktopWindows.Act.CLOSE),
             )),

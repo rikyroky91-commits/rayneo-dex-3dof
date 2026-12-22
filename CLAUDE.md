@@ -254,13 +254,22 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - Compilare un ramo senza Release: `gh workflow run build-apk.yml --ref <ramo>`.
 
 ## Mani, Holo Desk e interfaccia nuova (2026-12-22, stesso ramo): compila e passa i test, **mai provati su un dispositivo**
-- **Mani** (`hands/`): MediaPipe HandLandmarker sulla camera frontale, telefono in piedi a ~50 cm. Il puntatore sta sul raggio occhio → punta
-  dell'indice (`HandAim`; gli occhi li dà `FaceCamera`). Primo pizzico sul cerchio = allineamento; pizzico = tocco vero (`injectTouch`,
-  `PinchTouch` evita i tremolii); due mani = due dita; palmo aperto = Holo Desk. Le immagini si leggono solo a mani accese e non si salvano.
-  Nel Cinema valgono solo in 3DoF. Da verificare: precisione, stanchezza, mano fuori dal campo della camera, calore, ritardo.
-- **Holo Desk** (`desktop/HoloDesk`): pannello 1200x760 disegnato dal renderer davanti agli schermi; si apre con ☰ nella barra di DeX, 4 dita
-  sul telefono o il palmo. Finché è aperto il puntatore è suo (`InputSender`). Non esiste nel Cinema. L'elenco delle app video sta lì dentro
-  perché una finestra di scelta sul telefono nero non si vede: **niente dialoghi sul telefono dai comandi degli occhiali**.
+- **Mani** (`hands/`): MediaPipe HandLandmarker. Richiesta dell'utente (2026-12-22): **si deve poter fare tutto con le mani, senza altri
+  dispositivi**; ogni funzione nuova va resa raggiungibile da un gesto o dall'Holo Desk. Il puntatore sta sul raggio occhio → punta
+  dell'indice (`HandAim`). Primo pizzico sul cerchio = allineamento.
+- **Camera** (`Prefs.cameraSpot`, `hands/CameraSpot`): frontale davanti, posteriore davanti (telefono girato), posteriore addosso (guarda in
+  avanti: niente viso, occhi stimati 30 cm sopra alla camera, vista allargata con `CONTROL_ZOOM_RATIO`, touchscreen bloccato tranne tre dita).
+  Verticale, orizzontale e capovolto li decide la gravità (`PhoneTurn.quarter`), **non** la rotazione dello schermo, che è bloccata. Tutta la
+  catena punto → camera → immagine → angoli è provata nei test per 3 posizioni x 6 rotazioni x 2 inclinazioni. Vale anche per il 6DoF.
+- **Gesti** (`HandPose.Sign`): pizzico = tocco vero (`injectTouch`), due mani = due dita, V (0,45 s) = clic destro dove si mirava prima del
+  gesto, tre dita (0,6 s) = Indietro, palmo (0,7 s) = Holo Desk, due palmi = ricentra e riallinea (serve quando non si centra più niente).
+- **Tastiera negli occhiali** (`HoloKeys`, `HoloDesk.showKeyboard`, `desktop/Typing`): si apre quando Android apre la sua sul telefono, o dal
+  menu. Sta sotto allo sguardo e non blocca il desktop (`HoloDesk.modal` è solo il menu). Accenti = tasto morto + lettera, da verificare.
+- **Holo Desk** (`desktop/HoloDesk`): pannello 1200x760 davanti agli schermi; ☰ nella barra di DeX, 4 dita sul telefono o il palmo.
+  Nel Cinema non c'è il disegno 3D: lo mostra il servizio sopra al video, fermo davanti agli occhi (`shizuku/PanelLayer`, `cinemaPages`).
+  **Niente dialoghi sul telefono dai comandi degli occhiali**: è nero e non si vede. Uscendo dal Cinema le mani restano accese.
+- Da verificare con gli occhiali: precisione, stanchezza, mano fuori dalla vista, calore, ritardo, V scambiata per il palmo, se la tastiera
+  resta aperta mentre si scrive, scala della vista allargata, pannello sopra a un video HDR.
 - **Interfaccia** (`ui/Kit`, `HomePage`, `SettingsPage`, `GuidePage`, `Menus`): tre pagine in basso. Ogni impostazione nuova va aggiunta in
   `Menus.settings()` (nome semplice + cosa cambia per chi usa; `advanced = true` se serve a pochi) e, se è rapida, in `Menus.holo()`.
   Testi con `tr("italiano", "inglese")`; stato dettagliato, diagnostica e test guidato sono ancora solo in italiano.

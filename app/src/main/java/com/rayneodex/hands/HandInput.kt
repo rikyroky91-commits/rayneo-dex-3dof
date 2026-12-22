@@ -124,6 +124,7 @@ object HandInput {
                 if (o.touch.down) release(o)
                 hands.remove(o.key)
             }
+            if (hands.isEmpty()) HoloDesk.leave()
             if (list.isNotEmpty()) seenAt = System.nanoTime()
             status = when {
                 hands.isEmpty() -> "cerco le mani"

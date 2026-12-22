@@ -271,6 +271,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         HoloDesk.pages = menus.holo()
         HoloDesk.cinemaPages = menus.holoCinema()
         HoloDesk.post = { ui.post(it) }
+        HoloDesk.onHide = { window.insetsController?.hide(WindowInsets.Type.ime()) }
         HoloDesk.info = { Temps.text().ifEmpty { "RayNeo Desk" } }
 
         // superficie del mouse (sopra a tutto, nascosta)

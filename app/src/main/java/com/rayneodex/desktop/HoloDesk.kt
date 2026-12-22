@@ -105,9 +105,13 @@ object HoloDesk {
         redraw()
     }
 
+    /** Android ha chiuso la sua tastiera. Se lo fa perché sono arrivati dei tasti, questa resta. */
     fun hideKeyboard() {
-        if (keyboard) close()
+        if (keyboard && SystemClock.uptimeMillis() - pressedAt > 1500) close()
     }
+
+    /** Chiusa col suo ✕: va chiusa anche quella del telefono, altrimenti ritoccando il campo non torna. */
+    @Volatile var onHide: () -> Unit = {}
 
     /** La mano ha lasciato la tastiera. */
     fun leave() {
@@ -132,7 +136,7 @@ object HoloDesk {
             HoloKeys.Kind.LEFT -> Typing.key(KeyEvent.KEYCODE_DPAD_LEFT)
             HoloKeys.Kind.RIGHT -> Typing.key(KeyEvent.KEYCODE_DPAD_RIGHT)
             HoloKeys.Kind.TAB -> Typing.key(KeyEvent.KEYCODE_TAB)
-            HoloKeys.Kind.HIDE -> return close()
+            HoloKeys.Kind.HIDE -> { close(); post { onHide() }; return }
         }
         keys = HoloKeys.layout(layer, shift)
         pressedKey = i
@@ -167,14 +171,18 @@ object HoloDesk {
         flat = Flat(display, w, h)
         page = 0
         visible = true
+        redraw() // un messaggio aperto passa da uno all'altro
     }
 
     fun leaveCinema() {
-        if (flat == null) return
+        val f = flat ?: return
         close()
         flat = null
         page = 0
         visible = false
+        // anche con un messaggio ancora aperto: da qui in poi lo disegna il 3D
+        handler.post { try { ShizukuBridge.service?.showPanel(f.display, 0, 0, null) } catch (_: Throwable) {} }
+        redraw()
     }
 
     /** Pixel del display per ogni pixel del pannello. */
