@@ -6,6 +6,8 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.rayneodex.pose.PoseHub
+import com.rayneodex.Prefs
 import com.rayneodex.BuildConfig
 import com.rayneodex.desktop.Place
 import com.rayneodex.tr
@@ -45,6 +47,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
     private lateinit var guideMain: TextView
     private lateinit var guideOther: TextView
     private lateinit var start: TextView
+    private lateinit var follow: TextView
     private lateinit var controls: LinearLayout
     private val dotViews = ArrayList<Triple<View, TextView, TextView>>()
     private val around = HashMap<Place, TextView>()
@@ -124,6 +127,15 @@ class HomePage(private val k: Kit, private val act: Actions) {
                 k.button("Home", Kit.SOFT, 14f) { act.home() },
                 k.button(tr("Indietro", "Back"), Kit.SOFT, 14f) { act.back() }, space = 8,
             ))
+            addView(k.gap(8))
+            // nelle impostazioni non si trovava (2026-12-22)
+            follow = k.button("", Kit.SOFT, 14f) {
+                Prefs.smoothFollow = !Prefs.smoothFollow
+                Prefs.save()
+                PoseHub.recenter()
+                showFollow()
+            }
+            addView(follow, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
             addView(k.title(tr("SCHERMI ATTORNO A TE", "SCREENS AROUND YOU")))
             addView(k.card().apply {
                 addView(k.text(tr("Tocca un posto per aggiungere o togliere uno schermo", "Tap a spot to add or remove a screen"), 13.5f, Kit.MUTED).apply { setPadding(0, 0, 0, k.dp(12)) })
@@ -137,7 +149,16 @@ class HomePage(private val k: Kit, private val act: Actions) {
         addView(controls)
     }
 
+    private fun showFollow() {
+        follow.text = when {
+            !Prefs.smoothFollow -> tr("Schermi fermi nello spazio  ⇄", "Screens fixed in space  ⇄")
+            PoseHub.follows -> tr("Schermi che seguono lo sguardo  ⇄", "Screens follow your gaze  ⇄")
+            else -> tr("Fermi finché usi mani o 6DoF  ⇄", "Fixed while using hands or 6DoF  ⇄")
+        }
+    }
+
     fun update(s: State) {
+        showFollow()
         val step: Array<String>? = when {
             !s.service -> arrayOf(
                 tr("PASSO 1 DI 2", "STEP 1 OF 2"), tr("Attiva il servizio", "Turn on the service"),
