@@ -364,6 +364,15 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   e la nascondeva. Ora `bringStray` (`bringFromPhone`, `PhoneStray`) la porta sullo schermo del cursore. Un'app lenta va poi ridimensionata di nuovo (`ScreenWindows.settle`).
   Provato (v0.1.107) dal menu delle app col touchpad: mezzo secondo dopo il clic era negli occhiali, sotto la sua barra.
 - **Desktop nero dopo 30 s con un'altra app davanti sul telefono**: lo standby del telefono spegne anche i display virtuali. `DesktopRunService` tiene lo schermo acceso al minimo (blocco attivo, i 30 s non ancora aspettati).
+- **Colori «super carichi» con HDR** (2026-12-22, v0.1.107): il velo come video ora arriva davvero. `colorMode` del display resta `NATIVE`: ipotesi, gli occhiali leggono i
+  valori sRGB nella gamma BT.2020. «HDR» ora corregge al 70% nello shader (`HdrVeil.wide`, `uWide`); «HDR forte» = come prima. Da giudicare a occhio.
+- **Giochi a schermo intero → Cinema** (chiesto dall'utente; prima solo app video e browser): finestra a schermo intero che nasconde tutte e due le barre
+  (`VideoWatch.isGame`). Un gioco in streaming può non dichiarare `density` in `configChanges`: passando dal desktop (240) agli occhiali (160) Android lo riavvierebbe. Quindi
+  `GlassesSize` dà agli occhiali le misure del desktop (`wm size`/`wm density -d`) e le rimette quando il gioco è tornato; il valore di prima sta in `Prefs.glassesDpi`. Da provare dal vivo.
+- **Pizzichi presi per pugni** (letti nel diario, v0.1.107: 3 clic, 5 scartati): chi pizzica in fretta raccoglie tutta la mano (dita a 0,07, clic annullato). `HandPose.curled`: vale se si riapre
+  entro 0,45 s senza spostarsi di 3 cm. E dopo la ricomparsa bastano 0,6 s invece di 1,3 se la mano è rimasta ben aperta (`calm`). Nel registro: «come un pugno». Da provare dal vivo.
+- **Licenza**: tutti i diritti riservati (`LICENSE.md`), mai chiamarla «open source». Ogni libreria o modello nuovo va in `docs/THIRD-PARTY.md` col testo in `docs/licenses`; `copiaLicenze` li mette
+  nell'APK (Guida → Licenze). Su `main` solo `*.md` e `docs/`, altrimenti parte una Release.
 - **Girare le demo**: pagine finte servite dal PC (`adb reverse`), aperte in schede senza barra (`--esn android.support.customtabs.extra.SESSION`), testa finta (`giro`),
   `screenrecord --display-id` degli occhiali; il touchpad si guida con `input -d 0 swipe` (1,36 px per px a 400 px/s) e `draganddrop`.
 - **Aggancio meno forte** (`Prefs.snapLevel`, chiesto dall'utente): di serie «leggero» (14 px dal bordo, dentro all'icona ci si muove a metà velocità).
