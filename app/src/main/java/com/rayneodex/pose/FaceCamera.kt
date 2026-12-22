@@ -160,7 +160,7 @@ object FaceCamera : SensorEventListener {
                 h.post {
                     if (running && handler === h) try {
                         handNet = HandTracker(app, orientation, front, f, h)
-                        Log.i(TAG, "mani: camera ${out.width}x${out.height}, $fps, ${if (Prefs.handsGpu) "scheda grafica" else "processore"}")
+                        Log.i(TAG, "mani: camera ${out.width}x${out.height}, $fps")
                     } catch (t: Throwable) {
                         Log.w(TAG, "mani", t)
                         fail("mani: ${t.message}")

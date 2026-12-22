@@ -59,8 +59,6 @@ object Prefs {
     @Volatile var neckLevel = 0
     /** Disegno ritardato (render/LateDraw): posa più fresca; spento = come prima, per confrontare. */
     @Volatile var lateDraw = true
-    /** Mani calcolate sulla scheda grafica. Si sceglie misurando (com.rayneodex.RECORD --ei gpu 1). */
-    @Volatile var handsGpu = false
     /** Un video a schermo intero sul desktop passa da solo nel Cinema. */
     @Volatile var autoCinema = true
     /** Stanza attorno al video: 0 = spenta, 1 = luce, 2 = sala con riflesso, 3 = stelle. */
@@ -122,7 +120,6 @@ object Prefs {
         lockRoll = p.getBoolean("lockRoll", lockRoll)
         neckLevel = p.getInt("neckLevel", neckLevel)
         lateDraw = p.getBoolean("lateDraw", lateDraw)
-        handsGpu = p.getBoolean("handsGpu", handsGpu)
         autoCinema = p.getBoolean("autoCinema", autoCinema)
         ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
@@ -161,7 +158,6 @@ object Prefs {
             ?.putBoolean("lockRoll", lockRoll)
             ?.putInt("neckLevel", neckLevel)
             ?.putBoolean("lateDraw", lateDraw)
-            ?.putBoolean("handsGpu", handsGpu)
             ?.putBoolean("autoCinema", autoCinema)
             ?.putInt("ambient", ambient)
             ?.putFloat("cinemaDeg", cinemaDeg)

@@ -1326,12 +1326,6 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private val recordReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == "com.rayneodex.SPATIAL") return trySpatial(intent)
-            if (intent.hasExtra("gpu")) {
-                // confronto dal PC fra processore e scheda grafica: i tempi sono nelle righe «mani:» del registro
-                Prefs.handsGpu = intent.getIntExtra("gpu", 0) == 1
-                Prefs.save()
-                return spotChanged()
-            }
             val dir = getExternalFilesDir(null) ?: return
             if (intent.hasExtra("mani")) {
                 val secs = intent.getIntExtra("mani", 30).coerceIn(1, 120)

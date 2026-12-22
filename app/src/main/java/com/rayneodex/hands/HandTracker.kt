@@ -7,11 +7,9 @@ import android.os.Handler
 import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
-import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
-import com.rayneodex.Prefs
 
 /**
  * Riconosce le mani nelle immagini della camera (MediaPipe, modello Google Apache-2.0), tutto sul telefono:
@@ -31,7 +29,6 @@ internal class HandTracker(private val context: Context, private val orientation
     private var inNet = 0
     private var ready = false
     private var closed = false
-    private var errors = 0
     /** Una mano: punti in metri (x, y, z) e in pixel dal centro dell'immagine raddrizzata (x a destra, y in giù). */
     class Hand(val label: String, val world: FloatArray, val px: FloatArray)
 
@@ -42,45 +39,28 @@ internal class HandTracker(private val context: Context, private val orientation
     /** Giro dell'immagine in lavorazione: ce n'è una sola alla volta. */
     @Volatile private var sentTurn = 0
 
-    private var one = open(1)
-    private var two = open(2)
+    private val one = create(1)
+    private val two = create(2)
     @Volatile private var both = false
     @Volatile private var bothAt = 0L
     @Volatile private var sentTwo = false
     private var lookedAt = 0L
 
-    private fun open(n: Int, gpu: Boolean = Prefs.handsGpu): HandLandmarker = try {
-        create(n, gpu)
-    } catch (t: Throwable) {
-        if (!gpu) throw t
-        Log.w("RayNeoDesk", "mani sulla scheda grafica: $t")
-        Prefs.handsGpu = false
-        create(n, false)
-    }
-
-    private fun create(n: Int, gpu: Boolean) = HandLandmarker.createFromOptions(
+    // sempre sul processore: sulla scheda grafica dell'S26 Plus la preparazione resta ferma oltre 15 secondi (2026-12-22)
+    private fun create(n: Int) = HandLandmarker.createFromOptions(
         context,
         HandLandmarker.HandLandmarkerOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").setDelegate(if (gpu) Delegate.GPU else Delegate.CPU).build())
+            .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setNumHands(n)
             .setMinHandDetectionConfidence(0.55f)
             .setMinTrackingConfidence(0.5f)
             .setResultListener { r, image -> found(r, image.width, image.height) }
-            .setErrorListener { e -> Log.w("RayNeoDesk", "mani", e); pending = 0L; on.post { failed() } }
+            .setErrorListener { e -> Log.w("RayNeoDesk", "mani", e); pending = 0L }
             .build(),
     )
 
     private val busy get() = pending != 0L && System.nanoTime() - pending < 500_000_000L
-
-    /** La scheda grafica può rifiutarsi anche a metà: si torna al processore. */
-    private fun failed() {
-        if (closed || !Prefs.handsGpu || ++errors < 3) return
-        Prefs.handsGpu = false
-        for (n in listOf(one, two)) try { n.close() } catch (_: Throwable) {}
-        one = create(1, false)
-        two = create(2, false)
-    }
 
     /** [t] = istante dello scatto su System.nanoTime. */
     fun frame(image: Image, t: Long, extra: Int) {
