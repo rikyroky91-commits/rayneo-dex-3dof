@@ -74,7 +74,7 @@ class DeskActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        screen = display?.displayId ?: Display.DEFAULT_DISPLAY
+        screen = if (drawing) Display.DEFAULT_DISPLAY else display?.displayId ?: Display.DEFAULT_DISPLAY
         // sul telefono non serve: ci finirebbe chiudendo uno schermo
         if ((screen == Display.DEFAULT_DISPLAY && !drawing) || Phone.dex) return leave()
         all += this
@@ -273,9 +273,7 @@ class DeskActivity : Activity() {
 
     /** Sta sopra alle finestre, quindi è una finestra a parte come le barre del titolo. */
     @SuppressLint("ClickableViewAccessibility")
-    private fun openMenu() {
-        val c: Context = createWindowContext(display ?: return, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
-        val wm = c.getSystemService(WindowManager::class.java)
+    private fun menuView(c: Context): View {
         val grid = GridView(c).apply {
             numColumns = 6
             verticalSpacing = px(4)
@@ -289,11 +287,17 @@ class DeskActivity : Activity() {
                 override fun getView(i: Int, old: View?, parent: ViewGroup): View = tile(apps[i], 60).apply { setOnClickListener { open(apps[i]) } }
             }
         }
-        val v = FrameLayout(c).apply {
+        return FrameLayout(c).apply {
             background = box(Color.argb(250, 30, 19, 13), Kit.ACCENT_EDGE)
             addView(grid, FrameLayout.LayoutParams(-1, -1))
             setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { ui.postDelayed({ closeMenu() }, 150); true } else false }
         }
+    }
+
+    private fun openMenu() {
+        val c: Context = createWindowContext(display ?: return, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+        val wm = c.getSystemService(WindowManager::class.java)
+        val v = menuView(c)
         val h = DesktopSession.HEIGHT
         val lp = WindowManager.LayoutParams(
             px(800), px(minOf(680, h - DesktopWindows.TASKBAR_H - 40)), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -319,7 +323,7 @@ class DeskActivity : Activity() {
     }
 
     /** Per disegnarla nei test, con l'elenco delle app aperto. */
-    internal fun openForTest() = toggleMenu().let { menu }
+    internal fun menuForTest() = menuView(this)
 
     companion object {
         /** Solo nei test: si disegna anche sullo schermo principale. */

@@ -262,6 +262,10 @@ class PagesTest {
             v.layout(0, 0, 1600, 900)
             v.draw(Canvas(b))
             save("scrivania", b)
+            val m = a.menuForTest()
+            m.measure(MeasureSpec.makeMeasureSpec(800, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(680, MeasureSpec.EXACTLY))
+            m.layout(0, 0, 800, 680)
+            save("scrivania-app", Bitmap.createBitmap(800, 680, Bitmap.Config.ARGB_8888).also { m.draw(Canvas(it)) })
         } finally {
             DeskActivity.drawing = false
             Prefs.deskRecent = ""
