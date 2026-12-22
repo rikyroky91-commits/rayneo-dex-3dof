@@ -83,6 +83,31 @@ class SeatTrackerTest {
     }
 
     @Test
+    fun laManoDavantiAlVisoNonFaTremareLoSchermo() {
+        val s = SeatTracker()
+        play(s, 0, 60, { phone(45.0) }, { base })
+        val o = play(s, 60, 90, { phone(45.0) }, { doubleArrayOf(0.1, -0.35, 0.35) })
+        val there = o[0]
+        assertTrue(there > 0.08f)
+        var t = 1_000_000_000L + 149 * 33_000_000L
+        // coperto per due secondi: fermo dov'era
+        repeat(60) { t += 33_000_000L; s.hold(t); s.offset(t, o) }
+        assertEquals(there, o[0], 0.01f)
+        // riappare 5 cm più in là: ci arriva piano
+        var before = o[0]
+        for (i in 210 until 330) {
+            val at = 1_000_000_000L + i * 33_000_000L
+            see(s, phone(45.0), doubleArrayOf(0.15, -0.35, 0.35), at)
+            for (k in 0..1) {
+                s.offset(at + k * 16_000_000L, o)
+                assertTrue("scatto da $before a ${o[0]}", abs(o[0] - before) < 0.004f)
+                before = o[0]
+            }
+        }
+        assertEquals(0.15f, o[0], 0.012f)
+    }
+
+    @Test
     fun unSaltoNonMuoveLoSchermo() {
         val s = SeatTracker()
         play(s, 0, 60, { phone(45.0) }, { base })

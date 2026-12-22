@@ -126,6 +126,17 @@ object HandInput {
         synchronized(this) { aim.recentered(a[0], a[1]) }
     }
 
+    /** Dove stanno le mani viste per ultime: x e y minimi e massimi, in frazioni della distanza, negli assi del telefono. */
+    @Volatile private var covers: List<FloatArray> = emptyList()
+    private val corner = FloatArray(3)
+
+    /** Una mano copre (o ha appena coperto) il viso che sta in [x],[y], largo [half] da ogni lato. */
+    fun covers(x: Float, y: Float, half: Float): Boolean =
+        inView() && covers.any { x + half > it[0] && x - half < it[1] && y + half > it[2] && y - half < it[3] }
+
+    /** Una mano si è vista da pochissimo. */
+    fun inView() = enabled && System.nanoTime() - seenAt < 400_000_000L
+
     /** Posizione degli occhi negli assi del telefono, quando la camera vede il viso. */
     fun onEyes(x: Float, y: Float, z: Float) = synchronized(this) {
         // liscia: il rettangolo del viso balla, gli occhi no
@@ -139,6 +150,15 @@ object HandInput {
             PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)
             frames++
             if (list.isEmpty()) advise(tr("Non vedo la mano: alzala fra te e il telefono", "I can't see your hand: raise it between you and the phone")) else withHand++
+            if (list.isNotEmpty()) covers = list.map { h ->
+                val b = floatArrayOf(9f, -9f, 9f, -9f)
+                for (k in 0 until 21) {
+                    PhoneTurn.toDevice(h.px[k * 2] / focal, h.px[k * 2 + 1] / focal, 1f, turn, front, corner)
+                    b[0] = minOf(b[0], corner[0]); b[1] = maxOf(b[1], corner[0])
+                    b[2] = minOf(b[2], corner[1]); b[3] = maxOf(b[3], corner[1])
+                }
+                b
+            }
             for (h in list) {
                 val one = hands.getOrPut(h.label) { One(h.label) }
                 step(one, h, rot, focal, turn, front, t)

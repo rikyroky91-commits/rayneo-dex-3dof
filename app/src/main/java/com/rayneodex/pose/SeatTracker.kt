@@ -16,9 +16,9 @@ import kotlin.math.sqrt
  * Solo conti, niente Android. Assi in uscita come [PositionSource]: X destra, Y alto, Z dietro, in metri.
  */
 class SeatTracker {
-    private val fx = OneEuro(minCutoff = 1f, beta = 4f)
-    private val fy = OneEuro(minCutoff = 1f, beta = 4f)
-    private val fz = OneEuro(minCutoff = 0.7f, beta = 3f)
+    private val fx = OneEuro(minCutoff = 0.7f, beta = 3f)
+    private val fy = OneEuro(minCutoff = 0.7f, beta = 3f)
+    private val fz = OneEuro(minCutoff = 0.4f, beta = 2f)
     private val ref = FloatArray(3)
     private val still = FloatArray(3)
     private val shown = FloatArray(3)
@@ -40,6 +40,9 @@ class SeatTracker {
     private var movedAt = 0L
     private val rest = FloatArray(3)
     private var restAt = 0L
+    /** La mano copriva il viso: alla ripresa si recupera piano la differenza [fade]. */
+    private var held = false
+    private val fade = FloatArray(3)
 
     @Synchronized
     fun recenter() {
@@ -50,6 +53,14 @@ class SeatTracker {
     fun reset() {
         hasRef = false; wantRef = true; lastT = 0L; strange = 0; weight = 0f; lastOut = 0L
         shown.fill(0f); still.fill(0f)
+    }
+
+    /** Il viso c'è ma non ci si può fidare (la mano ci passa davanti): lo schermo resta dov'è. */
+    @Synchronized
+    fun hold(t: Long) {
+        if (!hasRef || refN < REF_FRAMES || t <= lastT) return
+        lastT = t
+        held = true
     }
 
     /**
@@ -88,6 +99,8 @@ class SeatTracker {
             resetFilters()
             still.fill(0f)
             rest.fill(0f)
+            fade.fill(0f)
+            held = false
             restAt = t
             rot.copyInto(lastRot)
         }
@@ -99,6 +112,18 @@ class SeatTracker {
         }
         toAxes(x, y, z, neck)
         for (i in 0..2) raw[i] -= ref[i]
+        if (held) {
+            held = false
+            for (i in 0..2) fade[i] = still[i] - raw[i]
+            if (sqrt((0..2).sumOf { (fade[it] * fade[it]).toDouble() }) > JUMP) {
+                for (i in 0..2) ref[i] -= fade[i]
+                for (i in 0..2) raw[i] = still[i]
+                fade.fill(0f)
+            }
+            resetFilters()
+        }
+        val left = kotlin.math.exp(-dt / FADE_S)
+        for (i in 0..2) { raw[i] += fade[i]; fade[i] *= left }
         if (turned(rot) / dt > MOVING) movedAt = t
         if (movedAt != 0L && t - movedAt < 300_000_000L) {
             for (i in 0..2) { ref[i] += raw[i] - still[i]; raw[i] = still[i] }
@@ -177,6 +202,7 @@ class SeatTracker {
         const val MOVING = 20f // gradi al secondo
         const val SETTLED_NS = 12_000_000_000L
         const val BACK_S = 12f
+        const val FADE_S = 0.7f
         const val DEAD = 0.004f
         const val DEAD_Z = 0.008f // la distanza viene dalla larghezza del viso: più incerta
     }

@@ -234,11 +234,13 @@ object FaceCamera : SensorEventListener {
     }
 
     private var logAt = 0L
+    private var covered = 0
 
     private val results = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
             if (spot == CameraSpot.BODY) return
             val f = r.get(CaptureResult.STATISTICS_FACES)?.maxByOrNull { it.bounds.width() }?.bounds
+            val stamp = r.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
             seen += ((if (f != null) 1f else 0f) - seen) * 0.02f
             val now = System.nanoTime()
             if (seen > 0.2f || HandInput.seenAt > sightAt) {
@@ -250,10 +252,11 @@ object FaceCamera : SensorEventListener {
                 onBlind?.invoke()
             }
             if (f == null || f.width() < 8) {
+                // sparito mentre una mano è in vista: ci sta davanti
+                if (hands && HandInput.inView()) tracker.hold(toNano(stamp))
                 if (seen < 0.05f) status = "viso non visto: gira la camera verso di te"
                 return
             }
-            val stamp = r.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
             val t = toNano(stamp)
             val m = rotationAt(t) ?: return
             val sx = (f.exactCenterX() - cx) / focalPx
@@ -268,13 +271,19 @@ object FaceCamera : SensorEventListener {
             distance = z
             status = "viso visto"
             PhoneTurn.toDevice(ix, iy, z, 0, front, face)
+            // con la mano davanti il rettangolo si restringe e salta: tremavano schermi e mira
+            if (hands && HandInput.covers(face[0] / z, face[1] / z, FACE_WIDTH / 2 / z)) {
+                covered++
+                return tracker.hold(t)
+            }
             if (hands) HandInput.onEyes(face[0], face[1], face[2])
             if (!forSeat) return
             EyePosition.neckAt(t, neck)
             tracker.sample(m, ix, iy, z, t, neck, front)
             if (t - logAt > 5_000_000_000L) {
                 logAt = t
-                Log.i(TAG, "6DoF: viso visto ${(seen * 100).toInt()}%, a ${(z * 100).toInt()} cm, spostamento cm ${tracker.text()}")
+                Log.i(TAG, "6DoF: viso visto ${(seen * 100).toInt()}%, a ${(z * 100).toInt()} cm, spostamento cm ${tracker.text()}, mano davanti $covered")
+                covered = 0
             }
         }
     }
