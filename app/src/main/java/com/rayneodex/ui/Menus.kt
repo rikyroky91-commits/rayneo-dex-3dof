@@ -9,6 +9,7 @@ import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.HoloDesk.Tile
 import com.rayneodex.desktop.Place
 import com.rayneodex.hands.HandInput
+import com.rayneodex.render.HdrVeil
 import com.rayneodex.pose.FaceCamera
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.tr
@@ -42,6 +43,7 @@ interface MenuHost {
 /** Tutte le voci dell'app, in un posto solo: pagina Impostazioni e Holo Desk usano le stesse [Prefs]. */
 class Menus(private val host: MenuHost) {
     private val size = listOf(tr("Grandi", "Large"), tr("Normali", "Normal"), tr("Piccole, 4K", "Small, 4K"))
+    private val colors = listOf(tr("Normali", "Normal"), tr("Vivaci", "Vivid"), "HDR")
     private val room = listOf(tr("Spento", "Off"), tr("Luce", "Glow"), tr("Sala", "Theatre"), tr("Stelle", "Stars"))
     private val depth = listOf(tr("Spento", "Off"), tr("Morbido", "Soft"), tr("Naturale", "Natural"), tr("Forte", "Strong"))
     private val seat = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Ampio", "Wide"))
@@ -68,6 +70,7 @@ class Menus(private val host: MenuHost) {
             Item.Slide(tr("Grandezza degli schermi", "Screen size"), tr("Come avvicinarsi o allontanarsi. Anche con tre dita sul telefono.", "Like stepping closer or back. Also with three fingers on the phone."),
                 min = Prefs.PANEL_MIN, max = Prefs.PANEL_MAX, normal = Prefs.PANEL_NORMAL, show = ::deg, curve = true, get = { Prefs.panelDeg }) { Prefs.panelDeg = it },
             Item.Toggle(tr("Schermi curvi", "Curved screens"), tr("I bordi vengono verso di te, come un monitor curvo.", "The edges come towards you, like a curved monitor."), get = { Prefs.curved }) { Prefs.curved = it },
+            Item.Pick(tr("Colori del desktop", "Desktop colours"), tr("Vivaci: più contrasto e colore. HDR: tiene gli occhiali in modalità HDR anche fuori dai video (in prova).", "Vivid: more contrast and colour. HDR: keeps the glasses in HDR mode outside videos too (experimental)."), options = colors, get = { Prefs.colors }) { Prefs.colors = it; HdrVeil.refresh() },
             Item.Toggle(tr("Lo schermo mi segue", "Screen follows me"), tr("Segue piano lo sguardo invece di restare fermo. Comodo camminando o in treno. Con le mani o il 6DoF accesi si mette in pausa.", "Slowly follows your gaze instead of staying put. Handy when walking or on a train. Pauses while hands or 6DoF are on."), get = { Prefs.smoothFollow }) { Prefs.smoothFollow = it; PoseHub.recenter() },
             Item.Pick(tr("Barra e icone di DeX", "DeX taskbar and icons"), tr("Più grandi sono, meno spazio c'è per le finestre.", "The bigger they are, the less room for windows.") + restart, options = size, get = { Prefs.deskSize }) { Prefs.deskSize = it },
             Item.Pick(tr("Testi nelle finestre", "Text in windows"), tr("Ingrandisce il contenuto delle app.", "Makes the content of apps bigger.") + restart, options = listOf("100%", "125%", "150%"), get = { (Prefs.deskDpi - 100) / 25 }) { Prefs.deskDpi = 100 + it * 25 },
@@ -188,6 +191,7 @@ class Menus(private val host: MenuHost) {
                 Tile("⊕", { tr("Più vicini", "Closer") }) { save { Prefs.zoomAll(1.15f) } },
                 Tile("⊖", { tr("Più lontani", "Farther") }) { save { Prefs.zoomAll(1 / 1.15f) } },
                 Tile("◠", { if (Prefs.curved) tr("Curvi", "Curved") else tr("Piatti", "Flat") }, { Prefs.curved }) { save { Prefs.curved = !Prefs.curved } },
+                Tile("◐", { tr("Colori: ", "Colours: ") + if (Prefs.colors == Prefs.COLORS_HDR) "HDR" else colors[Prefs.colors].lowercase() }, { Prefs.colors > 0 }) { save { Prefs.colors = next(Prefs.colors, colors) }; HdrVeil.refresh() },
                 Tile("⇄", { tr("Mi seguono", "Follow me") }, { Prefs.smoothFollow }) { save { Prefs.smoothFollow = !Prefs.smoothFollow }; PoseHub.recenter() },
             )),
             // l'elenco sta negli occhiali: sul telefono, nero, non si vedrebbe

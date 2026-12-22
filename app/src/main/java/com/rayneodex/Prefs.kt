@@ -6,6 +6,8 @@ import com.rayneodex.desktop.Cinema
 
 /** Impostazioni salvate; i valori sono letti di continuo dal renderer, quindi stanno in campi volatili. */
 object Prefs {
+    const val COLORS_VIVID = 1
+    const val COLORS_HDR = 2
     const val PANEL_MIN = 12f // tre schermi interi nel campo visivo
     const val PANEL_MAX = 100f
     const val PANEL_NORMAL = 40f
@@ -59,6 +61,8 @@ object Prefs {
     @Volatile var neckLevel = 0
     /** Disegno ritardato (render/LateDraw): posa più fresca; spento = come prima, per confrontare. */
     @Volatile var lateDraw = true
+    /** Colori del desktop: normali, vivaci (ritocco nello shader) o col collegamento in HDR (render/HdrVeil). */
+    @Volatile var colors = 0
     /** Un video a schermo intero sul desktop passa da solo nel Cinema. */
     @Volatile var autoCinema = true
     /** Stanza attorno al video: 0 = spenta, 1 = luce, 2 = sala con riflesso, 3 = stelle. */
@@ -128,6 +132,7 @@ object Prefs {
         lockRoll = p.getBoolean("lockRoll", lockRoll)
         neckLevel = p.getInt("neckLevel", neckLevel)
         lateDraw = p.getBoolean("lateDraw", lateDraw)
+        colors = p.getInt("colors", colors).coerceIn(0, COLORS_HDR)
         autoCinema = p.getBoolean("autoCinema", autoCinema)
         ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
@@ -171,6 +176,7 @@ object Prefs {
             ?.putBoolean("lockRoll", lockRoll)
             ?.putInt("neckLevel", neckLevel)
             ?.putBoolean("lateDraw", lateDraw)
+            ?.putInt("colors", colors)
             ?.putBoolean("autoCinema", autoCinema)
             ?.putInt("ambient", ambient)
             ?.putFloat("cinemaDeg", cinemaDeg)

@@ -69,6 +69,7 @@ import com.rayneodex.render.CinemaSpatial
 import com.rayneodex.render.DepthEngine
 import com.rayneodex.render.DepthMap
 import com.rayneodex.render.FramePacer
+import com.rayneodex.render.HdrVeil
 import com.rayneodex.render.SpatialPresentation
 import com.rayneodex.render.SpatialRenderer
 import com.rayneodex.render.Stereo
@@ -761,6 +762,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             d.append("Disegno ritardato: ${FramePacer.status}\n")
             d.append("Profondità: ${DepthEngine.status}, ${DepthEngine.lastMs.toInt()} ms\n")
             d.append("Ambiente: ${AmbientRoom.status}\n")
+            d.append("Velo HDR: ${HdrVeil.status}\n")
             d.append("Calibrazione: ${p.status}\n")
             d.append("acc ${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])}  giro ${fmt(g[0])} ${fmt(g[1])} ${fmt(g[2])}\n")
             d.append("Posa da: ${PoseHub.sourceName()}")
@@ -1355,6 +1357,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private val recordReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == "com.rayneodex.SPATIAL") return trySpatial(intent)
+            if (intent.hasExtra("colori")) {
+                Prefs.colors = intent.getIntExtra("colori", 0).coerceIn(0, Prefs.COLORS_HDR)
+                return HdrVeil.refresh()
+            }
             val dir = getExternalFilesDir(null) ?: return
             if (intent.hasExtra("mani")) {
                 val secs = intent.getIntExtra("mani", 30).coerceIn(1, 120)

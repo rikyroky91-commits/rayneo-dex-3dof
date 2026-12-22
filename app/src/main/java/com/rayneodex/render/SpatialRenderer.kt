@@ -38,6 +38,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uPanelDepth = -1
     private var uPanelPop = -1
     private var uPanelDim = -1
+    private var uPanelVivid = -1
     private var capture: DepthCapture? = null
     private var engine: DepthEngine? = null
     private var estimatedAt = 0L
@@ -132,6 +133,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelDepth = GLES30.glGetUniformLocation(panelProgram, "uDepth")
         uPanelDim = GLES30.glGetUniformLocation(panelProgram, "uDim")
         uPanelPop = GLES30.glGetUniformLocation(panelProgram, "uPop")
+        uPanelVivid = GLES30.glGetUniformLocation(panelProgram, "uVivid")
         capture = null // i vecchi oggetti OpenGL sono spariti col contesto
         synchronized(surfaceLock) { releaseLocked() }
         meshPanelDeg = -1f
@@ -335,6 +337,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(uPanelTexture, 0)
         GLES30.glUniform1i(uPanelDepth, 1)
         GLES30.glUniform1f(uPanelPop, pop)
+        GLES30.glUniform1f(uPanelVivid, if (Prefs.colors == Prefs.COLORS_VIVID) 1f else 0f)
         GLES30.glUniform1f(uPanelDim, if (HoloDesk.message != null) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.8f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
@@ -542,6 +545,7 @@ uniform vec4 uCrop;
 uniform highp sampler2D uDepth;
 uniform float uPop;
 uniform float uDim; // dietro all'Holo Desk gli schermi si abbassano
+uniform float uVivid;
 in vec2 vUv;
 out vec4 fragColor;
 
@@ -574,16 +578,27 @@ vec2 source(vec2 p) {
     return vec2(clamp(p.x - dir * t, 0.0, 1.0), p.y);
 }
 
+// colori vivaci: più contrasto a metà scala e più saturazione dove ce n'è poca; grigi, bianco e nero restano tali
+vec4 tint(vec4 c) {
+    if (uVivid == 0.0) return uDim * c;
+    vec3 v = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.35 * uVivid);
+    float hi = max(v.r, max(v.g, v.b));
+    float sat = hi - min(v.r, min(v.g, v.b));
+    float grey = dot(v, vec3(0.2126, 0.7152, 0.0722));
+    v = mix(vec3(grey), v, 1.0 + uVivid * 0.4 * (1.0 - 0.6 * sat));
+    return vec4(uDim * clamp(v, 0.0, 1.0), uDim * c.a);
+}
+
 void main() {
     vec2 a = uPop == 0.0 ? vUv : source(vUv);
     vec2 uv = (uTex * vec4(uCrop.xy + a * uCrop.zw, 0.0, 1.0)).xy;
-    if (uSpread == 0.0) { fragColor = uDim * texture(uTexture, uv); return; }
+    if (uSpread == 0.0) { fragColor = tint(texture(uTexture, uv)); return; }
     // 4K visto da lontano: più punti per pixel, altrimenti il testo sfarfalla (niente mipmap su queste texture)
     vec2 flat2 = (uTex * vec4(uCrop.xy + vUv * uCrop.zw, 0.0, 1.0)).xy; // senza gli strappi del 3D
     vec2 dx = dFdx(flat2) * uSpread;
     vec2 dy = dFdy(flat2) * uSpread;
-    fragColor = uDim * 0.25 * (texture(uTexture, uv + 0.125 * dx + 0.375 * dy) + texture(uTexture, uv - 0.125 * dx - 0.375 * dy)
-        + texture(uTexture, uv + 0.375 * dx - 0.125 * dy) + texture(uTexture, uv - 0.375 * dx + 0.125 * dy));
+    fragColor = tint(0.25 * (texture(uTexture, uv + 0.125 * dx + 0.375 * dy) + texture(uTexture, uv - 0.125 * dx - 0.375 * dy)
+        + texture(uTexture, uv + 0.375 * dx - 0.125 * dy) + texture(uTexture, uv - 0.375 * dx + 0.125 * dy)));
 }"""
 
         private const val HOLO_FS = """#version 300 es
