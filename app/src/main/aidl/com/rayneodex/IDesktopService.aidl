@@ -73,4 +73,7 @@ interface IDesktopService {
     // Barre delle finestre quando Android nasconde quelle dell'app: per ogni id x, y, larghezza, altezza e l'immagine
     // (null = quella di prima). Chi non è in elenco sparisce. "ok" o l'errore.
     String showBars(int displayId, in int[] ids, in int[] rects, in Bitmap[] images) = 35;
+    // App aperta dal desktop ma finita sul telefono, davanti alla finestra ownTask: la porta su quel display.
+    // Il numero della sua finestra, 0 se non ce n'era, -1 se non è riuscito.
+    int bringFromPhone(int ownTask, int displayId) = 36;
 }

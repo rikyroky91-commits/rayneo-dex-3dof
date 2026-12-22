@@ -184,6 +184,25 @@ class DesktopService : IDesktopService.Stub {
         "errore: ${t.cause ?: t}".also { error = it }
     }
 
+    override fun bringFromPhone(ownTask: Int, displayId: Int): Int = try {
+        val rows = (atmCall("getAllRootTaskInfosOnDisplay", 0) as List<*>).filterNotNull().map { info ->
+            PhoneStray.Row(
+                readField(info, "taskId") as? Int ?: -1,
+                callGetter(info, "getActivityType") as? Int ?: 0,
+                (readField(info, "visible") ?: readField(info, "isVisible")) as? Boolean ?: false,
+                ((readField(info, "topActivity") ?: readField(info, "baseActivity")) as? ComponentName)?.packageName ?: "",
+            )
+        }
+        val stray = PhoneStray.pick(rows, ownTask)
+        if (stray == null) 0 else {
+            atmCall("moveRootTaskToDisplay", stray.task, displayId)
+            stray.task
+        }
+    } catch (t: Throwable) {
+        error = "bringFromPhone: ${t.cause ?: t}"
+        -1
+    }
+
     // ---------------------------------------------------------------- tastiera sul telefono
 
     override fun setImePolicy(displayId: Int, policy: Int): String {

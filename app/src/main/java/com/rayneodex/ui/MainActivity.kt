@@ -151,6 +151,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             }
         }
         InputSender.onClicked = {
+            clickedAt = SystemClock.uptimeMillis()
             ui.removeCallbacks(refocus)
             ui.postDelayed(refocus, REFOCUS_MS)
         }
@@ -214,6 +215,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         AirMouse.twoFingers = false
         AirMouse.buttonHeld = false
         if (InputSender.dragging) InputSender.dragEnd()
+        // un'app lenta ad aprirsi può finire davanti a questa schermata dopo il controllo di [refocus]
+        if (padOpen && SystemClock.uptimeMillis() - clickedAt < STRAY_MS) ui.postDelayed({
+            if (!isDestroyed && !resumed && padOpen && !cinemaOn && !leavingCinema) keyWorker.execute { bringStray(taskId) }
+        }, 400)
     }
 
     override fun onDestroy() {
@@ -1134,16 +1139,38 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     private val keyWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
+    @Volatile private var clickedAt = 0L
+
+    /** Porta negli occhiali l'app che il clic ha fatto aprire sul telefono. Dal thread [keyWorker]. */
+    private fun bringStray(own: Int): Int {
+        val svc = ShizukuBridge.service ?: return 0
+        val id = DesktopSession.activeId
+        if (id < 0) return 0
+        val task = try { svc.bringFromPhone(own, id) } catch (_: Throwable) { 0 }
+        if (task == 0) return 0
+        Log.i(TAG, "app finita sul telefono, finestra $task: ${if (task > 0) "portata sullo schermo $id" else svc.lastError()}")
+        if (task < 0) return 0
+        // sotto può essere rimasta la Home: senza questa schermata davanti il telefono non fa più da mouse
+        try { svc.focusTask(own) } catch (_: Throwable) {}
+        DesktopWindows.settle(id, task)
+        return task
+    }
+
     private val refocus = Runnable {
-        if (!padOpen || cinemaOn) return@Runnable
+        if (!padOpen || cinemaOn || leavingCinema) return@Runnable
         // col joypad il fuoco resta dov'è stato fatto il clic (il gioco, o un menu che altrimenti si chiuderebbe):
         // i tasti volume li legge comunque il servizio
+        val task = taskId
         if (directKeys && Gamepad.connected()) {
             keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            keyWorker.execute {
+                val stray = bringStray(task)
+                if (stray > 0) try { ShizukuBridge.service?.focusTask(stray) } catch (_: Throwable) {}
+            }
             return@Runnable
         }
-        val task = taskId
         keyWorker.execute {
+            bringStray(task)
             val r = try { ShizukuBridge.service?.focusPhone(task) } catch (t: Throwable) { "$t" }
             if (r != "ok") Log.i(TAG, "fuoco dopo il clic: $r")
             ui.post { if (padOpen) keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) }
@@ -1434,6 +1461,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
         /** Attesa dopo un clic prima di riprendere il fuoco: il tempo di aprire la tastiera se si è toccato un campo. */
         private const val REFOCUS_MS = 600L
+        private const val STRAY_MS = 5000L
 
         private const val TAG = "RayNeoDesk"
         private const val ACTION_USB_PERMISSION = "com.rayneodex.USB_PERMISSION"

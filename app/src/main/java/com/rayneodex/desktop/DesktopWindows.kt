@@ -141,6 +141,11 @@ object DesktopWindows {
     fun setPaused(pause: Boolean) = screens.values.forEach { it.setPaused(pause) }
     fun refreshSoon() = screens.values.forEach { it.refreshSoon() }
 
+    /** Finestra appena arrivata dal telefono. */
+    fun settle(id: Int, taskId: Int) {
+        screens[id]?.settle(taskId)
+    }
+
     /** La finestra più in alto sullo schermo col cursore, o su un altro schermo se lì non ce n'è. */
     fun topTask(): Int? {
         fun top(s: ScreenWindows?) = s?.windows?.firstOrNull { it.visible && it.type == 1 }?.taskId
@@ -915,6 +920,20 @@ class ScreenWindows(private val app: Context) {
     private fun resize(svc: IDesktopService, taskId: Int, r: Rect) {
         val k = DesktopSession.scale
         svc.resizeTask(taskId, r.left * k, r.top * k, r.right * k, r.bottom * k)
+    }
+
+    /**
+     * Un'app lenta portata dal telefono restava disegnata nell'angolo, lontana dalla sua barra, finché non la si ridimensionava
+     * di nuovo (2026-12-22): due ritocchi da 2 pixel, che alla fine la lasciano com'era.
+     */
+    fun settle(taskId: Int) {
+        refreshSoon()
+        for ((delay, dx) in listOf(1500L to -2, 3000L to 2)) main.postDelayed({
+            val win = windows.firstOrNull { it.taskId == taskId }
+            if (running && drag == null && win != null && isWindow(win)) {
+                applyBounds(taskId, Rect(win.bounds).apply { right += dx })
+            }
+        }, delay)
     }
 
     private fun applyBounds(taskId: Int, r: Rect) = worker.execute {
