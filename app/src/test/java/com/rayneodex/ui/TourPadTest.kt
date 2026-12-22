@@ -38,10 +38,10 @@ class TourPadTest {
         game = TourGame(l)
         pad = TourPad(a, game) {}
         a.setContentView(FrameLayout(a).apply { addView(pad, FrameLayout.LayoutParams(740, 700)) })
-        wait(50)
+        pause(50)
     }
 
-    private fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    private fun pause(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
     private fun send(action: Int, vararg p: Pair<Float, Float>) {
         if (action == MotionEvent.ACTION_DOWN) down = SystemClock.uptimeMillis()
@@ -56,16 +56,16 @@ class TourPadTest {
 
     private fun land(n: Int, y: Float = 350f) {
         send(MotionEvent.ACTION_DOWN, *fingers(1, y))
-        for (i in 2..n) { wait(8); send(MotionEvent.ACTION_POINTER_DOWN or ((i - 1) shl 8), *fingers(i, y)) }
+        for (i in 2..n) { pause(8); send(MotionEvent.ACTION_POINTER_DOWN or ((i - 1) shl 8), *fingers(i, y)) }
     }
 
     private fun lift(n: Int, y: Float = 350f) {
-        for (i in n downTo 2) { send(MotionEvent.ACTION_POINTER_UP or ((i - 1) shl 8), *fingers(i, y)); wait(8) }
+        for (i in n downTo 2) { send(MotionEvent.ACTION_POINTER_UP or ((i - 1) shl 8), *fingers(i, y)); pause(8) }
         send(MotionEvent.ACTION_UP, *fingers(1, y))
     }
 
     private fun slide(n: Int, from: Float, to: Float) {
-        for (i in 1..20) { wait(8); send(MotionEvent.ACTION_MOVE, *fingers(n, from + (to - from) * i / 20)) }
+        for (i in 1..20) { pause(8); send(MotionEvent.ACTION_MOVE, *fingers(n, from + (to - from) * i / 20)) }
     }
 
     /** Un dito che porta la freccia a [x],[y], in più passate se serve. */
@@ -77,15 +77,15 @@ class TourPadTest {
             val dx = (x - game.x).coerceIn(-20f, 20f)
             val dy = (y - game.y).coerceIn(-20f, 20f)
             if (dx * dx + dy * dy < 9f) return@repeat
-            wait(8)
+            pause(8)
             px += dx / 3; py += dy / 3
             send(MotionEvent.ACTION_MOVE, px to py)
         }
-        if (lift) { send(MotionEvent.ACTION_UP, px to py); wait(400) }
+        if (lift) { send(MotionEvent.ACTION_UP, px to py); pause(400) }
     }
 
     private fun tap(x: Float = 370f, y: Float = 350f) {
-        send(MotionEvent.ACTION_DOWN, x to y); wait(60); send(MotionEvent.ACTION_UP, x to y)
+        send(MotionEvent.ACTION_DOWN, x to y); pause(60); send(MotionEvent.ACTION_UP, x to y)
     }
 
     @Test
@@ -100,7 +100,7 @@ class TourPadTest {
         open(Lesson.CLICK)
         aim(TourGame.CX, TourGame.CY)
         assertFalse(game.done)
-        tap(); wait(300)
+        tap(); pause(300)
         assertTrue(game.done)
     }
 
@@ -108,10 +108,10 @@ class TourPadTest {
     fun trascinaColTocco() {
         open(Lesson.DRAG)
         aim(TourGame.CARD_X, TourGame.CARD_Y)
-        tap(); wait(90)
+        tap(); pause(90)
         send(MotionEvent.ACTION_DOWN, 370f to 350f)
         assertTrue(game.grabbed)
-        wait(300)
+        pause(300)
         aim(TourGame.ZONE_X, TourGame.ZONE_Y, start = false)
         assertTrue(game.done)
     }
@@ -121,7 +121,7 @@ class TourPadTest {
         open(Lesson.DRAG)
         aim(TourGame.CARD_X, TourGame.CARD_Y)
         send(MotionEvent.ACTION_DOWN, 370f to 350f)
-        wait(500)
+        pause(500)
         assertTrue(game.grabbed)
         aim(TourGame.ZONE_X, TourGame.ZONE_Y, start = false)
         assertTrue(game.done)
@@ -130,26 +130,26 @@ class TourPadTest {
     @Test
     fun scorri() {
         open(Lesson.SCROLL)
-        repeat(3) { land(2, 600f); slide(2, 600f, 200f); lift(2, 200f); wait(100) }
+        repeat(3) { land(2, 600f); slide(2, 600f, 200f); lift(2, 200f); pause(100) }
         assertTrue(game.done)
     }
 
     @Test
     fun clicDestro() {
         open(Lesson.RIGHT)
-        tap(); wait(300)
+        tap(); pause(300)
         assertFalse(game.done)
-        land(2); wait(60); lift(2)
+        land(2); pause(60); lift(2)
         assertTrue(game.done)
     }
 
     @Test
     fun ricentra() {
         open(Lesson.RECENTER)
-        land(2); wait(60); lift(2) // troppo breve
-        wait(600)
+        land(2); pause(60); lift(2) // troppo breve
+        pause(600)
         assertFalse(game.done)
-        land(2); wait(600)
+        land(2); pause(600)
         assertTrue(game.done)
         lift(2)
     }
@@ -157,16 +157,16 @@ class TourPadTest {
     @Test
     fun avvicina() {
         open(Lesson.SCREENS)
-        repeat(2) { land(3, 600f); slide(3, 600f, 200f); lift(3, 200f); wait(100) }
+        repeat(2) { land(3, 600f); slide(3, 600f, 200f); lift(3, 200f); pause(100) }
         assertTrue(game.done)
     }
 
     @Test
     fun menu() {
         open(Lesson.MENU)
-        land(3); wait(50); lift(3); wait(100)
+        land(3); pause(50); lift(3); pause(100)
         assertFalse(game.done)
-        land(4); wait(50); lift(4)
+        land(4); pause(50); lift(4)
         assertTrue(game.done)
     }
 }
