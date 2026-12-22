@@ -203,9 +203,9 @@ class PagesTest {
             override fun reveal(v: View, then: () -> Unit) {
                 scroll.post {
                     if (v !== nav) {
-                        val r = Rect()
+                        val r = Rect(0, 0, v.width, v.height)
                         scroll.offsetDescendantRectToMyCoords(v, r)
-                        scroll.scrollTo(0, r.top - k.dp(20))
+                        scroll.scrollTo(0, Tour.scrollFor(r.top, r.bottom, scroll.height, k.dp(20)))
                     }
                     scroll.post(then)
                 }
@@ -219,7 +219,7 @@ class PagesTest {
         for (i in 0 until t.steps) {
             t.show(i)
             // le animazioni si ripetono per sempre: si avanza di poco invece di aspettare che finiscano
-            repeat(6) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60)) }
+            repeat(22) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60)) }
             save("$lang-tour-%02d".format(i), Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) })
         }
         service = true

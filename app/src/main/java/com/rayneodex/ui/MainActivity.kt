@@ -227,7 +227,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 val r = android.graphics.Rect(0, 0, v.width, v.height)
                 if (generateSequence(v.parent) { it.parent }.any { it === scroll }) {
                     scroll.offsetDescendantRectToMyCoords(v, r)
-                    scroll.scrollTo(0, r.top - dp(20))
+                    scroll.scrollTo(0, Tour.scrollFor(r.top, r.bottom, scroll.height, dp(20)))
                 }
                 scroll.post(then)
             }

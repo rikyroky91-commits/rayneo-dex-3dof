@@ -272,4 +272,9 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
     }
 
     internal val steps get() = last + 1
+
+    companion object {
+        /** Se la parte si vede già dalla cima resta anche quello che ha sopra; altrimenti si porta in alto, con la scheda sotto. */
+        fun scrollFor(top: Int, bottom: Int, room: Int, margin: Int) = if (bottom < room * 0.62f) 0 else top - margin
+    }
 }
