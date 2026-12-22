@@ -152,6 +152,16 @@ class HandsTest {
     }
 
     @Test
+    fun spostandoLaManoNonPartonoGesti() {
+        val h = HandPose()
+        for (i in 0..60) {
+            h.update(fingers(0, 1, 2, 3), 1 + i * 33_000_000L, i * .01f, 0f)
+            assertEquals(HandPose.Sign.NONE, h.fired)
+            assertFalse("il puntatore deve seguirla", h.waving)
+        }
+    }
+
+    @Test
     fun unFotogrammaSbagliatoNonAzzeraIlGesto() {
         val h = HandPose()
         val a = held(h, fingers(0, 1), 1, 8)

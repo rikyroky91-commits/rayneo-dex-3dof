@@ -254,6 +254,23 @@ object FaceCamera : SensorEventListener {
     private var logAt = 0L
     private var covered = 0
 
+    private val calm = FloatArray(3)
+    private var calmAt = 0L
+
+    /** Vero se il viso è saltato rispetto a dov'era in media nell'ultimo decimo di secondo. */
+    private fun strange(t: Long, x: Float, y: Float, z: Float): Boolean {
+        val dt = (t - calmAt) / 1e9f
+        calmAt = t
+        if (dt !in 0f..0.5f) {
+            calm[0] = x; calm[1] = y; calm[2] = z
+            return false
+        }
+        val out = kotlin.math.abs(x - calm[0]) * z > 0.025f || kotlin.math.abs(y - calm[1]) * z > 0.025f || kotlin.math.abs(z - calm[2]) > z * 0.06f
+        val k = 1f - kotlin.math.exp(-dt / 0.12f)
+        calm[0] += k * (x - calm[0]); calm[1] += k * (y - calm[1]); calm[2] += k * (z - calm[2])
+        return out
+    }
+
     /** Decide se a 60 immagini al secondo i visi si trovano ([faceAt60]). Vero = si sta per riaprire la camera. */
     private fun rhythm(now: Long, face: Boolean): Boolean {
         if (openedAt == 0L) openedAt = now
@@ -311,7 +328,9 @@ object FaceCamera : SensorEventListener {
             status = "viso visto"
             PhoneTurn.toDevice(ix, iy, z, 0, front, face)
             // con la mano davanti il rettangolo si restringe e salta: tremavano schermi e mira
-            if (hands && HandInput.covers(face[0] / z, face[1] / z, FACE_WIDTH / 2 / z)) {
+            // (ma chi punta ha quasi sempre la mano lì: se la misura è regolare vale, altrimenti il 6DoF era sempre fermo)
+            val jumped = strange(t, face[0] / z, face[1] / z, z)
+            if (hands && jumped && HandInput.covers(face[0] / z, face[1] / z, FACE_WIDTH / 2 / z)) {
                 covered++
                 return tracker.hold(t)
             }

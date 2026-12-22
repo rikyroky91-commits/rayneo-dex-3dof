@@ -252,7 +252,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 
         home = HomePage(kit, this)
-        settings = SettingsPage(kit, menus.settings()) { group = it; showPage() }
+        settings = SettingsPage(kit, menus.settings(), ::recenterSoon) { group = it; showPage() }
         guide = GuidePage(kit) { guidedTest() }
         scroll = ScrollView(this).apply { isFillViewport = true }
         navBar = LinearLayout(this).apply {
@@ -525,6 +525,16 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun cinema() = chooseCinemaApp()
     override fun chooseCinema() = chooseCinemaApp()
     override fun recenter() { PoseHub.recenter(); Cursor.center() }
+    /** Dalle Impostazioni si sta guardando il telefono: si lascia il tempo di rialzare la testa. */
+    private fun recenterSoon() {
+        if (!running) {
+            android.widget.Toast.makeText(this, tr("Prima avvia il desktop", "Start the desktop first"), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        android.widget.Toast.makeText(this, tr("Guarda dritto: ricentro fra 2 secondi", "Look straight ahead: recentering in 2 seconds"), android.widget.Toast.LENGTH_SHORT).show()
+        ui.postDelayed({ if (running) recenter() }, 2000)
+    }
+
     override fun menu() = HoloDesk.toggle()
     override fun tile() = DesktopWindows.tileAll()
     override fun home() = DesktopSession.key(KeyEvent.KEYCODE_HOME)

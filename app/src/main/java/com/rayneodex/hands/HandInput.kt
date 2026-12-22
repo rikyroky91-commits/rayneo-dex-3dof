@@ -37,6 +37,9 @@ object HandInput {
         var used = 0L
         /** Da quando è in vista. */
         var since = 0L
+        /** Centro della mano nell'immagine, in frazioni della distanza. */
+        var x = 0f
+        var y = 0f
     }
 
     /** Seconda mano, da disegnare accanto al puntatore. */
@@ -130,6 +133,28 @@ object HandInput {
         synchronized(this) { aim.recentered(a[0], a[1]) }
     }
 
+    private var born = 0
+
+    /**
+     * Di chi è ogni mano: quella che stava più vicino un attimo prima. «Destra» e «sinistra» di MediaPipe si scambiano da
+     * sole, e ogni volta la presa cadeva e il puntatore ripartiva da capo (2026-12-22).
+     */
+    private fun match(list: List<HandTracker.Hand>, focal: Float, t: Long): Map<HandTracker.Hand, One> {
+        val out = LinkedHashMap<HandTracker.Hand, One>()
+        val at = list.associateWith { floatArrayOf((it.px[0] + it.px[18]) / 2 / focal, (it.px[1] + it.px[19]) / 2 / focal) }
+        fun far(a: FloatArray, x: Float, y: Float) = kotlin.math.hypot(a[0] - x, a[1] - y)
+        // la stessa mano vista due volte
+        val real = list.filterIndexed { i, h -> list.take(i).none { far(at.getValue(h), at.getValue(it)[0], at.getValue(it)[1]) < 0.06f } }
+        val pairs = real.flatMap { h -> hands.values.map { Triple(h, it, far(at.getValue(h), it.x, it.y)) } }.sortedBy { it.third }
+        for ((h, o, d) in pairs) if (d < 0.35f && h !in out && o !in out.values) out[h] = o
+        for (h in real) if (h !in out) {
+            val key = "mano ${++born}"
+            out[h] = One(key).also { hands[key] = it }
+        }
+        for ((h, o) in out) { o.x = at.getValue(h)[0]; o.y = at.getValue(h)[1] }
+        return out
+    }
+
     /** Dove stanno le mani viste per ultime: x e y minimi e massimi, in frazioni della distanza, negli assi del telefono. */
     @Volatile private var covers: List<FloatArray> = emptyList()
     private val corner = FloatArray(3)
@@ -165,12 +190,13 @@ object HandInput {
                 }
                 b
             }
+            val who = match(list, focal, t)
             for (h in list) {
-                val one = hands.getOrPut(h.label) { One(h.label) }
+                val one = who[h] ?: continue
                 step(one, h, rot, focal, turn, front, t)
             }
-            // mano uscita dall'immagine: si molla la presa
-            for (o in hands.values.toList()) if (t - o.t > 250_000_000L) {
+            // mano uscita dall'immagine: si molla la presa, ma non per un attimo perso mentre si trascina
+            for (o in hands.values.toList()) if (t - o.t > if (o.touch.down) 450_000_000L else 300_000_000L) {
                 if (o.touch.down) release(o)
                 hands.remove(o.key)
             }
@@ -215,14 +241,13 @@ object HandInput {
         o.t = t
         if (o.since == 0L) o.since = t
         val was = o.pose.pinched
-        val still = !o.pose.waving
-        o.pose.update(h.world, t)
+        val z = HandAim.depth(h.world, h.px, focal)
+        o.pose.update(h.world, t, o.x * z, o.y * z)
         record?.add(h, o.pose, t)
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
-        if (still && o.pose.waving) o.touch.aimed(t, o.target)
+        if (o.pose.begun) o.touch.aimed(t, o.target)
         if (o.pose.fired != HandPose.Sign.NONE) return gesture(o)
-        val z = HandAim.depth(h.world, h.px, focal)
         lastZ = z
         if (z !in 0.08f..1.2f || !o.pose.pointing) {
             if (z !in 0.08f..1.2f) {

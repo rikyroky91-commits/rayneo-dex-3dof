@@ -23,13 +23,14 @@ sealed class Item(val title: String, val help: String, val advanced: Boolean) {
 class Group(val icon: String, val title: String, val summary: String, val items: List<Item>)
 
 /** Disegna l'elenco degli argomenti e la pagina di ognuno. */
-class SettingsPage(private val k: Kit, private val groups: List<Group>, private val open: (Int) -> Unit) {
+class SettingsPage(private val k: Kit, private val groups: List<Group>, private val recenter: () -> Unit, private val open: (Int) -> Unit) {
     private val live = ArrayList<Pair<TextView, Item.Live>>()
     var advanced = false
         private set
 
     fun list(): View = k.column(16).apply {
         addView(k.text(tr("Impostazioni", "Settings"), 28f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(14)) })
+        addView(k.button("◎  " + tr("Ricentra la vista", "Recenter the view"), Kit.ACCENT, 16f) { recenter() }, below())
         for ((i, g) in groups.withIndex()) {
             val r = k.row().apply { setPadding(k.dp(16), k.dp(14), k.dp(14), k.dp(14)) }
             r.addView(k.text(g.icon, 24f).apply { minWidth = k.dp(42) })
@@ -45,8 +46,13 @@ class SettingsPage(private val k: Kit, private val groups: List<Group>, private 
     fun page(index: Int, back: () -> Unit, refresh: () -> Unit): View = k.column(16).apply {
         live.clear()
         val g = groups[index]
-        addView(k.flat(k.text("‹  " + tr("Impostazioni", "Settings"), 16f, Kit.ACCENT_TEXT, true).apply { setPadding(k.dp(4), k.dp(10), k.dp(12), k.dp(10)) }, back),
-            LinearLayout.LayoutParams(Kit.WRAP, Kit.WRAP))
+        addView(k.row().apply {
+            addView(k.flat(k.text("‹  " + tr("Impostazioni", "Settings"), 16f, Kit.ACCENT_TEXT, true).apply { setPadding(k.dp(4), k.dp(10), k.dp(12), k.dp(10)) }, back),
+                LinearLayout.LayoutParams(Kit.WRAP, Kit.WRAP))
+            addView(View(k.c), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(k.flat(k.text("◎  " + tr("Ricentra", "Recenter"), 16f, Kit.ACCENT_TEXT, true).apply { setPadding(k.dp(12), k.dp(10), k.dp(4), k.dp(10)) }) { recenter() },
+                LinearLayout.LayoutParams(Kit.WRAP, Kit.WRAP))
+        }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
         addView(k.text(g.title, 28f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(2)) })
         addView(k.text(g.summary, 14f, Kit.MUTED).apply { setPadding(k.dp(4), 0, 0, k.dp(14)) })
         for (i in g.items) if (!i.advanced) addView(item(i, refresh), below())

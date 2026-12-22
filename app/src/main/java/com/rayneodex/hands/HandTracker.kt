@@ -55,8 +55,9 @@ internal class HandTracker(private val context: Context, private val orientation
             .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setNumHands(lane.hands)
-            .setMinHandDetectionConfidence(0.55f)
-            .setMinTrackingConfidence(0.5f)
+            .setMinHandDetectionConfidence(0.45f)
+            .setMinHandPresenceConfidence(0.4f)
+            .setMinTrackingConfidence(0.4f)
             .setResultListener { r, image -> found(lane, r, image.width, image.height) }
             .setErrorListener { e -> Log.w("RayNeoDesk", "mani", e); lane.sent = 0L }
             .build(),
@@ -121,6 +122,8 @@ internal class HandTracker(private val context: Context, private val orientation
         on.post { send() }
         boost.worked(tookNs)
         costMs = if (costMs == 0f) tookNs / 1e6f else costMs + (tookNs / 1e6f - costMs) * 0.1f
+        // era solo un'occhiata per la seconda mano, e non c'è: la prima la segue già l'altra rete, senza buchi
+        if (lane.hands == 2 && !both && now - HandInput.seenAt < 300_000_000L) return
         // due reti insieme: un risultato più vecchio di quello già mostrato non serve
         if (r.timestampMs() <= lastOut) return
         lastOut = r.timestampMs()

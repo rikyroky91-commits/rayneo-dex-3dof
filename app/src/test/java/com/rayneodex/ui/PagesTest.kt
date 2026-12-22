@@ -94,10 +94,10 @@ class PagesTest {
         }
         val menus = Menus(host)
         val groups = menus.settings()
-        val page = SettingsPage(k, groups) {}
+        val page = SettingsPage(k, groups, {}) {}
         shoot("$lang-settings", page.list())
         // con le opzioni avanzate aperte: è il caso più lungo
-        SettingsPage(k, groups) {}.let { p ->
+        SettingsPage(k, groups, {}) {}.let { p ->
             var redraw = 0
             for (i in groups.indices) {
                 var v = p.page(i, {}) { redraw++ }

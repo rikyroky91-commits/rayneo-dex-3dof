@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  * 6DoF da seduti: di quanto si è spostata la testa rispetto al ricentro, vista dalla camera del telefono (frontale o posteriore).
  * La camera dice dov'è il viso rispetto al telefono; i sensori del telefono tolgono la sua rotazione. Lo spostamento
  * della mano invece non si può distinguere: si riduce contando la distanza dal polso, attorno a cui il telefono gira, e
- * mentre il telefono si muove lo schermo resta dov'è. Se si resta fermi in una posizione nuova gli schermi tornano piano
+ * mentre il telefono si muove lo schermo resta dov'è. Se si resta lontani dal centro per un po' gli schermi tornano piano
  * davanti: senza, un urto al telefono li lasciava spostati di 20-30 cm per sempre (2026-12-22).
  *
  * Solo conti, niente Android. Assi in uscita come [PositionSource]: X destra, Y alto, Z dietro, in metri.
@@ -38,7 +38,7 @@ class SeatTracker {
     private val refSum = FloatArray(3)
     private val lastRot = FloatArray(9)
     private var movedAt = 0L
-    private val rest = FloatArray(3)
+    /** Ultima volta vicino al centro. */
     private var restAt = 0L
     /** La mano copriva il viso: alla ripresa si recupera piano la differenza [fade]. */
     private var held = false
@@ -98,7 +98,6 @@ class SeatTracker {
             refSum.fill(0f)
             resetFilters()
             still.fill(0f)
-            rest.fill(0f)
             fade.fill(0f)
             held = false
             restAt = t
@@ -145,13 +144,11 @@ class SeatTracker {
             val dead = if (i == 2) DEAD_Z else DEAD
             if (abs(d) > dead) still[i] = v[i] - if (d > 0) dead else -dead
         }
-        if ((0..2).any { abs(still[it] - rest[it]) > 0.03f }) {
-            still.copyInto(rest)
-            restAt = t
-        } else if (t - restAt > SETTLED_NS) {
+        if (sqrt((0..2).sumOf { (still[it] * still[it]).toDouble() }) < 0.05) restAt = t
+        else if (t - restAt > SETTLED_NS) {
             for (i in 0..2) {
                 val back = still[i] * dt / BACK_S
-                ref[i] += back; still[i] -= back; rest[i] -= back
+                ref[i] += back; still[i] -= back
             }
         }
     }

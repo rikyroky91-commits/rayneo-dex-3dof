@@ -281,12 +281,15 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   fissi, due immagini in lavorazione insieme, thread delle reti segnalati a `PerformanceHintManager` (senza, i nuclei stanno a un terzo della
   velocità). Reti da una mano e da due separate: quella da due rifà la ricerca dei palmi a ogni immagine se ne vede una sola. MediaPipe sulla
   scheda grafica si blocca oltre 15 s e lascia un thread al 97%: non riprovarci. Il puntatore scorre fra un'immagine e l'altra (`easeCursor`).
-- **Visi a 60 al secondo**: non è detto che la camera li cerchi; `FaceCamera.rhythm` lo prova e col 6DoF acceso resta a 30 se serve
-  (registro: «visi a 60»).
+- **Visi a 60 al secondo**: sull'S26 Plus la camera li trova (95-99%). `FaceCamera.rhythm` lo riverifica su ogni telefono (registro: «visi a 60»).
+- **«Perde la mano» anche se è vista nel 100% delle immagini**: erano destra e sinistra di MediaPipe che si scambiano (ora ogni mano si riconosce
+  dalla posizione, `HandInput.match`), gesti letti con le dita rilassate (ora valgono solo a mano ferma, `HandPose.STILL`) e l'occhiata per la
+  seconda mano. Nel registro confrontare «mano in a su b» con «gesto ...» prima di dare la colpa alla camera.
 - **Mira**: il puntatore non esce dalla vista, e spingendolo contro il bordo l'allineamento si corregge da solo (`HandAim.nudge`).
 - **Tarare i gesti**: `--ei mani 40` registra i punti delle mani in `mani.csv`, da ripassare in `HandPose` sul PC.
 - **6DoF**: ricentro mediato su 12 immagini, fermo mentre il telefono gira, ritorno lento al centro dopo 12 s; spostamento x2 (naturale) o x3,5.
-  Con la mano davanti al viso il rettangolo salta di 10-15 cm: `SeatTracker.hold` tiene fermo e poi riprende piano.
+  Con la mano davanti al viso il rettangolo salta di 10-15 cm: solo quando salta `SeatTracker.hold` tiene fermo e poi
+  riprende piano (chi punta ha quasi sempre la mano davanti: fermarsi sempre voleva dire niente 6DoF).
 - **Camera sbagliata** = né mano né viso, e il 6DoF si ferma: «Mani» chiede ogni volta dove sta il telefono, e dopo 6 s senza vedere nessuno si
   prova l'altra camera (`FaceCamera.onBlind`).
 - MediaPipe manda statistiche d'uso a Google: tolto `TransportBackendDiscovery` dal manifest.
