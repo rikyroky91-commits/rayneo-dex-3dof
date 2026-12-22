@@ -263,14 +263,21 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 ## Mani, Holo Desk e interfaccia nuova (2026-12-22, stesso ramo): Holo Desk, tastiera e pagine provati, **mani mai provate**
 - Provato il 2026-12-22: Holo Desk da ☰ e da Inizio, tastiera negli occhiali col touchpad (numeri e chiusura con ✕; il clic destro per chiudere no), pagine nuove.
 - **Mani** (`hands/`): MediaPipe HandLandmarker. Richiesta dell'utente (2026-12-22): **si deve poter fare tutto con le mani, senza altri
-  dispositivi**; ogni funzione nuova va resa raggiungibile da un gesto o dall'Holo Desk. Il puntatore sta sul raggio occhio → punta
-  dell'indice (`HandAim`). Primo pizzico sul cerchio = allineamento.
+  dispositivi**; ogni funzione nuova va resa raggiungibile da un gesto o dall'Holo Desk.
+- **Puntatore = mouse** (`HandMouse`, dalla v0.1.90): conta lo spostamento delle nocche, non dove punta il dito. Niente allineamento né viso; pugno =
+  come alzare il mouse. Il raggio occhio → indice (`HandAim`, `Prefs.handMouse` spento) tremava di gradi quando la mano copriva il viso, e in
+  prova dal vivo non si riusciva a cliccare.
+- **Mira assistita** (`SnapTargets`, chiesta dall'utente): il puntatore si aggancia al riquadro cliccabile più vicino, con isteresi. I riquadri li
+  legge il servizio shell con `UiAutomation` (`ScreenTargets`), solo a mani accese e solo le posizioni, mai i testi.
+- **Pizzico**: la camera spesso non vede le dita toccarsi (minimo 0,26-0,36 lunghezze di mano), quindi vale anche la chiusura netta rispetto a
+  quanto erano aperte. Il bersaglio si blocca quando le dita cominciano ad avvicinarsi (`HandPose.closing`) e il tocco va lì (`pressHere`).
 - **Camera** (`Prefs.cameraSpot`, `hands/CameraSpot`): frontale davanti, posteriore davanti (telefono girato), posteriore addosso (guarda in
   avanti: niente viso, occhi stimati 30 cm sopra alla camera, vista allargata con `CONTROL_ZOOM_RATIO`, touchscreen bloccato tranne tre dita).
   Verticale, orizzontale e capovolto li decide la gravità (`PhoneTurn.quarter`), **non** la rotazione dello schermo, che è bloccata. Tutta la
   catena punto → camera → immagine → angoli è provata nei test per 3 posizioni x 6 rotazioni x 2 inclinazioni. Vale anche per il 6DoF.
 - **Gesti** (`HandPose.Sign`): pizzico = tocco vero (`injectTouch`), due mani = due dita, V (0,45 s) = clic destro dove si mirava prima del
-  gesto, tre dita (0,6 s) = Indietro, palmo (0,7 s) = Holo Desk, due palmi = ricentra e riallinea (serve quando non si centra più niente).
+  gesto, tre dita (0,6 s) = Indietro, palmo (1,1 s, dita dritte in su e mano ferma) = Holo Desk, due palmi = ricentra. Con 0,7 s il menu si apriva da solo
+  6 volte in 17 s e bloccava i tocchi: ora un tocco fuori dal menu lo chiude e arriva sotto.
 - **Tastiera negli occhiali** (`HoloKeys`, `HoloDesk.showKeyboard`, `desktop/Typing`): si apre quando Android apre la sua sul telefono, o dal
   menu. Sta sotto allo sguardo e non blocca il desktop quando si usano le mani. Con mouse o touchpad invece prende lei il puntatore (`HoloDesk.modal`): prima non si premeva
   né si chiudeva. Accenti = tasto morto + lettera, da verificare.
@@ -283,13 +290,15 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   scheda grafica si blocca oltre 15 s e lascia un thread al 97%: non riprovarci. Il puntatore scorre fra un'immagine e l'altra (`easeCursor`).
 - **Visi a 60 al secondo**: sull'S26 Plus la camera li trova (95-99%). `FaceCamera.rhythm` lo riverifica su ogni telefono (registro: «visi a 60»).
 - **«Perde la mano» anche se è vista nel 100% delle immagini**: erano destra e sinistra di MediaPipe che si scambiano (ora ogni mano si riconosce
-  dalla posizione, `HandInput.match`), gesti letti con le dita rilassate (ora valgono solo a mano ferma, `HandPose.STILL`) e l'occhiata per la
+  dalla posizione, `HandInput.match`), gesti letti con le dita rilassate (ora valgono solo a mano ferma, `Sign.still`) e l'occhiata per la
   seconda mano. Nel registro confrontare «mano in a su b» con «gesto ...» prima di dare la colpa alla camera.
-- **Mira**: il puntatore non esce dalla vista, e spingendolo contro il bordo l'allineamento si corregge da solo (`HandAim.nudge`).
+- **Mira a raggio** (solo con `handMouse` spento): il puntatore non esce dalla vista, e spingendolo contro il bordo l'allineamento si corregge da solo (`HandAim.nudge`).
 - **Tarare i gesti**: `--ei mani 40` registra i punti delle mani in `mani.csv`, da ripassare in `HandPose` sul PC.
-- **6DoF**: ricentro mediato su 12 immagini, fermo mentre il telefono gira, ritorno lento al centro dopo 12 s; spostamento x2 (naturale) o x3,5.
-  Con la mano davanti al viso il rettangolo salta di 10-15 cm: solo quando salta `SeatTracker.hold` tiene fermo e poi
-  riprende piano (chi punta ha quasi sempre la mano davanti: fermarsi sempre voleva dire niente 6DoF).
+- **Diario** (`pose/Trace`): a mani accese scrive `mani-diario.csv` in Android/data/com.rayneodex/files (la volta prima in `-prima.csv`). Righe
+  `m,` = mano (ms, id, apertura, chiusura/pizzico, gesto, attesa, distanza, puntatore in gradi e pixel, agganciato/menu), `v,` = viso (ms, x, y, z, coperto).
+- **6DoF**: ricentro mediato su 12 immagini, fermo mentre il telefono gira, ritorno lento al centro dopo 12 s; spostamento x1,5 (naturale) o x2,5, il collo
+  resta a misura vera. Con la mano davanti al viso il rettangolo salta di 10-15 cm: `SeatTracker.hold` tiene fermo finché lo copre (fermarsi solo
+  sui salti faceva «impazzire» il 6DoF). Col puntatore a mouse la mano può stare bassa, così il viso resta libero.
 - **Camera sbagliata** = né mano né viso, e il 6DoF si ferma: «Mani» chiede ogni volta dove sta il telefono, e dopo 6 s senza vedere nessuno si
   prova l'altra camera (`FaceCamera.onBlind`).
 - MediaPipe manda statistiche d'uso a Google: tolto `TransportBackendDiscovery` dal manifest.
