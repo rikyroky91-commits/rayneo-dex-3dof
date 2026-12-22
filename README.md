@@ -54,7 +54,7 @@ These are built and pass the automated tests, but **nobody has tried them on rea
 | ⚡ **Start without Shizuku** | Pair once with a six-digit code. After a reboot the app starts its own service. |
 | ✨ **An app anyone can use** | One step at a time to get going, plain words for every setting, advanced options tucked away but all there. English and Italian. |
 
-![Holo Desk, the menu inside the glasses](docs/screens/holo-desk.png)
+![Holo Desk and the keyboard, both inside the glasses](docs/screens/holo-desk.png)
 
 *Pictures drawn by the app's own code. Photos through the glasses will follow.*
 
