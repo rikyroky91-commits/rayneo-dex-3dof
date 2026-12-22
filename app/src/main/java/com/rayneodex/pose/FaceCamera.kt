@@ -28,6 +28,7 @@ import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandInput
 import com.rayneodex.hands.HandTracker
 import com.rayneodex.hands.PhoneTurn
+import com.rayneodex.usb.GlassesImu
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -59,6 +60,7 @@ object FaceCamera : SensorEventListener {
     /** Né viso né mano da un po': forse il telefono è girato dall'altra parte. Arriva dal thread della camera. */
     @Volatile var onBlind: (() -> Unit)? = null
     private var sightAt = 0L
+    private var sightStart = 0L
     /**
      * A 60 immagini al secondo la camera può smettere di cercare i visi. Si scopre provando: 1 = li trova anche a 60, -1 = no
      * (col 6DoF acceso si resta a 30), 0 = non si sa ancora. Uno per la camera davanti, uno per quella dietro.
@@ -119,13 +121,17 @@ object FaceCamera : SensorEventListener {
         if (running || SystemClock.elapsedRealtime() < retryAt || !allowed(context)) return
         val cm = context.getSystemService(CameraManager::class.java) ?: return
         val sm = context.getSystemService(SensorManager::class.java) ?: return
-        val th = HandlerThread("viso", if (withHands) android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY else android.os.Process.THREAD_PRIORITY_DEFAULT).apply { start() }
+        val th = HandlerThread("viso", if (withHands) android.os.Process.THREAD_PRIORITY_DISPLAY else android.os.Process.THREAD_PRIORITY_DEFAULT).apply { start() }
         val h = Handler(th.looper)
         thread = th
         handler = h
+        slowly = null
+        slow = false
+        com.rayneodex.Heat.start(context)
         running = true
         seen = 0f
         sightAt = System.nanoTime()
+        sightStart = sightAt
         openedAt = 0L
         rotN = 0
         turn = 0
@@ -162,6 +168,7 @@ object FaceCamera : SensorEventListener {
                     else r.filter { it.upper == 30 }.minByOrNull { it.lower }
                 } ?: Range(15, 30)
             fast = fps.upper > 30
+            thirty = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.firstOrNull { it.lower == 30 && it.upper == 30 }
             // per le mani serve la vista intera del sensore: a 16:9, col telefono in verticale, ai lati se ne perde un quarto
             val whole = active.width().toFloat() / active.height()
             val sizes = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.YUV_420_888)
@@ -228,7 +235,12 @@ object FaceCamera : SensorEventListener {
                 set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps)
                 if (zoom < 1f) set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom)
                 if (focus) set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
-            }.build()
+            }.let { b ->
+                b.build().also { full ->
+                    quick = full
+                    slowly = thirty?.takeIf { fast }?.let { b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it); b.build() }
+                }
+            }
             d.createCaptureSession(SessionConfiguration(
                 SessionConfiguration.SESSION_REGULAR, listOf(OutputConfiguration(r.surface)), { h.post(it) },
                 object : CameraCaptureSession.StateCallback() {
@@ -292,8 +304,26 @@ object FaceCamera : SensorEventListener {
         return true
     }
 
-    private val results = object : CameraCaptureSession.CaptureCallback() {
+    // La stessa camera a 30: quando non ci sono mani da seguire, o il telefono è caldo. Si cambia senza riaprirla.
+    private var thirty: Range<Int>? = null
+    private var quick: CaptureRequest? = null
+    private var slowly: CaptureRequest? = null
+    private var slow = false
+    private var pacedAt = 0L
+
+    private fun pace(s: CameraCaptureSession, now: Long) {
+        val calm = slowly ?: return
+        if (spot != CameraSpot.BODY && faceAt60[spot.coerceAtMost(1)] == 0) return // prima si scopre se a 60 vede i visi
+        val want = com.rayneodex.Heat.hot || now - maxOf(HandInput.seenAt, sightStart) > 4_000_000_000L
+        if (want == slow || now - pacedAt < 1_000_000_000L) return
+        slow = want
+        pacedAt = now
+        try { s.setRepeatingRequest(if (want) calm else quick ?: return, results, handler) } catch (t: Throwable) { Log.w(TAG, "camera, ritmo: $t") }
+    }
+
+    private val results: CameraCaptureSession.CaptureCallback = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
+            if (hands && s === session) pace(s, System.nanoTime())
             if (spot == CameraSpot.BODY) return
             val f = r.get(CaptureResult.STATISTICS_FACES)?.maxByOrNull { it.bounds.width() }?.bounds
             val stamp = r.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
@@ -339,6 +369,7 @@ object FaceCamera : SensorEventListener {
             if (hands) HandInput.onEyes(face[0], face[1], face[2])
             if (!forSeat) return
             EyePosition.neckAt(t, neck)
+            tracker.calm = GlassesImu.isStreaming() && GlassesImu.pose.still
             tracker.sample(m, ix, iy, z, t, neck, front)
             if (t - logAt > 5_000_000_000L) {
                 logAt = t

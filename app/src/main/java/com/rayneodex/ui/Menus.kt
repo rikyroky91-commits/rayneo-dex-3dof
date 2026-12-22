@@ -106,6 +106,9 @@ class Menus(private val host: MenuHost) {
                 options = spots, get = { Prefs.cameraSpot.coerceAtLeast(0) }) { Prefs.cameraSpot = it; host.spotChanged() },
             Item.Act(tr("Usa le mani", "Use your hands"), tr("Le immagini della camera restano sul telefono e non vengono salvate.", "Camera images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
             Item.Slide(tr("Velocità del puntatore con la mano", "Hand pointer speed"), tr("Più alta: basta muovere meno la mano.", "Higher: smaller hand movements are enough."), min = 0.4f, max = 2.5f, normal = 1f, show = { "×%.1f".format(it) }, curve = true, get = { Prefs.handGain }) { Prefs.handGain = it },
+            Item.Toggle(tr("Mostra le mani", "Show your hands"), tr("Disegna negli occhiali la sagoma della mano attorno al puntatore: vedi le dita chiudersi. Nel Cinema non compare.", "Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema."), get = { Prefs.showHands }) { Prefs.showHands = it },
+            Item.Toggle(tr("Scorri piegando il polso", "Scroll by bending your wrist"), tr("Tieni chiusi pollice e indice e piega la mano in su o in giù: la pagina scorre finché resti piegato. Per trascinare muovi tutta la mano.", "Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand."), get = { Prefs.wristScroll }) { Prefs.wristScroll = it },
+            Item.Slide(tr("Velocità dello scorrimento col polso", "Wrist scroll speed"), tr("Più alta: basta piegare meno.", "Higher: a smaller bend is enough."), min = 0.4f, max = 2.5f, normal = 1f, show = { "×%.1f".format(it) }, curve = true, get = { Prefs.wristSpeed }) { Prefs.wristSpeed = it },
             Item.Toggle(tr("La mano fa da mouse", "Hand works as a mouse"), tr("Spento: il puntatore va dove punta il dito, ma va allineato e trema di più.", "Off: the pointer goes where your finger points, but it needs aligning and shakes more."), true, { Prefs.handMouse }) { Prefs.handMouse = it; host.spotChanged() },
             Item.Live(tr("I gesti", "The gestures")) { gestures },
             Item.Act(tr("Allinea", "Align"), tr("Se la mira è spostata: punta il cerchio e pizzica. Con gli occhiali addosso basta aprire tutte e due le mani.", "If the aim is off: point at the circle and pinch. With the glasses on, just open both hands."), { tr("Allinea di nuovo", "Align again") }) { HandInput.recalibrate() },
@@ -158,6 +161,7 @@ class Menus(private val host: MenuHost) {
                     save { Prefs.cameraSpot = if (Prefs.cameraSpot > 0) 0 else 1 }
                     host.spotChanged()
                 },
+                Tile("☟", { tr("Mostra le mani", "Show hands") }, { Prefs.showHands }) { save { Prefs.showHands = !Prefs.showHands } },
                 Tile("■", { tr("Ferma il desktop", "Stop the desktop") }, close = true) { host.stopDesktop() },
             )),
             HoloDesk.Page(tr("Finestra", "Window"), listOf(

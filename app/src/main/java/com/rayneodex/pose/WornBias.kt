@@ -10,6 +10,8 @@ import kotlin.math.sqrt
  * - **testa quieta**: gravità costante e giroscopio regolare per 2 s, che segna comunque la stessa rotazione;
  * - **conferma della gravità**: se anche l'inclinazione stimata è tirata via dalla stessa parte, un movimento vero non può
  *   essere (la gravità lo seguirebbe), quindi bastano pause di 1,25 s e un po' meno quiete;
+ * Un errore grande si corregge solo alla seconda prova, qualche secondo dopo la prima e senza smentite in mezzo ([sure]): girarsi
+ * piano somiglia a un errore, e in 8 minuti dal vivo ne ha «corretti» 13, girando lo schermo e tornando indietro (2026-12-22).
  * - **ritocchi lenti**: sotto 0,7 °/s possono essere i piccoli movimenti della testa, e si impara piano ([LEARN] al
  *   secondo). Le oscillazioni si annullano nel tempo, l'errore no. Conta solo il secondo in mezzo a tre quieti, così le
  *   code dei movimenti non entrano (sulle registrazioni vere creavano deriva).
@@ -35,12 +37,17 @@ class WornBias {
     private val steady = ArrayDeque<FloatArray>()
     private val pulled = ArrayDeque<FloatArray>()
     private val quiet = ArrayDeque<FloatArray>()
+    /** Primo indizio di un errore grande, in attesa di conferma. */
+    private var first: FloatArray? = null
+    private var firstAt = 0L
+    private var firstSeen = 0f
     /** Quanto è stato corretto in tutto con l'apprendimento lento, °/s (per la diagnostica). */
     @Volatile var learnedDeg = 0f
         private set
 
     fun reset() {
         clear()
+        first = null
         learnedDeg = 0f
     }
 
@@ -75,13 +82,28 @@ class WornBias {
         val big = if (count % 2 == 0) big(kp) else null
         if (big != null) {
             clear()
-            return big
+            return sure(big, t)
         }
         return if (count % SECOND == 0) small() else null
     }
 
+    /** Vero errore = si rivede uguale dopo un po'. Un movimento della testa no. */
+    private fun sure(c: Correction, t: Long): Correction? {
+        val f = first
+        val e = c.error
+        if (f == null || t - firstAt > 40_000_000_000L || normDeg(FloatArray(3) { e[it] - f[it] }) > 0.8) {
+            first = e; firstAt = t; firstSeen = c.seenSec
+            return null
+        }
+        if (t - firstAt < if (normDeg(f) < 1.5) 6_000_000_000L else 3_000_000_000L) return null
+        first = null
+        return Correction(FloatArray(3) { (e[it] + f[it]) / 2 }, (firstSeen + (t - firstAt) / 1e9f).coerceAtMost(15f))
+    }
+
     private fun big(kp: Float): Correction? {
         val w = window(SECOND)
+        // testa ferma e giroscopio quasi a zero: l'errore sospettato non c'è
+        first?.let { if (w != null && w.sdDeg < 1.0 && w.tiltDeg < 0.5 && normDeg(w.mean) < 0.5 * normDeg(it)) first = null }
         if (w != null && w.sdDeg < 1.0 && w.tiltDeg < 0.5 && normDeg(w.mean) in MIN_ERROR_DEG..MAX_ERROR_DEG) {
             agreed(steady, w.mean, 5, 0.5)?.let { return Correction(it, 2f) }
         } else {

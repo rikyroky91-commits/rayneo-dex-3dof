@@ -41,6 +41,9 @@ class HeadPose : PoseSource {
 
     private val calib = StillCalibration()
     private val worn = WornBias()
+    private val hold = StillHold()
+    /** Testa ferma: non si muove niente, nemmeno lo spostamento del 6DoF. */
+    val still get() = hold.on
     private val filter = OrientationFilter()
     private var bias = FloatArray(3)
     private var upBody = floatArrayOf(0f, 1f, 0f)
@@ -83,6 +86,7 @@ class HeadPose : PoseSource {
             snapshot = null
             calib.reset()
             worn.reset()
+            hold.reset()
             biasReady = false
             bias = FloatArray(3)
             sumA.fill(0.0); nA = 0
@@ -141,6 +145,11 @@ class HeadPose : PoseSource {
             }
         }
         filter.update(wx, wy, wz, ax, ay, az, dt)
+        val back = hold.add(
+            Math.toDegrees(filter.aroundUp(wx, wy, wz).toDouble()).toFloat(),
+            Math.toDegrees(sqrt(wx * wx + wy * wy + wz * wz).toDouble()).toFloat(), dt,
+        )
+        if (back != 0f) filter.turn(Math.toRadians(back.toDouble()).toFloat())
         if (recenterRequested && recenterSince == 0L) {
             recenterSince = t
             filter.settle()

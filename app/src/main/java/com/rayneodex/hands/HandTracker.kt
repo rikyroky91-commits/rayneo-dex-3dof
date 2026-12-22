@@ -6,6 +6,7 @@ import android.media.Image
 import android.os.Handler
 import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.rayneodex.Heat
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
@@ -47,6 +48,7 @@ internal class HandTracker(private val context: Context, private val orientation
     @Volatile private var bothAt = 0L
     private var lookedAt = 0L
     private var lastOut = 0L
+    private var usedT = 0L
 
     // sempre sul processore: sulla scheda grafica dell'S26 Plus la preparazione resta ferma oltre 15 secondi (2026-12-22)
     private fun create(lane: Lane) = HandLandmarker.createFromOptions(
@@ -66,6 +68,11 @@ internal class HandTracker(private val context: Context, private val orientation
     /** [t] = istante dello scatto su System.nanoTime. */
     fun frame(image: Image, t: Long, extra: Int) {
         fed++
+        // Senza mani in vista la rete cerca i palmi in tutta l'immagine, il lavoro più pesante, e da sola scaldava il telefono: bastano
+        // 12 occhiate al secondo. A telefono caldo 30, costanti, invece di 60 che poi crollano.
+        val gap = if (idle()) 80_000_000L else if (Heat.hot) 30_000_000L else 0L
+        if (t - usedT in 0 until gap) return
+        usedT = t
         val turn = (orientation + extra) % 360
         val w = image.width
         val h = image.height
@@ -90,12 +97,14 @@ internal class HandTracker(private val context: Context, private val orientation
         send()
     }
 
+    private fun idle() = System.nanoTime() - HandInput.seenAt > 1_500_000_000L
+
     private fun send() {
         if (closed || !ready) return
         val all = ones + twos
         if (all.count { it.busy } >= 2) return
         val now = System.nanoTime()
-        val look = both || (now - lookedAt > LOOK_NS && twos.none { it.busy })
+        val look = both || (!idle() && now - lookedAt > (if (Heat.hot) 2 * LOOK_NS else LOOK_NS) && twos.none { it.busy })
         val lane = (if (look) twos else ones).firstOrNull { !it.busy } ?: return
         if (look) lookedAt = now
         ready = false

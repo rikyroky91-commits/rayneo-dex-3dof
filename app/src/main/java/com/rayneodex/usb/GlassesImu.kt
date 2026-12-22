@@ -139,7 +139,8 @@ object GlassesImu {
 
     private fun loop(context: Context, device: UsbDevice) {
         try {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
+            // davanti a tutti: se aspetta un nucleo libero gli occhiali buttano campioni, e con loro un pezzo di movimento
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         } catch (_: Throwable) {
         }
         val um = context.getSystemService(UsbManager::class.java)
@@ -190,15 +191,12 @@ object GlassesImu {
         }
 
         // Trasferimento interrupt nativo con UsbRequest; ripiego su bulkTransfer se non supportato.
-        reqPending = false
+        // Tante richieste in coda insieme: con una sola, ogni ritardo del thread era un campione perso (da 495 a 465 al
+        // secondo con le mani accese e il telefono caldo, 2026-12-22).
         reqBroken = false
-        var usbReq: UsbRequest? = UsbRequest()
-        if (usbReq?.initialize(conn, ep) != true) {
-            try { usbReq?.close() } catch (_: Throwable) {}
-            usbReq = null
-        }
+        slots = List(QUEUE) { Slot(UsbRequest(), ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN)) }
+            .filter { s -> s.req.initialize(conn, ep).also { ok -> if (!ok) try { s.req.close() } catch (_: Throwable) {} } }
 
-        val directBuf = ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN)
         val bulkBuf = ByteArray(64)
         val bulkBb = ByteBuffer.wrap(bulkBuf).order(ByteOrder.LITTLE_ENDIAN)
 
@@ -229,7 +227,7 @@ object GlassesImu {
                 else -> 150
             }
 
-            val bb = readPacket(conn, ep, usbReq, directBuf, bulkBuf, bulkBb, timeoutMs)
+            val bb = readPacket(conn, ep, bulkBuf, bulkBb, timeoutMs)
             val now = System.nanoTime()
 
             if (bb != null && bb.get(0) == 0x99.toByte() && bb.get(1) == 0x65.toByte()) {
@@ -239,7 +237,7 @@ object GlassesImu {
                 } else if (!modeDetected) {
                     modeDetected = true
                     pollEachFrame = false
-                    transportMode = if (usbReq != null && !reqBroken) "streaming (interrupt)" else "streaming (bulk)"
+                    transportMode = if (native()) "streaming (interrupt)" else "streaming (bulk)"
                 }
                 lastPacketNanos = now
                 packets++
@@ -272,7 +270,7 @@ object GlassesImu {
                 // Nessun secondo pacchetto per oltre un secondo → firmware a polling per-frame.
                 modeDetected = true
                 pollEachFrame = true
-                transportMode = if (usbReq != null && !reqBroken) "polling (interrupt)" else "polling (bulk)"
+                transportMode = if (native()) "polling (interrupt)" else "polling (bulk)"
             } else if (!pollEachFrame && now - lastPacketNanos > 600_000_000L && now - lastEnable > 600_000_000L) {
                 // Nessun dato: riprova l'avvio, alternando l'indice dell'interfaccia e 0.
                 index = if (index == iface.id) 0 else iface.id
@@ -290,11 +288,9 @@ object GlassesImu {
             }
         }
 
-        usbReq?.let { cancelPending(conn, it) }
-        try {
-            usbReq?.close()
-        } catch (_: Throwable) {
-        }
+        cancelPending(conn)
+        for (s in slots) try { s.req.close() } catch (_: Throwable) {}
+        slots = emptyList()
         try {
             sendCommand(conn, index, 0x02)
             conn.releaseInterface(iface)
@@ -304,43 +300,45 @@ object GlassesImu {
         if (stalled) fail("nessun dato dagli occhiali, riapro la connessione")
     }
 
-    /** Lettura con UsbRequest: la richiesta resta in coda finché non arriva un pacchetto (anche dopo un timeout). */
-    private var reqPending = false
+    /** Lettura con UsbRequest: le richieste restano in coda finché non arriva un pacchetto (anche dopo un timeout). */
+    private class Slot(val req: UsbRequest, val buf: ByteBuffer) { var queued = false }
+    private const val QUEUE = 16
+    private var slots: List<Slot> = emptyList()
+    private fun native() = slots.isNotEmpty() && !reqBroken
     /** UsbRequest inutilizzabile su questo dispositivo: si passa a bulkTransfer. */
     private var reqBroken = false
 
     private fun readPacket(
         conn: UsbDeviceConnection,
         ep: UsbEndpoint,
-        req: UsbRequest?,
-        directBuf: ByteBuffer,
         bulkBuf: ByteArray,
         bulkBb: ByteBuffer,
         timeoutMs: Int,
     ): ByteBuffer? {
-        if (req != null && !reqBroken) {
+        if (native()) {
             try {
                 // Non rimettere in coda una richiesta ancora in sospeso: queue() lancerebbe IllegalStateException
                 // ("this request is currently queued") e la lettura resterebbe bloccata per sempre.
-                if (!reqPending) {
-                    directBuf.clear()
-                    if (!req.queue(directBuf)) {
+                for (s in slots) if (!s.queued) {
+                    s.buf.clear()
+                    if (!s.req.queue(s.buf)) {
+                        cancelPending(conn)
                         reqBroken = true
                         return null
                     }
-                    reqPending = true
+                    s.queued = true
                 }
                 val done = try {
                     conn.requestWait(timeoutMs.toLong())
                 } catch (_: TimeoutException) {
-                    return null // la richiesta resta in coda: la si riprende al giro dopo
+                    return null // le richieste restano in coda: si riprendono al giro dopo
                 }
-                if (done !== req) return null
-                reqPending = false
-                return if (directBuf.position() >= 32) directBuf else null
+                val s = slots.firstOrNull { it.req === done } ?: return null
+                s.queued = false
+                return if (s.buf.position() >= 32) s.buf else null
             } catch (_: Throwable) {
                 // stato incoerente: libera la richiesta e passa a bulkTransfer
-                cancelPending(conn, req)
+                cancelPending(conn)
                 reqBroken = true
                 return null
             }
@@ -349,14 +347,14 @@ object GlassesImu {
         return if (n >= 32) bulkBb else null
     }
 
-    private fun cancelPending(conn: UsbDeviceConnection, req: UsbRequest) {
-        if (!reqPending) return
+    private fun cancelPending(conn: UsbDeviceConnection) {
+        val left = slots.filter { it.queued }
         try {
-            req.cancel()
-            conn.requestWait(100) // raccoglie la richiesta annullata
+            for (s in left) s.req.cancel()
+            repeat(left.size) { conn.requestWait(100) } // raccoglie le richieste annullate
         } catch (_: Throwable) {
         }
-        reqPending = false
+        for (s in left) s.queued = false
     }
 
     private fun sendCommand(conn: UsbDeviceConnection, index: Int, cmd: Int): Int {

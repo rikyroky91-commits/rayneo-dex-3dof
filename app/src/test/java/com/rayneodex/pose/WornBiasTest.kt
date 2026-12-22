@@ -50,6 +50,13 @@ class WornBiasTest {
         assertEquals(0.0, bias, 1e-6)
     }
 
+    /** Girarsi piano per qualche secondo e fermarsi, più volte: somiglia a un errore ma non lo è (13 volte in 8 minuti dal vivo). */
+    @Test
+    fun girarsiPianoNonEUnErrore() {
+        val (bias, _) = run(0f, 120) { s -> val k = s % 10; if (k < 2.6) 1.6 else if (k in 5.0..7.6) -1.6 else 0.0 }
+        assertTrue("bias $bias", abs(bias) < 0.2)
+    }
+
     @Test
     fun erroreGrandeCorrettoSubito() {
         val (bias, _) = run(2.5f, 8) { 0.0 }

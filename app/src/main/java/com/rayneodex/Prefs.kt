@@ -70,6 +70,11 @@ object Prefs {
     /** Le mani muovono il puntatore come un mouse; spento = va dove punta il dito (serve l'allineamento). */
     @Volatile var handMouse = true
     @Volatile var handGain = 1f
+    /** Pizzico tenuto + polso piegato = rotella (hands/WristScroll). */
+    @Volatile var wristScroll = true
+    @Volatile var wristSpeed = 1f
+    /** Sagoma delle mani negli occhiali (render/HandGhost). */
+    @Volatile var showHands = true
     /** Dove sta il telefono per mani e 6DoF (hands/CameraSpot); -1 = non ancora scelto. */
     @Volatile var cameraSpot = -1
     /** Video 3D a schermo intero (render/Stereo): 0 = no, 1 = affiancato, 2 = affiancato largo, 3 = sopra/sotto. */
@@ -129,6 +134,9 @@ object Prefs {
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
         handMouse = p.getBoolean("handMouse", handMouse)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
+        wristScroll = p.getBoolean("wristScroll", wristScroll)
+        wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
+        showHands = p.getBoolean("showHands", showHands)
         cameraSpot = p.getInt("cameraSpot", cameraSpot).coerceIn(-1, 2)
         depth3d = p.getInt("depth3d", depth3d).coerceIn(0, 3)
         depthWhere = p.getInt("depthWhere", depthWhere).coerceIn(0, 1)
@@ -169,6 +177,9 @@ object Prefs {
             ?.putInt("seatLevel", seatLevel)
             ?.putBoolean("handMouse", handMouse)
             ?.putFloat("handGain", handGain)
+            ?.putBoolean("wristScroll", wristScroll)
+            ?.putFloat("wristSpeed", wristSpeed)
+            ?.putBoolean("showHands", showHands)
             ?.putInt("video3d", video3d)
             ?.putInt("depth3d", depth3d)
             ?.putInt("depthWhere", depthWhere)

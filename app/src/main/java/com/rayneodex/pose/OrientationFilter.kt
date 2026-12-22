@@ -47,6 +47,17 @@ class OrientationFilter {
         q.set(Quat.fromRotationVector(0f, 0f, a) * q).normalize()
     }
 
+    /** Quanto di [w] (giroscopio, qualsiasi unità) è rotazione attorno alla verticale. */
+    fun aroundUp(wx: Float, wy: Float, wz: Float): Float {
+        q.toMatrix(r)
+        return wx * r[6] + wy * r[7] + wz * r[8]
+    }
+
+    /** Gira l'imbardata di [a] radianti. */
+    fun turn(a: Float) {
+        q.set(Quat.fromRotationVector(0f, 0f, a) * q).normalize()
+    }
+
     fun reset(upBody: FloatArray) {
         q.set(Quat.fromTwoVectors(upBody, floatArrayOf(0f, 0f, 1f)))
         rejectedSec = 0f

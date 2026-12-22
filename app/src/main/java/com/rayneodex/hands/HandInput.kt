@@ -30,6 +30,10 @@ object HandInput {
         val pose = HandPose()
         val touch = PinchTouch(slop = 60f, backNs = 90_000_000L)
         val mouse = HandMouse()
+        val wrist = WristScroll()
+        /** Scatti di rotella chiesti dal polso in questo istante. */
+        var flow = 0f
+        var shape = FloatArray(42)
         var snap: SnapTargets.Box? = null
         /** Quando le dita hanno cominciato a chiudersi, e quando hanno chiuso. */
         var closingAt = 0L
@@ -54,6 +58,14 @@ object HandInput {
 
     /** Seconda mano, da disegnare accanto al puntatore. */
     class Mark(val screen: DesktopSession.Screen, val x: Float, val y: Float, val pinched: Boolean)
+
+    /** Una mano da disegnare ([Prefs.showHands]): 21 punti in metri, x a destra e y in su, con le punte di pollice e indice attorno a zero. */
+    class Shape(val key: String, val points: FloatArray, val pinched: Boolean, val scrolling: Boolean, val hold: Float,
+                /** Dove, se non è quella del puntatore. */ val at: Mark?)
+
+    /** La prima è quella del puntatore. */
+    @Volatile var shapes: List<Shape> = emptyList()
+        private set
 
     @Volatile var enabled = false
         private set
@@ -126,6 +138,7 @@ object HandInput {
             enabled = false
             calibrating = false
             second = null
+            shapes = emptyList()
             grabbing = false
             status = "spente"
         }
@@ -268,6 +281,17 @@ object HandInput {
         o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > 600_000_000L && (!Prefs.handMouse || o.mouse.speed < 40f))
         if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         record?.add(h, o.pose, t)
+        val facing = Prefs.cameraSpot != CameraSpot.BODY
+        o.shape = seen(h.world, facing)
+        o.flow = 0f
+        if (Prefs.wristScroll && o.pose.pinched) {
+            if (!was) o.wrist.begin(h.world, h.px, focal, z, facing)
+            else if (o.touch.down && o.contact < 0 && !o.touch.moved) {
+                val idle = o.wrist.state != WristScroll.State.ON
+                o.flow = o.wrist.update(h.world, h.px, dt, Prefs.wristSpeed)
+                if (idle && o.wrist.state == WristScroll.State.ON) Log.i("RayNeoDesk", "mani: scorre col polso")
+            }
+        }
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
         if (o.pose.begun) o.touch.aimed(t, o.target)
@@ -333,6 +357,13 @@ object HandInput {
         land(o, yaw, pitch, pressed, t)
     }
 
+    /** I punti come li vede chi muove la mano: la camera che lo guarda li ha a specchio. */
+    private fun seen(w: FloatArray, facing: Boolean): FloatArray {
+        val cx = (w[12] + w[24]) / 2
+        val cy = (w[13] + w[25]) / 2
+        return FloatArray(42) { i -> if (i % 2 == 1) cy - w[i / 2 * 3 + 1] else (w[i / 2 * 3] - cx) * if (facing) -1 else 1 }
+    }
+
     /** La mano muove il puntatore come un mouse ([HandMouse]). */
     private fun mouse(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, z: Float, turn: Int, front: Boolean, t: Long, wasOpen: Boolean) {
         val m = o.mouse
@@ -342,7 +373,7 @@ object HandInput {
         // nocche di indice e medio: pizzicando restano ferme
         val kx = (h.px[10] + h.px[18]) / 2 / focal
         val ky = (h.px[11] + h.px[19]) / 2 / focal
-        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed)
+        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state != WristScroll.State.NONE)
         val gaze = PoseHub.angles() ?: CENTER
         if (calibrating) {
             advise(tr("Mano vista", "Hand found"))
@@ -452,6 +483,7 @@ object HandInput {
                 // due mani chiuse = due dita vere, subito; con una sola si aspetta di capire se è un clic o un trascinamento
                 val other = hands.values.firstOrNull { it !== o && it.touch.down && displayOf(it) == displayOf(o) }
                 if (other != null) {
+                    other.wrist.reset()
                     if (other.contact < 0) press(other)
                     press(o)
                 }
@@ -459,9 +491,11 @@ object HandInput {
             o.touch.down && !o.pose.pinched -> {
                 // Il clic parte aprendo le dita: tenerle chiuse non fa una pressione lunga, che apriva il menu dell'icona col suo
                 // «Rimuovi» (2026-12-22: cancellata una cartella dal desktop). Il clic destro è la V.
-                if (o.contact < 0 && !o.pose.cancelled && !o.touch.moved && t - o.pinchedAt < 2_000_000_000L) tap(o, screen)
+                if (o.contact < 0 && !o.pose.cancelled && !o.touch.moved && o.wrist.state != WristScroll.State.ON && t - o.pinchedAt < 2_000_000_000L) tap(o, screen)
                 release(o)
             }
+            // il polso scorre la pagina sotto al puntatore, che resta dov'è
+            o.touch.down && o.wrist.state != WristScroll.State.NONE -> if (o.flow != 0f && held().isEmpty()) InputSender.scroll(o.flow)
             o.touch.down -> {
                 val go = o.touch.drag(x, y)
                 // appena si muove davvero: il dito si appoggia dov'era il bersaglio e da lì trascina
@@ -550,6 +584,7 @@ object HandInput {
             o.contact = -1
         }
         o.touch.release()
+        o.wrist.reset()
     }
 
     private fun releaseAll() = hands.values.filter { it.touch.down }.forEach { release(it) }
@@ -569,6 +604,10 @@ object HandInput {
         val b = live.getOrNull(1)
         second = b?.let { Mark(it.screen!!, it.touch.x, it.touch.y, it.touch.down) }
         grabbing = a?.touch?.down == true
+        val lead = a ?: hands.values.firstOrNull()
+        shapes = if (calibrating) emptyList() else listOfNotNull(lead?.let { it to null }, b?.let { it to second }).map { (o, at) ->
+            Shape(o.key, o.shape, o.pose.pinched, o.wrist.state == WristScroll.State.ON, if (o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at)
+        }
         if (a == null || HoloDesk.over || calibrating) return
         Cursor.place(a.screen!!, a.touch.x, a.touch.y)
         if (held().isEmpty()) InputSender.hover()

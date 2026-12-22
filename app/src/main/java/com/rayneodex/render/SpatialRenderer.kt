@@ -123,6 +123,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uCursorGrab = GLES30.glGetUniformLocation(cursorProgram, "uGrab")
         holoProgram = 0
         holoTexture = 0
+        hands.forget()
+        // le reti delle mani hanno tanti thread: il disegno deve venire prima di loro
+        if (refreshHz > 0f) try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) } catch (_: Throwable) {}
         holoImage = null
         uCursorMvp = GLES30.glGetUniformLocation(cursorProgram, "uMvp")
 
@@ -276,6 +279,10 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
             drawPanel(p)
+            if (!HoloDesk.takes && HoloDesk.message == null) for ((i, g) in hands.ghosts.withIndex()) {
+                val at = g.shape?.at
+                if (i == 0 && p.screen === active) drawHand(g, easedX, easedY) else if (i > 0 && at?.screen === p.screen) drawHand(g, at.x, at.y)
+            }
             if (p.screen === active && !Cursor.hidden && !HoloDesk.takes && HoloDesk.message == null) drawCursor(easedX, easedY, HandInput.grabbing)
             HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.takes && HoloDesk.message == null) drawCursor(it.x, it.y, it.pinched) }
         }
@@ -387,7 +394,10 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glDisable(GLES30.GL_BLEND)
         if (!HoloDesk.takes) return
         val s = HoloDesk.DIST * 0.0049f
-        quad(cursorBuffer, (HoloDesk.x / HoloDesk.W * 2 - 1) * hw, (1 - HoloDesk.y / image.height * 2) * hh, -HoloDesk.DIST + 0.01f, s, s)
+        val x = (HoloDesk.x / HoloDesk.W * 2 - 1) * hw
+        val y = (1 - HoloDesk.y / image.height * 2) * hh
+        hands.draw(hands.ghosts[0], panelMvp, x, y, -HoloDesk.DIST + 0.005f, 1f, 0f, HAND_SCALE * HoloDesk.DIST / DISTANCE)
+        quad(cursorBuffer, x, y, -HoloDesk.DIST + 0.01f, s, s)
         drawDot(false)
     }
 
@@ -431,21 +441,25 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         easedAt = now
         val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f))
         easedOn = DesktopSession.active
+        hands.ease(dt, if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f)) else 1f)
         easedX += k * (Cursor.x - easedX)
         easedY += k * (Cursor.y - easedY)
     }
 
-    private fun drawCursor(atX: Float, atY: Float, grab: Boolean) {
-        if (DesktopSession.displayId < 0) return
+    private val hands = HandGhost()
+    // punto dello schermo nello spazio, e verso destra lì
+    private var cx = 0f
+    private var cy = 0f
+    private var cz = 0f
+    private var rx = 1f
+    private var rz = 0f
+
+    private fun locate(atX: Float, atY: Float) {
         val w = Cursor.width.coerceAtLeast(1f)
         val h = Cursor.height.coerceAtLeast(1f)
         val u = (atX / w).coerceIn(0f, 1f)
         val vTop = (atY / h).coerceIn(0f, 1f)
-        val y = panelHeight / 2f - vTop * panelHeight
-        val cx: Float
-        val cz: Float
-        val rx: Float
-        val rz: Float
+        cy = panelHeight / 2f - vTop * panelHeight
         if (Prefs.curved) {
             val theta = Math.toRadians(Prefs.panelDeg.toDouble()).toFloat()
             val a = (u - 0.5f) * theta
@@ -456,13 +470,24 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             cx = (u - 0.5f) * panelWidth; cz = -DISTANCE + 0.01f
             rx = 1f; rz = 0f
         }
+    }
+
+    private fun drawHand(g: HandGhost.Ghost, x: Float, y: Float) {
+        if (DesktopSession.displayId < 0) return
+        locate(x, y)
+        hands.draw(g, panelMvp, cx, cy, cz, rx, rz, HAND_SCALE)
+    }
+
+    private fun drawCursor(atX: Float, atY: Float, grab: Boolean) {
+        if (DesktopSession.displayId < 0) return
+        locate(atX, atY)
         val s = panelWidth * 0.007f
         cursorBuffer.position(0)
         for (i in 0 until 4) {
             val lx = CURSOR_CORNERS[i * 2]
             val ly = CURSOR_CORNERS[i * 2 + 1]
             cursorBuffer.put(cx + rx * lx * s)
-            cursorBuffer.put(y + ly * s)
+            cursorBuffer.put(cy + ly * s)
             cursorBuffer.put(cz + rz * lx * s)
             cursorBuffer.put(lx)
             cursorBuffer.put(ly)
@@ -489,6 +514,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     companion object {
         /** Distanza virtuale dello schermo (metri). La dimensione apparente dipende solo dall'angolo. */
         internal const val DISTANCE = 2f
+        /** Una mano di 18 cm occupa circa 8 gradi: si leggono le dita senza coprire la finestra. */
+        private const val HAND_SCALE = 1.5f
         private const val MEASURED_AHEAD_NS = 35_000_000L
         /** Gli occhiali sono in 3D (3840x1080). */
         @Volatile var stereo = false

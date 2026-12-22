@@ -247,6 +247,11 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   «Requested non-default-visibility types») o app video messa a schermo intero dalla barra del titolo. L'app si sposta senza riavvio
   (`moveOnly`) e torna in finestra all'uscita, o da sola quando il lettore lascia lo schermo intero (`Leave`). Provato con YouTube: la riga
   del dumpsys su One UI c'è e lo spostamento riesce. Se il Cinema non può partire (`VideoWatch.rearm`) si riprova. Da verificare: i browser.
+- **Grandezza nel Cinema** (`Prefs.cinemaDeg`): due mani che pizzicano e si allargano (`hands/Stretch`, `HandInput.gripping`), due o tre dita sul telefono,
+  ⊕/⊖ nella prima pagina dell'Holo Desk. Solo con il 3DoF del Cinema acceso; all'app video quei gesti non arrivano. Chiesto dall'utente, che non trovava i
+  comandi nascosti in «Vista».
+- **HDR «rimasto acceso» tornando sul desktop** (letto il 2026-12-22): YouTube, passato dal display HDR degli occhiali, continua con il flusso HDR anche
+  nella finestra (strato `BT2020_ITU_PQ` sul display virtuale) e SurfaceFlinger lo converte in SDR. Il desktop resta SDR. All'utente piace: non toglierlo.
 - **Stanza** (`render/AmbientRoom`, `shizuku/VideoColors`, `Prefs.ambient`): strato SDR 960x540 dell'app sotto alla copia del video; colori
   con `captureLayers` (per riflessione) 8 volte al secondo. Shader eseguiti in un browser. Misurato (2026-12-22): con la stanza
   accesa il video HDR10 di YouTube resta `DEVICE`, e lo strato della stanza pure; a occhio non ancora giudicato. Se l'HDR si perde: ambiente «spento». `Prefs.cinemaDeg` = 33°, separato dagli schermi del desktop.

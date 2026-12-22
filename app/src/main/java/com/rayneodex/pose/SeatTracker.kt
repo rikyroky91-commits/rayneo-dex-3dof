@@ -138,14 +138,15 @@ class SeatTracker {
         } else if (again) resetFilters()
         strange = 0
         val v = floatArrayOf(fx.filter(raw[0], dt), fy.filter(raw[1], dt), fz.filter(raw[2], dt))
-        // tremolio della misura: sotto pochi mm lo schermo non si muove
+        // tremolio della misura: sotto pochi mm lo schermo non si muove; a testa ferma ci vuole uno spostamento vero
+        dead += ((if (calm) DEAD_CALM else DEAD) - dead) * (dt / 0.5f).coerceAtMost(1f)
         for (i in 0..2) {
             val d = v[i] - still[i]
-            val dead = if (i == 2) DEAD_Z else DEAD
-            if (abs(d) > dead) still[i] = v[i] - if (d > 0) dead else -dead
+            val band = if (i == 2) dead * 2 else dead
+            if (abs(d) > band) still[i] = v[i] - if (d > 0) band else -band
         }
         if (sqrt((0..2).sumOf { (still[it] * still[it]).toDouble() }) < 0.05) restAt = t
-        else if (t - restAt > SETTLED_NS) {
+        else if (t - restAt > SETTLED_NS && !calm) {
             for (i in 0..2) {
                 val back = still[i] * dt / BACK_S
                 ref[i] += back; still[i] -= back
@@ -160,6 +161,10 @@ class SeatTracker {
         rot.copyInto(lastRot)
         return Math.toDegrees(kotlin.math.acos(((trace - 1) / 2).coerceIn(-1f, 1f).toDouble())).toFloat()
     }
+
+    /** Testa ferma ([StillHold]): lo schermo non si muove, e il ritorno al centro aspetta un movimento che lo nasconda. */
+    @Volatile var calm = false
+    private var dead = DEAD
 
     /** Spostamento attuale in cm, per il registro. */
     @Synchronized
@@ -201,6 +206,7 @@ class SeatTracker {
         const val BACK_S = 12f
         const val FADE_S = 0.7f
         const val DEAD = 0.004f
-        const val DEAD_Z = 0.008f // la distanza viene dalla larghezza del viso: più incerta
+        /** A testa ferma. Per la distanza vale il doppio: viene dalla larghezza del viso, più incerta. */
+        const val DEAD_CALM = 0.012f
     }
 }

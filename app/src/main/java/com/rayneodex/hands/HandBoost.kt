@@ -62,7 +62,8 @@ internal class HandBoost(context: Context) {
 
     private companion object {
         const val TAG = "RayNeoDesk"
-        const val TARGET_NS = 14_000_000L
+        /** Con 14 ms, irraggiungibili, i nuclei stavano sempre al massimo e il telefono si scaldava. */
+        const val TARGET_NS = 26_000_000L
         const val MAX = 24
     }
 }
