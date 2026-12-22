@@ -247,7 +247,9 @@ object GlassesImu {
                 val ax = bb.getFloat(4); val ay = bb.getFloat(8); val az = bb.getFloat(12)
                 val gx = bb.getFloat(16); val gy = bb.getFloat(20); val gz = bb.getFloat(24)
                 // contatore degli occhiali: toglie l'irregolarità degli arrivi
+                val before = clock.status
                 val at = if (bb.limit() >= 44) clock.stamp(bb.getInt(40).toLong(), now) else now
+                if (clock.status !== before) Log.i(TAG, "orologio occhiali: ${clock.status} ${clock.reason}")
                 pose.onSample(ax, ay, az, gx, gy, gz, at)
                 recordSample(ax, ay, az, gx, gy, gz, now, bb)
                 probe?.invoke(ax, ay, az, gx, gy, gz, now)

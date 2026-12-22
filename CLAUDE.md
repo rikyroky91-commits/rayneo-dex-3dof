@@ -225,19 +225,26 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   --record=x.mkv --time-limit=13`, poi `screencap -d` del display «scrcpy».
 - Con le Impostazioni di Android aperte le barre del titolo spariscono (protezione di Android), non è un difetto.
 
-## Ramo `hdr-ambiente-6dof-3d` (2026-12-21): compila, **niente ancora provato su telefono e occhiali**
+## Ramo `hdr-ambiente-6dof-3d` (2026-12-21): provato in parte con telefono e occhiali il 2026-12-22 (v0.1.76-77)
+- **Provato con gli occhiali collegati, non indossati**: 3DoF, disegno ritardato (margine 8-10 ms, 125 fotogrammi su 126 a 60 fps), stanza
+  attorno al video, Cinema automatico dallo schermo intero e ritorno in finestra, «3DoF» acceso e spento, schermo intero di un'app normale.
+- **Ancora da provare**: 3D e 3D dal 2D (tasti degli occhiali), 6DoF e mani (permesso della camera, persona davanti), avvio senza Shizuku.
+- Difetto corretto nella v0.1.77: dentro a `GLSurfaceView(context).apply { }` il nome `display` è quello della View (nullo prima
+  dell'aggancio), non quello della Presentation: con gli occhiali il 3DoF non partiva mai.
 Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non copiarne il codice, questa repo non è GPL.
 - **Disegno ritardato** (`render/LateDraw`, `FrameTimes`, `cpp/frames.c`): i tempi veri (ritiro e comparsa) vengono da
   `EGL_ANDROID_get_frame_timestamps`; il thread OpenGL dorme fino a poco prima del ritiro. Margine adattivo, si sospende da solo se i
   ritardi sono troppi. Con i tempi veri `predictionMs` è solo un ritocco attorno a 35. Interruttore `Prefs.lateDraw`; stato in Dettagli tecnici.
 - **Orologio degli occhiali** (`pose/DeviceClock`): contatore a 32 bit a offset 40, unità misurata all'avvio; se irregolare si usa l'arrivo.
+  Sugli Air 4 Pro: scatti da 100 µs, regolari (2026-12-22). Prima rinunciava per sempre dopo 5 incidenti (pacchetti ripetuti, pause di
+  lettura). `RECORD` scrive in coda a ogni riga le 8 parole del pacchetto da offset 32.
 - **Video a schermo intero → Cinema** (`desktop/VideoWatch`, `Prefs.autoCinema`): lettore che nasconde le barre (`dumpsys window windows`,
   «Requested non-default-visibility types») o app video messa a schermo intero dalla barra del titolo. L'app si sposta senza riavvio
-  (`moveOnly`) e torna in finestra all'uscita, o da sola quando il lettore lascia lo schermo intero (`Leave`). Da verificare: che la riga
-  del dumpsys esista su One UI, che YouTube passi all'HDR dopo lo spostamento, che i browser non perdano lo schermo intero.
+  (`moveOnly`) e torna in finestra all'uscita, o da sola quando il lettore lascia lo schermo intero (`Leave`). Provato con YouTube: la riga
+  del dumpsys su One UI c'è e lo spostamento riesce. Se il Cinema non può partire (`VideoWatch.rearm`) si riprova. Da verificare: i browser.
 - **Stanza** (`render/AmbientRoom`, `shizuku/VideoColors`, `Prefs.ambient`): strato SDR 960x540 dell'app sotto alla copia del video; colori
-  con `captureLayers` (per riflessione) 8 volte al secondo. Shader eseguiti in un browser. Da verificare: che con lo strato in più il video
-  resti HDR e `DEVICE`. Se l'HDR si perde: ambiente «spento». `Prefs.cinemaDeg` = 33°, separato dagli schermi del desktop.
+  con `captureLayers` (per riflessione) 8 volte al secondo. Shader eseguiti in un browser. Misurato (2026-12-22): con la stanza
+  accesa il video HDR10 di YouTube resta `DEVICE`, e lo strato della stanza pure; a occhio non ancora giudicato. Se l'HDR si perde: ambiente «spento». `Prefs.cinemaDeg` = 33°, separato dagli schermi del desktop.
 - **6DoF da seduti** (`pose/FaceCamera`, `SeatTracker`, `Prefs.seatLevel`): rettangolo del viso dalle statistiche di Camera2 (nessuna
   immagine letta), rotazione tolta con i sensori del telefono, perno al polso a 12 cm. Risposta veloce dal modello del collo. Da verificare:
   che il viso si veda con gli occhiali addosso e col telefono poco inclinato (percentuale nello stato).
@@ -253,7 +260,8 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   `/data/local/tmp/rayneodesk.log`. Shizuku resta come ripiego. Da verificare tutto: associazione, consegna del servizio, ripresa.
 - Compilare un ramo senza Release: `gh workflow run build-apk.yml --ref <ramo>`.
 
-## Mani, Holo Desk e interfaccia nuova (2026-12-22, stesso ramo): compila e passa i test, **mai provati su un dispositivo**
+## Mani, Holo Desk e interfaccia nuova (2026-12-22, stesso ramo): Holo Desk, tastiera e pagine provati, **mani mai provate**
+- Provato il 2026-12-22: Holo Desk da ☰ e da Inizio, tastiera negli occhiali col touchpad (numeri e chiusura con ✕; il clic destro per chiudere no), pagine nuove.
 - **Mani** (`hands/`): MediaPipe HandLandmarker. Richiesta dell'utente (2026-12-22): **si deve poter fare tutto con le mani, senza altri
   dispositivi**; ogni funzione nuova va resa raggiungibile da un gesto o dall'Holo Desk. Il puntatore sta sul raggio occhio → punta
   dell'indice (`HandAim`). Primo pizzico sul cerchio = allineamento.
@@ -264,7 +272,8 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Gesti** (`HandPose.Sign`): pizzico = tocco vero (`injectTouch`), due mani = due dita, V (0,45 s) = clic destro dove si mirava prima del
   gesto, tre dita (0,6 s) = Indietro, palmo (0,7 s) = Holo Desk, due palmi = ricentra e riallinea (serve quando non si centra più niente).
 - **Tastiera negli occhiali** (`HoloKeys`, `HoloDesk.showKeyboard`, `desktop/Typing`): si apre quando Android apre la sua sul telefono, o dal
-  menu. Sta sotto allo sguardo e non blocca il desktop (`HoloDesk.modal` è solo il menu). Accenti = tasto morto + lettera, da verificare.
+  menu. Sta sotto allo sguardo e non blocca il desktop quando si usano le mani. Con mouse o touchpad invece prende lei il puntatore (`HoloDesk.modal`): prima non si premeva
+  né si chiudeva. Accenti = tasto morto + lettera, da verificare.
 - **Holo Desk** (`desktop/HoloDesk`): pannello 1200x760 davanti agli schermi; ☰ nella barra di DeX, 4 dita sul telefono o il palmo.
   Nel Cinema non c'è il disegno 3D: lo mostra il servizio sopra al video, fermo davanti agli occhi (`shizuku/PanelLayer`, `cinemaPages`).
   **Niente dialoghi sul telefono dai comandi degli occhiali**: è nero e non si vede. Uscendo dal Cinema le mani restano accese.

@@ -5,7 +5,8 @@ import kotlin.math.abs
 /**
  * Orologio degli occhiali riportato su quello del telefono. I pacchetti USB arrivano a grappoli, e datandoli all'arrivo la
  * posa ballava di qualche ms: ogni pacchetto porta però un contatore, che avanza regolare. L'unità non è documentata,
- * quindi si misura sul primo secondo e mezzo; se il contatore non è regolare si resta sull'ora d'arrivo.
+ * quindi si misura sul primo secondo e mezzo; se il contatore non è regolare si resta sull'ora d'arrivo e si riprova dopo un po'.
+ * Sugli Air 4 Pro sono scatti da 100 µs, regolarissimi (misurato il 2026-12-22 su 6240 campioni).
  */
 class DeviceClock {
     /** Nanosecondi per scatto del contatore; 0 = ancora da misurare. */
@@ -14,7 +15,14 @@ class DeviceClock {
     @Volatile var status = "in misura"
         private set
 
+    /** Perché l'ultima volta ha ricominciato: finisce nel registro. */
+    @Volatile var reason = ""
+        private set
+
     private var failures = 0
+    private var gaveUpAt = 0L
+    private var late = 0
+    private var skip = SETTLE
     private var n = 0
     private var firstTick = 0L
     private var firstHost = 0L
@@ -37,6 +45,8 @@ class DeviceClock {
         n = 0
         tickNs = 0.0
         synced = false
+        late = 0
+        skip = SETTLE
     }
 
     /** [tick] = contatore a 32 bit, [host] = arrivo (System.nanoTime). Ritorna l'ora del campione. */
@@ -47,14 +57,23 @@ class DeviceClock {
     }
 
     private fun convert(tick: Long, host: Long): Long {
-        if (failures >= MAX_FAILURES) return host
+        if (failures >= MAX_FAILURES) {
+            if (host - gaveUpAt < RETRY_NS) return host
+            failures = 0
+            restart()
+        }
+        if (skip > 0) { // i primi pacchetti possono essere vecchi o ripetuti e falserebbero la misura
+            skip--
+            return host
+        }
         if (n == 0) {
             firstTick = tick; firstHost = host; lastTick = tick; ticks = 0; n = 1
             return host
         }
         val step = (tick - lastTick) and 0xFFFFFFFFL
         lastTick = tick
-        if (step == 0L || step > 0x7FFFFFFFL) return fail(host)
+        if (step == 0L) return if (synced) (dev + offset).toLong() else host // pacchetto ripetuto, capita all'avvio
+        if (step > 0x7FFFFFFFL) return fail(host, "contatore tornato indietro")
         ticks += step
         n++
         val span = host - firstHost
@@ -72,15 +91,23 @@ class DeviceClock {
         if (!snapped) tickNs = span.toDouble() / ticks
         dev += step * tickNs
         val c = host - dev
-        if (synced && abs(c - offset) > JUMP_NS) return fail(host)
+        if (synced && c - offset > JUMP_NS) {
+            // letto tardi perché il telefono era occupato: l'ora del contatore resta giusta. Solo se dura è un salto vero
+            if (++late > MAX_LATE) return fail(host, "ritardo di ${((c - offset) / 1e6).toInt()} ms che non passa")
+            return (dev + offset).toLong()
+        }
+        late = 0
+        if (synced && offset - c > JUMP_NS) return fail(host, "salto in avanti di ${((offset - c) / 1e6).toInt()} ms")
         if (!synced || c < offset) offset = c // il pacchetto che ha aspettato meno dice l'ora giusta
         else offset += minOf(c - offset, if (snapped) 100.0 else 2000.0)
         synced = true
         return (dev + offset).toLong()
     }
 
-    private fun fail(host: Long): Long {
+    private fun fail(host: Long, why: String): Long {
         failures++
+        reason = why
+        gaveUpAt = host
         restart()
         status = if (failures >= MAX_FAILURES) "contatore non regolare: uso l'arrivo" else "in misura (di nuovo)"
         return host
@@ -90,6 +117,9 @@ class DeviceClock {
         const val MEASURE_NS = 1_500_000_000L
         const val JUMP_NS = 60_000_000.0
         const val MAX_FAILURES = 5
+        const val MAX_LATE = 250
+        const val SETTLE = 100
+        const val RETRY_NS = 10_000_000_000L
         val KNOWN = doubleArrayOf(1.0, 100.0, 1e3, 1e4, 1e5, 1e6, 1e9 / 32768)
     }
 }

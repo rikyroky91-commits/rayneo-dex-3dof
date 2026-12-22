@@ -811,7 +811,8 @@ class ScreenWindows(private val app: Context) {
         if (list.any { it.taskId == asideFor && it.mode == DesktopWindows.MODE_FULLSCREEN }) return
         // dal basso verso l'alto, per ultima quella che era a schermo intero
         val order = (aside.reversed() + asideFor).filter { id -> list.any { it.taskId == id } }
-        val any = order.size > 1
+        // se quella a schermo intero è stata chiusa, in lista restano solo le altre: ne basta una
+        val any = order.any { it != asideFor }
         aside = emptyList()
         asideFor = -1
         if (!any) return
