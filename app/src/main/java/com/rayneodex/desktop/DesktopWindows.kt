@@ -18,7 +18,6 @@ import android.view.WindowManager
 import com.rayneodex.IDesktopService
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -73,7 +72,11 @@ object DesktopWindows {
     const val EDGE_R = 4
     const val EDGE_B = 8
 
-    internal val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "desktop-windows") }
+    private val queue = CommandFirst("desktop-windows")
+    /** Comandi alle finestre, nell'ordine in cui arrivano e prima di ogni lettura in attesa. */
+    internal val worker = java.util.concurrent.Executor { queue.command(it) }
+    /** Letture periodiche: aspettano che non ci siano comandi. */
+    internal val reader = java.util.concurrent.Executor { queue.read(it) }
     private var app: Context? = null
     private val screens = ConcurrentHashMap<Int, ScreenWindows>()
 
@@ -300,11 +303,14 @@ class ScreenWindows(private val app: Context) {
     }
 
     private var reads = 0
+    /** Una lettura è già in coda: con 5 schermi se ne accumulavano, e agganciare una finestra ci metteva 13 secondi (2026-12-22). */
+    private val waiting = java.util.concurrent.atomic.AtomicBoolean()
 
     private fun refreshNow() {
         val id = displayId
-        if (id < 0) return
-        worker.execute {
+        if (id < 0 || !waiting.compareAndSet(false, true)) return
+        DesktopWindows.reader.execute {
+            waiting.set(false)
             val svc = ShizukuBridge.service ?: return@execute
             val text = try {
                 svc.listWindows(id)

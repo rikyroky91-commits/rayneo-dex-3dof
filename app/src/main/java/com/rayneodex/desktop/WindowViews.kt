@@ -73,6 +73,10 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
     private var hoverZone = ZONE_NONE
     private var pressZone = ZONE_NONE
     private var lastTitleDown = 0L
+    /** Secondo clic ravvicinato sul titolo: ingrandisce se si rilascia senza spostarsi. */
+    private var twice = false
+    private var downX = 0f
+    private var downY = 0f
 
     fun update(pkg: String, focused: Boolean, maximized: Boolean) {
         if (pkg != this.pkg) {
@@ -186,23 +190,26 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
             MotionEvent.ACTION_DOWN -> {
                 pressZone = zoneAt(e.x / k)
                 if (pressZone == ZONE_TITLE) {
-                    if (e.eventTime - lastTitleDown < 350) {
-                        lastTitleDown = 0L
-                        pressZone = ZONE_NONE
-                        windows.toggleMaximize(taskId)
-                        return true
-                    }
-                    lastTitleDown = e.eventTime
+                    // il secondo clic ingrandisce solo al rilascio e da fermo: col touchpad «doppio tocco e tieni» è un trascinamento
+                    twice = e.eventTime - lastTitleDown < 350
+                    lastTitleDown = if (twice) 0L else e.eventTime
+                    downX = e.rawX; downY = e.rawY
                     windows.dragBegin(taskId, 0, e.rawX / k, e.rawY / k, e.x / k, e.y / k, lw)
                 } else {
                     windows.focus(taskId)
                 }
             }
-            MotionEvent.ACTION_MOVE -> if (pressZone == ZONE_TITLE) windows.dragMove(e.rawX / k, e.rawY / k)
+            MotionEvent.ACTION_MOVE -> if (pressZone == ZONE_TITLE) {
+                if (kotlin.math.hypot(e.rawX - downX, e.rawY - downY) > 12 * k) twice = false
+                windows.dragMove(e.rawX / k, e.rawY / k)
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 when (pressZone) {
-                    ZONE_TITLE -> windows.dragEnd(up, e.rawX / k, e.rawY / k)
+                    ZONE_TITLE -> {
+                        windows.dragEnd(up && !twice, e.rawX / k, e.rawY / k)
+                        if (up && twice) windows.toggleMaximize(taskId)
+                    }
                     ZONE_CLOSE -> if (up && zoneAt(e.x / k) == ZONE_CLOSE) windows.close(taskId)
                     ZONE_MAX -> if (up && zoneAt(e.x / k) == ZONE_MAX) windows.toggleMaximize(taskId)
                     ZONE_MIN -> if (up && zoneAt(e.x / k) == ZONE_MIN) windows.minimize(taskId)

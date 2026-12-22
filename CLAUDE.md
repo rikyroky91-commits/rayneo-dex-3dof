@@ -357,6 +357,11 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   (0,4 se era sparita da poco). Nel registro «al bordo N» = mano che sta uscendo dall'immagine; nel diario righe `f,` = mano vista ma chiusa. Da provare dal vivo.
 - **Audio «muto» dagli occhiali**: l'uscita era giusta ma il volume HDMI era 5 su 15 (-30 dB). Android tiene un volume per ogni uscita; l'Holo Desk ora lo mostra.
 - **Sfondo nero**: gli schermi virtuali usano lo sfondo della Home del telefono; un tema scuro o ad alto contrasto lo cambia anche negli occhiali.
+- **Comandi alle finestre in ritardo** (visto il 2026-12-22 girando le demo, 5 schermi): agganciare una finestra ci metteva 13 s. `ScreenWindows.refreshNow` metteva in coda una
+  lettura ogni 400 ms per schermo sullo stesso thread dei comandi, più in fretta di quanto finissero. Ora una sola lettura in attesa per schermo e `CommandFirst` fa passare
+  prima i comandi. Da rimisurare dal vivo. Corretto anche «doppio tocco e tieni» sul titolo: ingrandiva al secondo tocco invece di trascinare.
+- **Girare le demo**: pagine finte servite dal PC (`adb reverse`), aperte in schede senza barra (`--esn android.support.customtabs.extra.SESSION`), testa finta (`giro`),
+  `screenrecord --display-id` degli occhiali; il touchpad si guida con `input -d 0 swipe` (1,36 px per px a 400 px/s) e `draganddrop`.
 - **Aggancio meno forte** (`Prefs.snapLevel`, chiesto dall'utente): di serie «leggero» (14 px dal bordo, dentro all'icona ci si muove a metà velocità).
 - **Non aprire finestre né installare mentre l'utente prova**: controllare prima il registro («mano in ...», viso) e chiedere.
 - **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non
