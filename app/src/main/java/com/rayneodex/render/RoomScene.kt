@@ -342,7 +342,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         GLES30.glUniform1f(GLES30.glGetUniformLocation(plain, "uAlpha"), a)
         GLES30.glDepthMask(false)
         GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ZERO, GLES30.GL_ONE)
         quad()
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glDepthMask(true)
@@ -358,7 +358,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(glow, "uMvp"), 1, false, mvp, 0)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(glow, "uAt"), hw * i.line, -hw / aspect - 0.075f, 0.045f, i.veil)
         GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+        GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE)
         quad()
         GLES30.glDisable(GLES30.GL_BLEND)
     }
