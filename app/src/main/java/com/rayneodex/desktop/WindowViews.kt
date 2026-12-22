@@ -3,9 +3,11 @@ package com.rayneodex.desktop
 import com.rayneodex.tr
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
@@ -32,6 +34,26 @@ abstract class DeskView(context: Context) : View(context) {
     }
 
     protected open fun paint(canvas: Canvas) {}
+
+    /** Cambia quando cambia il disegno. */
+    open val look = ""
+    /** Da disegnare anche quando le barre le mostra il servizio ([ScreenWindows.syncLayers]). */
+    open val seen = true
+    /** Pulsanti a cui si aggancia la mano, in misure logiche dentro alla vista. */
+    open fun targets(): List<Rect> = emptyList()
+
+    /** Disegno su un'immagine, senza passare dalla finestra (che Android può tenere nascosta). */
+    fun shot(w: Int, h: Int): Bitmap {
+        fit(w, h)
+        return Bitmap.createBitmap(w * k, h * k, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+    }
+
+    /** Una vista aggiunta mentre Android nasconde le finestre può non avere ancora misure. */
+    fun fit(w: Int, h: Int) {
+        if (width == w * k && height == h * k) return
+        measure(MeasureSpec.makeMeasureSpec(w * k, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h * k, MeasureSpec.EXACTLY))
+        layout(0, 0, w * k, h * k)
+    }
 }
 
 /** Barra del titolo: nome dell'app, schermo intero, riduci a icona, massimizza/ripristina, chiudi. Si trascina per spostare. */
@@ -69,6 +91,10 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
     private val multi get() = drawnNext != null
     private var drawnNext: Float? = null
     private val btnW get() = DesktopWindows.BAR_H + 8
+
+    override val look get() = "$label|$focused|$maximized|$hoverZone|${windows.nextDirection()}"
+
+    override fun targets() = (1..if (multi) 5 else 4).map { Rect(lw - it * btnW, 0, lw - (it - 1) * btnW, lh) }
 
     private fun zoneAt(x: Float): Int = when {
         x >= lw - btnW -> ZONE_CLOSE
@@ -207,6 +233,9 @@ class ResizeEdgeView(context: Context, private val windows: ScreenWindows, priva
     private val glow = Paint().apply { color = Color.argb(110, 120, 180, 255) }
     private var hover = false
 
+    override val look get() = "$hover"
+    override val seen get() = hover || mask == (DesktopWindows.EDGE_R or DesktopWindows.EDGE_B)
+
     override fun paint(canvas: Canvas) {
         val w = lw.toFloat()
         val h = lh.toFloat()
@@ -260,6 +289,8 @@ class OutlineView(context: Context) : DeskView(context) {
 /** Striscia sottile in alto: per le app a schermo intero, al passaggio del mouse mostra i comandi. */
 @SuppressLint("ViewConstructor")
 class TopStripView(context: Context, private val windows: ScreenWindows) : DeskView(context) {
+    override val seen = false
+
     override fun onHoverEvent(e: MotionEvent): Boolean {
         if (e.actionMasked != MotionEvent.ACTION_HOVER_EXIT) windows.showPill()
         return true
@@ -288,6 +319,9 @@ class FullscreenPillView(context: Context, private val windows: ScreenWindows) :
     }
 
     private fun zoneAt(x: Float) = if (x > lw * 0.62f) 2 else 1
+
+    override val look get() = "$label|$hoverZone"
+    override fun targets() = (lw * 0.62f).toInt().let { listOf(Rect(0, 0, it, lh), Rect(it, 0, lw, lh)) }
 
     override fun paint(canvas: Canvas) {
         val w = lw.toFloat()

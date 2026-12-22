@@ -70,4 +70,7 @@ interface IDesktopService {
     oneway void movePanelDot(float x, float y) = 33;
     // Mira assistita: l, t, r, b di ogni icona o pulsante su quel display (-1 = smetti e scollegati).
     int[] clickTargets(int displayId) = 34;
+    // Barre delle finestre quando Android nasconde quelle dell'app: per ogni id x, y, larghezza, altezza e l'immagine
+    // (null = quella di prima). Chi non è in elenco sparisce. "ok" o l'errore.
+    String showBars(int displayId, in int[] ids, in int[] rects, in Bitmap[] images) = 35;
 }

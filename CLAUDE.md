@@ -223,7 +223,11 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   «＋ Desktop» di Samsung invece cresce con i DPI e il suo centro sta al 6,85% dell'altezza (`ScreenButtons.layout`).
 - Per guardare DeX a una risoluzione qualsiasi senza toccare l'app: `scrcpy --new-display=3840x2160/480 --no-playback --no-audio
   --record=x.mkv --time-limit=13`, poi `screencap -d` del display «scrcpy».
-- Con le Impostazioni di Android aperte le barre del titolo spariscono (protezione di Android), non è un difetto.
+- **Barre nascoste da Android**: Impostazioni, «Apri con», finestre dei permessi e blocco schermo nascondono le finestre sovrapposte delle app su
+  **tutti** gli schermi, finché restano aperte. Dal vivo (v0.1.93) un «Apri con» rimasto aperto ha tolto ogni barra per oltre 2 minuti, senza più modo di
+  chiuderlo. Ora `DesktopWindows.checkConcealed` se ne accorge (`dumpsys window RayNeoDesk-overlay`, ~40 ms ogni 0,6 s) e `ScreenWindows.syncLayers`
+  fa disegnare le stesse viste al servizio (`showBars`, `SpriteLayer`); mouse e dita ci arrivano da `InputSender` → `take`. Non è di serie perché
+  quegli strati stanno sopra anche al menu delle app di DeX.
 
 ## Ramo `hdr-ambiente-6dof-3d` (2026-12-21): provato in parte con telefono e occhiali il 2026-12-22 (v0.1.76-77)
 - **Provato con gli occhiali collegati, non indossati**: 3DoF, disegno ritardato (margine 8-10 ms, 125 fotogrammi su 126 a 60 fps), stanza

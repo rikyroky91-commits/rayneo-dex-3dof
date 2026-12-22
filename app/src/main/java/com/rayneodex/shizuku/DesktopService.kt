@@ -160,7 +160,7 @@ class DesktopService : IDesktopService.Stub {
             } catch (_: Throwable) {
             }
         }
-        for (id in virtualDisplays.keys) removeButtons(id)
+        for (id in virtualDisplays.keys) { removeButtons(id); removeBars(id) }
         virtualDisplays.clear()
     }
 
@@ -168,6 +168,7 @@ class DesktopService : IDesktopService.Stub {
         synchronized(this) {
             try {
                 removeButtons(displayId)
+                removeBars(displayId)
                 virtualDisplays.remove(displayId)?.release()
             } catch (t: Throwable) {
                 error = "releaseScreen: $t"
@@ -377,6 +378,32 @@ class DesktopService : IDesktopService.Stub {
             }
             "ok"
         } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}".also { error = it }
+        }
+    }
+
+    private val bars = HashMap<Int, HashMap<Int, SpriteLayer>>()
+
+    private fun removeBars(displayId: Int) = synchronized(buttons) {
+        bars.remove(displayId)?.values?.forEach { try { it.release() } catch (_: Throwable) {} }
+    }
+
+    override fun showBars(displayId: Int, ids: IntArray, rects: IntArray, images: Array<Bitmap?>): String = synchronized(buttons) {
+        try {
+            val here = bars.getOrPut(displayId) { HashMap() }
+            for (id in here.keys.toList()) if (id !in ids) here.remove(id)?.release()
+            for ((i, id) in ids.withIndex()) {
+                images[i]?.let { image ->
+                    val old = here.remove(id)
+                    here[id] = SpriteLayer(displayId, image)
+                    old?.release()
+                }
+                val s = here[id] ?: throw IllegalStateException("manca l'immagine di $id")
+                s.place(rects[4 * i], rects[4 * i + 1], rects[4 * i + 2], rects[4 * i + 3])
+            }
+            "ok"
+        } catch (t: Throwable) {
+            removeBars(displayId)
             "errore: ${t.cause ?: t}".also { error = it }
         }
     }

@@ -45,7 +45,7 @@ object SnapTargets {
     }
 
     fun at(display: Int, x: Float, y: Float, held: Box?): Box? =
-        pick((boxes[display] ?: emptyList()) + ScreenButtons.boxes(display), x, y, held)
+        pick((boxes[display] ?: emptyList()) + ScreenButtons.boxes(display) + DesktopWindows.boxes(display), x, y, held)
 
     private fun loop() {
         val me = Thread.currentThread()

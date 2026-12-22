@@ -64,6 +64,43 @@ internal class CoverLayer(displayId: Int, content: SurfaceControl) {
     }
 }
 
+/** Immagine sopra a tutto che si sposta e si allarga (barre e contorni delle finestre). Compare al primo [place]. */
+internal class SpriteLayer(displayId: Int, image: Bitmap) {
+    private val w = image.width
+    private val h = image.height
+    private val sc = SurfaceControl.Builder().setName("RayNeoBar").setBufferSize(w, h).setFormat(PixelFormat.TRANSLUCENT).build()
+    private val surface = Surface(sc)
+
+    init {
+        try {
+            val c = surface.lockCanvas(null)
+            try {
+                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                c.drawBitmap(image, 0f, 0f, null)
+            } finally {
+                surface.unlockCanvasAndPost(c)
+            }
+            SurfaceControl.Transaction().use { it.onTop(sc, displayId, Int.MAX_VALUE - 2).trusted(sc).apply() }
+        } catch (t: Throwable) {
+            release()
+            throw t
+        }
+    }
+
+    @SuppressLint("NewApi")
+    fun place(x: Int, y: Int, width: Int, height: Int) = SurfaceControl.Transaction().use {
+        it.setPosition(sc, x.toFloat(), y.toFloat())
+        if (width != w || height != h) it.setScale(sc, width / w.toFloat(), height / h.toFloat())
+        it.setVisibility(sc, true).apply()
+    }
+
+    fun release() {
+        SurfaceControl.Transaction().use { it.setVisibility(sc, false).reparent(sc, null).apply() }
+        surface.release()
+        sc.release()
+    }
+}
+
 /** Un pulsante disegnato sopra a tutto; il clic lo riconosce l'app prima di mandarlo al desktop. */
 internal class ButtonLayer(displayId: Int, x: Int, y: Int, image: Bitmap) {
     private val sc = SurfaceControl.Builder().setName("RayNeoButton").setBufferSize(image.width, image.height)

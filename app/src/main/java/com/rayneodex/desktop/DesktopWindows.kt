@@ -1,6 +1,8 @@
 package com.rayneodex.desktop
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -10,12 +12,14 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.rayneodex.IDesktopService
 import com.rayneodex.shizuku.ShizukuBridge
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.sqrt
@@ -98,6 +102,38 @@ object DesktopWindows {
 
     /** Vero se su quello schermo c'è davanti un'app a schermo intero: restano spenti gli altri, come al cinema. */
     fun isFullscreen(id: Int) = screens[id]?.fullscreen == true
+
+    /**
+     * Android sta nascondendo le finestre sovrapposte delle app, su tutti gli schermi: lo chiedono «Apri con», le Impostazioni, le
+     * finestre dei permessi e il blocco schermo. Senza ripiego spariva ogni barra, e con lei il modo di chiudere quella finestra
+     * (2026-12-22). Finché dura le disegna il servizio e i clic arrivano alle stesse viste da [InputSender]. Stanno
+     * attorno alle finestre (solo la maniglia in basso a destra ne copre l'angolo), mai sopra a testi e pulsanti da confermare.
+     */
+    @Volatile var concealed = false
+        private set
+    private var checkedAt = 0L
+
+    /** Dal thread [worker]. */
+    internal fun checkConcealed(svc: IDesktopService) {
+        val now = SystemClock.uptimeMillis()
+        if (now - checkedAt < 600) return
+        val hidden = if (screens.values.none { it.hasOverlays }) false else try {
+            svc.exec("dumpsys window ${ScreenWindows.TITLE} | grep -m1 mIsForceHiddenNonSystemOverlayWindow=true").contains("=true")
+        } catch (_: Throwable) {
+            return
+        }
+        checkedAt = SystemClock.uptimeMillis()
+        if (hidden == concealed) return
+        concealed = hidden
+        Log.i("RayNeoDesk", if (hidden) "barre nascoste da Android: le disegna il servizio" else "barre di nuovo dell'app")
+        screens.values.forEach { it.syncSoon() }
+    }
+
+    /** Mouse o dito sulle barre disegnate dal servizio, in misure logiche. Vero = evento già usato, al desktop non va. */
+    fun take(id: Int, action: Int, x: Float, y: Float, downTime: Long): Boolean = screens[id]?.take(action, x, y, downTime) ?: false
+
+    /** Pulsanti delle barre, per la mira assistita delle mani. */
+    fun boxes(id: Int): List<SnapTargets.Box> = screens[id]?.boxes ?: emptyList()
 
     fun setPaused(pause: Boolean) = screens.values.forEach { it.setPaused(pause) }
     fun refreshSoon() = screens.values.forEach { it.refreshSoon() }
@@ -234,8 +270,9 @@ class ScreenWindows(private val app: Context) {
             pill?.let { safeRemove(w, it) }
         }
         overlays.clear(); seen.clear(); restoreBounds.clear()
-        outline = null; topStrip = null; pill = null
+        outline = null; topStrip = null; pill = null; outlineAt = null
         wm = null; wctx = null
+        syncLayers()
         displayId = -1
         windows = emptyList()
         fullscreen = false
@@ -276,6 +313,7 @@ class ScreenWindows(private val app: Context) {
                 return@execute
             }
             val list = parse(text)
+            DesktopWindows.checkConcealed(svc)
             main.post { apply(list) }
             // non a ogni lettura: per sapere chi nasconde le barre serve un elenco lungo
             if (++reads % 2 == 0) VideoWatch.check(svc, id, list)
@@ -383,6 +421,7 @@ class ScreenWindows(private val app: Context) {
         }
         val recents = list.any { it.visible && it.type == TYPE_RECENTS }
         fullscreen = fs != null && !recents
+        syncLayers()
         ScreenButtons.update(displayId, fs == null || recents, recents)
     }
 
@@ -483,11 +522,150 @@ class ScreenWindows(private val app: Context) {
             fitInsetsTypes = 0
             // Sotto 0.8 il sistema non blocca i tocchi che attraversano la finestra.
             if (!touchable) alpha = 0.8f
-            title = "RayNeoDesk-overlay"
+            title = TITLE
         }
     }
 
     fun boundsOf(taskId: Int): Rect? = windows.firstOrNull { it.taskId == taskId }?.bounds?.let { Rect(it) }
+
+    // ------------------------------------------------------------------ barre disegnate dal servizio
+
+    companion object {
+        const val TITLE = "RayNeoDesk-overlay"
+        private const val KEY_STRIP = -1
+        private const val KEY_PILL = -2
+        private const val KEY_OUTLINE = -10 // e i tre successivi, in giù
+    }
+
+    private class Sprite(val rect: Rect, val look: String, val image: Bitmap)
+    private class Spot(val rect: Rect, val view: DeskView)
+
+    @Volatile internal var hasOverlays = false
+        private set
+    @Volatile var boxes: List<SnapTargets.Box> = emptyList()
+        private set
+    /** Dove si clicca, da chi sta sopra a chi sta sotto; vuoto se le barre le mostra Android. */
+    @Volatile private var spots: List<Spot> = emptyList()
+    private var outlineAt: Rect? = null
+    private val sprites = HashMap<Int, Sprite>()
+    private val outlinePixel by lazy { Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(120, 180, 255)) } }
+
+    fun syncSoon() {
+        main.post { syncLayers() }
+    }
+
+    /** Porta al servizio le barre com'erano sulle finestre dell'app, o le toglie. Solo dal thread principale. */
+    private fun syncLayers() {
+        val id = displayId
+        if (id < 0) return
+        val all = ArrayList<Triple<Int, Rect, DeskView>>()
+        pill?.let { all += Triple(KEY_PILL, pillRect(), it) }
+        topStrip?.let { all += Triple(KEY_STRIP, Rect(0, 0, W, 4), it as DeskView) }
+        // bordi prima delle barre: sono piccoli e stanno sopra
+        for ((k, p) in overlays.entries.sortedBy { if (it.key % 16 == 0) 1 else 0 }) all += Triple(k, p.rect, p.view as DeskView)
+        hasOverlays = all.isNotEmpty()
+        val on = DesktopWindows.concealed && running
+        for ((_, r, v) in all) if (on) v.fit(r.width(), r.height())
+        boxes = all.filter { it.third.width > 0 }.flatMap { (_, r, v) ->
+            v.targets().map { SnapTargets.Box((r.left + it.left).toFloat(), (r.top + it.top).toFloat(), (r.left + it.right).toFloat(), (r.top + it.bottom).toFloat()) }
+        }
+        if (!on) {
+            spots = emptyList()
+            if (sprites.isEmpty()) return
+            sprites.clear()
+        } else {
+            spots = all.map { Spot(Rect(it.second), it.third) }
+            val keep = HashSet<Int>()
+            for ((key, r, v) in all) {
+                if (!v.seen || r.isEmpty) continue
+                keep += key
+                val old = sprites[key]
+                val look = "${v.look}|${r.width()}x${r.height()}"
+                sprites[key] = Sprite(Rect(r), look, if (old?.look == look) old.image else v.shot(r.width(), r.height()))
+            }
+            outlineAt?.let { o ->
+                val t = 4
+                listOf(
+                    Rect(o.left, o.top, o.right, o.top + t), Rect(o.left, o.bottom - t, o.right, o.bottom),
+                    Rect(o.left, o.top + t, o.left + t, o.bottom - t), Rect(o.right - t, o.top + t, o.right, o.bottom - t),
+                ).forEachIndexed { i, r -> if (!r.isEmpty) { keep += KEY_OUTLINE - i; sprites[KEY_OUTLINE - i] = Sprite(r, "", outlinePixel) } }
+            }
+            sprites.keys.retainAll(keep)
+        }
+        val now = HashMap(sprites)
+        wanted = now
+        if (sending.compareAndSet(false, true)) worker.execute {
+            sending.set(false)
+            send(id, wanted)
+        }
+    }
+
+    @Volatile private var wanted: Map<Int, Sprite> = emptyMap()
+    private val sending = AtomicBoolean(false)
+    /** Quello che il servizio mostra già: si rimanda solo ciò che cambia. */
+    private var sent: Map<Int, Sprite> = emptyMap()
+
+    private fun send(id: Int, list: Map<Int, Sprite>) {
+        val svc = ShizukuBridge.service ?: return
+        val k = DesktopSession.scale
+        val keys = list.keys.toList()
+        val r = try {
+            svc.showBars(
+                id, keys.toIntArray(),
+                keys.flatMap { list.getValue(it).rect.let { r -> listOf(r.left * k, r.top * k, r.width() * k, r.height() * k) } }.toIntArray(),
+                Array(keys.size) { i -> list.getValue(keys[i]).image.takeIf { it !== sent[keys[i]]?.image } },
+            )
+        } catch (t: Throwable) { "errore: $t" }
+        if (r == "ok") { sent = list; return }
+        // servizio ripartito: la prossima volta si rimanda tutto
+        sent = emptyMap()
+        Log.w("RayNeoDesk", "barre delle finestre: $r")
+    }
+
+    private var held: Spot? = null
+    private var hovered: DeskView? = null
+
+    /** Solo dal thread di [InputSender]; le viste lavorano sul principale. */
+    fun take(action: Int, x: Float, y: Float, downTime: Long): Boolean {
+        val now = spots
+        if (now.isEmpty() && held == null && hovered == null) return false
+        val at = now.firstOrNull { it.rect.contains(x.toInt(), y.toInt()) }
+        when (action) {
+            MotionEvent.ACTION_HOVER_MOVE -> {
+                val old = hovered
+                if (old !== at?.view) old?.let { pass(it, null, MotionEvent.ACTION_HOVER_EXIT, x, y, 0L) }
+                if (at != null) pass(at.view, at.rect, if (old === at.view) action else MotionEvent.ACTION_HOVER_ENTER, x, y, 0L)
+                hovered = at?.view
+                return at != null
+            }
+            MotionEvent.ACTION_DOWN -> {
+                held = at ?: return false
+                pass(at.view, at.rect, action, x, y, downTime)
+                return true
+            }
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val h = held ?: return false
+                pass(h.view, h.rect, action, x, y, downTime)
+                if (action != MotionEvent.ACTION_MOVE) held = null
+                return true
+            }
+            // rotella: sulla barra non fa niente
+            MotionEvent.ACTION_SCROLL -> return at != null
+            else -> return held != null
+        }
+    }
+
+    private fun pass(v: DeskView, r: Rect?, action: Int, x: Float, y: Float, downTime: Long) {
+        main.post {
+            val k = DesktopSession.scale
+            val e = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x * k, y * k, 0)
+            if (r != null) e.offsetLocation(-r.left.toFloat() * k, -r.top.toFloat() * k)
+            if (action == MotionEvent.ACTION_HOVER_MOVE || action == MotionEvent.ACTION_HOVER_ENTER || action == MotionEvent.ACTION_HOVER_EXIT) v.onHoverEvent(e)
+            else v.onTouchEvent(e)
+            e.recycle()
+            syncLayers()
+        }
+    }
 
     // ------------------------------------------------------------------ aree di aggancio
 
@@ -693,6 +871,7 @@ class ScreenWindows(private val app: Context) {
     }
 
     private fun showOutline(r: Rect) {
+        outlineAt = Rect(r)
         val w = wm ?: return
         val c = wctx ?: return
         val o = outline ?: OutlineView(c).also {
@@ -703,6 +882,7 @@ class ScreenWindows(private val app: Context) {
     }
 
     private fun hideOutline() {
+        outlineAt = null
         val w = wm
         outline?.let { if (w != null) safeRemove(w, it) }
         outline = null
@@ -842,12 +1022,14 @@ class ScreenWindows(private val app: Context) {
         setMode(taskId, DesktopWindows.MODE_FREEFORM, restoreBounds.remove(taskId) ?: Rect(W / 8, 120, W * 7 / 8, H - 180))
     }
 
+    private fun pillRect() = Rect(W / 2 - 170, 6, W / 2 + 170, 6 + DesktopWindows.BAR_H)
+
     fun showPill() {
         val w = wm ?: return
         val c = wctx ?: return
         val fs = windows.firstOrNull { it.visible && it.type == TYPE_STANDARD } ?: return
         if (fs.mode != DesktopWindows.MODE_FULLSCREEN) return
-        val r = Rect(W / 2 - 170, 6, W / 2 + 170, 6 + DesktopWindows.BAR_H)
+        val r = pillRect()
         val p = pill ?: FullscreenPillView(c, this).also {
             if (!safeAdd(w, it, params(r))) return
             pill = it
@@ -869,5 +1051,6 @@ class ScreenWindows(private val app: Context) {
         val w = wm
         pill?.let { if (w != null) safeRemove(w, it) }
         pill = null
+        if (sprites.containsKey(KEY_PILL)) syncSoon()
     }
 }

@@ -100,6 +100,7 @@ object InputSender {
         val svc = ShizukuBridge.service ?: return
         val id = if (Cinema.active) Cinema.displayId else DesktopSession.activeId
         if (id < 0) return
+        if (!Cinema.active && DesktopWindows.take(id, action, Cursor.x, Cursor.y, downTime)) return
         try {
             val k = pixels()
             svc.injectMouse(id, action, Cursor.x * k, Cursor.y * k, buttonState, actionButton, v, h, downTime)
@@ -223,6 +224,14 @@ object InputSender {
     fun touch(display: Int, action: Int, ids: IntArray, xy: FloatArray, downTime: Long) = worker.execute {
         val svc = ShizukuBridge.service ?: return@execute
         val k = pixels()
+        // sulle barre conta il primo dito
+        if (!Cinema.active && DesktopWindows.take(display, action and 0xff, xy[0], xy[1], downTime)) {
+            if (action == TOUCH_UP) {
+                DesktopWindows.refreshSoon()
+                onClicked?.invoke()
+            }
+            return@execute
+        }
         try {
             svc.injectTouch(display, action, ids, FloatArray(xy.size) { xy[it] * k }, downTime)
         } catch (_: Throwable) {
