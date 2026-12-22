@@ -3,22 +3,38 @@ package com.rayneodex.hands
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.Image
+import android.os.Handler
 import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
+import com.rayneodex.Prefs
 
 /**
  * Riconosce le mani nelle immagini della camera (MediaPipe, modello Google Apache-2.0), tutto sul telefono:
- * l'immagine vive il tempo di leggerla e non viene salvata né mandata da nessuna parte. Tutto sul thread della camera.
+ * l'immagine vive il tempo di leggerla e non viene salvata né mandata da nessuna parte. Tutto sul thread della camera [on],
+ * dove va anche creato: i thread di MediaPipe ne ereditano la priorità.
+ *
+ * Mentre la rete lavora, l'immagine più nuova si prepara già e parte appena la rete è libera: aspettando quella dopo, con la
+ * camera a 15-30 al secondo si perdeva una su due (2026-12-22: 7-8 mani al secondo).
+ *
+ * Due reti: finché MediaPipe ne aspetta due e ne vede una, a ogni immagine rifà anche la ricerca dei palmi, la parte lenta.
+ * Con una mano quindi lavora [one]; ogni [LOOK_NS] tocca a [two], e se le vede tutte e due resta lei.
  */
-internal class HandTracker(context: Context, private val orientation: Int, private val front: Boolean, private val focalPx: Float) {
+internal class HandTracker(private val context: Context, private val orientation: Int, private val front: Boolean, private val focalPx: Float, private val on: Handler) {
+    private class Slot { var bitmap: Bitmap? = null; var t = 0L; var extra = 0 }
+    private val slots = arrayOf(Slot(), Slot())
+    /** Quella che la rete sta (o stava) leggendo; nell'altra si può scrivere. */
+    private var inNet = 0
+    private var ready = false
+    private var closed = false
+    private var errors = 0
     /** Una mano: punti in metri (x, y, z) e in pixel dal centro dell'immagine raddrizzata (x a destra, y in giù). */
     class Hand(val label: String, val world: FloatArray, val px: FloatArray)
 
-    private var bitmap: Bitmap? = null
     private var pixels = IntArray(0)
     private var planes = Array(3) { ByteArray(0) }
     @Volatile private var pending = 0L
@@ -26,22 +42,48 @@ internal class HandTracker(context: Context, private val orientation: Int, priva
     /** Giro dell'immagine in lavorazione: ce n'è una sola alla volta. */
     @Volatile private var sentTurn = 0
 
-    private val net = HandLandmarker.createFromOptions(
+    private var one = open(1)
+    private var two = open(2)
+    @Volatile private var both = false
+    @Volatile private var bothAt = 0L
+    @Volatile private var sentTwo = false
+    private var lookedAt = 0L
+
+    private fun open(n: Int, gpu: Boolean = Prefs.handsGpu): HandLandmarker = try {
+        create(n, gpu)
+    } catch (t: Throwable) {
+        if (!gpu) throw t
+        Log.w("RayNeoDesk", "mani sulla scheda grafica: $t")
+        Prefs.handsGpu = false
+        create(n, false)
+    }
+
+    private fun create(n: Int, gpu: Boolean) = HandLandmarker.createFromOptions(
         context,
         HandLandmarker.HandLandmarkerOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+            .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").setDelegate(if (gpu) Delegate.GPU else Delegate.CPU).build())
             .setRunningMode(RunningMode.LIVE_STREAM)
-            .setNumHands(2)
+            .setNumHands(n)
             .setMinHandDetectionConfidence(0.55f)
             .setMinTrackingConfidence(0.5f)
             .setResultListener { r, image -> found(r, image.width, image.height) }
-            .setErrorListener { e -> Log.w("RayNeoDesk", "mani", e); pending = 0L }
+            .setErrorListener { e -> Log.w("RayNeoDesk", "mani", e); pending = 0L; on.post { failed() } }
             .build(),
     )
 
-    /** [t] = istante dello scatto su System.nanoTime. Se sta ancora lavorando sull'immagine di prima, questa si salta. */
+    private val busy get() = pending != 0L && System.nanoTime() - pending < 500_000_000L
+
+    /** La scheda grafica può rifiutarsi anche a metà: si torna al processore. */
+    private fun failed() {
+        if (closed || !Prefs.handsGpu || ++errors < 3) return
+        Prefs.handsGpu = false
+        for (n in listOf(one, two)) try { n.close() } catch (_: Throwable) {}
+        one = create(1, false)
+        two = create(2, false)
+    }
+
+    /** [t] = istante dello scatto su System.nanoTime. */
     fun frame(image: Image, t: Long, extra: Int) {
-        if (pending != 0L && System.nanoTime() - pending < 500_000_000L) return
         val turn = (orientation + extra) % 360
         val w = image.width
         val h = image.height
@@ -57,19 +99,40 @@ internal class HandTracker(context: Context, private val orientation: Int, priva
         val sideways = turn % 180 != 0
         val ow = if (sideways) h else w
         val oh = if (sideways) w else h
-        val bm = bitmap?.takeIf { it.width == ow && it.height == oh } ?: Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888).also { bitmap = it }
+        val s = slots[1 - inNet]
+        val bm = s.bitmap?.takeIf { it.width == ow && it.height == oh } ?: Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888).also { s.bitmap = it }
         bm.setPixels(pixels, 0, ow, 0, 0, ow, oh)
-        val ms = maxOf(t / 1_000_000, lastMs + 1)
+        s.t = t
+        s.extra = extra
+        ready = true
+        if (!busy) send()
+    }
+
+    private fun send() {
+        if (closed || !ready || busy) return
+        ready = false
+        inNet = 1 - inNet
+        val s = slots[inNet]
+        val bm = s.bitmap ?: return
+        val ms = maxOf(s.t / 1_000_000, lastMs + 1)
         lastMs = ms
-        sentTurn = extra
-        pending = System.nanoTime()
-        net.detectAsync(BitmapImageBuilder(bm).build(), ms)
+        sentTurn = s.extra
+        val now = System.nanoTime()
+        sentTwo = both || now - lookedAt > LOOK_NS
+        if (sentTwo) lookedAt = now
+        pending = now
+        (if (sentTwo) two else one).detectAsync(BitmapImageBuilder(bm).build(), ms)
     }
 
     private fun found(r: HandLandmarkerResult, w: Int, h: Int) {
         val turned = sentTurn
+        if (sentTwo) {
+            val now = System.nanoTime()
+            if (r.landmarks().size > 1) { both = true; bothAt = now } else if (now - bothAt > 400_000_000L) both = false
+        }
         val took = (System.nanoTime() - pending) / 1e6f
         pending = 0L
+        on.post { send() }
         costMs = if (costMs == 0f) took else costMs + (took - costMs) * 0.1f
         val out = ArrayList<Hand>(2)
         val points = r.landmarks()
@@ -91,10 +154,12 @@ internal class HandTracker(context: Context, private val orientation: Int, priva
     }
 
     fun close() {
-        try { net.close() } catch (t: Throwable) { Log.w("RayNeoDesk", "mani", t) }
+        closed = true
+        for (n in listOf(one, two)) try { n.close() } catch (t: Throwable) { Log.w("RayNeoDesk", "mani", t) }
     }
 
     companion object {
+        private const val LOOK_NS = 500_000_000L
         @Volatile var costMs = 0f
             private set
     }

@@ -35,7 +35,7 @@ class NeckModel(private val scale: () -> Float) : PositionSource {
 
 /** Sceglie la fonte della posizione e la tiene in limiti sicuri: lo schermo è a 2 m, non ci si deve finire dentro. */
 object EyePosition {
-    private const val MAX = 0.6f
+    private const val MAX = 0.9f
     private val neck = NeckModel { if (Prefs.neckLevel >= 2) 2f else 1f }
 
     private val natural = NeckModel { 1f }
@@ -71,10 +71,10 @@ object EyePosition {
             natural.position(head, nowNanos, out)
             remember(nowNanos, out)
             val extra = seat.get()!!
-            if (FaceCamera.tracker.offset(nowNanos, extra)) {
-                val k = if (Prefs.seatLevel >= 2) 2f else 1f
-                for (i in 0..2) out[i] += k * extra[i]
-            }
+            if (FaceCamera.tracker.offset(nowNanos, extra)) for (i in 0..2) out[i] += extra[i]
+            // gli schermi sono disegnati a 2 m: a misura vera sporgersi si nota poco. Così si muovono come un monitor a 1 m
+            val k = if (Prefs.seatLevel >= 2) 3.5f else 2f
+            for (i in 0..2) out[i] *= k
         } else if (Prefs.neckLevel == 0 || !neck.position(head, nowNanos, out)) {
             out.fill(0f)
             return

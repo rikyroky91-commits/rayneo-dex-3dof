@@ -20,6 +20,9 @@ class HandPose {
         private set
     var hold = 0f
         private set
+    /** Distanza fra pollice e indice, in lunghezze della mano. */
+    var gap = 1f
+        private set
 
     enum class Sign(val ns: Long) {
         NONE(0),
@@ -38,7 +41,7 @@ class HandPose {
 
     fun update(w: FloatArray, t: Long) {
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
-        val gap = dist(w, 4, 8) / hand
+        gap = dist(w, 4, 8) / hand
         if (!pinched && gap < CLOSE) {
             pinched = true
             openFrames = 0
@@ -77,7 +80,8 @@ class HandPose {
         return when {
             ring && little && gap > 0.6f && raised -> Sign.PALM
             ring && folded(w, 18, 20) && raised -> Sign.THREE
-            folded(w, 14, 16) && folded(w, 18, 20) && dist(w, 8, 12) > dist(w, 5, 9) * 1.25f -> Sign.V
+            // puntando verso la camera le dita si vedono di scorcio: soglie larghe, basta che le altre due siano meno distese
+            !ring && !little && dist(w, 8, 12) > dist(w, 5, 9) * 1.1f -> Sign.V
             else -> Sign.NONE
         }
     }
@@ -97,7 +101,7 @@ class HandPose {
     }
 
     companion object {
-        const val CLOSE = 0.27f
-        const val OPEN = 0.42f
+        const val CLOSE = 0.32f
+        const val OPEN = 0.46f
     }
 }

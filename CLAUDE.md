@@ -277,6 +277,12 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Mani e 6DoF vogliono schermi fermi** (`PoseHub.follows`): con «Lo schermo mi segue» la mira scappava e il 6DoF era azzerato, senza dirlo.
   Ora quell'opzione va in pausa da sola. Provato dall'utente il 2026-12-22 (v0.1.78) con l'opzione accesa: «non funziona» per entrambi.
 - Il registro dice ogni 3 s dove si fermano le mani («mani: ...») e ogni 5 s il 6DoF; sotto al cerchio c'è scritto cosa vede la camera.
+- **Velocità delle mani** (`HandTracker`): due reti, una per una mano (veloce) e una per due; quella doppia cerca la seconda mano due volte al
+  secondo e resta attiva solo se la trova. Con una sola rete da due mani si scendeva a 7-8 immagini al secondo. Processore o scheda grafica:
+  `am broadcast -a com.rayneodex.RECORD --ei gpu 1`, tempi nelle righe «mani:». Il puntatore scorre fra un'immagine e l'altra (`easeCursor`).
+- **Mira**: il puntatore non esce dalla vista, e spingendolo contro il bordo l'allineamento si corregge da solo (`HandAim.nudge`).
+- **Tarare i gesti**: `--ei mani 40` registra i punti delle mani in `mani.csv`, da ripassare in `HandPose` sul PC.
+- **6DoF**: ricentro mediato su 12 immagini, fermo mentre il telefono gira, ritorno lento al centro dopo 12 s; spostamento x2 (naturale) o x3,5.
 - MediaPipe manda statistiche d'uso a Google: tolto `TransportBackendDiscovery` dal manifest.
 - **Holo Desk** (`desktop/HoloDesk`): pannello 1200x440, 24° di larghezza, poco sotto allo sguardo. Quello di prima (34°, quasi tutta la vista)
   non piaceva: «riempie lo schermo»; ☰ nella barra di DeX, 4 dita sul telefono o il palmo.

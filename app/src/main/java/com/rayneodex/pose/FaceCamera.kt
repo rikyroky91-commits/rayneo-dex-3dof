@@ -62,7 +62,7 @@ object FaceCamera : SensorEventListener {
     @Volatile private var turn = 0
     private val face = FloatArray(3)
     @Volatile private var forSeat = false
-    private var handNet: HandTracker? = null
+    @Volatile private var handNet: HandTracker? = null
     /** Dopo un errore non si riprova subito. */
     private var retryAt = 0L
     private var thread: HandlerThread? = null
@@ -101,7 +101,7 @@ object FaceCamera : SensorEventListener {
         if (running || SystemClock.elapsedRealtime() < retryAt || !allowed(context)) return
         val cm = context.getSystemService(CameraManager::class.java) ?: return
         val sm = context.getSystemService(SensorManager::class.java) ?: return
-        val th = HandlerThread("viso").apply { start() }
+        val th = HandlerThread("viso", if (withHands) android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY else android.os.Process.THREAD_PRIORITY_DEFAULT).apply { start() }
         val h = Handler(th.looper)
         thread = th
         handler = h
@@ -136,14 +136,28 @@ object FaceCamera : SensorEventListener {
             // le mani si muovono in fretta: 30 fissi, anche se con poca luce l'immagine è più sgranata (con 15-30 in casa scendeva a 11-13)
             val fps = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                 ?.filter { it.upper == 30 }?.let { r -> if (withHands) r.maxByOrNull { it.lower } else r.minByOrNull { it.lower } } ?: Range(15, 30)
-            val out = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.YUV_420_888)
-                .filter { it.width >= (if (withHands) 640 else 320) }.minByOrNull { it.width * it.height }!!
+            // per le mani serve la vista intera del sensore: a 16:9, col telefono in verticale, ai lati se ne perde un quarto
+            val whole = active.width().toFloat() / active.height()
+            val sizes = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.YUV_420_888)
+                .filter { it.width >= (if (withHands) 640 else 320) }
+            val out = (if (withHands) sizes.filter { kotlin.math.abs(it.width.toFloat() / it.height - whole) < 0.03f } else sizes).ifEmpty { sizes }
+                .minByOrNull { it.width * it.height }!!
             // la camera vuole una destinazione: i fotogrammi si buttano senza leggerli
             val r = ImageReader.newInstance(out.width, out.height, ImageFormat.YUV_420_888, 3)
             if (withHands) {
                 // l'immagine è il ritaglio centrale del sensore, rimpicciolito
                 val shrink = minOf(active.width().toFloat() / out.width, active.height().toFloat() / out.height)
-                handNet = HandTracker(context.applicationContext, orientation, front, focalPx / shrink)
+                val app = context.applicationContext
+                val f = focalPx / shrink
+                h.post {
+                    if (running && handler === h) try {
+                        handNet = HandTracker(app, orientation, front, f, h)
+                        Log.i(TAG, "mani: camera ${out.width}x${out.height}, $fps, ${if (Prefs.handsGpu) "scheda grafica" else "processore"}")
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "mani", t)
+                        fail("mani: ${t.message}")
+                    }
+                }
             }
             r.setOnImageAvailableListener({ from ->
                 try {

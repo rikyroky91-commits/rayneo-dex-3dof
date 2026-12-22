@@ -9,7 +9,9 @@ import kotlin.math.sqrt
 /**
  * 6DoF da seduti: di quanto si è spostata la testa rispetto al ricentro, vista dalla camera del telefono (frontale o posteriore).
  * La camera dice dov'è il viso rispetto al telefono; i sensori del telefono tolgono la sua rotazione. Lo spostamento
- * della mano invece non si può distinguere: si riduce contando la distanza dal polso, attorno a cui il telefono gira.
+ * della mano invece non si può distinguere: si riduce contando la distanza dal polso, attorno a cui il telefono gira, e
+ * mentre il telefono si muove lo schermo resta dov'è. Se si resta fermi in una posizione nuova gli schermi tornano piano
+ * davanti: senza, un urto al telefono li lasciava spostati di 20-30 cm per sempre (2026-12-22).
  *
  * Solo conti, niente Android. Assi in uscita come [PositionSource]: X destra, Y alto, Z dietro, in metri.
  */
@@ -31,6 +33,13 @@ class SeatTracker {
     private var strange = 0
     private var weight = 0f
     private var lastOut = 0L
+    /** Il ricentro è la media di più immagini: una sola sbaglia anche di 10 cm. */
+    private var refN = 0
+    private val refSum = FloatArray(3)
+    private val lastRot = FloatArray(9)
+    private var movedAt = 0L
+    private val rest = FloatArray(3)
+    private var restAt = 0L
 
     @Synchronized
     fun recenter() {
@@ -74,14 +83,27 @@ class SeatTracker {
             wantRef = false
             hasRef = true
             strange = 0
-            toAxes(x, y, z, neck)
-            raw.copyInto(ref)
+            refN = 0
+            refSum.fill(0f)
             resetFilters()
             still.fill(0f)
+            rest.fill(0f)
+            restAt = t
+            rot.copyInto(lastRot)
+        }
+        if (refN < REF_FRAMES) {
+            toAxes(x, y, z, neck)
+            refN++
+            for (i in 0..2) { refSum[i] += raw[i]; ref[i] = refSum[i] / refN }
             return
         }
         toAxes(x, y, z, neck)
         for (i in 0..2) raw[i] -= ref[i]
+        if (turned(rot) / dt > MOVING) movedAt = t
+        if (movedAt != 0L && t - movedAt < 300_000_000L) {
+            for (i in 0..2) { ref[i] += raw[i] - still[i]; raw[i] = still[i] }
+            resetFilters()
+        }
         val jump = sqrt((0..2).sumOf { ((raw[it] - still[it]) * (raw[it] - still[it])).toDouble() })
         if (jump > JUMP) {
             // un altro viso, o il telefono spostato di colpo: se insiste si riparte da lì senza far saltare lo schermo
@@ -98,6 +120,23 @@ class SeatTracker {
             val dead = if (i == 2) DEAD_Z else DEAD
             if (abs(d) > dead) still[i] = v[i] - if (d > 0) dead else -dead
         }
+        if ((0..2).any { abs(still[it] - rest[it]) > 0.03f }) {
+            still.copyInto(rest)
+            restAt = t
+        } else if (t - restAt > SETTLED_NS) {
+            for (i in 0..2) {
+                val back = still[i] * dt / BACK_S
+                ref[i] += back; still[i] -= back; rest[i] -= back
+            }
+        }
+    }
+
+    /** Gradi di cui ha girato il telefono dall'immagine di prima. */
+    private fun turned(rot: FloatArray): Float {
+        var trace = 0f
+        for (i in 0..8) trace += rot[i] * lastRot[i]
+        rot.copyInto(lastRot)
+        return Math.toDegrees(kotlin.math.acos(((trace - 1) / 2).coerceIn(-1f, 1f).toDouble())).toFloat()
     }
 
     /** Spostamento attuale in cm, per il registro. */
@@ -134,6 +173,10 @@ class SeatTracker {
         const val LEVER = 0.12f // dalla camera al polso
         const val LOST_NS = 500_000_000L
         const val JUMP = 0.25f
+        const val REF_FRAMES = 12
+        const val MOVING = 20f // gradi al secondo
+        const val SETTLED_NS = 12_000_000_000L
+        const val BACK_S = 12f
         const val DEAD = 0.004f
         const val DEAD_Z = 0.008f // la distanza viene dalla larghezza del viso: più incerta
     }

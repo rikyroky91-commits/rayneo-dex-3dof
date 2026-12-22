@@ -60,6 +60,12 @@ class HandAim {
         pitchOff += real[1] - seen[1]
     }
 
+    /** Corregge la mira di pochi gradi, senza rifare l'allineamento. */
+    fun nudge(yaw: Float, pitch: Float) {
+        yawOff += yaw
+        pitchOff += pitch
+    }
+
     /** Il ricentro gira gli assi degli schermi di [yaw] e [pitch] gradi: la correzione li segue. */
     fun recentered(yaw: Float, pitch: Float) {
         yawOff -= yaw

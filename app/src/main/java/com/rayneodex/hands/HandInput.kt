@@ -35,6 +35,8 @@ object HandInput {
         /** Dito appoggiato: identificativo del contatto, -1 = nessuno. */
         var contact = -1
         var used = 0L
+        /** Da quando punta senza interruzioni. */
+        var since = 0L
     }
 
     /** Seconda mano, da disegnare accanto al puntatore. */
@@ -67,6 +69,7 @@ object HandInput {
     private var pinches = 0
     private var missed = 0
     private var lastZ = 0f
+    private var tightest = 9f
 
     val aim = HandAim()
     private val hands = LinkedHashMap<String, One>()
@@ -157,6 +160,9 @@ object HandInput {
         }
     }
 
+    /** Registrazione chiesta dal PC, per tarare i gesti sulle mani vere: solo punti e misure, mai immagini. */
+    @Volatile var record: HandRecord? = null
+
     private fun advise(s: String) {
         if (s == guide) return
         guide = s
@@ -168,11 +174,12 @@ object HandInput {
         if (now - logAt < 3_000_000_000L) return
         val secs = (now - logAt) / 1e9f
         Log.i(
-            "RayNeoDesk", "mani: %.0f immagini/s da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d, %s, viso %d%%, camera %d"
-                .format(frames / secs, HandTracker.costMs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches,
+            "RayNeoDesk", "mani: %.0f immagini/s da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d"
+                .format(frames / secs, HandTracker.costMs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches, tightest,
                     if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot),
         )
         logAt = now
+        tightest = 9f
         frames = 0; withHand = 0; badDepth = 0; folded = 0; aimed = 0; pinches = 0; missed = 0
     }
 
@@ -182,6 +189,8 @@ object HandInput {
         val was = o.pose.pinched
         val still = !o.pose.waving
         o.pose.update(h.world, t)
+        record?.add(h, o.pose, t)
+        if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
         if (still && o.pose.waving) o.touch.aimed(t, o.target)
         if (o.pose.fired != HandPose.Sign.NONE) return gesture(o)
@@ -195,9 +204,12 @@ object HandInput {
                 folded++
                 advise(tr("Mano vista: stendi l'indice verso il cerchio", "I see your hand: point your index finger at the circle"))
             }
+            o.since = 0L
             if (o.touch.down) release(o)
             return
         }
+        if (o.since == 0L) o.since = t
+        tightest = minOf(tightest, o.pose.gap)
         advise(tr("Perfetto: ora unisci pollice e indice", "Perfect: now touch thumb and index finger"))
         // dita aperte: la punta dell'indice; chiuse: il punto in cui si toccano
         val px = if (o.pose.pinched) (h.px[16] + h.px[8]) / 2 else h.px[16]
@@ -205,14 +217,15 @@ object HandInput {
         PhoneTurn.toDevice(px / focal, py / focal, z, turn, front, tip)
         val spot = Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT)
         if (!aim.angles(rot, if (spot == CameraSpot.BODY) null else eye, tip, ang, spot)) return
-        val yaw = o.fx.filter(ang[0], dt)
-        val pitch = o.fy.filter(ang[1], dt)
+        var yaw = o.fx.filter(ang[0], dt)
+        var pitch = o.fy.filter(ang[1], dt)
         val pressed = o.pose.pinched && !was
         aimed++
         if (pressed) pinches++
 
         if (calibrating) {
-            if (pressed) {
+            // un pizzico mentre la mano si sta ancora alzando allineava a caso
+            if (pressed && t - o.since > 700_000_000L) {
                 o.seen[0] = yaw; o.seen[1] = pitch
                 // nel Cinema il cerchio sta davanti agli occhi, ovunque guardino
                 val at = if (HoloDesk.inCinema) PoseHub.angles() else null
@@ -224,6 +237,20 @@ object HandInput {
             return
         }
         if (o.pose.waving && !o.touch.down) return
+        // Chi punta guarda dove punta: il puntatore non esce mai dalla vista, e se la mano insiste oltre il bordo la mira si
+        // corregge da sola, come un mouse contro il bordo. Così un allineamento storto o il telefono spostato non lo perdono.
+        PoseHub.angles()?.let { gaze ->
+            val h = Prefs.hfovDeg / 2 - 0.7f
+            val v = Prefs.hfovDeg * 9 / 32 - 0.7f
+            val inYaw = yaw.coerceIn(gaze[0] - h, gaze[0] + h)
+            val inPitch = pitch.coerceIn(gaze[1] - v, gaze[1] + v)
+            if (!o.touch.down) {
+                val k = (dt * 1.5f).coerceAtMost(0.3f)
+                aim.nudge((inYaw - yaw) * k, (inPitch - pitch) * k)
+            }
+            yaw = inYaw
+            pitch = inPitch
+        }
         if (HoloDesk.open && !(HoloDesk.keyboard && o.touch.down)) {
             if (o.touch.down) release(o)
             val inside = HoloDesk.point(yaw, pitch, head)

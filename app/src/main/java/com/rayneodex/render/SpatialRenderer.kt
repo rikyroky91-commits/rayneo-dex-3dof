@@ -212,6 +212,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             EyePosition.compute(head, now, eye)
             Mat3.toView(head, view, eye)
         } else Matrix.setIdentityM(view, 0)
+        easeCursor(now)
         if (!stereo) {
             GLES30.glViewport(0, 0, viewWidth, viewHeight)
             Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
@@ -275,7 +276,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
             drawPanel(p)
-            if (p.screen === active && !Cursor.hidden && !HoloDesk.modal && !HoloDesk.over && HoloDesk.message == null) drawCursor(Cursor.x, Cursor.y, HandInput.grabbing)
+            if (p.screen === active && !Cursor.hidden && !HoloDesk.modal && !HoloDesk.over && HoloDesk.message == null) drawCursor(easedX, easedY, HandInput.grabbing)
             HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.modal && HoloDesk.message == null) drawCursor(it.x, it.y, it.pinched) }
         }
         drawHolo()
@@ -417,6 +418,21 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uCursorGrab, if (grab) 1f else 0f)
         strip(cursorBuffer)
         GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    private var easedX = 0f
+    private var easedY = 0f
+    private var easedAt = 0L
+    private var easedOn: Any? = null
+
+    /** La camera dà la mano al massimo 30 volte al secondo: fra una e l'altra il puntatore scorre invece di saltare. */
+    private fun easeCursor(now: Long) {
+        val dt = (now - easedAt) / 1e9f
+        easedAt = now
+        val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / 0.045f)
+        easedOn = DesktopSession.active
+        easedX += k * (Cursor.x - easedX)
+        easedY += k * (Cursor.y - easedY)
     }
 
     private fun drawCursor(atX: Float, atY: Float, grab: Boolean) {

@@ -55,6 +55,7 @@ class Menus(private val host: MenuHost) {
         tr("Tre dita: indietro", "Three fingers: back"),
         tr("Palmo aperto: Holo Desk", "Open palm: Holo Desk"),
         tr("Due palmi aperti: riallinea la mira", "Two open palms: realign the aim"),
+        tr("Mira spostata: spingi il puntatore contro il bordo della vista e si corregge", "Aim off: push the pointer against the edge of your view and it corrects itself"),
         tr("Tocchi un campo di testo: compare la tastiera", "Touch a text field: the keyboard appears"),
     ).joinToString("\n") { "• $it" }
     private val neck = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Accentuato", "Strong"))
