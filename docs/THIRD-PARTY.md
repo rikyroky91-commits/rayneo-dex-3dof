@@ -3,7 +3,7 @@
 RayNeo Desk itself is covered by [its own licence](../LICENSE.md). The parts below belong to their authors and keep their licences.
 The full texts are in [docs/licenses](licenses). None of these components has been modified.
 
-## In every version
+## Core
 
 | Component | Used for | Licence |
 |---|---|---|
@@ -12,7 +12,7 @@ The full texts are in [docs/licenses](licenses). None of these components has be
 | [Kotlin standard library](https://github.com/JetBrains/kotlin) | language runtime | [Apache-2.0](licenses/Apache-2.0.txt), JetBrains s.r.o. and contributors |
 | [AndroidX](https://github.com/androidx/androidx) | annotations and small helpers | [Apache-2.0](licenses/Apache-2.0.txt), The Android Open Source Project |
 
-## Also in the preview (hands, 6DoF, 3D, start without Shizuku)
+## Hands, 6DoF, 3D, start without Shizuku
 
 | Component | Used for | Licence |
 |---|---|---|

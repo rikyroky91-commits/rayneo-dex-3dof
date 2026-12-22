@@ -376,7 +376,7 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   misure del desktop, perché il flusso è già deciso. Misurato in una partita di 9 minuti sul desktop: 59,9 fotogrammi al secondo, superficie 42 °C, batteria -5% in 10 minuti, con mani e
   6DoF accesi per niente: ora senza mano in vista 4 occhiate al secondo (`Cinema.game`). Da provare dal vivo: 1440p davvero scelto, HDR (il gioco deve prevederlo), calore, rientro sul desktop.
 - **Licenza**: tutti i diritti riservati (`LICENSE.md`), mai chiamarla «open source». Ogni libreria o modello nuovo va in `docs/THIRD-PARTY.md` col testo in `docs/licenses`; `copiaLicenze` li mette
-  nell'APK (Guida → Licenze). Su `main` solo `*.md` e `docs/`, altrimenti parte una Release.
+  nell'APK (Guida → Licenze). Ogni push su `main` che tocca altro oltre a `*.md` e `docs/` pubblica una Release.
 - **Girare le demo**: pagine finte servite dal PC (`adb reverse`), aperte in schede senza barra (`--esn android.support.customtabs.extra.SESSION`), testa finta (`giro`),
   `screenrecord --display-id` degli occhiali; il touchpad si guida con `input -d 0 swipe` (1,36 px per px a 400 px/s) e `draganddrop`.
 - **Aggancio meno forte** (`Prefs.snapLevel`, chiesto dall'utente): di serie «leggero» (14 px dal bordo, dentro all'icona ci si muove a metà velocità).
@@ -396,8 +396,7 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   Testi con `tr("italiano", "inglese")`, vedi «Lingue».
 - **Vedere le pagine senza telefono**: `PagesTest` (Robolectric) le disegna in `app/build/pagine`. Con
   `gh workflow run build-apk.yml --ref <ramo> -f pagine=true` finiscono nel ramo `pagine`; da lì vengono le immagini in `docs/screens`.
-- Il README è uguale su `main` e sul ramo: le novità del ramo stanno in «Coming next». **All'unione** vanno spostate nelle funzioni e vanno
-  aggiornati nomi dei pulsanti e passi di installazione.
+- **Unito a `main` il 2026-12-22** su richiesta dell'utente, per farlo provare: le funzioni nuove stanno nel README in «New in this version», con scritto cosa non è provato.
 
 ## Dai primi utenti su Reddit (2026-12-22, ramo `lingue-xreal-trascinamento`): **solo test, niente provato dal vivo**
 - **Lingue** (`Tr.kt`, `resources/lingue/<codice>.txt`): it, en, es, fr, de, pt-BR. Ogni testo nuovo va scritto con `tr("italiano", "inglese")` **e aggiunto ai
@@ -452,7 +451,7 @@ serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-
   pubblica come **Release** `v0.1.<run>` con `RayNeoDesk.apk`; link fisso
   `releases/latest/download/RayNeoDesk.apk` (usato nel README). I push che toccano solo `*.md`/`docs/` non compilano.
   Non aggiungere `android-actions/setup-android` (fallisce: l'SDK è già sul runner).
-- README in **inglese** per il pubblico; l'interfaccia dell'app è in italiano (il README dà i nomi italiani tradotti).
+- README in **inglese** per il pubblico, con i nomi inglesi dei pulsanti.
 - **Firma (dal 2026-12-18, v0.1.30)**: le Release sono `assembleRelease` firmate con una chiave privata (alias
   `rayneodesk`, PKCS12) nei segreti della repo `RELEASE_KEYSTORE_B64` / `RELEASE_KEYSTORE_PASSWORD` /
   `RELEASE_KEY_ALIAS`; la CI controlla con apksigner che il certificato non sia quello di debug, altrimenti niente

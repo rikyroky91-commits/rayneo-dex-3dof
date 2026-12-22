@@ -13,7 +13,7 @@ where you put them** when you turn your head. The phone goes black in your hand 
 
 **[▶ Watch the 31-second video](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/download/demo/rayneo-desk-demo.mp4)**
 
-*Captured from the picture sent to the glasses, with the preview build. The head movement is scripted and the pages are samples.*
+*Captured from the picture sent to the glasses, with a test build. The head movement is scripted and the pages are samples.*
 
 | | |
 |---|---|
@@ -48,11 +48,10 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 | 🔊 **Hear it from the glasses** | Samsung leaves the sound on the phone. The app moves it, and leaves headphones alone. |
 | 🎮 **Play** | A Bluetooth controller's buttons go to the game instead of the phone. |
 
-## Coming next: the preview
+## New in this version
 
-These are built and pass the automated tests, and **the first trials on real glasses have started**: expect rough edges. They are not in the
-download above.
-[Where to get the preview](#try-the-preview).
+**These features are new and only partly tried on real glasses: expect rough edges.** They pass the automated tests, and
+[the table below](#what-has-been-tested) says what has been tried. Everything above works without them.
 
 ![The new app: setup, home, settings and head movement](docs/screens/app.png)
 
@@ -66,7 +65,7 @@ download above.
 | ⚡ **Start without Shizuku** | Pair once with a six-digit code. After a reboot the app starts its own service. |
 | ✨ **An app anyone can use** | One step at a time to get going, plain words for every setting, advanced options tucked away but all there. English, Italian, Spanish, French, German and Brazilian Portuguese: tap 🌐 on the first page. |
 | ✋ **Drag inside web pages** | Tap, put your finger straight back down and move: it selects text and moves cards and files, without clicking them first. |
-| 🕶️ **XREAL Air, Air 2 and Air 2 Pro** | First support for their motion sensor, written from the public protocol. **Nobody has tried it on real glasses yet**: if you own a pair, please tell us. |
+| 🕶️ **XREAL Air, Air 2 and Air 2 Pro (experimental)** | First support for their motion sensor, written from the public protocol. **Nobody has tried it on real glasses yet**: if you own a pair, please tell us. |
 
 ![Holo Desk and the keyboard, both inside the glasses](docs/screens/holo-desk.png)
 
@@ -79,19 +78,20 @@ download above.
 ## What you need
 
 - A **Samsung Galaxy with DeX**. Developed on a Galaxy S26+ with Android 17 and One UI 8.5; other models are untested.
-- **RayNeo Air 4 Pro** glasses. Without them you get a 3D preview on the phone.
-- [**Shizuku**](https://shizuku.rikka.app/), free, for the current release.
+- **RayNeo Air 4 Pro** glasses. XREAL Air, Air 2 and Air 2 Pro are experimental and untested. Without them you get a 3D preview on the phone.
+- **Wi-Fi** the first time and after each reboot, to turn on the app's own service. No other app needed. If you already use
+  [Shizuku](https://shizuku.rikka.app/), that works too.
 
 ## Get started
 
-1. Install Shizuku and start it with *Developer options → Wireless debugging*. It has to be started again after every reboot.
-2. Download [**RayNeoDesk.apk**](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest/download/RayNeoDesk.apk) and open it.
+1. Download [**RayNeoDesk.apk**](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/latest/download/RayNeoDesk.apk) and open it.
    Updates install over the old version. Coming from v0.1.29 or older, uninstall it once: the signing key changed.
-3. Open the app, allow Shizuku, plug in the glasses and allow USB access.
-4. Tap **Avvia desktop** (Start desktop), look straight ahead and hold two fingers still on the phone to recenter.
+2. Turn on the phone's *Developer options*, then tap **Turn on now** in the app. Under *Wireless debugging* choose
+   *Pair device with pairing code* and type the six digits into the app's notification. Already on Shizuku? Tap **I already use Shizuku**.
+3. Plug in the glasses and allow USB access.
+4. Tap **Start the desktop**, look straight ahead and hold two fingers still on the phone to recenter.
 
-The current release is in Italian. The buttons you need: *Mouse aereo* = air mouse, *Ricentra* = recenter, *Affianca* = tile windows,
-*＋ Schermo* = add a screen, *Ferma desktop* = stop. The preview follows the phone's language.
+The app follows the phone's language. To change it, tap 🌐 at the top of the first page.
 
 ### Gestures on the black screen
 
@@ -99,19 +99,19 @@ The current release is in Italian. The buttons you need: *Mouse aereo* = air mou
 
 ### If the screen moves the wrong way
 
-Run *Prova occhiali · test guidato* (guided glasses test). It asks you to turn your head three times, works out how the sensor is mounted and
-sets the axes for you. By hand: *Assi A* flips up and down, *Assi B* flips left and right, *Giro inv.* flips the rotation.
+Run **Settings → Glasses → Guided test**. It asks you to turn your head three times, works out how the sensor is mounted and
+sets the axes for you. By hand, in the advanced options there: *Flip up and down*, *Flip left and right*, *Flip rotation*.
 
 ### Back to normal
 
-Tap **Ferma desktop** or close the app. The virtual screens go away and open apps return to the phone.
+Tap **Stop** or close the app. The virtual screens go away and open apps return to the phone.
 
-## Try the preview
+## Found a problem?
 
-Open the latest green run of the
-[preview branch](https://github.com/rikyroky91-commits/rayneo-dex-3dof/actions/workflows/build-apk.yml?query=branch%3Ahdr-ambiente-6dof-3d)
-while signed in to GitHub and download `rayneo-desk-apk` at the bottom. It installs over the release. Expect rough edges, and please
-[open an issue](https://github.com/rikyroky91-commits/rayneo-dex-3dof/issues) with what you find.
+Please [open an issue](https://github.com/rikyroky91-commits/rayneo-dex-3dof/issues) with your phone, glasses and app version.
+The guided test ends with a report you can share: it helps a lot, above all with XREAL glasses.
+If this version gives you trouble, [v0.1.65](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/tag/v0.1.65) is the previous one,
+in Italian only and with Shizuku required: uninstall the app before going back to it.
 
 ## What has been tested
 
@@ -120,10 +120,11 @@ while signed in to GitHub and download `rayneo-desk-apk` at the bottom. It insta
 | ✅ **On the glasses** | DeX in 3DoF, level horizon and recentering, air mouse, five screens at 60 fps, sound, Cinema opening and returning, Cinema fixed in space at about 60 fps |
 | ✅ **On the phone** | Windows, snapping and tiling, keyboard, touchpad, volume keys, scroll and zoom gestures and controller buttons (both simulated) |
 | ⚠️ **Still being judged** | How HDR looks in Cinema, protected streams while fixed in space, slow drift over long sessions, back-tap click, real games, the guided test |
-| 🧪 **In early trials** | Everything under [Coming next](#coming-next-the-preview): some parts tried briefly on the glasses, others not yet |
+| 🧪 **In early trials** | Everything under [New in this version](#new-in-this-version): some parts tried briefly on the glasses, others not yet |
+| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge |
 
 **Known limits.** The glasses run at 60 Hz from the phone. HDR and protected video cannot appear on the virtual desktop, only in Cinema.
-Android hides the window bars while its own Settings app is open. Netflix and similar cannot be converted to 3D by the app.
+Netflix and similar cannot be converted to 3D by the app.
 
 <details>
 <summary><b>How it works, for the curious</b></summary>
@@ -133,7 +134,7 @@ Android hides the window bars while its own Settings app is open. Netflix and si
 - Head pose comes from the glasses' motion sensor over USB HID, with bias estimated while you wear them and the horizon taken from gravity.
 - In Cinema the video stays on the physical display and the compositor moves a mirrored layer, so Android still handles it as HDR.
 - Title bars are overlays placed over each DeX window.
-- *Preview:* drawing waits until just before the display needs the frame; depth comes from MiDaS and hands from MediaPipe, both on the phone.
+- Drawing waits until just before the display needs the frame; depth comes from MiDaS and hands from MediaPipe, both on the phone.
 
 </details>
 
