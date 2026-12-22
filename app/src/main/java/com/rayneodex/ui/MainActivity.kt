@@ -922,15 +922,25 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             return
         }
         cinemaOn = true
-        cinemaHome = -1
+        cinemaPkg = pkg
+        leave = VideoWatch.Leave()
+        // un gioco all'uscita torna sul desktop, senza fermarsi
+        cinemaHome = if (glasses != null && VideoWatch.isGame(pkg)) DesktopSession.displayId else -1
+        if (glasses == null) return openCinema(target, false, pkg, component, name)
         // con gli occhiali la Presentation 3DoF lascia il posto all'app video
-        if (glasses != null) hideRenderer()
-        Cinema.start(this, target, glasses != null, pkg, component, name)
-        if (glasses != null) HoloDesk.enterCinema(Cinema.displayId, Cursor.width.toInt(), Cursor.height.toInt())
+        hideRenderer()
+        fitGlasses(glasses, pkg) { _, now ->
+            if (cinemaOn && cinemaPkg == pkg && now != null) openCinema(now, true, pkg, component, name) else Cinema.restoreSize(glasses.displayId)
+        }
+    }
+
+    private fun openCinema(target: Display, glasses: Boolean, pkg: String, component: String, name: String) {
+        Cinema.start(this, target, glasses, pkg, component, name)
+        if (glasses) HoloDesk.enterCinema(Cinema.displayId, Cursor.width.toInt(), Cursor.height.toInt())
         setCinemaPad(Prefs.cinemaAir)
         cinemaBar.visibility = View.VISIBLE
-        cinemaMode.visibility = if (glasses != null) View.VISIBLE else View.GONE
-        if (glasses != null) setCinema3dof(Prefs.cinema3dof)
+        cinemaMode.visibility = if (glasses) View.VISIBLE else View.GONE
+        if (glasses) setCinema3dof(Prefs.cinema3dof)
     }
 
     /** Schermo del desktop da cui arriva il video; -1 = Cinema aperto dal pulsante. */
@@ -956,24 +966,39 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         leave = VideoWatch.Leave()
         cinemaOn = true
         hideRenderer()
-        val home = displays.getDisplay(from)
-        if (!VideoWatch.isGame(pkg) || home == null) return enterCinemaFromDesktop(glasses, pkg, name, aside)
-        // un gioco non deve accorgersi di aver cambiato schermo
-        val m = android.util.DisplayMetrics()
-        @Suppress("DEPRECATION")
-        home.getRealMetrics(m)
+        fitGlasses(glasses, pkg) { ok, now ->
+            when {
+                !cinemaOn || cinemaPkg != pkg || cinemaHome != from -> Cinema.restoreSize(glasses.displayId)
+                ok && now != null -> enterCinemaFromDesktop(now, pkg, name, aside)
+                // meglio la partita sul desktop, dov'era, che riavviata
+                else -> { VideoWatch.disarm(task); cinemaOn = false; cinemaHome = -1; Cinema.restoreSize(glasses.displayId); if (wantRenderer()) showRenderer() }
+            }
+        }
+    }
+
+    /**
+     * Misure degli occhiali per quello che si sta per aprire. Una partita già in corso deve trovare lo schermo che aveva sul desktop,
+     * altrimenti riparte; un gioco ancora da avviare ne vede uno da 1440p, con la densità del desktop così può anche tornarci.
+     */
+    private fun fitGlasses(glasses: Display, pkg: String, then: (Boolean, Display?) -> Unit) {
+        val game = VideoWatch.isGame(pkg)
+        Cinema.game = game
+        if (!game && Prefs.glassesDpi < 0) return then(true, glasses)
+        val screens = DesktopSession.screens.mapNotNull { x -> displays.getDisplay(x.displayId) }
         keyWorker.execute {
-            val ok = try { ShizukuBridge.service?.let { GlassesSize.match(it, glasses.displayId, m.widthPixels, m.heightPixels, m.densityDpi) } == true }
-                catch (t: Throwable) { Log.w(TAG, "misure degli occhiali: $t"); false }
-            ui.postDelayed({
-                val now = findGlassesDisplay()
-                when {
-                    !cinemaOn || cinemaPkg != pkg || cinemaHome != from -> Cinema.restoreSize(glasses.displayId)
-                    ok && now != null -> enterCinemaFromDesktop(now, pkg, name, aside)
-                    // meglio la partita sul desktop, dov'era, che riavviata
-                    else -> { VideoWatch.disarm(task); cinemaOn = false; cinemaHome = -1; Cinema.restoreSize(glasses.displayId); if (wantRenderer()) showRenderer() }
+            val ok = try {
+                val svc = ShizukuBridge.service
+                if (svc == null) false else if (!game) { GlassesSize.restore(svc, glasses.displayId); true } else {
+                    val m = android.util.DisplayMetrics()
+                    val playing = screens.firstOrNull { pkg in VideoWatch.hidingBars(svc, it.displayId, true) }
+                    @Suppress("DEPRECATION")
+                    (playing ?: screens.firstOrNull())?.getRealMetrics(m)
+                    val dpi = if (m.densityDpi > 0) m.densityDpi else 240
+                    if (playing != null) GlassesSize.match(svc, glasses.displayId, m.widthPixels, m.heightPixels, dpi)
+                    else GlassesSize.match(svc, glasses.displayId, if (Prefs.game1440) 2560 else 1920, if (Prefs.game1440) 1440 else 1080, dpi)
                 }
-            }, 300)
+            } catch (t: Throwable) { Log.w(TAG, "misure degli occhiali: $t"); false }
+            ui.postDelayed({ then(ok, findGlassesDisplay()) }, 300)
         }
     }
 
@@ -997,7 +1022,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         if (Cinema.failed) return exitCinema()
         keyWorker.execute {
             val svc = ShizukuBridge.service ?: return@execute
-            val hiding = pkg in VideoWatch.hidingBars(svc, id, VideoWatch.isGame(pkg))
+            val hiding = pkg in VideoWatch.hidingBars(svc, id)
             ui.post { if (cinemaOn && cinemaHome >= 0 && Cinema.displayId == id && leave.tick(hiding)) exitCinema() }
         }
     }
@@ -1040,9 +1065,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         CinemaSpatial.stop()
         val home = cinemaHome
         cinemaHome = -1
+        val shown = Cinema.displayId
         if (home >= 0) VideoWatch.disarm(Cinema.taskId)
         // lo schermo da cui veniva può essere stato tolto nel frattempo
         Cinema.stop(if (home < 0) -1 else DesktopSession.screens.firstOrNull { it.displayId == home }?.displayId ?: DesktopSession.displayId)
+        if (Prefs.glassesDpi >= 0 && shown >= 0) Cinema.restoreSize(shown)
         cinemaOn = false
         cinemaBar.visibility = View.GONE
         leavingCinema = true

@@ -366,11 +366,15 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Desktop nero dopo 30 s con un'altra app davanti sul telefono**: lo standby del telefono spegne anche i display virtuali. `DesktopRunService` tiene lo schermo acceso al minimo (blocco attivo, i 30 s non ancora aspettati).
 - **Colori «super carichi» con HDR** (2026-12-22, v0.1.107): il velo come video ora arriva davvero. `colorMode` del display resta `NATIVE`: ipotesi, gli occhiali leggono i
   valori sRGB nella gamma BT.2020. «HDR» ora corregge al 70% nello shader (`HdrVeil.wide`, `uWide`); «HDR forte» = come prima. Da giudicare a occhio.
-- **Giochi a schermo intero → Cinema** (chiesto dall'utente; prima solo app video e browser): finestra a schermo intero che nasconde tutte e due le barre
+- **Giochi a schermo intero → Cinema** (chiesto dall'utente; prima solo app video e browser): finestra a schermo intero che nasconde la barra di stato
   (`VideoWatch.isGame`). Un gioco in streaming può non dichiarare `density` in `configChanges`: passando dal desktop (240) agli occhiali (160) Android lo riavvierebbe. Quindi
   `GlassesSize` dà agli occhiali le misure del desktop (`wm size`/`wm density -d`) e le rimette quando il gioco è tornato; il valore di prima sta in `Prefs.glassesDpi`. Da provare dal vivo.
 - **Pizzichi presi per pugni** (letti nel diario, v0.1.107: 3 clic, 5 scartati): chi pizzica in fretta raccoglie tutta la mano (dita a 0,07, clic annullato). `HandPose.curled`: vale se si riapre
   entro 0,45 s senza spostarsi di 3 cm. E dopo la ricomparsa bastano 0,6 s invece di 1,3 se la mano è rimasta ben aperta (`calm`). Nel registro: «come un pugno». Da provare dal vivo.
+- **Giochi a 1440p** (chiesto dall'utente: «4k hdr», «oppure 1440p»; `Prefs.game1440`): sul desktop il servizio in streaming vedeva 1600x900 senza HDR e mandava quello. La sua app per telefono offre al
+  massimo 2560x1440 (niente 4K). `MainActivity.fitGlasses`: gioco non ancora avviato = occhiali a 2560x1440 con la densità del desktop; partita in corso (nasconde tutte e due le barre) =
+  misure del desktop, perché il flusso è già deciso. Misurato in una partita di 9 minuti sul desktop: 59,9 fotogrammi al secondo, superficie 42 °C, batteria -5% in 10 minuti, con mani e
+  6DoF accesi per niente: ora senza mano in vista 4 occhiate al secondo (`Cinema.game`). Da provare dal vivo: 1440p davvero scelto, HDR (il gioco deve prevederlo), calore, rientro sul desktop.
 - **Licenza**: tutti i diritti riservati (`LICENSE.md`), mai chiamarla «open source». Ogni libreria o modello nuovo va in `docs/THIRD-PARTY.md` col testo in `docs/licenses`; `copiaLicenze` li mette
   nell'APK (Guida → Licenze). Su `main` solo `*.md` e `docs/`, altrimenti parte una Release.
 - **Girare le demo**: pagine finte servite dal PC (`adb reverse`), aperte in schede senza barra (`--esn android.support.customtabs.extra.SESSION`), testa finta (`giro`),

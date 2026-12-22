@@ -85,11 +85,11 @@ object Cinema {
                 val moved = svc.moveAppToDisplay(pkg, id)
                 Log.i("RayNeoDesk", "cinema, finestra di $name: $moved")
                 moved.split(' ').getOrNull(1)?.toIntOrNull()?.let { if (moved.startsWith("ok")) taskId = it }
-                failed = !moved.startsWith("ok")
+                failed = moveOnly && !moved.startsWith("ok") // appena avviata può non avere ancora una finestra
                 status = if (moved.startsWith("ok")) "$name aperto" else "$name: $moved ${out.lines().lastOrNull() ?: ""}"
             } catch (t: Throwable) {
                 status = "errore: $t"
-                failed = true
+                failed = moveOnly
             }
         }
     }
@@ -99,6 +99,9 @@ object Cinema {
         val svc = ShizukuBridge.service ?: return@execute
         if (displayId != display) try { GlassesSize.restore(svc, display) } catch (t: Throwable) { Log.w("RayNeoDesk", "misure degli occhiali: $t") }
     }
+
+    /** C'è un gioco: mani e camera lavorano meno quando non servono ([com.rayneodex.hands.HandTracker]). */
+    @Volatile var game = false
 
     /** L'app non è arrivata sugli occhiali. */
     @Volatile var failed = false

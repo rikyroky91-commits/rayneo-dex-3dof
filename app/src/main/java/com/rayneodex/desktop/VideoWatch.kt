@@ -7,7 +7,7 @@ import com.rayneodex.Prefs
  * Riconosce quando un video va a schermo intero sul desktop, per portarlo da solo nel Cinema (HDR, ambiente scuro).
  * Segnali: l'app ha chiesto di nascondere le barre di sistema (il pulsante a schermo intero del lettore), oppure è un'app
  * video messa a schermo intero dalla barra del titolo. Vale anche per i giochi: finestra a schermo intero che nasconde
- * sia la barra di stato sia quella di navigazione.
+ * la barra di stato.
  */
 object VideoWatch {
     /** App in cui anche lo schermo intero della finestra basta. */
@@ -52,7 +52,7 @@ object VideoWatch {
         val video = top.pkg in VIDEO
         val game = isGame(top.pkg)
         // un gioco in finestra resta dov'è: si evita anche di leggere l'elenco lungo per ogni app
-        val full = if (game) top.mode == DesktopWindows.MODE_FULLSCREEN && top.pkg != "com.rayneodex" && top.pkg in hidingBars(svc, displayId, true)
+        val full = if (game) top.mode == DesktopWindows.MODE_FULLSCREEN && top.pkg != "com.rayneodex" && top.pkg in hidingBars(svc, displayId)
             else (video && top.mode == DesktopWindows.MODE_FULLSCREEN) || top.pkg in hidingBars(svc, displayId)
         if (!full) {
             if (done == top.taskId) done = -1

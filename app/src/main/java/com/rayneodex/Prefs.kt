@@ -67,6 +67,8 @@ object Prefs {
     @Volatile var colors = 0
     /** Un video a schermo intero sul desktop passa da solo nel Cinema. */
     @Volatile var autoCinema = true
+    /** I giochi nel Cinema vedono uno schermo da 2560x1440 (i servizi in streaming scelgono la qualità da lì), ridotto agli occhiali. */
+    @Volatile var game1440 = true
     /** Densità degli occhiali da rimettere dopo un gioco nel Cinema (0 = di serie, -1 = niente da rimettere). */
     @Volatile var glassesDpi = -1
     /** Stanza attorno al video: 0 = spenta, 1 = luce, 2 = sala con riflesso, 3 = stelle. */
@@ -142,6 +144,7 @@ object Prefs {
         lateDraw = p.getBoolean("lateDraw", lateDraw)
         colors = p.getInt("colors", colors).coerceIn(0, COLORS_HDR_FULL)
         autoCinema = p.getBoolean("autoCinema", autoCinema)
+        game1440 = p.getBoolean("game1440", game1440)
         glassesDpi = p.getInt("glassesDpi", glassesDpi)
         ambient = p.getInt("ambient", ambient).coerceIn(0, 3)
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
@@ -191,6 +194,7 @@ object Prefs {
             ?.putInt("colors", colors)
             ?.putBoolean("autoCinema", autoCinema)
             ?.putInt("glassesDpi", glassesDpi)
+            ?.putBoolean("game1440", game1440)
             ?.putInt("ambient", ambient)
             ?.putFloat("cinemaDeg", cinemaDeg)
             ?.putInt("seatLevel", seatLevel)

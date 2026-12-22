@@ -70,7 +70,7 @@ internal class HandTracker(private val context: Context, private val orientation
         fed++
         // Senza mani in vista la rete cerca i palmi in tutta l'immagine, il lavoro più pesante, e da sola scaldava il telefono: bastano
         // 12 occhiate al secondo. A telefono caldo 30, costanti, invece di 60 che poi crollano.
-        val gap = if (idle()) 80_000_000L else if (Heat.hot) 30_000_000L else 0L
+        val gap = if (idle()) (if (com.rayneodex.desktop.Cinema.active && com.rayneodex.desktop.Cinema.game) 250_000_000L else 80_000_000L) else if (Heat.hot) 30_000_000L else 0L
         if (t - usedT in 0 until gap) return
         usedT = t
         val turn = (orientation + extra) % 360
