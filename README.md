@@ -144,10 +144,16 @@ Every push to `main` runs the tests, builds with GitHub Actions and publishes a 
 
 </details>
 
+## Licence
+
+Copyright © 2026 rikyroky91-commits. **All rights reserved.** You can install the app from the Releases for personal use and read the code.
+Copying, modifying, redistributing or republishing the app or its code, in whole or in part, needs written permission.
+Full terms: [LICENSE.md](LICENSE.md).
+
 ## Credits
 
 The USB protocol of the RayNeo Air 4 Pro sensor was documented by
 [william2535/ray-neo-fix](https://github.com/william2535/ray-neo-fix). The code here is written from scratch.
-The preview uses MiDaS (MIT) and MediaPipe (Apache-2.0).
+The app uses components by other authors, each with its own licence: see [the full list](docs/THIRD-PARTY.md).
 
 Not affiliated with Samsung or RayNeo. Samsung DeX and RayNeo are trademarks of their owners.
