@@ -227,7 +227,8 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   **tutti** gli schermi, finché restano aperte. Dal vivo (v0.1.93) un «Apri con» rimasto aperto ha tolto ogni barra per oltre 2 minuti, senza più modo di
   chiuderlo. Ora `DesktopWindows.checkConcealed` se ne accorge (`dumpsys window RayNeoDesk-overlay`, ~40 ms ogni 0,6 s) e `ScreenWindows.syncLayers`
   fa disegnare le stesse viste al servizio (`showBars`, `SpriteLayer`); mouse e dita ci arrivano da `InputSender` → `take`. Non è di serie perché
-  quegli strati stanno sopra anche al menu delle app di DeX.
+  quegli strati stanno sopra anche al menu delle app di DeX. Provato (v0.1.94) col touchpad, con Impostazioni e «Apri con» aperti: tutti i comandi tranne
+  schermo intero e «schermo accanto»; con le mani no. Prove via adb: il dito fermo 0,45 s sul touchpad è già un trascinamento.
 
 ## Ramo `hdr-ambiente-6dof-3d` (2026-12-21): provato in parte con telefono e occhiali il 2026-12-22 (v0.1.76-77)
 - **Provato con gli occhiali collegati, non indossati**: 3DoF, disegno ritardato (margine 8-10 ms, 125 fotogrammi su 126 a 60 fps), stanza
