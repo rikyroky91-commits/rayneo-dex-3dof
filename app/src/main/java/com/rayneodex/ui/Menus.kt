@@ -25,6 +25,7 @@ interface MenuHost {
     fun pair()
     fun reconnect()
     fun startHands()
+    fun startInHand()
     fun spotChanged()
     fun leaveCinema()
     fun cinema3dof(on: Boolean)
@@ -94,6 +95,7 @@ class Menus(private val host: MenuHost) {
         )),
         Group("🪑", tr("Movimento della testa", "Head movement"), tr("Sporgersi, avvicinarsi, fluidità", "Leaning, getting closer, smoothness"), listOf(
             Item.Pick(tr("6DoF da seduti", "Seated 6DoF"), tr("Ti sporgi e gli schermi restano dove sono. Usa la camera solo per sapere dov'è il viso: niente viene salvato.", "Lean and the screens stay where they are. Uses the camera only to know where your face is: nothing is saved."), options = seat, get = { Prefs.seatLevel }) { Prefs.seatLevel = it; host.cameraChanged() },
+            Item.Toggle(tr("Telefono in mano", "Phone in hand"), tr("Per il 6DoF col telefono usato come trackpad o mouse: distingue i movimenti del telefono da quelli della testa. Spento: telefono appoggiato davanti a te. Con le mani accese non vale.", "For 6DoF while the phone is your trackpad or mouse: tells the phone's movements from your head's. Off: phone resting in front of you. Not used while hands are on."), get = { Prefs.phoneInHand }) { Prefs.phoneInHand = it; host.cameraChanged() },
             Item.Pick(tr("Profondità girando la testa", "Depth when turning your head"), tr("Imita lo spostamento degli occhi attorno al collo. Non usa la camera.", "Mimics how your eyes move around your neck. Does not use the camera."), options = neck, get = { Prefs.neckLevel }) { Prefs.neckLevel = it },
             Item.Toggle(tr("Risposta più pronta", "Quicker response"), tr("Disegna ogni immagine all'ultimo momento utile. Spegnila solo se vedi scatti.", "Draws each picture at the last possible moment. Turn off only if you see stutter."), true, { Prefs.lateDraw }) { Prefs.lateDraw = it },
             Item.Slide(tr("Anticipo del movimento", "Motion prediction"), tr("Se girando la testa lo schermo resta indietro, alza. Se trema o scappa avanti, abbassa.", "If the screen lags when you turn, raise it. If it shakes or runs ahead, lower it."), true, 0f, 60f, 35f, { "${it.toInt()} ms" }, get = { Prefs.predictionMs }) { Prefs.predictionMs = it },
@@ -206,6 +208,7 @@ class Menus(private val host: MenuHost) {
                 Tile("⛶", { if (Prefs.depthWhere == 0) tr("3D ovunque", "3D everywhere") else tr("3D a schermo intero", "3D full screen only") }) { save { Prefs.depthWhere = 1 - Prefs.depthWhere } },
                 Tile("◫", { if (Prefs.video3d == 0) tr("Film in 3D: no", "3D films: off") else tr("Film in 3D: tipo ", "3D films: type ") + Prefs.video3d }, { Prefs.video3d > 0 }) { save { Prefs.video3d = (Prefs.video3d + 1) % 4 } },
                 Tile("⤢", { if (FaceCamera.following && FaceCamera.seen < 0.2f) tr("6DoF: viso non visto", "6DoF: face not seen") else tr("6DoF: ", "6DoF: ") + seat[Prefs.seatLevel].lowercase() }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
+                Tile("☏", { tr("Touchpad con 6DoF", "Touchpad with 6DoF") }, { FaceCamera.running && FaceCamera.inHand }, close = true) { host.startInHand() },
                 Tile("♪", { tr("Suono negli occhiali", "Sound in the glasses") }, { Prefs.glassesAudio }) { host.audio(!Prefs.glassesAudio) },
             )),
         )

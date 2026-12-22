@@ -75,6 +75,13 @@ object FaceCamera : SensorEventListener {
     /** Cambi di camera a vuoto: una prova e il ritorno, poi basta finché non si rivede qualcuno. */
     private var blind = 0
 
+    /** Telefono in mano come trackpad ([HandSplit]). */
+    @Volatile var inHand = false
+        private set
+    private val phoneMotion = Motion()
+    private var centred = 0
+    private var centredAt = 0L
+
     private var hands = false
     private var spot = CameraSpot.FRONT
     private val front get() = spot == CameraSpot.FRONT
@@ -108,9 +115,12 @@ object FaceCamera : SensorEventListener {
     @SuppressLint("MissingPermission")
     @Synchronized
     fun start(context: Context, seat: Boolean, withHands: Boolean) {
-        val where = Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT)
+        // col telefono in mano lo schermo è verso il viso: sempre la camera davanti
+        val held = Prefs.phoneInHand && seat && !withHands
+        val where = if (held) CameraSpot.FRONT else Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT)
         if (where != spot) { retryAt = 0L; probing = false }
-        if (running && (withHands != hands || seat != forSeat || where != spot)) stop()
+        if (running && (withHands != hands || seat != forSeat || where != spot || held != inHand)) stop()
+        inHand = held
         hands = withHands
         forSeat = seat
         spot = where
@@ -137,6 +147,9 @@ object FaceCamera : SensorEventListener {
         turn = 0
         latest = null
         tracker.reset()
+        phoneMotion.on = held
+        GlassesImu.pose.motion.on = held
+        tracker.inHand = null
         try {
             val id = cm.cameraIdList.firstOrNull {
                 cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
@@ -203,6 +216,7 @@ object FaceCamera : SensorEventListener {
             sensors = sm
             sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { sm.registerListener(this, it, 10_000, h) }
                 ?: return fail("sensore di rotazione assente")
+            if (held) sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(this, it, 5_000, h) }
             status = "apertura"
             cm.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(d: CameraDevice) {
@@ -333,7 +347,7 @@ object FaceCamera : SensorEventListener {
             if (seen > 0.2f || HandInput.seenAt > sightAt) {
                 sightAt = now
                 blind = 0
-            } else if (now - sightAt > BLIND_NS && blind < 2) {
+            } else if (!inHand && now - sightAt > BLIND_NS && blind < 2) {
                 sightAt = now
                 blind++
                 onBlind?.invoke()
@@ -369,6 +383,18 @@ object FaceCamera : SensorEventListener {
             if (hands) HandInput.onEyes(face[0], face[1], face[2])
             if (!forSeat) return
             EyePosition.neckAt(t, neck)
+            if (inHand) {
+                // senza i sensori degli occhiali non si sa chi si muove: si torna al modo da appoggiato
+                val able = GlassesImu.isStreaming() && GlassesImu.pose.calibrated
+                if (able != (tracker.inHand != null)) {
+                    tracker.inHand = if (able) SeatTracker.InHand(GlassesImu.pose.motion, phoneMotion) else null
+                    tracker.recenter()
+                }
+                // il ricentro degli occhiali arriva fino a 1,5 s dopo, e cambia gli assi
+                if (GlassesImu.pose.recenters != centred) { centred = GlassesImu.pose.recenters; centredAt = now }
+                // e l'immagine è di qualche decina di ms fa
+                if (now - centredAt < 250_000_000L) tracker.recenter()
+            }
             tracker.calm = GlassesImu.isStreaming() && GlassesImu.pose.still
             tracker.sample(m, ix, iy, z, t, neck, front)
             if (t - logAt > 5_000_000_000L) {
@@ -382,6 +408,16 @@ object FaceCamera : SensorEventListener {
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     override fun onSensorChanged(e: SensorEvent) {
+        if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+            val m = latest ?: return
+            val a = e.values
+            phoneMotion.add(
+                e.timestamp - (SystemClock.elapsedRealtimeNanos() - System.nanoTime()),
+                m[0] * a[0] + m[1] * a[1] + m[2] * a[2], m[3] * a[0] + m[4] * a[1] + m[5] * a[2],
+                m[6] * a[0] + m[7] * a[1] + m[8] * a[2] - 9.81f,
+            )
+            return
+        }
         val i = rotN % RING
         SensorManager.getRotationMatrixFromVector(rot[i], e.values)
         rotT[i] = e.timestamp - (SystemClock.elapsedRealtimeNanos() - System.nanoTime())
@@ -417,6 +453,7 @@ object FaceCamera : SensorEventListener {
     fun stop() {
         if (!running) return
         running = false
+        GlassesImu.pose.motion.on = false
         status = "spenta"
         sensors?.unregisterListener(this)
         sensors = null

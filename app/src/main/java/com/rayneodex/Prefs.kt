@@ -71,6 +71,8 @@ object Prefs {
     @Volatile var cinemaDeg = CINEMA_NORMAL
     /** 6DoF da seduti con la camera frontale: 0 = spento, 1 = naturale, 2 = accentuato. */
     @Volatile var seatLevel = 0
+    /** 6DoF col telefono in mano come trackpad, senza mani (pose/HandSplit); spento = telefono appoggiato. */
+    @Volatile var phoneInHand = false
     /** Le mani muovono il puntatore come un mouse; spento = va dove punta il dito (serve l'allineamento). */
     @Volatile var handMouse = true
     @Volatile var handGain = 1f
@@ -145,6 +147,7 @@ object Prefs {
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
         snapLevel = p.getInt("snapLevel", snapLevel).coerceIn(0, 2)
         showHands = p.getBoolean("showHands", showHands)
+        phoneInHand = p.getBoolean("phoneInHand", phoneInHand)
         cameraSpot = p.getInt("cameraSpot", cameraSpot).coerceIn(-1, 2)
         depth3d = p.getInt("depth3d", depth3d).coerceIn(0, 3)
         depthWhere = p.getInt("depthWhere", depthWhere).coerceIn(0, 1)
@@ -159,6 +162,7 @@ object Prefs {
             ?.putString("extras", extras)
             ?.putFloat("panelDeg", panelDeg)
             ?.putInt("cameraSpot", cameraSpot)
+            ?.putBoolean("phoneInHand", phoneInHand)
             ?.putFloat("hfovH", hfovDeg)
             ?.putBoolean("cinema3dof", cinema3dof)
             ?.putFloat("predMs", predictionMs)

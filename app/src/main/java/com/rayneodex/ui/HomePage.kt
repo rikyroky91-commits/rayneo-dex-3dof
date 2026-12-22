@@ -24,6 +24,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
         fun air()
         fun touch()
         fun hands()
+        fun startInHand()
         fun cinema()
         fun recenter()
         fun menu()
@@ -116,6 +117,9 @@ class HomePage(private val k: Kit, private val act: Actions) {
                 k.tile("🤏", tr("Mani", "Hands"), tr("Fai tutto indicando e pizzicando, senza toccare altro", "Do everything by pointing and pinching")) { act.hands() },
                 k.tile("🎬", "Cinema", tr("Un film in HDR, in una stanza buia", "A film in HDR, in a dark room"), Color.rgb(72, 40, 118)) { act.cinema() },
             ))
+            addView(k.gap(10))
+            addView(k.tile("🧍", tr("Touchpad con 6DoF", "Touchpad with 6DoF"), tr("Telefono in mano, senza gesti: ti sporgi e gli schermi restano fermi. La camera guarda solo dov'è il viso", "Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is")) { act.startInHand() },
+                LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
             addView(k.title(tr("COMANDI RAPIDI", "QUICK ACTIONS")))
             addView(k.side(
                 k.button(tr("Ricentra", "Recenter"), Kit.SOFT, 14f) { act.recenter() },

@@ -49,8 +49,49 @@ class SeatTracker {
         wantRef = true
     }
 
+    /** Telefono in mano: come si muovono testa (assi degli schermi) e telefono (mondo). Nullo = telefono fermo su un supporto. */
+    class InHand(val head: Motion, val phone: Motion)
+    @Volatile var inHand: InHand? = null
+    private val split = HandSplit()
+    private val apart = FloatArray(3)
+    private val none = FloatArray(3)
+    private val w = FloatArray(3)
+
+    /** Telefono e schermi: il viso si misura dal sensore del telefono, che sta al centro, e chi si è mosso lo dice [HandSplit]. */
+    private fun sampleInHand(m: InHand, rot: FloatArray, t: Long, neck: FloatArray) {
+        val again = lastT == 0L || t - lastT > LOST_NS
+        val dt = if (lastT == 0L) 0.033f else ((t - lastT) / 1e9f).coerceIn(0.005f, 0.2f)
+        lastT = t
+        val dx = seen[0]
+        val dy = seen[1] + CENTRE
+        val dz = seen[2]
+        val first = wantRef || !hasRef
+        if (first) heading = PhoneTurn.forward(rot, spot) ?: heading
+        toAxes(rot[0] * dx + rot[1] * dy + rot[2] * dz, rot[3] * dx + rot[4] * dy + rot[5] * dz, rot[6] * dx + rot[7] * dy + rot[8] * dz, none)
+        raw.copyInto(apart)
+        if (first) {
+            wantRef = false; hasRef = true; held = false
+            refN = REF_FRAMES
+            resetFilters()
+            still.fill(0f); fade.fill(0f)
+            restAt = t
+            split.start(neck, apart, t)
+            return
+        }
+        split.face(apart, t, { at, out -> m.head.at(at, out) }) { at, out ->
+            m.phone.at(at, w)
+            out[0] = w[0] * heading[1] - w[1] * heading[0]
+            out[1] = w[2]
+            out[2] = -(w[0] * heading[0] + w[1] * heading[1])
+        }
+        for (i in 0..2) raw[i] = split.head[i] - neck[i]
+        if (again) resetFilters()
+        settle(t, dt) { i, back -> split.shift(i, -back) }
+    }
+
     @Synchronized
     fun reset() {
+        split.reset()
         hasRef = false; wantRef = true; lastT = 0L; strange = 0; weight = 0f; lastOut = 0L
         shown.fill(0f); still.fill(0f)
     }
@@ -72,6 +113,10 @@ class SeatTracker {
     fun sample(rot: FloatArray, ix: Float, iy: Float, depth: Float, t: Long, neck: FloatArray, front: Boolean = true) {
         if (depth !in 0.12f..1.5f || (lastT != 0L && t <= lastT)) return
         PhoneTurn.toDevice(ix, iy, depth, 0, front, seen)
+        inHand?.let {
+            spot = if (front) CameraSpot.FRONT else CameraSpot.REAR
+            return sampleInHand(it, rot, t, neck)
+        }
         // in orizzontale il polso non sta sotto alla camera: si conta la camera stessa
         val side = abs(rot[6]) > abs(rot[7]) + if (sideways) -0.3f else 0.3f
         if (side != sideways) {
@@ -137,6 +182,11 @@ class SeatTracker {
             resetFilters()
         } else if (again) resetFilters()
         strange = 0
+        settle(t, dt) { i, back -> ref[i] += back }
+    }
+
+    /** Da [raw] a [still]: toglie il tremolio e, se si resta lontani dal centro, riporta piano gli schermi davanti. */
+    private inline fun settle(t: Long, dt: Float, moveCentre: (Int, Float) -> Unit) {
         val v = floatArrayOf(fx.filter(raw[0], dt), fy.filter(raw[1], dt), fz.filter(raw[2], dt))
         // tremolio della misura: sotto pochi mm lo schermo non si muove; a testa ferma ci vuole uno spostamento vero
         dead += ((if (calm) DEAD_CALM else DEAD) - dead) * (dt / 0.5f).coerceAtMost(1f)
@@ -149,7 +199,7 @@ class SeatTracker {
         else if (t - restAt > SETTLED_NS && !calm) {
             for (i in 0..2) {
                 val back = still[i] * dt / BACK_S
-                ref[i] += back; still[i] -= back
+                moveCentre(i, back); still[i] -= back
             }
         }
     }
@@ -168,7 +218,8 @@ class SeatTracker {
 
     /** Spostamento attuale in cm, per il registro. */
     @Synchronized
-    fun text() = still.joinToString(" ") { "%.0f".format(it * 100) }
+    fun text() = still.joinToString(" ") { "%.0f".format(it * 100) } +
+        if (inHand == null) "" else ", telefono in mano " + split.phone.joinToString(" ") { "%.0f".format(it * 100) }
 
     private fun resetFilters() {
         fx.reset(); fy.reset(); fz.reset()
@@ -198,6 +249,7 @@ class SeatTracker {
 
     private companion object {
         const val LEVER = 0.12f // dalla camera al polso
+        const val CENTRE = 0.065f // dalla camera al sensore, al centro del telefono
         const val LOST_NS = 500_000_000L
         const val JUMP = 0.25f
         const val REF_FRAMES = 12

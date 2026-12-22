@@ -32,6 +32,23 @@ class HeadLevelTest {
 
     private fun yawDeg(m: FloatArray) = Math.toDegrees(kotlin.math.atan2(m[2].toDouble(), m[8].toDouble()))
 
+    /** Le accelerazioni della testa escono negli assi degli schermi, senza gravità. */
+    @Test
+    fun headMotionIsInScreenAxes() {
+        for ((a, axis) in listOf(floatArrayOf(1f, 9.81f, 0f) to 0, floatArrayOf(0f, 10.81f, 0f) to 1, floatArrayOf(0f, 9.81f, 1f) to 2)) {
+            val h = HeadPose()
+            h.motion.on = true
+            var t = 1_000_000_000L
+            repeat(1000) { t += 2_000_000; h.onSample(0f, 9.81f, 0f, 0f, 0f, 0f, t) }
+            h.recenter()
+            repeat(1000) { t += 2_000_000; h.onSample(0f, 9.81f, 0f, 0f, 0f, 0f, t) }
+            repeat(15) { t += 2_000_000; h.onSample(a[0], a[1], a[2], 0f, 0f, 0f, t) }
+            val o = FloatArray(3)
+            assertTrue(h.motion.at(t - 12_000_000, o))
+            for (i in 0..2) assertEquals("asse $axis, uscita $i", if (i == axis) 1f else 0f, o[i], 0.1f)
+        }
+    }
+
     /** Visto il 2026-12-21: gli occhiali partono con 2-3 °/s di errore e, indossati, lo schermo scivola e si inclina. */
     @Test
     fun gyroErrorWhileWornIsRemoved() {

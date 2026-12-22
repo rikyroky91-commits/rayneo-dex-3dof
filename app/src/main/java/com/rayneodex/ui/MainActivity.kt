@@ -521,6 +521,15 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
     override fun air() = openPad(air = true)
     override fun touch() = openPad(air = false)
+    /** Touchpad e 6DoF insieme, col telefono in mano e la lettura delle mani spenta. */
+    override fun startInHand() {
+        Prefs.phoneInHand = true
+        if (Prefs.seatLevel == 0) Prefs.seatLevel = 1
+        Prefs.save()
+        stopHands()
+        openPad(air = false)
+        cameraChanged()
+    }
     /** Dal telefono si chiede ogni volta: con la camera sbagliata non si vede né la mano né il viso. */
     override fun hands() = chooseSpot()
     override fun cinema() = chooseCinemaApp()
@@ -587,7 +596,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** La camera scelta non vede nessuno: si prova l'altra. */
     private fun otherCamera() {
-        if (!running || Prefs.cameraSpot == CameraSpot.BODY) return
+        if (!running || FaceCamera.inHand || Prefs.cameraSpot == CameraSpot.BODY) return
         Prefs.cameraSpot = if (Prefs.cameraSpot == CameraSpot.REAR) CameraSpot.FRONT else CameraSpot.REAR
         Log.i("RayNeoDesk", "nessuno davanti alla camera: provo la ${if (Prefs.cameraSpot == CameraSpot.REAR) "posteriore" else "frontale"}")
         spotChanged()
@@ -727,7 +736,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             },
         )
         if (Prefs.seatLevel > 0) sb.line(
-            if (FaceCamera.running && FaceCamera.seen > 0.8f) GOOD else WARN, "6DoF da seduti",
+            if (FaceCamera.running && FaceCamera.seen > 0.8f) GOOD else WARN, if (FaceCamera.inHand) "6DoF, telefono in mano" else "6DoF da seduti",
             if (!FaceCamera.running) (if (running) FaceCamera.status else "parte con il desktop")
             else "${FaceCamera.status}, ${(FaceCamera.seen * 100).toInt()}% del tempo, ${(FaceCamera.distance * 100).toInt()} cm",
         )

@@ -20,6 +20,11 @@ class HeadPose : PoseSource {
         val t = FloatArray(9)
     }
 
+    /** Come si muove la testa, negli assi degli schermi (X destra, Y alto, Z dietro): serve a [HandSplit]. */
+    val motion = Motion()
+    private val mr = FloatArray(9)
+    private val mr0 = FloatArray(9)
+
     private val scratch = ThreadLocal.withInitial { Scratch() }
 
     @Volatile var snapshot: Snapshot? = null
@@ -169,6 +174,19 @@ class HeadPose : PoseSource {
             ref = levelRef(filter.q, mount)
         }
         snapshot = Snapshot(filter.q.copy(), wx, wy, wz, t)
+        if (motion.on) {
+            // corpo → mondo, via la gravità, mondo → corpo al ricentro → assi della testa
+            filter.q.toMatrix(mr)
+            ref.toMatrix(mr0)
+            val gx0 = mr[0] * ax + mr[1] * ay + mr[2] * az
+            val gy0 = mr[3] * ax + mr[4] * ay + mr[5] * az
+            val gz0 = mr[6] * ax + mr[7] * ay + mr[8] * az - 9.81f
+            val bx = mr0[0] * gx0 + mr0[3] * gy0 + mr0[6] * gz0
+            val by = mr0[1] * gx0 + mr0[4] * gy0 + mr0[7] * gz0
+            val bz = mr0[2] * gx0 + mr0[5] * gy0 + mr0[8] * gz0
+            val h = mount
+            motion.add(t, h[0] * bx + h[1] * by + h[2] * bz, h[3] * bx + h[4] * by + h[5] * bz, h[6] * bx + h[7] * by + h[8] * bz)
+        }
     }
 
     /**

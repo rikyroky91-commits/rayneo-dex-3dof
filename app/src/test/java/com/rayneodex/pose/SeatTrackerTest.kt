@@ -107,6 +107,76 @@ class SeatTrackerTest {
         assertEquals(0.15f, o[0], 0.012f)
     }
 
+    /** Da 0 ad [a] metri in [secs] a partire da [from], partendo e arrivando fermi. */
+    private fun move(t: Double, from: Double, secs: Double, a: Double): Double {
+        val u = ((t - from) / secs).coerceIn(0.0, 1.0)
+        return a * u * u * u * (10 - 15 * u + 6 * u * u)
+    }
+
+    /**
+     * Telefono in mano, inclinato di 45° e che oscilla un po'; [head] e [phone] = spostamenti nel mondo (destra, avanti, alto). Gli
+     * accelerometri hanno un errore e un po' di rumore. Ritorna, a ogni immagine, tempo e spostamento mostrato.
+     */
+    private fun inHand(secs: Double, head: (Double) -> DoubleArray, phone: (Double) -> DoubleArray): List<Pair<Double, FloatArray>> {
+        val s = SeatTracker()
+        val h = Motion(); val p = Motion()
+        s.inHand = SeatTracker.InHand(h, p)
+        val rnd = java.util.Random(7)
+        fun acc(f: (Double) -> DoubleArray, t: Double): DoubleArray {
+            val e = 0.005
+            val a = f(t - e); val b = f(t); val c = f(t + e)
+            return DoubleArray(3) { (a[it] - 2 * b[it] + c[it]) / (e * e) + 0.05 * rnd.nextGaussian() }
+        }
+        val out = ArrayList<Pair<Double, FloatArray>>()
+        var i = 0
+        while (i * 0.005 < secs) {
+            val t = i * 0.005
+            val ns = 1_000_000_000L + (t * 1e9).toLong()
+            val a = acc(head, t); val b = acc(phone, t)
+            h.add(ns, (a[0] + 0.08).toFloat(), (a[2] - 0.06).toFloat(), (-a[1] + 0.05).toFloat())
+            p.add(ns, (b[0] - 0.07).toFloat(), (b[1] + 0.09).toFloat(), (b[2] + 0.05).toFloat())
+            if (i % 7 == 6) {
+                val at = t - 0.03 // la camera è in ritardo
+                val r = phone(45 + 6 * sin(at * 2), 5 * sin(at * 1.3))
+                val x = head(at); val y = phone(at)
+                val apart = DoubleArray(3) { base[it] + x[it] - y[it] }
+                val d = DoubleArray(3) { c -> (0..2).sumOf { r[it * 3 + c] * apart[it] } }
+                d[1] -= 0.065
+                val when0 = ns - 30_000_000L
+                s.sample(r, (-d[0] / d[2]).toFloat(), (-d[1] / d[2]).toFloat(), d[2].toFloat(), when0, zero)
+                val o = FloatArray(3)
+                s.offset(when0, o); s.offset(when0 + 16_000_000, o)
+                out += at to o
+            }
+            i++
+        }
+        return out
+    }
+
+    @Test
+    fun inManoSpostareIlTelefonoNonMuoveGliSchermi() {
+        val o = inHand(9.0, { doubleArrayOf(0.0, 0.0, 0.0) }) { t ->
+            doubleArrayOf(move(t, 4.0, 0.6, 0.12), move(t, 5.5, 0.5, 0.08), move(t, 7.0, 0.7, -0.10))
+        }
+        for ((t, v) in o) assertTrue("a $t: ${v.toList()}", v.all { abs(it) < 0.03f })
+    }
+
+    @Test
+    fun inManoSporgersiSiVede() {
+        val o = inHand(7.0, { t -> doubleArrayOf(move(t, 4.0, 1.0, 0.12), move(t, 4.0, 1.0, 0.08), 0.0) }) { doubleArrayOf(0.0, 0.0, 0.0) }
+        val v = o.last().second
+        assertEquals("destra", 0.12f, v[0], 0.035f)
+        assertEquals("alto", 0f, v[1], 0.03f)
+        assertEquals("avanti", -0.08f, v[2], 0.035f)
+    }
+
+    @Test
+    fun inManoInsiemeSiSeparano() {
+        // la testa a destra mentre il telefono va a sinistra: la camera ne vede la somma, 20 cm
+        val o = inHand(7.0, { t -> doubleArrayOf(move(t, 4.0, 0.9, 0.10), 0.0, 0.0) }) { t -> doubleArrayOf(move(t, 4.2, 0.7, -0.10), 0.0, 0.0) }
+        assertEquals(0.10f, o.last().second[0], 0.045f)
+    }
+
     @Test
     fun unSaltoNonMuoveLoSchermo() {
         val s = SeatTracker()

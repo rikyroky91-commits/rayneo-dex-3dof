@@ -33,6 +33,7 @@ class PagesTest {
         override fun pair() {}
         override fun reconnect() {}
         override fun startHands() {}
+        override fun startInHand() {}
         override fun spotChanged() {}
         override fun leaveCinema() {}
         override fun cinema3dof(on: Boolean) {}
@@ -53,6 +54,7 @@ class PagesTest {
         override fun air() {}
         override fun touch() {}
         override fun hands() {}
+        override fun startInHand() {}
         override fun cinema() {}
         override fun recenter() {}
         override fun menu() {}

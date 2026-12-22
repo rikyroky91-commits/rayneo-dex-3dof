@@ -262,6 +262,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **6DoF da seduti** (`pose/FaceCamera`, `SeatTracker`, `Prefs.seatLevel`): rettangolo del viso dalle statistiche di Camera2 (nessuna
   immagine letta), rotazione tolta con i sensori del telefono, perno al polso a 12 cm. Risposta veloce dal modello del collo. Da verificare:
   che il viso si veda con gli occhiali addosso e col telefono poco inclinato (percentuale nello stato).
+- **6DoF col telefono in mano** (`Prefs.phoneInHand`, `pose/HandSplit`, chiesto dall'utente: «6dof con il telefono in mano come trackpad senza hand tracking»): la
+  camera vede solo la distanza viso-telefono; chi si è mosso lo dicono gli accelerometri di occhiali e telefono (Kalman, velocità azzerate da fermi). In
+  simulazione, spostando solo il telefono: da 6,5 a 1,3 cm di errore; muovendoli insieme di continuo da 7,7 a 4,3. Vale solo a mani spente e con i sensori degli
+  occhiali attivi, sempre con la camera frontale. Riquadro «Touchpad con 6DoF» in Inizio e nell'Holo Desk. Da provare indossati: rumore vero, colpetti del dito, ritardo.
 - **3D sull'S26 Plus: gli occhiali restano neri** (2026-12-22). Passando al 3D si ricollegano e il telefono offre solo 640x480: scarta il 3840x1080
   (sotto Android, dove l'app non arriva). `MainActivity.check3d` avvisa e scrive nel registro l'EDID. Succede anche su altri telefoni.
 - **3D** (`render/Stereo`): a 3840x1080 una vista per occhio, IPD 63 mm, ottica a 6 m (stima); «Video 3D» divide il video a schermo intero.
