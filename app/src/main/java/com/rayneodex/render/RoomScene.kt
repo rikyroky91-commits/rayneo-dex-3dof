@@ -474,7 +474,7 @@ out vec2 vUv;
 void main() { vUv = aPos * 2.0 - 1.0; gl_Position = uMvp * vec4(vUv.x * uAt.x, uAt.y + vUv.y * uAt.z, -2.0, 1.0); }"""
 
         private const val STRIP_FS = """#version 300 es
-precision mediump float;
+precision highp float; // come nel vertex: uAt è in tutti e due
 uniform vec4 uAt;
 in vec2 vUv;
 out vec4 fragColor;
