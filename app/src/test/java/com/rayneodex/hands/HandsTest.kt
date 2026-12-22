@@ -168,7 +168,7 @@ class HandsTest {
         see(fist, 1); assertFalse(h.pinched); assertTrue(h.cancelled); assertFalse(h.pointing)
         see(fist, 10); assertFalse(h.pinched)
         // trascinando si può stringere tutta la mano
-        see(hand(.07f), 15); see(hand(.015f), 20); see(fist, 5); assertTrue(h.pinched); assertFalse(h.cancelled)
+        see(hand(.07f), 15); see(hand(.015f), 20); see(hand(.015f, fingers = false, index = false), 5); assertTrue(h.pinched); assertFalse(h.cancelled)
     }
 
     @Test
