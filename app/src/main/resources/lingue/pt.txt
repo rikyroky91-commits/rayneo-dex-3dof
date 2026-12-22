@@ -88,14 +88,14 @@ while turning your head the axis was tilted %d° from vertical	ao virar a cabeç
 “turn right” is not a rotation around the vertical	“vire para a direita” não é uma rotação em torno da vertical
 “look up” is not a rotation around the horizontal axis	“olhe para cima” não é uma rotação em torno do eixo horizontal
 “tilt right” is not a tilt towards the shoulder	“incline para a direita” não é uma inclinação para o ombro
-Pair RayNeo Desk	Parear o RayNeo Desk
+Pair Real Dex for Glasses	Parear o Real Dex for Glasses
 In Wireless debugging tap “Pair device with pairing code”, then type the 6 digits here	Em Depuração por Wi-Fi, toque em “Parear o dispositivo com um código de pareamento” e digite aqui os 6 dígitos
 Code not valid	Código inválido
 All 6 digits are needed	São necessários os 6 dígitos
 Pairing…	Pareando…
 One moment	Um momento
 Paired	Pareado
-RayNeo Desk now starts by itself, without Shizuku	O RayNeo Desk agora inicia sozinho, sem Shizuku
+Real Dex for Glasses now starts by itself, without Shizuku	O Real Dex for Glasses agora inicia sozinho, sem Shizuku
 Pairing failed	Falha no pareamento
 Open “Pair device with pairing code” again and retry	Abra de novo “Parear o dispositivo com um código de pareamento” e tente outra vez
 Pairing	Pareamento
@@ -139,7 +139,7 @@ You can still create the report: it holds details about screens and phone.	Você
 Try again	Tentar de novo
 Report only	Só o relatório
 USB permission	Permissão USB
-Allow RayNeo Desk to use the glasses in the window that just appeared.	Permita que o RayNeo Desk use os óculos na janela que acabou de aparecer.
+Allow Real Dex for Glasses to use the glasses in the window that just appeared.	Permita que o Real Dex for Glasses use os óculos na janela que acabou de aparecer.
 Without permission the app cannot read the glasses' sensor.	Sem permissão o app não consegue ler o sensor dos óculos.
 sensor	sensor
 No data from the sensor	Sem dados do sensor
@@ -240,8 +240,6 @@ Back	Voltar
 Guide	Guia
 Guided glasses test	Teste guiado dos óculos
 © 2026 rikyroky91-commits. All rights reserved.	© 2026 rikyroky91-commits. Todos os direitos reservados.
-Samsung DeX on screens fixed in space	Samsung DeX em telas fixas no espaço
-HOW DO YOU WANT TO CONTROL IT?	COMO VOCÊ QUER CONTROLAR?
 Air mouse	Mouse aéreo
 Move the phone, tap to click	Mova o telefone, toque para clicar
 The phone as a laptop trackpad	O telefone como touchpad de notebook
@@ -250,26 +248,18 @@ Do everything by pointing and pinching	Faça tudo apontando e fazendo pinça
 A film in HDR, in a dark room	Um filme em HDR, em uma sala escura
 Touchpad with 6DoF	Touchpad com 6DoF
 Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is	Telefone na mão, sem gestos: incline-se e as telas ficam paradas. A câmera só procura onde está seu rosto
-QUICK ACTIONS	AÇÕES RÁPIDAS
 Recenter	Centralizar
 Tile	Lado a lado
-SCREENS AROUND YOU	TELAS AO SEU REDOR
-Tap a spot to add or remove a screen	Toque em um lugar para adicionar ou remover uma tela
 Center	Centro
-You are in the 3D lounge: back to black	Você está na sala 3D: voltar ao fundo preto
-🛋️  Enter the 3D lounge	🛋️  Entrar na sala 3D
 Screens fixed in space  ⇄	Telas fixas no espaço  ⇄
 Screens follow your gaze  ⇄	As telas seguem seu olhar  ⇄
 Fixed while using hands or 6DoF  ⇄	Fixas enquanto usa mãos ou 6DoF  ⇄
-STEP 1 OF 2	PASSO 1 DE 2
 Turn on the service	Ative o serviço
 Only once: it lets the app create the screens. No root, no other apps.	Só uma vez: ele permite que o app crie as telas. Sem root e sem outros apps.
-STEP 2 OF 2	PASSO 2 DE 2
 Plug in the glasses	Conecte os óculos
 Use the USB-C cable and allow access when the phone asks. You can also start without them and see a preview here.	Use o cabo USB-C e permita o acesso quando o telefone pedir. Você também pode começar sem eles e ver uma prévia aqui.
 Turn on now	Ativar agora
 I already use Shizuku	Já uso o Shizuku
-Stop	Parar
 Start the desktop	Iniciar a área de trabalho
 Left	Esquerda
 Right	Direita
@@ -325,7 +315,6 @@ Strong	Forte
 Glow	Brilho
 Theatre	Sala de cinema
 Stars	Estrelas
-3D lounge	Sala 3D
 Dim	Suaves
 Soft	Suave
 Natural	Natural
@@ -368,7 +357,7 @@ Glasses field of view	Campo de visão dos óculos
 If the screen drifts along when you turn your head, lower it. If it runs the other way, raise it.	Se a tela acompanha um pouco quando você vira a cabeça, diminua. Se ela foge para o outro lado, aumente.
 A real room around the screens	Uma sala de verdade ao redor das telas
 Sit in the lounge	Ficar na sala
-The screen hangs in front of the sofa and lights the room with its colours. With your hands you can pick up and throw the things on the table. For Cinema: Room around the video, 3D lounge.	A tela fica em frente ao sofá e ilumina a sala com suas cores. Com as mãos você pode pegar e jogar os objetos da mesa. Para o Cinema: Ambiente ao redor do vídeo, Sala 3D.
+The screen hangs in front of the sofa and lights the room with its colours. With your hands you can pick up and throw the things on the table. For Cinema: Room around the video, VR lounge.	A tela fica em frente ao sofá e ilumina a sala com suas cores. Com as mãos você pode pegar e jogar os objetos da mesa. Para o Cinema: Ambiente ao redor do vídeo, Sala VR.
 Lights	Luzes
 Dim or off: the colours of the screen show more across the room.	Suaves ou apagadas: as cores da tela aparecem mais na sala toda.
 Video and Cinema	Vídeo e Cinema
@@ -565,7 +554,6 @@ No browser: the text is on your clipboard	Nenhum navegador: o texto está na ár
 Tutorial: try the gestures	Tutorial: experimente os gestos
 Ideas or problems? Write to me	Ideias ou problemas? Escreva para mim
 It starts here	Tudo começa aqui
-This button turns the desktop on and off. If something is missing, the step to take appears above it.	Este botão liga e desliga a área de trabalho. Se faltar algo, o passo a seguir aparece acima dele.
 All good?	Tudo certo?
 Green means ready. Tap here if something is wrong: you will find the details.	Verde quer dizer pronto. Toque aqui se algo der errado: você encontra os detalhes.
 Choose how to control it	Escolha como controlar
@@ -573,12 +561,11 @@ Air mouse: point with the phone. Touchpad: as you just practised. Hands: gesture
 Quick actions	Ações rápidas
 Recenter if the screen has drifted, Tile to arrange the windows. Below, choose whether the screens stay put or follow you.	Centralizar se a tela foi para o lado, Lado a lado para organizar as janelas. Mais abaixo você escolhe se as telas ficam fixas ou seguem você.
 Add screens	Adicione telas
-Up to five: tap a spot and the screen appears there, around you.	Até cinco: toque em um lugar e a tela aparece ali, ao seu redor.
 Settings and Guide	Configurações e Guia
 In Settings you adjust size, speed and language. The Guide explains every gesture, hands included.	Em Configurações você ajusta tamanho, velocidade e idioma. O Guia explica cada gesto, inclusive os das mãos.
 Replay the tutorial	Rever o tutorial
 Leave the tutorial	Sair do tutorial
-Welcome to RayNeo Desk	Boas-vindas ao RayNeo Desk
+Welcome to Real Dex for Glasses	Boas-vindas ao Real Dex for Glasses
 Samsung DeX on big screens fixed in space, controlled from your phone.	Samsung DeX em telas grandes e fixas no espaço, controladas pelo telefone.
 Practise the gestures on a pretend desktop. No glasses needed.	Treine os gestos em uma área de trabalho de mentira. Não precisa dos óculos.
 See where everything is in the app.	Veja onde fica cada coisa no app.
@@ -624,3 +611,29 @@ Bring me closer	Me aproxime
 Where is the menu?	Onde está o menu?
 End of the page	Fim da página
 Practice area	Área de treino
+A desktop on big screens fixed in space, controlled from your phone.	Um desktop em telas grandes fixas no espaço, controlado pelo celular.
+Adjust	Ajustar
+All apps	Todos os apps
+Apps open full screen	Os apps abrem em tela cheia
+First turn on the service, below	Primeiro ative o serviço, aqui embaixo
+Glasses connected, all set	Óculos conectados, tudo pronto
+Glasses not connected: you will see it here	Óculos não conectados: você verá aqui
+How do you want to control it?	Como você quer controlar?
+In the taskbar at the bottom: add a screen, open the Holo Desk.	Na barra de baixo: adicione uma tela, abra o Holo Desk.
+On Xiaomi, Redmi and POCO turn on “USB debugging (Security settings)” in Developer options. On OPPO, OnePlus and realme turn on “Disable permission monitoring”.	Em Xiaomi, Redmi e POCO, ative “Depuração USB (configurações de segurança)” nas Opções do desenvolvedor. Em OPPO, OnePlus e realme, ative “Desativar monitoramento de permissões”.
+Restart the phone just once: from then on apps open in windows. For now they open full screen.	Reinicie o celular uma única vez: a partir daí os apps abrem em janelas. Por enquanto, abrem em tela cheia.
+Restart the phone the first time: only then does Android allow windows.	Na primeira vez, reinicie o celular: só então o Android permite janelas.
+Screens only	Só telas
+Screens only or the lounge	Só telas ou a sala
+Screens only: black all around. VR lounge: the lights come on and you are sitting in this room.	Só telas: tudo preto em volta. Sala VR: as luzes se acendem e você está sentado nesta sala.
+Show the desktop	Mostrar a área de trabalho
+Step 1 of 2	Passo 1 de 2
+Step 2 of 2	Passo 2 de 2
+Tap the TV to turn the desktop on. If something is missing, the step to take appears here.	Toque na TV para ligar o desktop. Se faltar algo, o passo a dar aparece aqui.
+Taskbar and icons	Barra e ícones
+The glasses stay black	Os óculos ficam pretos
+The phone's USB-C port must have video output (DisplayPort). Many budget phones do not.	A porta USB-C do celular precisa ter saída de vídeo (DisplayPort). Muitos celulares baratos não têm.
+The pointer does not click	O ponteiro não clica
+Turn the desktop off	Desligar o desktop
+Up to five: tap a frame and the screen appears there, around you.	Até cinco: toque em uma moldura e a tela aparece ali, ao seu redor.
+VR lounge	Sala VR

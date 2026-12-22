@@ -2,6 +2,8 @@ package com.rayneodex.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -15,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import com.rayneodex.desktop.TapDrag
+import com.rayneodex.R
 import com.rayneodex.tr
 import kotlin.math.PI
 import kotlin.math.abs
@@ -71,7 +74,7 @@ class TourScreen(context: Context, private val game: TourGame) : View(context) {
         c.save()
         // gli occhiali vedono solo il riquadro: lo schermo ci si muove dentro
         box.set(0f, 0f, width.toFloat(), height.toFloat())
-        val clip = Path().apply { addRoundRect(box, 44f * k, 44f * k, Path.Direction.CW) }
+        val clip = Path().apply { addRoundRect(box, 8f * k, 8f * k, Path.Direction.CW) }
         c.clipPath(clip)
         c.drawColor(Color.rgb(5, 6, 10))
         c.scale(k, k)
@@ -99,12 +102,12 @@ class TourScreen(context: Context, private val game: TourGame) : View(context) {
             }
             Lesson.CLICK -> {
                 val lit = game.onButton()
-                rect(c, TourGame.CX, TourGame.CY, TourGame.BUTTON_W, TourGame.BUTTON_H, 60f, if (game.done) Kit.GOOD else if (game.pressed && lit) Color.rgb(28, 78, 200) else Kit.ACCENT)
+                rect(c, TourGame.CX, TourGame.CY, TourGame.BUTTON_W, TourGame.BUTTON_H, 60f, if (game.done) Kit.GOOD else if (game.pressed && lit) Color.rgb(78, 36, 12) else Kit.ACCENT)
                 if (lit && !game.done) edge(c, TourGame.CX, TourGame.CY, TourGame.BUTTON_W + 22f, TourGame.BUTTON_H + 22f, 68f, Color.WHITE)
                 words(c, if (game.done) "✓" else tr("Cliccami", "Click me"), TourGame.CX, TourGame.CY + 26f, 74f, TourGame.BUTTON_W - 50f)
             }
             Lesson.DRAG -> {
-                rect(c, TourGame.ZONE_X, TourGame.ZONE_Y, TourGame.ZONE_W, TourGame.ZONE_H, 44f, Color.argb(120, 20, 24, 40))
+                rect(c, TourGame.ZONE_X, TourGame.ZONE_Y, TourGame.ZONE_W, TourGame.ZONE_H, 44f, Color.argb(130, 20, 9, 4))
                 edge(c, TourGame.ZONE_X, TourGame.ZONE_Y, TourGame.ZONE_W, TourGame.ZONE_H, 44f, if (game.done) Kit.GOOD else Color.argb((130 + 125 * pulse).toInt(), 255, 184, 46), 8f)
                 if (!game.done) words(c, tr("Qui", "Here"), TourGame.ZONE_X, TourGame.ZONE_Y + 24f, 68f, TourGame.ZONE_W - 40f, Color.rgb(210, 214, 226))
                 val grow = if (game.grabbed) 1.08f else 1f
@@ -118,18 +121,18 @@ class TourScreen(context: Context, private val game: TourGame) : View(context) {
                 for (i in 0..3) rect(c, TourGame.CX - (if (i == 3) 25f else 0f), TourGame.CY - 80f + i * 38f, if (i == 3) 60f else 110f, 14f, 7f, Color.rgb(150, 160, 185))
                 if (game.done) {
                     val names = listOf(tr("Copia", "Copy"), tr("Incolla", "Paste"), tr("Cancella", "Delete"))
-                    rect(c, TourGame.CX + 250f, TourGame.CY + 110f, 400f, 330f, 34f, Color.rgb(44, 50, 70))
+                    rect(c, TourGame.CX + 250f, TourGame.CY + 110f, 400f, 330f, 34f, Kit.SOFT)
                     for ((i, n) in names.withIndex()) words(c, n, TourGame.CX + 250f, TourGame.CY + 25f + i * 100f, 54f, 350f)
                 }
             }
             Lesson.RECENTER -> words(c, if (game.done) tr("Dritto davanti a te", "Straight ahead") else tr("Sono finito di lato", "I drifted to the side"), TourGame.CX, TourGame.CY + 20f, 80f, 1000f)
             Lesson.SCREENS -> words(c, if (game.done) tr("Più vicino", "Closer") else tr("Avvicinami", "Bring me closer"), TourGame.CX, TourGame.CY + 20f, 90f, 1000f)
             Lesson.MENU -> if (game.done) {
-                rect(c, TourGame.CX, 560f, 1120f, 330f, 60f, Color.rgb(17, 20, 32))
-                edge(c, TourGame.CX, 560f, 1120f, 330f, 60f, Color.rgb(80, 90, 120), 4f)
-                words(c, "Holo Desk", TourGame.CX, 470f, 48f, 900f, Color.rgb(166, 174, 196))
+                rect(c, TourGame.CX, 560f, 1120f, 330f, 60f, Color.rgb(24, 13, 8))
+                edge(c, TourGame.CX, 560f, 1120f, 330f, 60f, Kit.ACCENT_EDGE, 4f)
+                words(c, "Holo Desk", TourGame.CX, 470f, 48f, 900f, Kit.MUTED)
                 for ((i, s) in listOf("⌂", "↩", "⌨", "◎", "＋").withIndex()) {
-                    paint.color = if (i == 3) Kit.ACCENT else Color.rgb(58, 62, 74)
+                    paint.color = if (i == 3) Kit.ACCENT else Color.rgb(72, 54, 44)
                     c.drawCircle(TourGame.CX - 400f + i * 200f, 590f, 68f, paint)
                     words(c, s, TourGame.CX - 400f + i * 200f, 614f, 70f, 120f)
                 }
@@ -143,12 +146,12 @@ class TourScreen(context: Context, private val game: TourGame) : View(context) {
     private var sky: LinearGradient? = null
 
     private fun desktop(c: Canvas) {
-        val g = sky ?: LinearGradient(0f, 0f, TourGame.W, TourGame.H, Color.rgb(34, 62, 128), Color.rgb(96, 52, 130), Shader.TileMode.CLAMP).also { sky = it }
+        val g = sky ?: LinearGradient(0f, 0f, TourGame.W, TourGame.H, Color.rgb(22, 38, 84), Color.rgb(52, 92, 128), Shader.TileMode.CLAMP).also { sky = it }
         paint.shader = g
         box.set(0f, 0f, TourGame.W, TourGame.H)
-        c.drawRoundRect(box, 44f, 44f, paint)
+        c.drawRoundRect(box, 8f, 8f, paint)
         paint.shader = null
-        rect(c, TourGame.CX, 850f, TourGame.W, 100f, 0f, Color.argb(190, 12, 14, 24))
+        rect(c, TourGame.CX, 850f, TourGame.W, 100f, 0f, Color.argb(200, 20, 11, 7))
         for (i in 0..5) rect(c, TourGame.CX - 225f + i * 90f, 850f, 58f, 58f, 17f, ICONS[i])
     }
 
@@ -328,13 +331,13 @@ class TourPad(context: Context, private val game: TourGame, private val changed:
     }
 
     override fun onDraw(c: Canvas) {
-        val r = 22f * density
+        val r = 4f * density
         paint.style = Paint.Style.FILL
-        paint.color = Color.rgb(17, 19, 29)
+        paint.color = Color.argb(110, 20, 9, 4)
         c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 1.5f * density
-        paint.color = if (game.done) Kit.GOOD else Color.rgb(58, 66, 94)
+        paint.color = if (game.done) Kit.GOOD else Kit.ACCENT_EDGE
         val m = density
         c.drawRoundRect(m, m, width - m, height - m, r, r, paint)
         paint.style = Paint.Style.FILL
@@ -344,7 +347,7 @@ class TourPad(context: Context, private val game: TourGame, private val changed:
     }
 
     private fun finger(c: Canvas, x: Float, y: Float, press: Float, real: Boolean) {
-        val base = if (real) Kit.ACCENT else Color.rgb(170, 184, 220)
+        val base = if (real) Kit.GLOW else Color.rgb(255, 226, 180)
         paint.color = Color.argb((50 * press).toInt() + 14, Color.red(base), Color.green(base), Color.blue(base))
         c.drawCircle(x, y, 34f * density, paint)
         paint.color = Color.argb((190 * press).toInt() + 30, Color.red(base), Color.green(base), Color.blue(base))
@@ -378,6 +381,40 @@ class TourPad(context: Context, private val game: TourGame, private val changed:
     }
 }
 
+/** Il salotto dietro all'esercizio: la tv della foto finisce sotto alla scrivania finta, il tavolino sotto al touchpad. */
+class TourRoom(context: Context) : View(context) {
+    private val image = BitmapFactory.decodeResource(resources, R.drawable.room_lesson, BitmapFactory.Options().apply { inScaled = false; inPreferredConfig = Bitmap.Config.RGB_565 })
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val dark = Paint()
+    private val to = RectF()
+
+    fun place(left: Int, top: Int, width: Int) {
+        val u = width / TV_W
+        val x = left - TV_X * u
+        val y = top - TV_Y * u
+        to.set(x, y, x + PHOTO_W * u, y + PHOTO_W * u * image.height / image.width)
+        val b = Kit.BACK
+        dark.shader = LinearGradient(0f, top - 60 * u, 0f, top.toFloat(), b, Color.argb(0, Color.red(b), Color.green(b), Color.blue(b)), Shader.TileMode.CLAMP)
+        invalidate()
+    }
+
+    override fun onDraw(c: Canvas) {
+        c.drawColor(Kit.BACK)
+        if (to.isEmpty) return
+        c.drawBitmap(image, null, to, paint)
+        // i testi in alto restano leggibili
+        c.drawRect(0f, 0f, width.toFloat(), to.top + TV_Y * to.width() / PHOTO_W, dark)
+    }
+
+    private companion object {
+        // dove sta la tv nella foto, larga 390
+        const val PHOTO_W = 390f
+        const val TV_X = 27f
+        const val TV_Y = 164f
+        const val TV_W = 337f
+    }
+}
+
 /** Buio su tutto tranne un riquadro: la parte della pagina di cui si sta parlando. */
 class TourLight(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -385,13 +422,13 @@ class TourLight(context: Context) : View(context) {
     val hole = RectF()
 
     override fun onDraw(c: Canvas) {
-        val r = 22f * resources.displayMetrics.density
+        val r = 5f * resources.displayMetrics.density
         path.rewind()
         path.fillType = Path.FillType.EVEN_ODD
         path.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
         if (!hole.isEmpty) path.addRoundRect(hole, r, r, Path.Direction.CW)
         paint.style = Paint.Style.FILL
-        paint.color = Color.argb(205, 4, 5, 10)
+        paint.color = Color.argb(205, 10, 5, 3)
         c.drawPath(path, paint)
         if (hole.isEmpty) return
         paint.style = Paint.Style.STROKE

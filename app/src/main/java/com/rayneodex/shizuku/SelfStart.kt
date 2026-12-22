@@ -76,7 +76,7 @@ object SelfStart {
     fun beginPairing(c: Context) {
         init(c)
         status = "scrivi il codice nella notifica"
-        note(tr("Associa RayNeo Desk", "Pair RayNeo Desk"), tr("In «Debug wireless» tocca «Associa dispositivo con codice», poi scrivi qui le 6 cifre", "In Wireless debugging tap “Pair device with pairing code”, then type the 6 digits here"), input = true)
+        note(tr("Associa Real Dex for Glasses", "Pair Real Dex for Glasses"), tr("In «Debug wireless» tocca «Associa dispositivo con codice», poi scrivi qui le 6 cifre", "In Wireless debugging tap “Pair device with pairing code”, then type the 6 digits here"), input = true)
         val i = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(":settings:fragment_args_key", "toggle_adb_wireless")
             .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", "toggle_adb_wireless") })
@@ -101,7 +101,7 @@ object SelfStart {
             link.pair(at.first, at.second, digits)
             sp.edit().putBoolean("paired", true).apply()
             status = "associato"
-            note(tr("Associato", "Paired"), tr("RayNeo Desk ora parte da solo, senza Shizuku", "RayNeo Desk now starts by itself, without Shizuku"), input = false)
+            note(tr("Associato", "Paired"), tr("Real Dex for Glasses ora parte da solo, senza Shizuku", "Real Dex for Glasses now starts by itself, without Shizuku"), input = false)
             launch()
         } catch (t: Throwable) {
             Log.w(TAG, "associazione", t)

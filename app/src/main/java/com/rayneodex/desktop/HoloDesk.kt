@@ -396,16 +396,16 @@ object HoloDesk {
         }
 
     private fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float, round: Float = 40f) {
-        c.drawRoundRect(l, t, r, b, round, round, fill(Color.argb(228, 20, 22, 28)))
+        c.drawRoundRect(l, t, r, b, round, round, fill(Color.argb(232, 26, 15, 10)))
         c.drawRoundRect(l + 1f, t + 1f, r - 1f, b - 1f, round, round, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.argb(40, 255, 255, 255)
+            style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.argb(110, 226, 170, 108)
         })
     }
 
     /** Solo il cerchio e, sotto, cosa fare e cosa vede la camera: il resto del desktop resta visibile. */
     fun drawHint(c: Canvas, m: String) {
         val cy = HINT_H / 2f // il cerchio sta al centro esatto: è il punto da indicare
-        c.drawCircle(W / 2f, cy, 44f, fill(Color.argb(150, 20, 22, 28)))
+        c.drawCircle(W / 2f, cy, 44f, fill(Color.argb(150, 26, 15, 10)))
         c.drawCircle(W / 2f, cy, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8f; color = ACCENT })
         c.drawCircle(W / 2f, cy, 9f, fill(Color.WHITE))
         panel(c, 150f, cy + 66f, W - 150f, HINT_H - 6f)
@@ -427,7 +427,7 @@ object HoloDesk {
         for ((i, b) in keys.withIndex()) {
             val special = b.key.kind != HoloKeys.Kind.TEXT
             val lit = i == pressedKey && SystemClock.uptimeMillis() - pressedAt < 160 || shift && b.key.kind == HoloKeys.Kind.SHIFT
-            c.drawRoundRect(b.l, b.t, b.r, b.b, 18f, 18f, fill(if (lit) ACCENT else if (special) Color.argb(255, 34, 38, 54) else Color.argb(255, 54, 60, 82)))
+            c.drawRoundRect(b.l, b.t, b.r, b.b, 18f, 18f, fill(if (lit) ACCENT else if (special) Color.argb(255, 38, 28, 24) else Color.argb(255, 62, 47, 40)))
             if (i == hover) c.drawRoundRect(b.l + 2f, b.t + 2f, b.r - 2f, b.b - 2f, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE; strokeWidth = 5f; color = Color.WHITE
             })
@@ -448,7 +448,7 @@ object HoloDesk {
             val top = TOP + (i / COLS) * (TILE_H + GAP)
             val mid = l + w / 2
             if (i == hover) c.drawRoundRect(l, top, l + w, top + TILE_H, 24f, 24f, fill(Color.argb(56, 255, 255, 255)))
-            c.drawCircle(mid, top + 42f, 34f, fill(if (t.on()) ACCENT else Color.argb(255, 58, 62, 74)))
+            c.drawCircle(mid, top + 42f, 34f, fill(if (t.on()) ACCENT else Color.argb(255, 66, 50, 42)))
             fitted(c, t.icon, mid, top + 55f, 56f, text(34f, align = Paint.Align.CENTER))
             label(c, t.label(), mid, top + 102f, w - 14f)
         }
@@ -477,7 +477,7 @@ object HoloDesk {
         fitted(c, s.substring(cut + 1), x, y + 25f, room, Paint(p))
     }
 
-    private val ACCENT = Color.rgb(47, 107, 255)
-    private val GUIDE = Color.rgb(140, 190, 255)
-    private val MUTED = Color.rgb(170, 178, 200)
+    private val ACCENT = Color.rgb(168, 88, 32)
+    private val GUIDE = Color.rgb(255, 200, 130)
+    private val MUTED = Color.rgb(214, 194, 174)
 }

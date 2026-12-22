@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.text.Editable
 import android.text.InputFilter
@@ -16,6 +15,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.rayneodex.R
 import com.rayneodex.tr
 import java.net.URLEncoder
 
@@ -47,7 +47,7 @@ object Feedback {
     fun issue(text: String, problem: Boolean, info: String?) = link(ISSUES, listOf("title" to title(text, problem)), text, info, "body")
 
     fun reddit(text: String, problem: Boolean, info: String?) =
-        link(REDDIT, listOf("to" to REDDIT_USER, "subject" to "RayNeo Desk: " + title(text, problem)), text, info, "message")
+        link(REDDIT, listOf("to" to REDDIT_USER, "subject" to "Real Dex for Glasses: " + title(text, problem)), text, info, "message")
 
     /** Se l'indirizzo viene troppo lungo (alfabeti non latini) si accorcia il testo; intero è comunque negli appunti. */
     private fun link(base: String, first: List<Pair<String, String>>, text: String, info: String?, key: String): String {
@@ -66,8 +66,8 @@ object Feedback {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     fun card(k: Kit, info: () -> String): View = k.card(18).apply {
-        background = k.shape(Color.rgb(22, 34, 66), 22, Color.rgb(47, 82, 160))
-        addView(k.text("💬  " + tr("Scrivimi", "Write to me"), 20f, Color.WHITE, true))
+        background = k.shape(Kit.CARD, 22, Kit.ACCENT_EDGE)
+        addView(k.text(k.label(R.drawable.ic_chat, tr("Scrivimi", "Write to me"), Kit.ACCENT_TEXT, 24), 22f, bold = true))
         addView(k.text(tr("Un'idea, qualcosa che non va, un telefono o degli occhiali che hai provato: leggo tutto.", "An idea, something that does not work, a phone or glasses you have tried: I read everything."), 14.5f).apply { setPadding(0, k.dp(4), 0, k.dp(14)) })
 
         val kinds = k.row()
@@ -77,7 +77,7 @@ object Feedback {
         }
         fun kindRow() {
             kinds.removeAllViews()
-            for ((i, s) in listOf("💡 " + tr("Idea", "Idea"), "🐞 " + tr("Problema", "Problem")).withIndex()) {
+            for ((i, s) in listOf(k.label(R.drawable.ic_idea, tr("Idea", "Idea")), k.label(R.drawable.ic_problem, tr("Problema", "Problem"))).withIndex()) {
                 val on = problem == (i == 1)
                 kinds.addView(k.button(s, if (on) Kit.ACCENT else Kit.SOFT, 14.5f) { problem = i == 1; kindRow(); hint() }.apply { minHeight = k.dp(46); isSelected = on },
                     LinearLayout.LayoutParams(0, Kit.WRAP, 1f).apply { if (i > 0) marginStart = k.dp(8) })
@@ -88,7 +88,7 @@ object Feedback {
 
         val count = k.text("", 12f, Kit.MUTED).apply { gravity = Gravity.END; setPadding(0, k.dp(4), k.dp(4), k.dp(8)) }
         field.apply {
-            background = k.shape(Color.rgb(12, 16, 30), 14, Color.rgb(62, 76, 116))
+            background = k.shape(Kit.BACK, 14, Kit.LINE)
             setTextColor(Kit.TEXT)
             setHintTextColor(Kit.MUTED)
             textSize = 15.5f
@@ -131,7 +131,7 @@ object Feedback {
                 return
             }
             val extra = if (details) info() else null
-            k.c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("RayNeo Desk", body(draft, extra)))
+            k.c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Real Dex for Glasses", body(draft, extra)))
             open(k.c, make(draft, problem, extra))
         }
         addView(k.button(tr("Continua su GitHub", "Continue on GitHub"), Kit.ACCENT) { send(::issue) }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(14) })

@@ -62,6 +62,7 @@ import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandInput
 import com.rayneodex.pose.FaceCamera
 import com.rayneodex.shown
+import com.rayneodex.R
 import com.rayneodex.tr
 import com.rayneodex.pose.PhonePose
 import com.rayneodex.math.Quat
@@ -241,7 +242,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun feedbackInfo(): String {
         val d = findGlassesDisplay()
         return listOf(
-            "RayNeo Desk ${com.rayneodex.BuildConfig.VERSION_NAME}, ${Languages.current}",
+            "Real Dex for Glasses ${com.rayneodex.BuildConfig.VERSION_NAME}, ${Languages.current}",
             "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
             "Glasses: " + if (d == null && GlassesImu.find(usb) == null) "-" else
                 "${if (GlassesImu.find(usb) != null) GlassesModel.of(GlassesImu.find(usb))?.label else "?"}" + (d?.let { ", ${it.mode.physicalWidth}x${it.mode.physicalHeight}@${it.mode.refreshRate.toInt()}" } ?: ""),
@@ -378,7 +379,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         scroll = ScrollView(this).apply { isFillViewport = true }
         navBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.rgb(18, 20, 30))
+            setBackgroundColor(Color.rgb(14, 7, 4))
         }
         mainPage = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -391,7 +392,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
         HoloDesk.post = { ui.post(it) }
         HoloDesk.onHide = { window.insetsController?.hide(WindowInsets.Type.ime()) }
-        HoloDesk.info = { Temps.text().ifEmpty { "RayNeo Desk" } }
+        HoloDesk.info = { Temps.text().ifEmpty { "Real Dex for Glasses" } }
 
         // superficie del mouse (sopra a tutto, nascosta)
         padPreview = object : FrameLayout(this) {
@@ -411,10 +412,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         imeBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
-            setBackgroundColor(Color.rgb(18, 18, 22))
+            setBackgroundColor(Color.rgb(20, 11, 7))
             setPadding(dp(4), dp(4), dp(4), dp(4))
             fun k(t: String, a: () -> Unit) = addView(button(t, a).apply {
-                backgroundTintList = ColorStateList.valueOf(Color.rgb(38, 40, 48))
+                backgroundTintList = ColorStateList.valueOf(Color.rgb(44, 37, 37))
                 setTextColor(Color.rgb(220, 220, 225))
                 textSize = 12f
                 isAllCaps = false
@@ -443,7 +444,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             visibility = View.GONE
             setPadding(dp(6), dp(6), dp(6), dp(10))
             fun b(t: String, a: () -> Unit) = addView(button(t, a).apply {
-                backgroundTintList = ColorStateList.valueOf(Color.rgb(30, 30, 34))
+                backgroundTintList = ColorStateList.valueOf(Color.rgb(33, 23, 18))
                 setTextColor(Color.rgb(170, 170, 170))
                 textSize = 14f
                 isAllCaps = false
@@ -554,9 +555,14 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         navBar.removeAllViews()
         for ((i, n) in listOf(tr("Inizio", "Home"), tr("Impostazioni", "Settings"), tr("Guida", "Guide")).withIndex()) {
             val on = i == tab
-            navBar.addView(kit.flat(kit.text("${listOf("⌂", "⚙", "?")[i]}\n$n", 13f, if (on) Kit.ACCENT_TEXT else Kit.MUTED, on).apply {
-                gravity = Gravity.CENTER
+            navBar.addView(kit.flat(kit.column().apply {
+                gravity = Gravity.CENTER_HORIZONTAL
                 isSelected = on
+                contentDescription = n
+                // la luce accesa sopra a dove ci si trova
+                addView(View(this@MainActivity).apply { if (on) setBackgroundColor(Kit.GLOW) }, LinearLayout.LayoutParams(Kit.MATCH, dp(3)))
+                addView(kit.icon(listOf(R.drawable.ic_home, R.drawable.ic_settings, R.drawable.ic_help)[i], 22, if (on) Kit.ACCENT_TEXT else Kit.MUTED).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) })
+                addView(kit.text(n, 13f, if (on) Kit.ACCENT_TEXT else Kit.MUTED, on).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
             }) { tab = i; group = -1; showPage() }, LinearLayout.LayoutParams(0, Kit.MATCH, 1f))
         }
         updateStatus()
@@ -672,6 +678,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun home() = DesktopSession.key(KeyEvent.KEYCODE_HOME)
     override fun back() = DesktopSession.key(KeyEvent.KEYCODE_BACK)
     override fun screen(p: Place) = toggleScreen(p)
+    override fun roomSettings() { tab = 1; group = menus.lounge; showPage() }
     override fun diagnostics() { tab = 1; group = menus.diagnostics; showPage() }
     override fun hasScreen(p: Place) = Recenter.hasScreen(p)
     override fun toggleScreen(p: Place) {
@@ -822,6 +829,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                     else -> listOf(tr("Normale", "Normal"), tr("Tiepido", "Warm"), tr("Caldo: fai una pausa", "Hot: take a break"))[Temps.level()]
                 }, listOf(Kit.GOOD, Kit.WARN, Kit.HOT)[Temps.level()]),
             ),
+            com.rayneodex.render.RoomScene.progress,
         ))
         tour?.refresh()
         home.previewNote.text = if (padOpen) "" else tr("Anteprima", "Preview")
@@ -1642,11 +1650,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         private const val MAX_CINEMA_RETRIES = 10
         private const val CAMERA_REQUEST = 2
         private val DEPTH = listOf("no", "naturale", "accentuata")
-        private val ACCENT = Color.rgb(46, 110, 230)
-        private val CINEMA = Color.rgb(150, 60, 200)
+        private val ACCENT = Color.rgb(112, 56, 20)
+        private val CINEMA = Color.rgb(86, 34, 52)
         private val HOT = Color.rgb(230, 70, 60)
-        private val STOP = Color.rgb(170, 50, 45)
-        private val BUTTON = Color.rgb(44, 46, 54)
+        private val STOP = Color.rgb(96, 28, 22)
+        private val BUTTON = Color.rgb(44, 37, 37)
         private val GREY = Color.rgb(140, 140, 150)
         private val GOOD = Color.rgb(76, 175, 80)
         private val WARN = Color.rgb(255, 179, 0)

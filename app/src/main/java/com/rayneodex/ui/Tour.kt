@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.rayneodex.Languages
+import com.rayneodex.R
 import com.rayneodex.tr
 
 /**
@@ -100,7 +101,7 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
     private fun full() = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
     private fun wide(top: Int = 0) = LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { topMargin = k.dp(top) }
 
-    private fun link(s: String, action: () -> Unit) = k.flat(k.text(s, 14.5f, Kit.ACCENT_TEXT, true).apply {
+    private fun link(s: CharSequence, action: () -> Unit) = k.flat(k.text(s, 14.5f, Kit.ACCENT_TEXT, true).apply {
         gravity = Gravity.CENTER
         minHeight = k.dp(48)
         setPadding(k.dp(12), k.dp(4), k.dp(12), k.dp(4))
@@ -110,8 +111,8 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
     private fun header(): View = k.row().apply {
         val total = last
         addView(FrameLayout(k.c).apply {
-            background = k.shape(Kit.SOFT, 3)
-            addView(View(k.c).apply { background = k.shape(Kit.ACCENT, 3); pivotX = 0f; scaleX = step.toFloat() / total }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            background = k.shape(Kit.LINE, 3)
+            addView(View(k.c).apply { background = k.shape(Kit.GLOW, 3); pivotX = 0f; scaleX = step.toFloat() / total }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }, LinearLayout.LayoutParams(0, k.dp(6), 1f))
         addView(link(tr("Esci dal tutorial", "Leave the tutorial")) { host.tourEnd() })
     }
@@ -119,29 +120,30 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
     // ------------------------------------------------------------------ tappe
 
     private fun welcome() {
-        val p = page()
+        // il salotto riempie la parte alta, fin sotto alla barra di stato
+        val p = k.column().apply { setBackgroundColor(Kit.BACK); setPadding(k.dp(20), 0, k.dp(20), safeBottom + k.dp(16)) }
         val inside = k.column().apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(k.text("👋", 60f).apply { gravity = Gravity.CENTER })
-            addView(k.text(tr("Benvenuto in RayNeo Desk", "Welcome to RayNeo Desk"), 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(10), 0, k.dp(10)) })
-            addView(k.text(tr("Samsung DeX su grandi schermi fermi nello spazio, comandati dal telefono.", "Samsung DeX on big screens fixed in space, controlled from your phone."), 16f, Kit.TEXT).apply { gravity = Gravity.CENTER })
-            addView(k.card(18).apply {
+            addView(k.scene(R.drawable.room_dark_on, "", 300), LinearLayout.LayoutParams(Kit.MATCH, k.dp(300)).apply { marginStart = -k.dp(20); marginEnd = -k.dp(20) })
+            addView(k.text(tr("Benvenuto in Real Dex for Glasses", "Welcome to Real Dex for Glasses"), 30f, bold = true).apply { letterSpacing = -0.015f; setPadding(0, k.dp(4), 0, k.dp(8)) })
+            addView(k.text(Phone.pitch(), 16f))
+            addView(k.column().apply {
                 for ((icon, s) in listOf(
-                    "👆" to tr("Provi i gesti su una scrivania finta. Gli occhiali non servono.", "Practise the gestures on a pretend desktop. No glasses needed."),
-                    "🔎" to tr("Vedi dove sta ogni cosa nell'app.", "See where everything is in the app."),
-                    "🚀" to tr("Prepari quello che manca e parti.", "Set up what is missing and start."),
+                    R.drawable.ic_touch to tr("Provi i gesti su una scrivania finta. Gli occhiali non servono.", "Practise the gestures on a pretend desktop. No glasses needed."),
+                    R.drawable.ic_search to tr("Vedi dove sta ogni cosa nell'app.", "See where everything is in the app."),
+                    R.drawable.ic_power to tr("Prepari quello che manca e parti.", "Set up what is missing and start."),
                 )) addView(k.row().apply {
-                    setPadding(0, k.dp(7), 0, k.dp(7))
-                    addView(k.text(icon, 24f).apply { minWidth = k.dp(46) })
-                    addView(k.text(s, 15f), LinearLayout.LayoutParams(0, Kit.WRAP, 1f))
+                    setPadding(0, k.dp(8), 0, k.dp(8))
+                    addView(k.icon(icon, 26, Kit.ACCENT_TEXT).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = k.dp(16) })
+                    addView(k.text(s, 15.5f), LinearLayout.LayoutParams(0, Kit.WRAP, 1f))
                 })
-            }, wide(24))
-            addView(link("🌐  " + Languages.NAMES[Languages.current]) { host.chooseLanguage() }, wide(10))
+            }, wide(16))
+            addView(link(k.label(R.drawable.ic_language, Languages.NAMES[Languages.current] ?: "", Kit.ACCENT_TEXT, 20)) { host.chooseLanguage() }, wide(8))
         }
         p.addView(ScrollView(k.c).apply {
-            isFillViewport = true
-            addView(k.column().apply { gravity = Gravity.CENTER_VERTICAL; addView(inside, wide()) })
+            clipChildren = false
+            addView(inside.apply { clipChildren = false })
         }, LinearLayout.LayoutParams(Kit.MATCH, 0, 1f))
+        p.clipChildren = false
         p.addView(k.button(tr("Inizia: bastano due minuti", "Start: it takes two minutes"), Kit.ACCENT, 18f) { show(1) }, LinearLayout.LayoutParams(Kit.MATCH, k.dp(60)))
         p.addView(link(tr("So già come si usa", "I already know how to use it")) { host.tourEnd() }, wide(6))
         addView(p, full())
@@ -150,12 +152,17 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
     private fun lesson(l: Lesson) {
         val game = TourGame(l)
         val (title, text) = words(l)
-        val p = page()
+        val back = TourRoom(k.c)
+        addView(back, full())
+        val p = page().apply { background = null }
         p.addView(header())
-        p.addView(k.text(title, 24f, Color.WHITE, true).apply { setPadding(0, k.dp(8), 0, k.dp(4)) })
+        p.addView(k.text(title, 30f, bold = true).apply { setPadding(0, k.dp(8), 0, k.dp(4)) })
         p.addView(k.text(text, 15.5f, Kit.TEXT).apply { setPadding(0, 0, 0, k.dp(12)) })
-        p.addView(TourScreen(k.c, game), wide())
-        val note = k.text("", 14.5f, Kit.MUTED, true).apply {
+        val tv = TourScreen(k.c, game)
+        tv.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> back.place(p.left + v.left, p.top + v.top, v.width) }
+        p.addView(tv, wide())
+        val note = k.text("", 15f, Kit.MUTED, true).apply {
+            setShadowLayer(k.dp(3).toFloat(), 0f, k.dp(1).toFloat(), Kit.BACK)
             gravity = Gravity.CENTER
             minHeight = k.dp(46)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -166,7 +173,7 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
         fun update() {
             val s = if (game.done) "✓  " + tr("Perfetto!", "Perfect!") else if (game.misses > 0) miss(l) else tr("Provalo qui sotto, come su un touchpad", "Try it below, like on a touchpad")
             if (note.text.toString() != s) note.text = s
-            note.setTextColor(if (game.done) Kit.GOOD else if (game.misses > 0) Kit.WARN else Kit.MUTED)
+            note.setTextColor(if (game.done) Kit.GOOD else if (game.misses > 0) Kit.WARN else Kit.TEXT)
             val label = if (game.done) tr("Avanti", "Next") else tr("Salta questo", "Skip this one")
             if (next.text.toString() != label) {
                 next.text = label
@@ -202,9 +209,9 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
         val light = TourLight(k.c)
         addView(light, full())
         val card = k.card(18).apply {
-            background = k.shape(Color.rgb(28, 34, 54), 22, Color.rgb(70, 92, 150))
+            background = k.shape(Kit.CARD, 22, Kit.ACCENT_EDGE)
             addView(header())
-            addView(k.text(s.title, 20f, Color.WHITE, true).apply { setPadding(0, k.dp(6), 0, k.dp(4)) })
+            addView(k.text(s.title, 20f, Kit.TEXT, true).apply { setPadding(0, k.dp(6), 0, k.dp(4)) })
             addView(k.text(s.text, 15f))
             addView(k.row().apply {
                 addView(k.button(tr("Indietro", "Back"), Kit.SOFT, 15f) { back() }, LinearLayout.LayoutParams(0, Kit.WRAP, 1f).apply { marginEnd = k.dp(10) })
@@ -240,8 +247,8 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
         val p = page()
         p.addView(header())
         val body = k.column()
-        body.addView(k.text("🎉", 52f).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(12), 0, 0) })
-        body.addView(k.text(tr("Ora sai tutto quello che serve", "Now you know all you need"), 26f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(8), 0, k.dp(18)) })
+        body.addView(k.scene(R.drawable.room_lit_on, "", 230))
+        body.addView(k.text(tr("Ora sai tutto quello che serve", "Now you know all you need"), 28f, bold = true).apply { setPadding(0, k.dp(8), 0, k.dp(16)) })
         val list = k.card(18)
         val service = k.text("", 16f, bold = true)
         val serviceHelp = k.text(tr("Si fa una volta sola: si apre «Debug wireless», tocchi «Associa dispositivo con codice» e scrivi le 6 cifre nella notifica dell'app.", "Only once: Wireless debugging opens, you tap “Pair device with pairing code” and type the 6 digits into the app's notification."), 14f, Kit.MUTED)
@@ -259,11 +266,11 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
         val fill = {
             val on = host.service()
             service.text = (if (on) "✓  " else "1.  ") + if (on) tr("Servizio attivo", "Service is on") else tr("Attiva il servizio", "Turn on the service")
-            service.setTextColor(if (on) Kit.GOOD else Color.WHITE)
+            service.setTextColor(if (on) Kit.GOOD else Kit.TEXT)
             serviceHelp.visibility = if (on) View.GONE else View.VISIBLE
             val g = host.glasses()
             glasses.text = (if (g) "✓  " else "2.  ") + if (g) tr("Occhiali collegati", "Glasses connected") else tr("Collega gli occhiali", "Plug in the glasses")
-            glasses.setTextColor(if (g) Kit.GOOD else Color.WHITE)
+            glasses.setTextColor(if (g) Kit.GOOD else Kit.TEXT)
             main.text = if (!on) tr("Attiva adesso", "Turn on now") else if (host.running()) tr("Fine", "Finish") else tr("Avvia il desktop", "Start the desktop")
         }
         fill()

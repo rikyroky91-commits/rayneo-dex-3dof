@@ -19,6 +19,7 @@ import com.rayneodex.hands.HandInput
 import com.rayneodex.math.Mat3
 import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
+import com.rayneodex.vr.RoomIntro
 import com.rayneodex.vr.Toys
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -102,6 +103,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var pop = 0f
     private var uCursorGrab = -1
     private var room: RoomScene? = null
+    private val intro = RoomIntro()
+    private var introAt = 0L
 
     /** Frequenza degli occhiali; 0 = anteprima sul telefono, senza disegno ritardato. */
     @Volatile var refreshHz = 0f
@@ -208,7 +211,13 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
 
         estimateDepth(list)
-        val scene = if (Prefs.vrRoom && refreshHz > 0f) room ?: RoomScene(context).also { room = it } else null
+        // entrando si resta sul nero finché la stanza è pronta, uscendo la si tiene finché è sfumata ([RoomIntro])
+        val wantRoom = Prefs.vrRoom && refreshHz > 0f
+        if (wantRoom && room == null) room = RoomScene(context, intro)
+        val tick = System.nanoTime()
+        intro.step(wantRoom, room?.loaded ?: 1f, Prefs.panelDeg, ((tick - introAt) / 1e9f).coerceIn(0f, 0.1f))
+        introAt = tick
+        val scene = room?.takeIf { intro.visible }
         if (scene == null) room?.let { it.free(); room = null }
         list.firstOrNull { it.screen === DesktopSession.active }?.let { scene?.watch(it.texture, it.texMatrix) }
         val inside = scene?.begin(viewWidth, viewHeight) == true
@@ -284,10 +293,10 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     private fun drawScreens(list: List<Panel>, side: Int, scene: RoomScene?) {
-        scene?.room(mvp, eye, Prefs.panelDeg, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT, HdrVeil.wide)
+        scene?.room(mvp, eye, intro.deg, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT, HdrVeil.wide)
         // gli schermi stanno attorno a quello centrale, ognuno rivolto verso gli occhi
-        val stepX = Place.stepX(Prefs.panelDeg)
-        val stepY = Place.stepY(Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
+        val stepX = Place.stepX(intro.deg)
+        val stepY = Place.stepY(intro.deg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
         val active = DesktopSession.active
         val alone = DesktopWindows.isFullscreen(active.displayId)
         for (p in list) {
@@ -319,6 +328,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             scene.things(mvp)
             roam?.let { drawRoaming(it) }
         }
+        room?.strip(mvp, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
         drawHolo()
     }
 
@@ -339,7 +349,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     /** Ricostruisce la geometria se cambiano dimensione o curvatura. */
     private fun ensureMesh() {
         val curved = Prefs.curved
-        val deg = Prefs.panelDeg
+        val deg = intro.deg
         if (mesh != null && curved == meshCurved && deg == meshPanelDeg) return
         meshCurved = curved
         meshPanelDeg = deg
@@ -522,7 +532,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val vTop = (atY / h).coerceIn(0f, 1f)
         cy = panelHeight / 2f - vTop * panelHeight
         if (Prefs.curved) {
-            val theta = Math.toRadians(Prefs.panelDeg.toDouble()).toFloat()
+            val theta = Math.toRadians(intro.deg.toDouble()).toFloat()
             val a = (u - 0.5f) * theta
             val r = DISTANCE - 0.01f
             cx = r * sin(a); cz = -r * cos(a)

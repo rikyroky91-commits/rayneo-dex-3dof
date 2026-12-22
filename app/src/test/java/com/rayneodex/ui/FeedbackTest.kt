@@ -17,7 +17,7 @@ class FeedbackTest {
         assertEquals("[Problem] Però & basta? 100% #1", q["title"])
         assertEquals("$text\n\n---\nApp 1\nTel X", q["body"])
         val r = query(Feedback.reddit(text, false, null))
-        assertEquals("RayNeo Desk: [Idea] Però & basta? 100% #1", r["subject"])
+        assertEquals("Real Dex for Glasses: [Idea] Però & basta? 100% #1", r["subject"])
         assertEquals(text, r["message"]) // dettagli spenti: non parte altro
         assertTrue(r["to"]!!.isNotEmpty())
     }

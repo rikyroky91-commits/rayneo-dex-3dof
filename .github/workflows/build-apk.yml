@@ -98,7 +98,7 @@ jobs:
           No other app needed: pair once with the phone's wireless debugging (Shizuku works too). In English, Italian, Spanish, French, German and Portuguese.
           Experimental: hands, 6DoF, 3D, the 3D lounge and XREAL glasses are only partly tested or not tested on real hardware."
           gh release create "v${VERSION}" RayNeoDesk.apk \
-            --target "${GITHUB_SHA}" --title "RayNeo Desk ${VERSION}" --notes "${NOTES}" --latest
+            --target "${GITHUB_SHA}" --title "Real Dex for Glasses ${VERSION}" --notes "${NOTES}" --latest
 
       - name: Salva la chiave generata (da aggiungere alla repo)
         if: env.NUOVA_CHIAVE == '1'

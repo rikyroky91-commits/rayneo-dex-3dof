@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
+import com.rayneodex.Prefs
 import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.Place
 import org.junit.Assert.assertEquals
@@ -105,6 +106,15 @@ class PagesTest {
             shoot("$lang-home-first", h.view)
             h.update(HomePage.State(true, "", true, true, listOf(Place.LEFT, Place.RIGHT), dots))
             shoot("$lang-home", h.view)
+            // desktop spento e pronto; poi acceso nel salotto, mentre la stanza si carica e a stanza pronta
+            h.update(HomePage.State(true, "", true, false, emptyList(), dots))
+            shoot("$lang-home-ready", h.view)
+            Prefs.room(true)
+            h.update(HomePage.State(true, "", true, true, listOf(Place.LEFT), dots, 0.6f))
+            shoot("$lang-home-vr", h.view)
+            h.update(HomePage.State(true, "", false, true, emptyList(), dots))
+            shoot("$lang-home-preview", h.view)
+            Prefs.room(false)
         }
         val menus = Menus(host)
         val groups = menus.settings()
@@ -123,7 +133,7 @@ class PagesTest {
                 shoot("$lang-settings-$i", v)
             }
         }
-        shoot("$lang-guide", GuidePage(k, { "RayNeo Desk 0.1.120, en\nsamsung SM-S947B, Android 17\nGlasses: RayNeo Air 4 Pro, 1920x1080@60" }) {}.view {})
+        shoot("$lang-guide", GuidePage(k, { "Real Dex for Glasses 0.1.120, en\nsamsung SM-S947B, Android 17\nGlasses: RayNeo Air 4 Pro, 1920x1080@60" }) {}.view {})
         HoloDesk.pages = menus.holo()
         HoloDesk.info = { "38 °C" }
         for (i in HoloDesk.pages.indices) {
@@ -181,7 +191,7 @@ class PagesTest {
         val k = Kit(a)
         val home = HomePage(k, actions)
         val scroll = ScrollView(a).apply { addView(home.view) }
-        val nav = k.text("⌂      ⚙      ?", 20f)
+        val nav = k.text("Inizio      Impostazioni      Guida", 14f)
         val root = FrameLayout(a).apply {
             addView(k.column().apply {
                 addView(scroll, LinearLayout.LayoutParams(Kit.MATCH, 0, 1f))
@@ -215,7 +225,7 @@ class PagesTest {
             override fun tourEnd() {}
         })
         root.addView(t, FrameLayout.LayoutParams(Kit.MATCH, Kit.MATCH))
-        assertEquals(1 + Lesson.entries.size + 6 + 1, t.steps)
+        assertEquals(1 + Lesson.entries.size + 7 + 1, t.steps)
         for (i in 0 until t.steps) {
             t.show(i)
             // le animazioni si ripetono per sempre: si avanza di poco invece di aspettare che finiscano
