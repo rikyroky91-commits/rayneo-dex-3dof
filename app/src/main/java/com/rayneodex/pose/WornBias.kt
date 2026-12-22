@@ -95,7 +95,7 @@ class WornBias {
             first = e; firstAt = t; firstSeen = c.seenSec
             return null
         }
-        if (t - firstAt < if (normDeg(f) < 1.5) 6_000_000_000L else 3_000_000_000L) return null
+        if (t - firstAt < if (normDeg(f) < 1.5) 6_000_000_000L else 2_000_000_000L) return null
         first = null
         return Correction(FloatArray(3) { (e[it] + f[it]) / 2 }, (firstSeen + (t - firstAt) / 1e9f).coerceAtMost(15f))
     }
