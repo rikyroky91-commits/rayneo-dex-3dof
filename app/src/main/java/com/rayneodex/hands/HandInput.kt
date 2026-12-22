@@ -21,7 +21,8 @@ import kotlin.math.abs
 
 /**
  * Le mani comandano il desktop: l'indice sposta il puntatore dov'è il dito (visto attraverso gli occhiali), il pizzico è un
- * dito appoggiato sullo schermo. Con due mani sono due dita: ingrandire, ruotare, scorrere li fa l'app stessa. V = menu
+ * dito appoggiato sullo schermo. Con due mani sono due dita: ingrandire, ruotare, scorrere li fa l'app stessa (nel Cinema
+ * invece allargano lo schermo, [Stretch]). V = menu
  * contestuale, tre dita = Indietro, pugno fermo = Holo Desk, due pugni = riallinea: non serve toccare altro. Tutto sul thread di MediaPipe; gli eventi partono dal thread di [InputSender].
  */
 object HandInput {
@@ -103,6 +104,7 @@ object HandInput {
     fun start() {
         synchronized(this) {
             hands.clear()
+            grip = null
             aim.reset()
             enabled = true
             calibrating = true
@@ -373,8 +375,35 @@ object HandInput {
         land(o, m.yaw, m.pitch, pressed, t)
     }
 
+    private class Grip(val a: One, val b: One, val size: Stretch)
+    private var grip: Grip? = null
+
+    /** Schermo del Cinema preso con due mani ([Stretch]). Vero = questa mano è impegnata lì, all'app non arriva niente. */
+    private fun gripping(o: One, pressed: Boolean, t: Long): Boolean {
+        fun far(a: One, b: One) = kotlin.math.hypot(a.x - b.x, a.y - b.y)
+        val g = grip
+        if (g == null) {
+            if (!pressed || HoloDesk.open || !Cinema.active || !Cinema.onGlasses || !CinemaSpatial.active) return false
+            val other = hands.values.firstOrNull { it !== o && it.pose.pinched && !it.pose.cancelled && t - it.t < 200_000_000L } ?: return false
+            // il pizzico della prima mano non deve diventare un clic
+            for (x in listOf(o, other)) if (x.touch.down) release(x)
+            grip = Grip(other, o, Stretch(far(o, other), Prefs.cinemaDeg, Prefs.PANEL_MIN, Prefs.PANEL_MAX))
+            return true
+        }
+        if (g.a.pose.pinched && g.b.pose.pinched && CinemaSpatial.active && !HoloDesk.open && hands[g.a.key] === g.a && hands[g.b.key] === g.b) {
+            if (o !== g.a && o !== g.b) return false
+            Prefs.cinemaDeg = g.size.at(far(g.a, g.b))
+            return true
+        }
+        grip = null
+        Prefs.save()
+        Log.i("RayNeoDesk", "mani: schermo del Cinema a %.0f°".format(Prefs.cinemaDeg))
+        return o === g.a || o === g.b
+    }
+
     /** Dal punto indicato ([yaw],[pitch]) a menu, icone, dita sullo schermo. */
     private fun land(o: One, yaw: Float, pitch: Float, pressed: Boolean, t: Long) {
+        if (gripping(o, pressed, t)) return
         if (HoloDesk.open && !(HoloDesk.keyboard && o.touch.down)) {
             if (o.touch.down) release(o)
             val inside = HoloDesk.point(yaw, pitch, head)

@@ -16,7 +16,7 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
         )),
         Topic("📱", tr("Mouse aereo e touchpad", "Air mouse and touchpad"), listOf(
             tr("1 dito", "1 finger") to tr("tocco = clic · doppio tocco e tieni = trascina", "tap = click · double tap and hold = drag"),
-            tr("2 dita", "2 fingers") to tr("scorri · pizzica per lo zoom · tocco = clic destro · ferme = ricentra", "scroll · pinch to zoom · tap = right click · hold still = recenter"),
+            tr("2 dita", "2 fingers") to tr("scorri · pizzica per lo zoom (nel Cinema allarga lo schermo) · tocco = clic destro · ferme = ricentra", "scroll · pinch to zoom · tap = right click · hold still = recenter"),
             tr("3 dita", "3 fingers") to tr("su o giù = schermi più vicini o lontani · tocco = esci", "up or down = screens closer or farther · tap = exit"),
             tr("4 dita", "4 fingers") to tr("tocco = Holo Desk, il menu negli occhiali", "tap = Holo Desk, the menu in the glasses"),
             tr("Volume", "Volume") to tr("− = clic · + = clic destro", "− = click · + = right click"),
@@ -25,7 +25,7 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
             tr("Il telefono", "The phone") to tr("Davanti a te con lo schermo verso di te, oppure girato con la camera posteriore, oppure addosso nel taschino. In verticale o in orizzontale: si adatta da solo.", "In front of you with the screen facing you, or turned around with the rear camera, or in your chest pocket. Upright or sideways: it adapts by itself."),
             tr("Inizia", "Start") to tr("Alza una mano fra te e il telefono: il puntatore compare al centro.", "Raise a hand between you and the phone: the pointer appears in the centre."),
             tr("Mano", "Hand") to tr("Muovila di pochi centimetri, come un mouse. Il puntatore si aggancia alle icone. Chiudi il pugno per spostarla senza muovere il puntatore.", "Move it a few centimetres, like a mouse. The pointer snaps to icons. Close your fist to move it without moving the pointer."),
-            tr("Pizzico", "Pinch") to tr("Chiudi e riapri pollice e indice = un clic. Tieni chiuso e muovi = trascina o scorri. Con due mani = ingrandisci.", "Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom."),
+            tr("Pizzico", "Pinch") to tr("Chiudi e riapri pollice e indice = un clic. Tieni chiuso e muovi = trascina o scorri. Con due mani = ingrandisci; nel Cinema allarga lo schermo.", "Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom."),
             "V" to tr("Indice e medio aperti per mezzo secondo = menu contestuale, dove stavi puntando.", "Index and middle finger open for half a second = context menu, where you were pointing."),
             tr("Tre dita", "Three fingers") to tr("Indietro.", "Back."),
             tr("Pugno fermo", "Still fist") to tr("Tienilo per poco più di un secondo: apre o chiude l'Holo Desk: finestre, copia e incolla, volume, schermi, film. Funziona anche nel Cinema.", "Hold it for just over a second: opens or closes the Holo Desk: windows, copy and paste, volume, screens, films. Works in Cinema too."),

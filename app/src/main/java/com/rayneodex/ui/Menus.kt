@@ -78,7 +78,7 @@ class Menus(private val host: MenuHost) {
         Group("🎬", tr("Video e Cinema", "Video and Cinema"), tr("HDR, stanza buia, luce dai colori del film", "HDR, dark room, light from the film's colours"), listOf(
             Item.Toggle(tr("Cinema automatico", "Automatic Cinema"), tr("Un video a schermo intero sul desktop passa da solo nel Cinema, in HDR.", "A video that goes full screen on the desktop moves to Cinema by itself, in HDR."), get = { Prefs.autoCinema }) { Prefs.autoCinema = it },
             Item.Pick(tr("Ambiente attorno al video", "Room around the video"), tr("La luce prende i colori del film. Spegnilo se l'HDR sembra meno brillante.", "The light takes the colours of the film. Turn it off if HDR looks less bright."), options = room, get = { Prefs.ambient }) { Prefs.ambient = it; host.roomChanged() },
-            Item.Slide(tr("Grandezza dello schermo del Cinema", "Cinema screen size"), tr("Più piccolo lascia vedere la stanza attorno.", "Smaller lets you see the room around it."), min = 20f, max = 60f, normal = Prefs.CINEMA_NORMAL, show = ::deg, get = { Prefs.cinemaDeg }) { Prefs.cinemaDeg = it },
+            Item.Slide(tr("Grandezza dello schermo del Cinema", "Cinema screen size"), tr("Più piccolo lascia vedere la stanza attorno. Durante il film: pizzica con due mani, o con due dita sul telefono, e allarga.", "Smaller lets you see the room around it. During the film: pinch with both hands, or two fingers on the phone, and spread."), min = Prefs.PANEL_MIN, max = Prefs.PANEL_MAX, curve = true, normal = Prefs.CINEMA_NORMAL, show = ::deg, get = { Prefs.cinemaDeg }) { Prefs.cinemaDeg = it },
             Item.Act(tr("Apri il Cinema", "Open Cinema"), tr("Scegli l'app: YouTube, Netflix, Prime Video...", "Pick an app: YouTube, Netflix, Prime Video..."), { tr("Scegli cosa guardare", "Choose what to watch") }) { host.chooseCinema() },
         )),
         Group("🧊", "3D", tr("Profondità su tutto il desktop", "Depth on the whole desktop"), listOf(
@@ -211,14 +211,14 @@ class Menus(private val host: MenuHost) {
                 key("↩", tr("Indietro", "Back"), KeyEvent.KEYCODE_BACK, true),
                 Tile("−", { tr("Volume giù", "Volume down") }) { host.volume(false) },
                 Tile("＋", { tr("Volume su", "Volume up") }) { host.volume(true) },
+                Tile("⊕", { tr("Schermo più grande", "Bigger screen") }) { Prefs.zoomAll(1.15f); Prefs.save() },
+                Tile("⊖", { tr("Schermo più piccolo", "Smaller screen") }) { Prefs.zoomAll(1 / 1.15f); Prefs.save() },
                 Tile("⌨", { tr("Tastiera", "Keyboard") }) { HoloDesk.showKeyboard() },
                 Tile("✕", { tr("Esci dal Cinema", "Leave Cinema") }, close = true) { host.leaveCinema() },
             )),
             HoloDesk.Page(tr("Vista", "View"), listOf(
                 Tile("◎", { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
                 Tile("◇", { if (Prefs.cinema3dof) tr("Fermo nello spazio", "Fixed in space") else tr("Segue la testa", "Follows your head") }, { Prefs.cinema3dof }) { host.cinema3dof(!Prefs.cinema3dof) },
-                Tile("⊕", { tr("Più grande", "Bigger") }) { Prefs.zoomAll(1.15f); Prefs.save() },
-                Tile("⊖", { tr("Più piccolo", "Smaller") }) { Prefs.zoomAll(1 / 1.15f); Prefs.save() },
                 Tile("☀", { tr("Ambiente: ", "Room: ") + room[Prefs.ambient].lowercase() }, { Prefs.ambient > 0 }) { Prefs.ambient = (Prefs.ambient + 1) % room.size; Prefs.save(); host.roomChanged() },
                 Tile("✋", { if (HandInput.enabled) tr("Allinea le mani", "Align hands") else tr("Usa le mani", "Use hands") }, { HandInput.enabled }, close = true) {
                     if (HandInput.enabled) HandInput.recalibrate() else host.startHands()

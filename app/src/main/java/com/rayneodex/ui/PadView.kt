@@ -16,6 +16,7 @@ import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.InputSender
 import com.rayneodex.hands.CameraSpot
+import com.rayneodex.render.CinemaSpatial
 import com.rayneodex.tr
 import kotlin.math.abs
 import kotlin.math.exp
@@ -218,11 +219,11 @@ class PadView(
         return s / e.pointerCount
     }
 
-    /** Tre dita: su = tutti gli schermi più vicini, giù = più lontani. */
+    /** Tre dita: su = tutti gli schermi (o quello del Cinema) più vicini, giù = più lontani. */
     private fun zoomAll(y: Float) {
         if (lastTwoY.isNaN()) lastTwoY = y
         if (twoMode != 4) {
-            if (abs(y - twoDownY) < slop || Cinema.active) return
+            if (abs(y - twoDownY) < slop || (Cinema.active && !CinemaSpatial.active)) return
             twoMode = 4
             moved = true
             lastTwoY = y
@@ -319,7 +320,14 @@ class PadView(
                     }
                     when (twoMode) {
                         1 -> InputSender.scroll(dy / SCROLL_STEP) // dita verso il basso = contenuto verso il basso
-                        2 -> InputSender.pinch(span(e) / twoDownSpan.coerceAtLeast(1f))
+                        2 -> {
+                            val now = span(e).coerceAtLeast(1f)
+                            if (CinemaSpatial.active) {
+                                // nel Cinema il pizzico allarga lo schermo: ai lettori video non serve
+                                Prefs.zoomAll(now / twoDownSpan.coerceAtLeast(1f))
+                                twoDownSpan = now
+                            } else InputSender.pinch(now / twoDownSpan.coerceAtLeast(1f))
+                        }
                     }
                 } else if (maxPointers == 1) {
                     val dx = e.x - lastX
@@ -340,7 +348,7 @@ class PadView(
                 removeCallbacks(twoFingerRecenter)
                 lastTwoY = Float.NaN // la media delle dita sta per saltare
                 if (twoMode == 2) {
-                    InputSender.pinch(span(e) / twoDownSpan.coerceAtLeast(1f), end = true)
+                    if (CinemaSpatial.active) Prefs.save() else InputSender.pinch(span(e) / twoDownSpan.coerceAtLeast(1f), end = true)
                     twoMode = 3 // finito: serve un gesto nuovo
                 }
                 if (secondPress) {
@@ -362,7 +370,7 @@ class PadView(
                 removeCallbacks(twoFingerRecenter)
                 AirMouse.touching = false
                 AirMouse.twoFingers = false
-                if (twoMode == 2) InputSender.pinch(1f, end = true)
+                if (twoMode == 2) { if (CinemaSpatial.active) Prefs.save() else InputSender.pinch(1f, end = true) }
                 if (twoMode == 4) Prefs.save()
                 twoMode = 0
                 secondPress = false
