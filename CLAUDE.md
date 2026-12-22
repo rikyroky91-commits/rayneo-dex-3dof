@@ -277,9 +277,12 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Mani e 6DoF vogliono schermi fermi** (`PoseHub.follows`): con «Lo schermo mi segue» la mira scappava e il 6DoF era azzerato, senza dirlo.
   Ora quell'opzione va in pausa da sola. Provato dall'utente il 2026-12-22 (v0.1.78) con l'opzione accesa: «non funziona» per entrambi.
 - Il registro dice ogni 3 s dove si fermano le mani («mani: ...») e ogni 5 s il 6DoF; sotto al cerchio c'è scritto cosa vede la camera.
-- **Velocità delle mani** (`HandTracker`): due reti, una per una mano (veloce) e una per due; quella doppia cerca la seconda mano due volte al
-  secondo e resta attiva solo se la trova. Con una sola rete da due mani si scendeva a 7-8 immagini al secondo. Ora 18-20, circa 50 ms
-  l'una, sul processore; sulla scheda grafica la preparazione si blocca oltre 15 s: non riprovarci. Il puntatore scorre fra un'immagine e l'altra (`easeCursor`).
+- **Velocità delle mani** (`HandTracker`, `HandBoost`): misurate 41-48 immagini al secondo senza mano e 39 con la mano (erano 8-9). Camera a 60
+  fissi, due immagini in lavorazione insieme, thread delle reti segnalati a `PerformanceHintManager` (senza, i nuclei stanno a un terzo della
+  velocità). Reti da una mano e da due separate: quella da due rifà la ricerca dei palmi a ogni immagine se ne vede una sola. MediaPipe sulla
+  scheda grafica si blocca oltre 15 s e lascia un thread al 97%: non riprovarci. Il puntatore scorre fra un'immagine e l'altra (`easeCursor`).
+- **Visi a 60 al secondo**: non è detto che la camera li cerchi; `FaceCamera.rhythm` lo prova e col 6DoF acceso resta a 30 se serve
+  (registro: «visi a 60»).
 - **Mira**: il puntatore non esce dalla vista, e spingendolo contro il bordo l'allineamento si corregge da solo (`HandAim.nudge`).
 - **Tarare i gesti**: `--ei mani 40` registra i punti delle mani in `mani.csv`, da ripassare in `HandPose` sul PC.
 - **6DoF**: ricentro mediato su 12 immagini, fermo mentre il telefono gira, ritorno lento al centro dopo 12 s; spostamento x2 (naturale) o x3,5.

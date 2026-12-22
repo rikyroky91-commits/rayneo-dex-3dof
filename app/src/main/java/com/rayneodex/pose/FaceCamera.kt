@@ -59,6 +59,17 @@ object FaceCamera : SensorEventListener {
     /** Né viso né mano da un po': forse il telefono è girato dall'altra parte. Arriva dal thread della camera. */
     @Volatile var onBlind: (() -> Unit)? = null
     private var sightAt = 0L
+    /**
+     * A 60 immagini al secondo la camera può smettere di cercare i visi. Si scopre provando: 1 = li trova anche a 60, -1 = no
+     * (col 6DoF acceso si resta a 30), 0 = non si sa ancora. Uno per la camera davanti, uno per quella dietro.
+     */
+    private val faceAt60 = IntArray(2)
+    private var fast = false
+    /** Riaperta a 30 per vedere se il viso c'era. */
+    private var probing = false
+    private var openedAt = 0L
+    /** Va riaperta con un altro ritmo. Arriva dal thread della camera. */
+    @Volatile var onRetune: (() -> Unit)? = null
     /** Cambi di camera a vuoto: una prova e il ritorno, poi basta finché non si rivede qualcuno. */
     private var blind = 0
 
@@ -96,7 +107,7 @@ object FaceCamera : SensorEventListener {
     @Synchronized
     fun start(context: Context, seat: Boolean, withHands: Boolean) {
         val where = Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT)
-        if (where != spot) retryAt = 0L
+        if (where != spot) { retryAt = 0L; probing = false }
         if (running && (withHands != hands || seat != forSeat || where != spot)) stop()
         hands = withHands
         forSeat = seat
@@ -115,6 +126,7 @@ object FaceCamera : SensorEventListener {
         running = true
         seen = 0f
         sightAt = System.nanoTime()
+        openedAt = 0L
         rotN = 0
         turn = 0
         latest = null
@@ -145,9 +157,11 @@ object FaceCamera : SensorEventListener {
             // sgranata (lasciando 15-30, in casa scendeva a 11-13)
             val fps = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                 ?.let { r ->
-                    if (withHands) r.filter { it.lower == it.upper && it.upper in 30..60 }.maxByOrNull { it.upper }
+                    val top = if (probing || (seat && faceAt60[where.coerceAtMost(1)] < 0)) 30 else 60
+                    if (withHands) r.filter { it.lower == it.upper && it.upper in 30..top }.maxByOrNull { it.upper }
                     else r.filter { it.upper == 30 }.minByOrNull { it.lower }
                 } ?: Range(15, 30)
+            fast = fps.upper > 30
             // per le mani serve la vista intera del sensore: a 16:9, col telefono in verticale, ai lati se ne perde un quarto
             val whole = active.width().toFloat() / active.height()
             val sizes = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.YUV_420_888)
@@ -240,6 +254,26 @@ object FaceCamera : SensorEventListener {
     private var logAt = 0L
     private var covered = 0
 
+    /** Decide se a 60 immagini al secondo i visi si trovano ([faceAt60]). Vero = si sta per riaprire la camera. */
+    private fun rhythm(now: Long, face: Boolean): Boolean {
+        if (openedAt == 0L) openedAt = now
+        val i = spot.coerceAtMost(1)
+        if (fast) {
+            if (seen > 0.2f) faceAt60[i] = 1
+            if (faceAt60[i] != 0 || now - openedAt < 2_500_000_000L) return false
+            probing = true
+        } else if (probing && face && seen > 0.1f) {
+            // c'era già: a 60 non lo trovava. Arrivato dopo: non si sa, si riprova a 60
+            if (now - openedAt < 1_500_000_000L) faceAt60[i] = -1
+            probing = false
+            if (faceAt60[i] < 0 && forSeat) return false
+        } else return false
+        Log.i(TAG, "camera: riapro a ${if (probing) 30 else 60} (visi a 60: ${faceAt60[i]})")
+        openedAt = Long.MAX_VALUE // una volta sola
+        onRetune?.invoke()
+        return true
+    }
+
     private val results = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
             if (spot == CameraSpot.BODY) return
@@ -247,6 +281,7 @@ object FaceCamera : SensorEventListener {
             val stamp = r.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
             seen += ((if (f != null) 1f else 0f) - seen) * 0.02f
             val now = System.nanoTime()
+            if (hands && rhythm(now, f != null)) return
             if (seen > 0.2f || HandInput.seenAt > sightAt) {
                 sightAt = now
                 blind = 0

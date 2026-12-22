@@ -38,6 +38,7 @@ class HandPose {
     private var since = 0L
     private var done = false
     private var other = 0
+    private var otherAt = 0L
 
     fun update(w: FloatArray, t: Long) {
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
@@ -56,8 +57,11 @@ class HandPose {
         fired = Sign.NONE
         val now = if (pinched || !index) Sign.NONE else read(w, gap)
         if (now != sign) {
-            // un fotogramma letto male non azzera un gesto già tenuto
-            if (sign != Sign.NONE && !pinched && ++other < 3) return
+            // qualche fotogramma letto male non azzera un gesto già tenuto
+            if (sign != Sign.NONE && !pinched) {
+                if (other++ == 0) otherAt = t
+                if (other < 3 || t - otherAt < 120_000_000L) return
+            }
             sign = now
             since = t
             done = false

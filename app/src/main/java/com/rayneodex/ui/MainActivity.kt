@@ -627,6 +627,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun updateFaceCamera() {
         val seat = Prefs.seatLevel > 0
         FaceCamera.onBlind = { ui.post { otherCamera() } }
+        FaceCamera.onRetune = { ui.post { FaceCamera.stop(); updateFaceCamera() } }
         if (running && resumed && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled) else FaceCamera.stop()
     }
 

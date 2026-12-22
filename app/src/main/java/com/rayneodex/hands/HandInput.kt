@@ -35,9 +35,8 @@ object HandInput {
         /** Dito appoggiato: identificativo del contatto, -1 = nessuno. */
         var contact = -1
         var used = 0L
-        /** Da quando punta senza interruzioni. */
+        /** Da quando è in vista. */
         var since = 0L
-        var pointed = 0L
     }
 
     /** Seconda mano, da disegnare accanto al puntatore. */
@@ -214,6 +213,7 @@ object HandInput {
     private fun step(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, turn: Int, front: Boolean, t: Long) {
         val dt = if (o.t == 0L) 0f else ((t - o.t) / 1e9f).coerceIn(0f, 0.2f)
         o.t = t
+        if (o.since == 0L) o.since = t
         val was = o.pose.pinched
         val still = !o.pose.waving
         o.pose.update(h.world, t)
@@ -232,13 +232,9 @@ object HandInput {
                 folded++
                 advise(tr("Mano vista: stendi l'indice verso il cerchio", "I see your hand: point your index finger at the circle"))
             }
-            // chiudendo le dita l'indice sembra piegato per un attimo: non è una pausa
-            if (t - o.pointed > 400_000_000L) o.since = 0L
             if (o.touch.down) release(o)
             return
         }
-        if (o.since == 0L) o.since = t
-        o.pointed = t
         tightest = minOf(tightest, o.pose.gap)
         advise(tr("Perfetto: ora unisci pollice e indice", "Perfect: now touch thumb and index finger"))
         // dita aperte: la punta dell'indice; chiuse: il punto in cui si toccano
@@ -255,7 +251,7 @@ object HandInput {
 
         if (calibrating) {
             // un pizzico mentre la mano si sta ancora alzando allineava a caso
-            if (pressed && t - o.since > 700_000_000L) {
+            if (pressed && t - o.since > 400_000_000L) {
                 o.seen[0] = yaw; o.seen[1] = pitch
                 // nel Cinema il cerchio sta davanti agli occhi, ovunque guardino
                 val at = if (HoloDesk.inCinema) PoseHub.angles() else null
