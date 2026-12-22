@@ -152,7 +152,8 @@ class Menus(private val host: MenuHost) {
                     if (HandInput.enabled) HandInput.recalibrate() else host.startHands()
                 },
                 Tile("◉", { spotNames[Prefs.cameraSpot.coerceAtLeast(0)] }) {
-                    save { Prefs.cameraSpot = (Prefs.cameraSpot.coerceAtLeast(0) + 1) % 3 }
+                    // «addosso» si sceglie solo dal telefono: preso per sbaglio qui, le mani non si vedrebbero più
+                    save { Prefs.cameraSpot = if (Prefs.cameraSpot > 0) 0 else 1 }
                     host.spotChanged()
                 },
                 Tile("■", { tr("Ferma il desktop", "Stop the desktop") }, close = true) { host.stopDesktop() },

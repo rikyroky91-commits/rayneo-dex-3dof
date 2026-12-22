@@ -520,7 +520,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
     override fun air() = openPad(air = true)
     override fun touch() = openPad(air = false)
-    override fun hands() = startHands()
+    /** Dal telefono si chiede ogni volta: con la camera sbagliata non si vede né la mano né il viso. */
+    override fun hands() = chooseSpot()
     override fun cinema() = chooseCinemaApp()
     override fun chooseCinema() = chooseCinemaApp()
     override fun recenter() { PoseHub.recenter(); Cursor.center() }
@@ -572,7 +573,15 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         updateFaceCamera()
     }
 
-    /** La prima volta si chiede dove sta il telefono; poi si cambia da Impostazioni o dall'Holo Desk. */
+    /** La camera scelta non vede nessuno: si prova l'altra. */
+    private fun otherCamera() {
+        if (!running || Prefs.cameraSpot == CameraSpot.BODY) return
+        Prefs.cameraSpot = if (Prefs.cameraSpot == CameraSpot.REAR) CameraSpot.FRONT else CameraSpot.REAR
+        Log.i("RayNeoDesk", "nessuno davanti alla camera: provo la ${if (Prefs.cameraSpot == CameraSpot.REAR) "posteriore" else "frontale"}")
+        spotChanged()
+    }
+
+    /** Dagli occhiali invece si riparte con l'ultima scelta, che il telefono può essere lontano. */
     private fun chooseSpot() {
         AlertDialog.Builder(this)
             .setTitle(tr("Dove metti il telefono?", "Where will the phone be?"))
@@ -617,6 +626,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** La camera è accesa solo col desktop attivo, l'app davanti e l'opzione scelta. */
     private fun updateFaceCamera() {
         val seat = Prefs.seatLevel > 0
+        FaceCamera.onBlind = { ui.post { otherCamera() } }
         if (running && resumed && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled) else FaceCamera.stop()
     }
 

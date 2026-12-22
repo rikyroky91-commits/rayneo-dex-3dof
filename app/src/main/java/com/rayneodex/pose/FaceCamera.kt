@@ -41,6 +41,7 @@ object FaceCamera : SensorEventListener {
     /** Larghezza media del rettangolo di un viso, metri. Se è sbagliata cambia solo quanto è ampio il movimento. */
     private const val FACE_WIDTH = 0.155f
     private const val RING = 64
+    private const val BLIND_NS = 6_000_000_000L
 
     val tracker = SeatTracker()
     @Volatile var running = false
@@ -54,6 +55,12 @@ object FaceCamera : SensorEventListener {
         private set
     @Volatile var distance = 0f
         private set
+
+    /** Né viso né mano da un po': forse il telefono è girato dall'altra parte. Arriva dal thread della camera. */
+    @Volatile var onBlind: (() -> Unit)? = null
+    private var sightAt = 0L
+    /** Cambi di camera a vuoto: una prova e il ritorno, poi basta finché non si rivede qualcuno. */
+    private var blind = 0
 
     private var hands = false
     private var spot = CameraSpot.FRONT
@@ -107,6 +114,7 @@ object FaceCamera : SensorEventListener {
         handler = h
         running = true
         seen = 0f
+        sightAt = System.nanoTime()
         rotN = 0
         turn = 0
         latest = null
@@ -232,6 +240,15 @@ object FaceCamera : SensorEventListener {
             if (spot == CameraSpot.BODY) return
             val f = r.get(CaptureResult.STATISTICS_FACES)?.maxByOrNull { it.bounds.width() }?.bounds
             seen += ((if (f != null) 1f else 0f) - seen) * 0.02f
+            val now = System.nanoTime()
+            if (seen > 0.2f || HandInput.seenAt > sightAt) {
+                sightAt = now
+                blind = 0
+            } else if (now - sightAt > BLIND_NS && blind < 2) {
+                sightAt = now
+                blind++
+                onBlind?.invoke()
+            }
             if (f == null || f.width() < 8) {
                 if (seen < 0.05f) status = "viso non visto: gira la camera verso di te"
                 return
