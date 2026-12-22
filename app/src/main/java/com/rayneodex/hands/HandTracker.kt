@@ -37,7 +37,7 @@ internal class HandTracker(private val context: Context, private val orientation
     private var ready = false
     @Volatile private var closed = false
     /** Una mano: punti in metri (x, y, z) e in pixel dal centro dell'immagine raddrizzata (x a destra, y in giù). */
-    class Hand(val label: String, val world: FloatArray, val px: FloatArray)
+    class Hand(val label: String, val world: FloatArray, val px: FloatArray, /** Tocca il bordo dell'immagine: sta per uscire. */ val edge: Boolean = false)
 
     private var pixels = IntArray(0)
     private var planes = Array(3) { ByteArray(0) }
@@ -150,7 +150,7 @@ internal class HandTracker(private val context: Context, private val orientation
             }
             var name = names.getOrNull(i)?.firstOrNull()?.categoryName() ?: "mano"
             if (out.any { it.label == name }) name += " 2"
-            out += Hand(name, wm, px)
+            out += Hand(name, wm, px, px.indices.any { kotlin.math.abs(px[it]) > (if (it % 2 == 0) w else h) * 0.485f })
         }
         HandInput.onHands(out, focalPx, turned, front, r.timestampMs() * 1_000_000)
     }

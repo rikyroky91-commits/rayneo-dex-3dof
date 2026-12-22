@@ -184,7 +184,11 @@ object HandInput {
         for ((h, o, d) in pairs) if (d < 0.35f && h !in out && o !in out.values) out[h] = o
         for (h in real) if (h !in out) {
             val key = "mano ${++born}"
-            out[h] = One(key).also { hands[key] = it }
+            out[h] = One(key).also {
+                hands[key] = it
+                // la stessa mano persa per poco: non ricomincia l'attesa da capo
+                if (goneOld && t - goneAt < 1_500_000_000L && far(at.getValue(h), goneX, goneY) < 0.35f) it.since = t - SETTLE_NS + 400_000_000L
+            }
         }
         for ((h, o) in out) { o.x = at.getValue(h)[0]; o.y = at.getValue(h)[1] }
         return out
@@ -215,6 +219,7 @@ object HandInput {
             frames++
             if (t - frameAt in 1..200_000_000L) gapS += ((t - frameAt) / 1e9f - gapS) * 0.1f
             frameAt = t
+            if (list.any { it.edge }) edge++
             if (list.isEmpty()) advise(tr("Non vedo la mano: alzala fra te e il telefono", "I can't see your hand: raise it between you and the phone")) else withHand++
             if (list.isNotEmpty()) covers = list.map { h ->
                 val b = floatArrayOf(9f, -9f, 9f, -9f)
@@ -234,6 +239,7 @@ object HandInput {
             for (o in hands.values.toList()) if (t - o.t > if (o.touch.down) 450_000_000L else 300_000_000L) {
                 if (o.touch.down) release(o)
                 hands.remove(o.key)
+                goneAt = o.t; goneX = o.x; goneY = o.y; goneOld = o.t - o.since > SETTLE_NS
             }
             if (hands.isEmpty()) HoloDesk.leave()
             if (list.isNotEmpty()) seenAt = System.nanoTime()
@@ -261,13 +267,14 @@ object HandInput {
         if (now - logAt < 3_000_000_000L) return
         val secs = (now - logAt) / 1e9f
         Log.i(
-            "RayNeoDesk", "mani: %.0f immagini/s (camera %.0f) da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d"
+            "RayNeoDesk", "mani: %.0f immagini/s (camera %.0f) da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d, al bordo %d"
                 .format(frames / secs, HandTracker.fed / secs, HandTracker.costMs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches, tightest,
-                    if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot),
+                    if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot, edge),
         )
         logAt = now
         tightest = 9f
         HandTracker.fed = 0
+        edge = 0
         frames = 0; withHand = 0; badDepth = 0; folded = 0; aimed = 0; pinches = 0; missed = 0
     }
 
@@ -278,7 +285,7 @@ object HandInput {
         val was = o.pose.pinched
         val z = HandAim.depth(h.world, h.px, focal)
         // alzando la mano, o spostandola in fretta, non si clicca
-        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > 600_000_000L && (!Prefs.handMouse || o.mouse.speed < 40f))
+        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > SETTLE_NS && (!Prefs.handMouse || o.mouse.speed < 40f))
         if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         record?.add(h, o.pose, t)
         val facing = Prefs.cameraSpot != CameraSpot.BODY
@@ -304,6 +311,7 @@ object HandInput {
                 advise(if (z < 0.08f) tr("Mano troppo vicina al telefono", "Your hand is too close to the phone") else tr("Mano troppo lontana dal telefono", "Your hand is too far from the phone"))
             } else {
                 folded++
+                if (folded % 3 == 0) com.rayneodex.pose.Trace.add("f,%d,%s,%.2f,%s,%.2f,%.2f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.curl(h.world), o.pose.sign, o.pose.hold, z))
                 advise(if (Prefs.handMouse) tr("Mano vista: apri un po' le dita", "I see your hand: open your fingers a little")
                     else tr("Mano vista: stendi l'indice verso il cerchio", "I see your hand: point your index finger at the circle"))
             }
@@ -623,4 +631,12 @@ object HandInput {
     }
 
     private val CENTER = FloatArray(2)
+
+    /** Mano appena comparsa: niente clic. A 0,6 s ne partivano da soli alzandola, quasi tutti entro 1,3 s (2026-12-22). */
+    private const val SETTLE_NS = 1_300_000_000L
+    private var goneAt = 0L
+    private var goneX = 0f
+    private var goneY = 0f
+    private var goneOld = false
+    private var edge = 0
 }

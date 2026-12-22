@@ -36,6 +36,8 @@ interface MenuHost {
     fun toggleScreen(p: Place)
     fun hasScreen(p: Place): Boolean
     fun volume(up: Boolean)
+    /** Per esempio «11/15»: con gli occhiali era rimasto a 5 e il video sembrava muto (2026-12-22). */
+    val volumeNow: String get() = ""
     fun stopDesktop()
     fun statusText(): CharSequence
     fun detailsText(): CharSequence
@@ -159,7 +161,7 @@ class Menus(private val host: MenuHost) {
                 Tile("◎", { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
                 Tile("⏯", { tr("Play e pausa", "Play and pause") }) { DesktopSession.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
                 Tile("−", { tr("Volume giù", "Volume down") }) { host.volume(false) },
-                Tile("＋", { tr("Volume su", "Volume up") }) { host.volume(true) },
+                Tile("＋", { tr("Volume su", "Volume up") + " · " + host.volumeNow }) { host.volume(true) },
                 Tile("✋", { if (HandInput.enabled) tr("Allinea le mani", "Align hands") else tr("Usa le mani", "Use hands") }, { HandInput.enabled }, close = true) {
                     if (HandInput.enabled) HandInput.recalibrate() else host.startHands()
                 },
@@ -224,7 +226,7 @@ class Menus(private val host: MenuHost) {
                 key("»", tr("Avanti di 10 s", "Forward 10 s"), KeyEvent.KEYCODE_DPAD_RIGHT),
                 key("↩", tr("Indietro", "Back"), KeyEvent.KEYCODE_BACK, true),
                 Tile("−", { tr("Volume giù", "Volume down") }) { host.volume(false) },
-                Tile("＋", { tr("Volume su", "Volume up") }) { host.volume(true) },
+                Tile("＋", { tr("Volume su", "Volume up") + " · " + host.volumeNow }) { host.volume(true) },
                 Tile("⊕", { tr("Schermo più grande", "Bigger screen") }) { Prefs.zoomAll(1.15f); Prefs.save() },
                 Tile("⊖", { tr("Schermo più piccolo", "Smaller screen") }) { Prefs.zoomAll(1 / 1.15f); Prefs.save() },
                 Tile("⌨", { tr("Tastiera", "Keyboard") }) { HoloDesk.showKeyboard() },

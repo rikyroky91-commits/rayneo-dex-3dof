@@ -74,6 +74,8 @@ class HandPose {
     private var dipY = 0f
     private var restUntil = 0L
     private var since = 0L
+    private var wideAt = 0L
+    private var mayFist = false
     private var done = false
     private var other = 0
     private var otherAt = 0L
@@ -91,7 +93,7 @@ class HandPose {
         flick = false
         pinch(dist(w, 4, 8) / hand, t, steady)
         // chiudendo il pugno pollice e indice si toccano: non è un clic. Chi trascina può invece stringere le altre dita
-        val fist = fist(w) && !(pinched && t - pinchedAt > 300_000_000L)
+        val fist = fist(w, if (pinched) 1.2f else 1.1f) && !(pinched && t - pinchedAt > 300_000_000L)
         if (fist) {
             if (pinched) cancel()
             closing = false
@@ -104,7 +106,9 @@ class HandPose {
         // per puntare basta che non sia chiuso nel pugno: verso la camera, o mentre va al pollice, sembra più corto
         pointing = pinched || index || dist(w, 0, 8) > dist(w, 0, 6)
         fired = Sign.NONE
-        val now = if (fist) Sign.FIST else if (pinched || !index) Sign.NONE else read(w)
+        // il pugno vale solo se prima la mano era aperta, e una volta sola per apertura: a dita piegate il menu si apriva e chiudeva da solo
+        if (!index || fist) wideAt = 0L else if (wideAt == 0L) wideAt = t else if (t - wideAt >= 400_000_000L) mayFist = true
+        val now = if (fist && (mayFist || sign == Sign.FIST)) Sign.FIST else if (fist || pinched || !index) Sign.NONE else read(w)
         if (now != sign) {
             // qualche fotogramma letto male non azzera un gesto già tenuto
             if (sign != Sign.NONE && !pinched) {
@@ -136,6 +140,7 @@ class HandPose {
         if (hold >= 1f) {
             done = true
             fired = sign
+            if (sign == Sign.FIST) mayFist = false
         }
     }
 
@@ -209,17 +214,22 @@ class HandPose {
             return
         }
         dipLow = minOf(dipLow, gap)
-        val moved = (x - dipX) * (x - dipX) + (y - dipY) * (y - dipY) > 0.02f * 0.02f
         dipBend = maxOf(dipBend, kotlin.math.abs(mid - dipMid))
         dipMove = maxOf(dipMove, kotlin.math.hypot(x - dipX, y - dipY))
-        if (!steady || moved || t - dipAt > 550_000_000L || dipBend > 0.3f) {
+        val moved = dipMove > 0.035f
+        if (moved || t - dipAt > 550_000_000L || dipBend > 0.45f) {
             if (dipLow < dipFrom * LOOSE) missed = "%s %.2f>%.2f medio %.2f mano %.1f cm".format(java.util.Locale.US,
-                if (!steady) "in volo" else if (moved) "spostata" else if (dipBend > 0.3f) "medio piegato" else "lento", dipFrom, dipLow, dipBend, dipMove * 100)
+                if (moved) "spostata" else if (dipBend > 0.45f) "medio piegato" else "lento", dipFrom, dipLow, dipBend, dipMove * 100)
             dipAt = 0L
             restUntil = t + 300_000_000L
         } else if (gap > dipLow + 0.6f * (dipFrom - dipLow)) {
-            // viste chiudersi poco: vale solo a mano immobile e medio fermo (4 persi su 12, tutti così, 2026-12-22)
-            val sure = dipLow < dipFrom * 0.6f || (dipLow < dipFrom * LOOSE && dipMove < 0.01f && dipBend < 0.2f)
+            // più un indizio è debole, più gli altri devono essere netti. Con limiti uguali per tutti (2 cm, medio 0,3) se ne perdevano
+            // 26 in 8 minuti, molti con le dita chiuse a metà e la mano spostata di 2,0-2,4 cm (2026-12-22)
+            val sure = when {
+                dipBend > 0.3f -> dipLow < dipFrom * 0.5f && dipMove < 0.01f
+                dipMove > 0.02f -> dipLow < dipFrom * 0.6f && dipBend < 0.2f
+                else -> dipLow < dipFrom * 0.6f || (dipLow < dipFrom * LOOSE && dipMove < 0.01f && dipBend < 0.2f)
+            }
             if (dipLow < 0.6f && !sure && dipLow < dipFrom * LOOSE) missed = "incerto %.2f>%.2f medio %.2f mano %.1f cm".format(java.util.Locale.US, dipFrom, dipLow, dipBend, dipMove * 100)
             if (dipLow < 0.65f && sure && t - dipAt >= 40_000_000L) {
                 flick = true
@@ -239,8 +249,18 @@ class HandPose {
         openSince = 0L
     }
 
-    private fun fist(w: FloatArray) = dist(w, 0, 8) < dist(w, 0, 6) * 0.95f && dist(w, 0, 12) < dist(w, 0, 10) &&
-        dist(w, 0, 16) < dist(w, 0, 14) && dist(w, 0, 20) < dist(w, 0, 18)
+    /**
+     * Pugno vero: i polpastrelli tornano verso il polso, vicini quanto le nocche ([k]). Prima bastavano dita un po' piegate: nella prova del
+     * 2026-12-22, con la mano vicina al telefono, il puntatore si fermava e il menu è partito 11 volte.
+     */
+    private fun fist(w: FloatArray, k: Float) = curl(w) < k
+
+    /** Il dito meno chiuso: distanza dal polso del polpastrello rispetto alla nocca. Pugno sotto 1, dita distese quasi 2. */
+    fun curl(w: FloatArray): Float {
+        var most = 0f
+        for (base in intArrayOf(5, 9, 13, 17)) most = maxOf(most, dist(w, 0, base + 3) / dist(w, 0, base).coerceAtLeast(0.01f))
+        return most
+    }
 
     private fun read(w: FloatArray): Sign {
         if (!extended(w, 10, 12)) return Sign.NONE

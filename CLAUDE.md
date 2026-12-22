@@ -309,7 +309,7 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   Verticale, orizzontale e capovolto li decide la gravità (`PhoneTurn.quarter`), **non** la rotazione dello schermo, che è bloccata. Tutta la
   catena punto → camera → immagine → angoli è provata nei test per 3 posizioni x 6 rotazioni x 2 inclinazioni. Vale anche per il 6DoF.
 - **Gesti** (`HandPose.Sign`): pizzico = tocco vero (`injectTouch`), due mani = due dita, V (0,45 s) = clic destro dove si mirava prima del
-  gesto, tre dita (0,6 s) = Indietro, pugno fermo (1,2 s) = Holo Desk, due pugni = ricentra. **Mai il palmo aperto**: è la posa di chi punta, il menu si apriva da solo
+  gesto, tre dita (0,6 s) = Indietro, pugno vero e fermo (1,2 s, partendo da mano aperta) = Holo Desk, due pugni = ricentra. **Mai il palmo aperto**: è la posa di chi punta, il menu si apriva da solo
   (2 volte in 40 s anche con 1,1 s, dita dritte e mano ferma, v0.1.91) e il puntatore si fermava a tratti. Un tocco fuori dal menu lo chiude e arriva sotto.
 - **Tastiera negli occhiali** (`HoloKeys`, `HoloDesk.showKeyboard`, `desktop/Typing`): si apre quando Android apre la sua sul telefono, o dal
   menu. Sta sotto allo sguardo e non blocca il desktop quando si usano le mani. Con mouse o touchpad invece prende lei il puntatore (`HoloDesk.modal`): prima non si premeva
@@ -351,6 +351,12 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   dice nel registro («pizzico scartato» e perché).
 - **Profilo «Light» del telefono** (2026-12-22, un minuto di mani): 41 immagini al secondo contro 43 con Standard, 44 ms contro 39; sensori sempre a 497 Hz. Calore 1 invece
   di 2, ma la prova era più corta: non è un confronto pulito.
+- **Prova della v0.1.104** (letta il 2026-12-22): 26 pizzichi veloci scartati in 8 minuti, quasi metà per 2,0-2,8 cm di spostamento con le dita chiuse nettamente; mano
+  rilassata vicino al telefono (22-33 cm) presa 11 volte per un pugno, con il menu che si apriva e chiudeva; clic partiti appena la mano ricompariva. Ora: limiti
+  incrociati in `dip` (3,5 cm solo se il resto è netto), pugno vero (`HandPose.curl`) e una volta sola dopo una mano aperta, niente clic nei primi 1,3 s
+  (0,4 se era sparita da poco). Nel registro «al bordo N» = mano che sta uscendo dall'immagine; nel diario righe `f,` = mano vista ma chiusa. Da provare dal vivo.
+- **Audio «muto» dagli occhiali**: l'uscita era giusta ma il volume HDMI era 5 su 15 (-30 dB). Android tiene un volume per ogni uscita; l'Holo Desk ora lo mostra.
+- **Sfondo nero**: gli schermi virtuali usano lo sfondo della Home del telefono; un tema scuro o ad alto contrasto lo cambia anche negli occhiali.
 - **Aggancio meno forte** (`Prefs.snapLevel`, chiesto dall'utente): di serie «leggero» (14 px dal bordo, dentro all'icona ci si muove a metà velocità).
 - **Non aprire finestre né installare mentre l'utente prova**: controllare prima il registro («mano in ...», viso) e chiedere.
 - **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non

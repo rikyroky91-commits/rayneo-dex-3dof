@@ -563,6 +563,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun pair() = startPairing()
     override fun reconnect() = ShizukuBridge.connect()
     override fun stopDesktop() = stopAll()
+    override val volumeNow get() = "${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}"
+
     override fun volume(up: Boolean) {
         audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
         keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) // altrimenti lo si rimetterebbe com'era

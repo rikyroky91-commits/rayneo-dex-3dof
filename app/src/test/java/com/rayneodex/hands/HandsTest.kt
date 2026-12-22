@@ -144,11 +144,16 @@ class HandsTest {
     @Test
     fun ogniGestoScattaUnaVoltaSola() {
         assertEquals("mano aperta: si punta e basta", emptyList<HandPose.Sign>(), held(HandPose(), fingers(0, 1, 2, 3), 1, 90))
-        assertEquals(listOf(HandPose.Sign.FIST), held(HandPose(), fist, 1, 60))
+        val h = HandPose()
+        held(h, hand(.07f), 1, 15)
+        assertEquals(listOf(HandPose.Sign.FIST), held(h, fist, 600_000_000L, 60))
+        assertEquals("senza riaprire la mano non si ripete", emptyList<HandPose.Sign>(), held(h, half, 2_700_000_000L, 10) + held(h, fist, 3_100_000_000L, 60))
         assertEquals(listOf(HandPose.Sign.THREE), held(HandPose(), fingers(0, 1, 2), 1, 60))
         assertEquals(listOf(HandPose.Sign.V), held(HandPose(), fingers(0, 1), 1, 60))
         assertEquals(emptyList<HandPose.Sign>(), held(HandPose(), fingers(0), 1, 60)) // solo indice: si punta
-        assertEquals(emptyList<HandPose.Sign>(), held(HandPose(), fist, 1, 20)) // troppo breve
+        assertEquals(emptyList<HandPose.Sign>(), held(HandPose().also { held(it, hand(.07f), 1, 15) }, fist, 600_000_000L, 20)) // troppo breve
+        assertEquals("comparsa già chiusa", emptyList<HandPose.Sign>(), held(HandPose(), fist, 1, 60))
+        assertEquals("dita solo piegate", emptyList<HandPose.Sign>(), held(HandPose().also { held(it, hand(.07f), 1, 15) }, half, 600_000_000L, 60))
     }
 
     @Test
@@ -202,6 +207,7 @@ class HandsTest {
         assertEquals("a due terzi, mano che scivola piano", 0, run(half, still = false, open = .075f, step = .003f))
         assertEquals("chiusura netta, mano che scivola piano", 1, run(quick, still = false, step = .003f))
         assertEquals("mano che si sposta", 0, run(quick, still = false))
+        assertEquals("chiusura netta, mano spostata di 2-3 cm", 1, run(quick, still = false, step = .005f))
         assertEquals("mano in volo", 0, run(quick, steady = false))
         assertEquals("si chiude tutta la mano", 0, run(quick, curl = true))
         assertEquals("troppo poco", 0, run(listOf(.09f, .08f, .072f, .08f, .09f)))
@@ -211,9 +217,13 @@ class HandsTest {
 
     private val fist get() = hand(.07f, fingers = false, index = false)
 
+    /** Dita piegate a metà, come tenendo la mano rilassata vicino al telefono: prima valeva come pugno. */
+    private val half get() = fist.also { for (k in 0..3) { it[(k * 4 + 7) * 3 + 1] = -.04f; it[(k * 4 + 8) * 3 + 1] = -.02f } }
+
     @Test
     fun spostandoLaManoNonPartonoGesti() {
         val h = HandPose()
+        held(h, hand(.07f), -600_000_000L, 15)
         for (i in 0..60) {
             h.update(fist, 1 + i * 33_000_000L, i * .01f, 0f)
             assertEquals(HandPose.Sign.NONE, h.fired)
