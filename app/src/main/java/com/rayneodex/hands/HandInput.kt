@@ -279,7 +279,7 @@ object HandInput {
         val z = HandAim.depth(h.world, h.px, focal)
         // alzando la mano, o spostandola in fretta, non si clicca
         o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > 600_000_000L && (!Prefs.handMouse || o.mouse.speed < 40f))
-        if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
+        if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         record?.add(h, o.pose, t)
         val facing = Prefs.cameraSpot != CameraSpot.BODY
         o.shape = seen(h.world, facing)
@@ -321,7 +321,7 @@ object HandInput {
         if (!aim.angles(rot, if (spot == CameraSpot.BODY) null else eye, tip, ang, spot)) return
         var yaw = o.fx.filter(ang[0], dt)
         var pitch = o.fy.filter(ang[1], dt)
-        val pressed = o.pose.pinched && !was
+        val pressed = (o.pose.pinched && !was) || o.pose.flick
         aimed++
         if (pressed) pinches++
 
@@ -367,7 +367,7 @@ object HandInput {
     /** La mano muove il puntatore come un mouse ([HandMouse]). */
     private fun mouse(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, z: Float, turn: Int, front: Boolean, t: Long, wasOpen: Boolean) {
         val m = o.mouse
-        val pressed = o.pose.pinched && wasOpen
+        val pressed = (o.pose.pinched && wasOpen) || o.pose.flick
         aimed++
         if (pressed) pinches++
         // nocche di indice e medio: pizzicando restano ferme
@@ -479,6 +479,14 @@ object HandInput {
                 if (o.screen !== screen) o.touch.release()
                 o.screen = screen
                 o.touch.pressAt(x, y, o.closingAt)
+                // chiudendo le dita la mano si sposta: su un'icona o un pulsante quasi sempre si vuole cliccare, e i nostri
+                // pulsanti non si trascinano mai
+                o.touch.slop = when {
+                    ScreenButtons.hit(screen.displayId, o.touch.x, o.touch.y) != null -> Float.MAX_VALUE
+                    o.snap != null -> 130f
+                    else -> 80f
+                }
+                if (o.pose.flick) Log.i("RayNeoDesk", "mani: pizzico veloce")
                 o.pinchedAt = t
                 // due mani chiuse = due dita vere, subito; con una sola si aspetta di capire se è un clic o un trascinamento
                 val other = hands.values.firstOrNull { it !== o && it.touch.down && displayOf(it) == displayOf(o) }
@@ -508,7 +516,7 @@ object HandInput {
                 // mira assistita; con le dita che si chiudono il bersaglio è già scelto
                 if (!o.pose.closing) o.snap = if (cinema) null else SnapTargets.at(screen.displayId, x, y, o.snap)
                 val s = o.snap
-                if (!o.pose.closing) o.touch.hover(s?.x(x) ?: x, s?.y(y) ?: y, t)
+                if (!o.pose.closing) o.touch.hover(s?.x(x, Prefs.snapLevel) ?: x, s?.y(y, Prefs.snapLevel) ?: y, t)
             }
         }
     }

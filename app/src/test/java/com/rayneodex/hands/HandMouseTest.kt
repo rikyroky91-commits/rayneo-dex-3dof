@@ -82,6 +82,11 @@ class HandMouseTest {
         assertSame(b, SnapTargets.pick(all, 205f, 130f, a))
         assertNull(SnapTargets.pick(all, 600f, 500f, a))
         assertEquals(130f, a.x(90f), 0f)
+        // leggero: aggancia solo da vicino e dentro all'icona ci si muove ancora
+        assertNull(SnapTargets.pick(all, 80f, 130f, null, SnapTargets.LIGHT))
+        assertSame(a, SnapTargets.pick(all, 92f, 130f, null, SnapTargets.LIGHT))
+        assertSame(b, SnapTargets.pick(all, 185f, 130f, a, SnapTargets.LIGHT))
+        assertEquals(140f, a.x(150f, SnapTargets.LIGHT), 0f); assertEquals(112f, a.x(60f, SnapTargets.LIGHT), 0f)
         // una riga larga aggancia solo in verticale
         val row = Box(0f, 300f, 900f, 360f)
         assertEquals(500f, row.x(500f), 0f); assertEquals(330f, row.y(310f), 0f)

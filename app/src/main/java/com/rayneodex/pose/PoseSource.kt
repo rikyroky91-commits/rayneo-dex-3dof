@@ -26,6 +26,9 @@ object PoseHub {
     /** Occhiali collegati (display o USB): la testa la sanno solo loro, mai il telefono. */
     @Volatile var glassesPresent = false
 
+    /** Solo per i video dimostrativi: finché c'è, la testa vera non conta. */
+    @Volatile var tour: HeadTour? = null
+
     private val followLock = Any()
     private val followAnchor = Quat()
     private var followInit = false
@@ -56,6 +59,7 @@ object PoseHub {
     }
 
     fun computeHead(nowNanos: Long, out: FloatArray, advanceFollow: Boolean = true): Boolean {
+        tour?.let { if (it.head(nowNanos, out)) return true else tour = null }
         val ok = active()?.computeHead(nowNanos, out) ?: false
         if (!ok) {
             if (advanceFollow) resetFollow()

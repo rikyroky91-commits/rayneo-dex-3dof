@@ -44,6 +44,7 @@ interface MenuHost {
 class Menus(private val host: MenuHost) {
     private val size = listOf(tr("Grandi", "Large"), tr("Normali", "Normal"), tr("Piccole, 4K", "Small, 4K"))
     private val colors = listOf(tr("Normali", "Normal"), tr("Vivaci", "Vivid"), "HDR")
+    private val snap = listOf(tr("Spento", "Off"), tr("Leggero", "Light"), tr("Forte", "Strong"))
     private val room = listOf(tr("Spento", "Off"), tr("Luce", "Glow"), tr("Sala", "Theatre"), tr("Stelle", "Stars"))
     private val depth = listOf(tr("Spento", "Off"), tr("Morbido", "Soft"), tr("Naturale", "Natural"), tr("Forte", "Strong"))
     private val seat = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Ampio", "Wide"))
@@ -109,6 +110,7 @@ class Menus(private val host: MenuHost) {
                 options = spots, get = { Prefs.cameraSpot.coerceAtLeast(0) }) { Prefs.cameraSpot = it; host.spotChanged() },
             Item.Act(tr("Usa le mani", "Use your hands"), tr("Le immagini della camera restano sul telefono e non vengono salvate.", "Camera images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
             Item.Slide(tr("Velocità del puntatore con la mano", "Hand pointer speed"), tr("Più alta: basta muovere meno la mano.", "Higher: smaller hand movements are enough."), min = 0.4f, max = 2.5f, normal = 1f, show = { "×%.1f".format(it) }, curve = true, get = { Prefs.handGain }) { Prefs.handGain = it },
+            Item.Pick(tr("Aggancio alle icone", "Snap to icons"), tr("Quanto il puntatore si attacca a icone e pulsanti vicini. Forte trema meno, ma ti sposta di più.", "How much the pointer sticks to nearby icons and buttons. Strong shakes less but pulls you more."), options = snap, get = { Prefs.snapLevel }) { Prefs.snapLevel = it },
             Item.Toggle(tr("Mostra le mani", "Show your hands"), tr("Disegna negli occhiali la sagoma della mano attorno al puntatore: vedi le dita chiudersi. Nel Cinema non compare.", "Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema."), get = { Prefs.showHands }) { Prefs.showHands = it },
             Item.Toggle(tr("Scorri piegando il polso", "Scroll by bending your wrist"), tr("Tieni chiusi pollice e indice e piega la mano in su o in giù: la pagina scorre finché resti piegato. Per trascinare muovi tutta la mano.", "Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand."), get = { Prefs.wristScroll }) { Prefs.wristScroll = it },
             Item.Slide(tr("Velocità dello scorrimento col polso", "Wrist scroll speed"), tr("Più alta: basta piegare meno.", "Higher: a smaller bend is enough."), min = 0.4f, max = 2.5f, normal = 1f, show = { "×%.1f".format(it) }, curve = true, get = { Prefs.wristSpeed }) { Prefs.wristSpeed = it },
@@ -192,6 +194,7 @@ class Menus(private val host: MenuHost) {
                 Tile("⊖", { tr("Più lontani", "Farther") }) { save { Prefs.zoomAll(1 / 1.15f) } },
                 Tile("◠", { if (Prefs.curved) tr("Curvi", "Curved") else tr("Piatti", "Flat") }, { Prefs.curved }) { save { Prefs.curved = !Prefs.curved } },
                 Tile("◐", { tr("Colori: ", "Colours: ") + if (Prefs.colors == Prefs.COLORS_HDR) "HDR" else colors[Prefs.colors].lowercase() }, { Prefs.colors > 0 }) { save { Prefs.colors = next(Prefs.colors, colors) }; HdrVeil.refresh() },
+                Tile("⌖", { tr("Aggancio: ", "Snap: ") + snap[Prefs.snapLevel].lowercase() }, { Prefs.snapLevel > 0 }) { save { Prefs.snapLevel = next(Prefs.snapLevel, snap) } },
                 Tile("⇄", { tr("Mi seguono", "Follow me") }, { Prefs.smoothFollow }) { save { Prefs.smoothFollow = !Prefs.smoothFollow }; PoseHub.recenter() },
             )),
             // l'elenco sta negli occhiali: sul telefono, nero, non si vedrebbe

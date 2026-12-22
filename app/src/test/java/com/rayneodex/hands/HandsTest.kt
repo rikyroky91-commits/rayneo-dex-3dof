@@ -182,6 +182,29 @@ class HandsTest {
         see(.045f, 20); assertFalse(h.pinched); assertTrue("rimaste socchiuse: mano rilassata", h.cancelled)
     }
 
+    @Test
+    fun ilPizzicoVeloceVale() {
+        fun run(gaps: List<Float>, still: Boolean = true, steady: Boolean = true, curl: Boolean = false): Int {
+            val h = HandPose()
+            var n = 0
+            for ((i, g) in (List(20) { .1f } + gaps + List(12) { .1f }).withIndex()) {
+                val w = hand(g)
+                if (curl && g < .08f) for (k in listOf(12, 16, 20)) w[k * 3 + 1] = -.01f // si piegano anche le altre dita
+                h.update(w, 1 + i * 22_000_000L, if (still) 0f else i * .01f, 0f, steady)
+                if (h.flick) { n++; assertFalse(h.pinched); assertFalse(h.cancelled) }
+            }
+            return n
+        }
+        val quick = listOf(.075f, .055f, .047f, .048f, .06f, .085f) // mai sotto 0,5: prima si perdeva
+        assertEquals(1, run(quick))
+        assertEquals("mano che si sposta", 0, run(quick, still = false))
+        assertEquals("mano in volo", 0, run(quick, steady = false))
+        assertEquals("si chiude tutta la mano", 0, run(quick, curl = true))
+        assertEquals("troppo poco", 0, run(listOf(.09f, .08f, .072f, .08f, .09f)))
+        assertEquals("chiuse piano e rimaste socchiuse", 0, run(List(40) { (.1f - it * .002f).coerceAtLeast(.05f) }))
+        assertEquals("un pizzico normale non vale due volte", 0, run(listOf(.06f, .03f) + List(8) { .015f } + listOf(.05f)))
+    }
+
     private val fist get() = hand(.07f, fingers = false, index = false)
 
     @Test

@@ -7,7 +7,9 @@ import kotlin.math.hypot
  * un attimo prima, e finché ci si muove poco resta fermo, così un tocco è un tocco e non un piccolo trascinamento.
  * Misure in pixel dello schermo. Solo conti.
  */
-class PinchTouch(private val slop: Float = 14f, private val backNs: Long = 110_000_000L) {
+class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
+    /** Di quanto ci si deve spostare perché diventi un trascinamento. */
+    var slop = slop
     private val ht = LongArray(16)
     private val hx = FloatArray(16)
     private val hy = FloatArray(16)

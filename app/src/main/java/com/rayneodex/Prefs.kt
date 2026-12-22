@@ -77,6 +77,8 @@ object Prefs {
     /** Pizzico tenuto + polso piegato = rotella (hands/WristScroll). */
     @Volatile var wristScroll = true
     @Volatile var wristSpeed = 1f
+    /** Mira assistita (desktop/SnapTargets): 0 = spenta, 1 = leggera, 2 = forte. */
+    @Volatile var snapLevel = 1
     /** Sagoma delle mani negli occhiali (render/HandGhost). */
     @Volatile var showHands = true
     /** Dove sta il telefono per mani e 6DoF (hands/CameraSpot); -1 = non ancora scelto. */
@@ -141,6 +143,7 @@ object Prefs {
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
+        snapLevel = p.getInt("snapLevel", snapLevel).coerceIn(0, 2)
         showHands = p.getBoolean("showHands", showHands)
         cameraSpot = p.getInt("cameraSpot", cameraSpot).coerceIn(-1, 2)
         depth3d = p.getInt("depth3d", depth3d).coerceIn(0, 3)
@@ -185,6 +188,7 @@ object Prefs {
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
             ?.putFloat("wristSpeed", wristSpeed)
+            ?.putInt("snapLevel", snapLevel)
             ?.putBoolean("showHands", showHands)
             ?.putInt("video3d", video3d)
             ?.putInt("depth3d", depth3d)

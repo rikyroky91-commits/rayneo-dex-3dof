@@ -40,6 +40,7 @@ class HandPose {
     private var seen = 0
     private val pastT = LongArray(32)
     private val pastGap = FloatArray(32)
+    private val pastMid = FloatArray(32)
     private var past = 0
     private var openSince = 0L
     /** La mano si è riaperta davvero dopo l'ultimo pizzico: solo allora può farne un altro. */
@@ -55,6 +56,19 @@ class HandPose {
     /** Pollice e indice si stanno avvicinando: il bersaglio si blocca adesso, prima del pizzico. */
     var closing = false
         private set
+    /** Pizzico veloce appena finito: le dita si sono avvicinate di colpo e riaperte, senza che la camera le vedesse toccarsi. */
+    var flick = false
+        private set
+    /** Quando era cominciato. */
+    var flickFrom = 0L
+        private set
+    private var dipAt = 0L
+    private var dipFrom = 0f
+    private var dipLow = 0f
+    private var dipMid = 0f
+    private var dipX = 0f
+    private var dipY = 0f
+    private var restUntil = 0L
     private var since = 0L
     private var done = false
     private var other = 0
@@ -70,6 +84,7 @@ class HandPose {
     fun update(w: FloatArray, t: Long, x: Float = 0f, y: Float = 0f, steady: Boolean = true) {
         begun = false
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
+        flick = false
         pinch(dist(w, 4, 8) / hand, t, steady)
         // chiudendo il pugno pollice e indice si toccano: non è un clic. Chi trascina può invece stringere le altre dita
         val fist = fist(w) && !(pinched && t - pinchedAt > 300_000_000L)
@@ -79,7 +94,8 @@ class HandPose {
             armed = false
             openSince = 0L
             shut = 0
-        }
+            dipAt = 0L
+        } else dip(t, x, y, dist(w, 0, 12) / hand, steady)
         val index = extended(w, 6, 8)
         // per puntare basta che non sia chiuso nel pugno: verso la camera, o mentre va al pollice, sembra più corto
         pointing = pinched || index || dist(w, 0, 8) > dist(w, 0, 6)
@@ -161,6 +177,48 @@ class HandPose {
         val near = !pinched && armed && (low || (gap < 0.7f && before - gap > 0.12f) || (gap < 0.5f && peak > 0.62f))
         if (!near) closingAt = 0L else if (closingAt == 0L) closingAt = t
         closing = near && t - closingAt < 400_000_000L
+    }
+
+    /**
+     * Un colpetto di dita dura un decimo di secondo e la camera ne vede solo l'avvicinarsi: nelle prove del 2026-12-22 se ne
+     * perdevano 21 su 31. Vale se la distanza crolla e torna su in fretta, a mano ferma e senza che il medio si pieghi con l'indice
+     * (altrimenti è la mano che si chiude o si gira).
+     */
+    private fun dip(t: Long, x: Float, y: Float, mid: Float, steady: Boolean) {
+        pastMid[(past - 1) % 32] = mid
+        if (pinched) {
+            dipAt = 0L
+            restUntil = t + 300_000_000L
+            return
+        }
+        if (dipAt == 0L) {
+            var peak = 0f
+            var open = mid // il medio com'era a dita aperte
+            for (i in 0 until minOf(past, 32)) if (t - pastT[i] < 300_000_000L && pastGap[i] > peak) { peak = pastGap[i]; open = pastMid[i] }
+            if (!armed || !steady || t < restUntil || peak < 0.7f || gap > peak * 0.8f) return
+            dipAt = t
+            dipFrom = peak
+            dipLow = gap
+            dipMid = open
+            dipX = x; dipY = y
+            return
+        }
+        dipLow = minOf(dipLow, gap)
+        val moved = (x - dipX) * (x - dipX) + (y - dipY) * (y - dipY) > 0.02f * 0.02f
+        if (!steady || moved || t - dipAt > 450_000_000L || kotlin.math.abs(mid - dipMid) > 0.3f) {
+            dipAt = 0L
+            restUntil = t + 300_000_000L
+        } else if (gap > dipLow + 0.6f * (dipFrom - dipLow)) {
+            if (dipLow < 0.6f && dipLow < dipFrom * 0.6f && t - dipAt >= 40_000_000L) {
+                flick = true
+                flickFrom = dipAt
+                cancelled = false
+                armed = false
+                openSince = 0L
+                restUntil = t + 300_000_000L
+            }
+            dipAt = 0L
+        }
     }
 
     private fun cancel() {

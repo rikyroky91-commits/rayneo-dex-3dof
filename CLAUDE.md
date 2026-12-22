@@ -252,6 +252,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   comandi nascosti in «Vista».
 - **HDR «rimasto acceso» tornando sul desktop** (letto il 2026-12-22): YouTube, passato dal display HDR degli occhiali, continua con il flusso HDR anche
   nella finestra (strato `BT2020_ITU_PQ` sul display virtuale) e SurfaceFlinger lo converte in SDR. Il desktop resta SDR. All'utente piace: non toglierlo.
+- L'utente ha poi precisato che era più ricco **tutto il desktop**, non solo il video. Ipotesi: gli occhiali restano in modalità HDR dopo il video (né SurfaceFlinger né
+  il modulo grafico Exynos dicono in che modalità è il collegamento). `render/HdrVeil` (`Prefs.colors` = HDR) lo tiene acceso con uno strato trasparente BT.2020 PQ
+  agganciato alla superficie 3DoF; «Vivaci» è invece un ritocco nello shader. Da giudicare a occhio. Via adb: `RECORD --ei colori 0|1|2`.
+- **Video dimostrativi**: `RECORD --es giro 0:0:0,3:25:0` muove una testa finta (`pose/HeadTour`: secondi:destra:alto).
 - **Stanza** (`render/AmbientRoom`, `shizuku/VideoColors`, `Prefs.ambient`): strato SDR 960x540 dell'app sotto alla copia del video; colori
   con `captureLayers` (per riflessione) 8 volte al secondo. Shader eseguiti in un browser. Misurato (2026-12-22): con la stanza
   accesa il video HDR10 di YouTube resta `DEVICE`, e lo strato della stanza pure; a occhio non ancora giudicato. Se l'HDR si perde: ambiente «spento». `Prefs.cinemaDeg` = 33°, separato dagli schermi del desktop.
@@ -330,6 +334,11 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   respiro sbloccava tutto. Anche il 6DoF: il ritorno al centro dopo 12 s ora aspetta un movimento della testa, prima sembrava una deriva.
 - **Scorrere col polso** (`WristScroll`, chiesto dall'utente): pizzico tenuto e mano piegata in su o in giù = rotella continua, più è piegata più va veloce. Se si sposta il polso
   è un trascinamento. Da tarare sulla mano vera (soglie 13° e 8°).
+- **Pizzichi persi** (letto dal vivo il 2026-12-22, v0.1.94-98): su 31 chiusure nette 10 prese; poi molte di quelle prese diventavano trascinamenti, perché chiudendo le
+  dita la mano si sposta di 100-110 px e la soglia era 60. Ora `HandPose.dip`/`flick` riconosce il colpetto veloce (le dita si avvicinano di colpo e si riaprono, mano
+  ferma, medio fermo) e la soglia è 130 px su un'icona agganciata, 80 altrove, infinita sui nostri pulsanti. Da rileggere nel registro: «pizzico veloce».
+- **Aggancio meno forte** (`Prefs.snapLevel`, chiesto dall'utente): di serie «leggero» (14 px dal bordo, dentro all'icona ci si muove a metà velocità).
+- **Non aprire finestre né installare mentre l'utente prova**: controllare prima il registro («mano in ...», viso) e chiedere.
 - **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non
   piaceva («bruttissime»): dita affusolate su curve continue, palmo arrotondato, contorno sottile, polso che sfuma. Azzurra = pizzico, verde = scorre,
   arancio = gesto in corso. Nel Cinema non c'è (lì il disegno OpenGL non si vede).
