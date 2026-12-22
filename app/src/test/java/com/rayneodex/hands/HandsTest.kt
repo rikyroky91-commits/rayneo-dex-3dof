@@ -184,22 +184,23 @@ class HandsTest {
 
     @Test
     fun ilPizzicoVeloceVale() {
-        fun run(gaps: List<Float>, still: Boolean = true, steady: Boolean = true, curl: Boolean = false): Int {
+        fun run(gaps: List<Float>, still: Boolean = true, steady: Boolean = true, curl: Boolean = false, open: Float = .1f, step: Float = .01f): Int {
             val h = HandPose()
             var n = 0
-            for ((i, g) in (List(20) { .1f } + gaps + List(12) { .1f }).withIndex()) {
+            for ((i, g) in (List(20) { open } + gaps + List(12) { open }).withIndex()) {
                 val w = hand(g)
                 if (curl && g < .08f) for (k in listOf(12, 16, 20)) w[k * 3 + 1] = -.01f // si piegano anche le altre dita
-                h.update(w, 1 + i * 22_000_000L, if (still) 0f else i * .01f, 0f, steady)
+                h.update(w, 1 + i * 22_000_000L, if (still) 0f else i * step, 0f, steady)
                 if (h.flick) { n++; assertFalse(h.pinched); assertFalse(h.cancelled) }
             }
             return n
         }
         val quick = listOf(.075f, .055f, .047f, .048f, .06f, .085f) // mai sotto 0,5: prima si perdeva
         assertEquals(1, run(quick))
-        val half = listOf(.08f, .064f, .063f, .064f, .064f, .08f) // viste chiudersi solo a due terzi
-        assertEquals("mano immobile", 1, run(half))
-        assertEquals("a due terzi, mano che si sposta", 0, run(half, still = false))
+        val half = listOf(.06f, .049f, .048f, .049f, .049f, .06f) // da 0,83 a 0,53: i pizzichi persi nella prova del 2026-12-22
+        assertEquals("mano immobile", 1, run(half, open = .075f))
+        assertEquals("a due terzi, mano che scivola piano", 0, run(half, still = false, open = .075f, step = .003f))
+        assertEquals("chiusura netta, mano che scivola piano", 1, run(quick, still = false, step = .003f))
         assertEquals("mano che si sposta", 0, run(quick, still = false))
         assertEquals("mano in volo", 0, run(quick, steady = false))
         assertEquals("si chiude tutta la mano", 0, run(quick, curl = true))

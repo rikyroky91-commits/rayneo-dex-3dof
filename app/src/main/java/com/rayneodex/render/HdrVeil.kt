@@ -65,14 +65,14 @@ object HdrVeil {
     }
 
     private fun drop() {
+        buffer?.close()
+        buffer = null
         val l = layer ?: return
         layer = null
         if (l.isValid) SurfaceControl.Transaction().use { it.setVisibility(l, false).reparent(l, null).apply() }
         surface?.release()
         surface = null
         l.release()
-        buffer?.close()
-        buffer = null
         status = "spento"
     }
 
