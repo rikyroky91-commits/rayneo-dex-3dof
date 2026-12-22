@@ -5,7 +5,13 @@
 #include <android/hardware_buffer.h>
 #include <android/hardware_buffer_jni.h>
 #include <android/hdr_metadata.h>
-#include <android/surface_control.h>
+
+// <android/surface_control.h> si compila solo come C++: qui bastano queste
+typedef struct ASurfaceControl ASurfaceControl;
+typedef struct ASurfaceTransaction ASurfaceTransaction;
+void ASurfaceControl_release(ASurfaceControl *);
+void ASurfaceTransaction_setHdrMetadata_smpte2086(ASurfaceTransaction *, ASurfaceControl *, struct AHdrMetadata_smpte2086 *);
+void ASurfaceTransaction_setHdrMetadata_cta861_3(ASurfaceTransaction *, ASurfaceControl *, struct AHdrMetadata_cta861_3 *);
 
 typedef ASurfaceControl *(*ControlFrom)(JNIEnv *, jobject);
 typedef ASurfaceTransaction *(*TransactionFrom)(JNIEnv *, jobject);
