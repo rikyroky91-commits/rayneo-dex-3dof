@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import com.rayneodex.Prefs
 import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandAim
+import com.rayneodex.hands.HandInput
 import com.rayneodex.hands.HoloKeys
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.shizuku.ShizukuBridge
@@ -87,8 +88,11 @@ object HoloDesk {
     private var layer = HoloKeys.LETTERS
     private var shift = false
     @Volatile private var keys = HoloKeys.layout(layer, shift)
-    /** Il puntatore è del pannello, il desktop aspetta. */
-    val modal get() = open && !keyboard
+    /**
+     * Il puntatore è del pannello, il desktop aspetta. Con le mani la tastiera lascia libero il resto; mouse e touchpad hanno
+     * un puntatore solo, quindi finché è aperta scrivono lì: si chiude col suo ✕ o col clic destro.
+     */
+    val modal get() = open && (!keyboard || !HandInput.enabled)
     val height get() = if (keyboard) HoloKeys.H.toInt() else H
     private val tilt get() = if (keyboard) KEYS_TILT else 0f
 
@@ -101,6 +105,7 @@ object HoloDesk {
         hover = -1
         over = false
         keyboard = true
+        x = W / 2f; y = height / 2f
         open = true
         redraw()
     }
@@ -203,7 +208,7 @@ object HoloDesk {
     private fun moveDot() {
         val f = flat ?: return
         val k = scale(f)
-        val on = open && (!keyboard || over)
+        val on = modal || over
         try { ShizukuBridge.service?.movePanelDot(if (on) x * k else -100f, y * k) } catch (_: Throwable) {}
     }
 
@@ -259,7 +264,7 @@ object HoloDesk {
 
     fun move(dx: Float, dy: Float) {
         x = (x + dx * 0.9f).coerceIn(0f, W - 1f)
-        y = (y + dy * 0.9f).coerceIn(0f, H - 1f)
+        y = (y + dy * 0.9f).coerceIn(0f, height - 1f)
         track()
     }
 
@@ -321,7 +326,7 @@ object HoloDesk {
 
     /** Rotella: cambia pagina. */
     fun scroll(v: Float) {
-        if (kotlin.math.abs(v) < 0.6f || book.isEmpty()) return
+        if (keyboard || kotlin.math.abs(v) < 0.6f || book.isEmpty()) return
         page = (page + if (v < 0) 1 else -1).coerceIn(0, book.size - 1)
         redraw()
     }

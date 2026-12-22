@@ -327,7 +327,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(uPanelTexture, 0)
         GLES30.glUniform1i(uPanelDepth, 1)
         GLES30.glUniform1f(uPanelPop, pop)
-        GLES30.glUniform1f(uPanelDim, if (HoloDesk.modal || HoloDesk.message != null) 0.3f else 1f)
+        GLES30.glUniform1f(uPanelDim, if (HoloDesk.modal && !HoloDesk.keyboard || HoloDesk.message != null) 0.3f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, p.depth)

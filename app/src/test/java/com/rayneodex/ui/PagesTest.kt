@@ -120,7 +120,13 @@ class PagesTest {
         HoloDesk.visible = true
         HoloDesk.showKeyboard()
         save("$lang-keyboard", Bitmap.createBitmap(HoloDesk.W, HoloDesk.height, Bitmap.Config.ARGB_8888).also { HoloDesk.drawKeys(Canvas(it)) })
-        HoloDesk.close()
+        // con mouse e touchpad (mani spente) la tastiera si usa e si chiude
+        assertTrue(HoloDesk.modal)
+        HoloDesk.move(5000f, 5000f)
+        assertTrue(HoloDesk.y < HoloDesk.height)
+        HoloDesk.move(-80f, -40f)
+        HoloDesk.click()
+        assertTrue(!HoloDesk.open)
         HoloDesk.cinemaPages = menus.holoCinema()
         HoloDesk.enterCinema(9, 1920, 1080)
         for (i in HoloDesk.cinemaPages.indices) {
