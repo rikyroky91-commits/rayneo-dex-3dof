@@ -248,6 +248,8 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **6DoF da seduti** (`pose/FaceCamera`, `SeatTracker`, `Prefs.seatLevel`): rettangolo del viso dalle statistiche di Camera2 (nessuna
   immagine letta), rotazione tolta con i sensori del telefono, perno al polso a 12 cm. Risposta veloce dal modello del collo. Da verificare:
   che il viso si veda con gli occhiali addosso e col telefono poco inclinato (percentuale nello stato).
+- **3D sull'S26 Plus: gli occhiali restano neri** (2026-12-22). Passando al 3D si ricollegano e il telefono offre solo 640x480: scarta il 3840x1080
+  (sotto Android, dove l'app non arriva). `MainActivity.check3d` avvisa e scrive nel registro l'EDID. Succede anche su altri telefoni.
 - **3D** (`render/Stereo`): a 3840x1080 una vista per occhio, IPD 63 mm, ottica a 6 m (stima); «Video 3D» divide il video a schermo intero.
   In 3D il Cinema automatico è spento e il Cinema dal pulsante mostra l'immagine intera, senza 3DoF.
 - **3D dal 2D** (`render/DepthEngine`, `DepthMap`, `DepthCapture`, shader in `SpatialRenderer`): solo con gli occhiali in 3D. Rete MiDaS v2.1
@@ -270,7 +272,13 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Mira assistita** (`SnapTargets`, chiesta dall'utente): il puntatore si aggancia al riquadro cliccabile più vicino, con isteresi. I riquadri li
   legge il servizio shell con `UiAutomation` (`ScreenTargets`), solo a mani accese e solo le posizioni, mai i testi.
 - **Pizzico**: la camera spesso non vede le dita toccarsi (minimo 0,26-0,36 lunghezze di mano), quindi vale anche la chiusura netta rispetto a
-  quanto erano aperte. Il bersaglio si blocca quando le dita cominciano ad avvicinarsi (`HandPose.closing`) e il tocco va lì (`pressHere`).
+  quanto erano aperte. Il bersaglio si blocca quando le dita cominciano ad avvicinarsi (`HandPose.closing`) e il tocco va lì (`pressAt`).
+  A mano rilassata l'apertura è 0,45-0,55: la prima versione (v0.1.90) ci cliccava da sola, 32 volte in 70 s. Ora mediana di 3, due letture di
+  fila, riapertura obbligatoria, mano ferma e in vista da 0,6 s: ripassando la stessa prova, 14.
+- **Mai pressioni lunghe con le mani**: il clic parte riaprendo le dita (`HandInput.tap`), il dito si appoggia prima solo per trascinare o con due
+  mani. Una pressione lunga apriva il menu dell'icona e il clic dopo ha premuto «Rimuovi» (v0.1.90: cartella tolta dal desktop dell'utente).
+- **Icone e cartelle di DeX si rimettono via adb**: il registro di `HoneySpace.DataCache` elenca posizione e contenuto (`init items`, `deleteItem`);
+  `input -d <display> draganddrop` dalle Applicazioni al desktop, e `uiautomator dump --windows` per leggere dove sta tutto.
 - **Camera** (`Prefs.cameraSpot`, `hands/CameraSpot`): frontale davanti, posteriore davanti (telefono girato), posteriore addosso (guarda in
   avanti: niente viso, occhi stimati 30 cm sopra alla camera, vista allargata con `CONTROL_ZOOM_RATIO`, touchscreen bloccato tranne tre dita).
   Verticale, orizzontale e capovolto li decide la gravità (`PhoneTurn.quarter`), **non** la rotazione dello schermo, che è bloccata. Tutta la

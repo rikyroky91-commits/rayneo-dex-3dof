@@ -27,9 +27,12 @@ import kotlin.math.abs
 object HandInput {
     private class One(val key: String) {
         val pose = HandPose()
-        val touch = PinchTouch(slop = 24f)
+        val touch = PinchTouch(slop = 60f, backNs = 90_000_000L)
         val mouse = HandMouse()
         var snap: SnapTargets.Box? = null
+        /** Quando le dita hanno cominciato a chiudersi, e quando hanno chiuso. */
+        var closingAt = 0L
+        var pinchedAt = 0L
         /** Spostamento degli occhi quando ha toccato: trascinando non cambia. */
         val eyes = FloatArray(3)
         val fx = OneEuro(minCutoff = 1.3f, beta = 0.25f)
@@ -259,7 +262,9 @@ object HandInput {
         if (o.since == 0L) o.since = t
         val was = o.pose.pinched
         val z = HandAim.depth(h.world, h.px, focal)
-        o.pose.update(h.world, t, o.x * z, o.y * z)
+        // alzando la mano, o spostandola in fretta, non si clicca
+        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > 600_000_000L && (!Prefs.handMouse || o.mouse.speed < 40f))
+        if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         record?.add(h, o.pose, t)
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
@@ -413,19 +418,34 @@ object HandInput {
             pressed -> {
                 if (o.screen !== screen) o.touch.release()
                 o.screen = screen
-                o.touch.pressHere(x, y)
-                Log.i("RayNeoDesk", "mani: tocco %.0f,%.0f sullo schermo %d%s".format(o.touch.x, o.touch.y, screen.displayId, if (o.snap != null) ", agganciato" else ""))
-                press(o)
+                o.touch.pressAt(x, y, o.closingAt)
+                o.pinchedAt = t
+                // due mani chiuse = due dita vere, subito; con una sola si aspetta di capire se è un clic o un trascinamento
+                val other = hands.values.firstOrNull { it !== o && it.touch.down && displayOf(it) == displayOf(o) }
+                if (other != null) {
+                    if (other.contact < 0) press(other)
+                    press(o)
+                }
             }
-            o.touch.down && !o.pose.pinched -> release(o)
-            o.touch.down -> if (o.touch.drag(x, y)) moveAll()
+            o.touch.down && !o.pose.pinched -> {
+                // Il clic parte aprendo le dita: tenerle chiuse non fa una pressione lunga, che apriva il menu dell'icona col suo
+                // «Rimuovi» (2026-12-22: cancellata una cartella dal desktop). Il clic destro è la V.
+                if (o.contact < 0 && !o.touch.moved && t - o.pinchedAt < 2_000_000_000L) tap(o, screen)
+                release(o)
+            }
+            o.touch.down -> {
+                val go = o.touch.drag(x, y)
+                // appena si muove davvero: il dito si appoggia dov'era il bersaglio e da lì trascina
+                if (o.touch.moved && o.contact < 0 && t - o.pinchedAt < 2_000_000_000L) press(o)
+                if (go) moveAll()
+            }
             else -> {
                 if (o.screen !== screen) o.touch.release()
                 o.screen = screen
                 // mira assistita; con le dita che si chiudono il bersaglio è già scelto
                 if (!o.pose.closing) o.snap = if (cinema) null else SnapTargets.at(screen.displayId, x, y, o.snap)
                 val s = o.snap
-                o.touch.hover(s?.x(x) ?: x, s?.y(y) ?: y, t)
+                if (!o.pose.closing) o.touch.hover(s?.x(x) ?: x, s?.y(y) ?: y, t)
             }
         }
     }
@@ -464,14 +484,23 @@ object HandInput {
 
     private fun displayOf(o: One) = if (Cinema.active) Cinema.displayId else o.screen?.displayId ?: -1
 
-    private fun press(o: One) {
+    /** Un clic: dito giù e su nello stesso punto. */
+    private fun tap(o: One, screen: DesktopSession.Screen) {
         val display = displayOf(o)
-        if (display < 0) return
+        if (display < 0 || held().isNotEmpty()) return
+        Log.i("RayNeoDesk", "mani: clic %.0f,%.0f sullo schermo %d%s".format(o.touch.x, o.touch.y, screen.displayId, if (o.snap != null) ", agganciato" else ""))
         ScreenButtons.hit(display, o.touch.x, o.touch.y)?.let {
-            DesktopSession.active = o.screen ?: return
+            DesktopSession.active = screen
             ScreenButtons.press(it)
             return
         }
+        press(o)
+    }
+
+    /** Appoggia il dito dove il pizzico è cominciato. */
+    private fun press(o: One) {
+        val display = displayOf(o)
+        if (display < 0) return
         val others = held()
         if (others.isNotEmpty() && display != contactDisplay) return // due dita valgono solo sullo stesso schermo
         o.contact = if (others.any { it.contact == 0 }) 1 else 0

@@ -1175,6 +1175,22 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         scheduleTickIfNeeded()
     }
 
+    /**
+     * In 3D gli occhiali chiedono 3840x1080. Se il telefono non lo accetta, il collegamento ripiega su 640x480 e restano neri:
+     * lo si dice sul telefono e si annota cosa chiedevano.
+     */
+    private fun check3d(id: Int) {
+        val d = displays.getDisplay(id) ?: return
+        val m = d.supportedModes
+        if (id == Display.DEFAULT_DISPLAY || m.isEmpty() || m.any { it.physicalWidth > 640 } || !d.name.contains("glass", true)) return
+        Log.w(TAG, "occhiali in 3D: il telefono offre solo ${m[0].physicalWidth}x${m[0].physicalHeight}")
+        android.widget.Toast.makeText(this, tr("Questo telefono non accetta il 3D degli occhiali: ripremi i due tasti per tornare al 2D", "This phone does not accept the glasses' 3D mode: press the two buttons again to return to 2D"), android.widget.Toast.LENGTH_LONG).show()
+        Thread {
+            val s = try { ShizukuBridge.service?.exec("cat /sys/class/drm/card*-DP-*/modes; od -An -v -tx1 /sys/class/drm/card*-DP-*/edid") } catch (_: Throwable) { null }
+            Log.w(TAG, "occhiali in 3D, EDID: ${s?.replace(Regex("\\s+"), " ")}")
+        }.start()
+    }
+
     private fun findGlassesDisplay(): Display? = GlassesDisplay.find(displays)
 
     private fun showRenderer() {
@@ -1260,6 +1276,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             // Occhiali collegati mentre il desktop è già attivo: avvia subito anche l'IMU USB.
             if (!GlassesImu.isRunning()) startImu()
             updatePhonePoseState()
+            check3d(displayId)
             // Occhiali collegati mentre l'anteprima è sul telefono: passa agli occhiali.
             if (wantRenderer() && findGlassesDisplay() != null && !cinemaOn) {
                 showRenderer()

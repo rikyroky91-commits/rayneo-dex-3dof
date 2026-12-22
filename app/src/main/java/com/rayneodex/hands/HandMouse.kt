@@ -37,6 +37,9 @@ class HandMouse {
         private set
     var up = 0f
         private set
+    /** Gradi al secondo del puntatore, anche mentre è tenuto fermo. */
+    var speed = 0f
+        private set
 
     fun put(yaw: Float, pitch: Float) {
         this.yaw = yaw
@@ -84,9 +87,10 @@ class HandMouse {
         val dx = nx - outX
         val dy = ny - outY
         outX = nx; outY = ny
-        if (frozen) return
         // piano = preciso, in fretta = lontano
         val k = gain * (0.55f + 1.25f * ((hypot(dx, dy) / dt - 8f) / 70f).coerceIn(0f, 1f))
+        speed += (hypot(dx, dy) * k / dt - speed) * (dt / 0.1f).coerceAtMost(1f)
+        if (frozen) return
         yaw += dx * k
         pitch += dy * k
     }

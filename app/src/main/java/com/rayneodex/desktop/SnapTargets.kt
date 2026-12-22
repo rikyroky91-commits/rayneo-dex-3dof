@@ -22,8 +22,8 @@ object SnapTargets {
     }
 
     private const val SMALL = 220f
-    private const val NEAR = 30f
-    private const val HELD = 44f
+    private const val NEAR = 50f
+    private const val HELD = 70f
 
     @Volatile private var boxes: Map<Int, List<Box>> = emptyMap()
     @Volatile private var thread: Thread? = null
@@ -76,7 +76,7 @@ object SnapTargets {
                     }
                 }
                 val took = (System.nanoTime() - t0) / 1_000_000
-                Thread.sleep(maxOf(350L, took * 3))
+                Thread.sleep(maxOf(200L, took * 3))
             }
         } catch (_: InterruptedException) {
         } finally {

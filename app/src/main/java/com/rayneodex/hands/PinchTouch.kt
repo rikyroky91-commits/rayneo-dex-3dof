@@ -16,7 +16,9 @@ class PinchTouch(private val slop: Float = 14f, private val backNs: Long = 110_0
     private var startY = 0f
     private var fromX = 0f
     private var fromY = 0f
-    private var moved = false
+    /** Si sta trascinando. */
+    var moved = false
+        private set
     var down = false
         private set
     var x = 0f
@@ -56,10 +58,11 @@ class PinchTouch(private val slop: Float = 14f, private val backNs: Long = 110_0
         down = true
     }
 
-    /** Il bersaglio era già fermo (o agganciato): si tocca lì, qualunque cosa faccia la mano; [px],[py] = puntatore vero. */
-    fun pressHere(px: Float, py: Float) {
-        startX = if (n == 0) px else x
-        startY = if (n == 0) py else y
+    /** Si tocca dove si mirava un attimo prima di [t] (dita che cominciano a chiudersi), qualunque cosa faccia la mano; [px],[py] = puntatore vero. */
+    fun pressAt(px: Float, py: Float, t: Long) {
+        val i = before(t)
+        startX = if (n == 0) px else if (i < 0) x else hx[i]
+        startY = if (n == 0) py else if (i < 0) y else hy[i]
         fromX = px; fromY = py
         x = startX; y = startY
         moved = false

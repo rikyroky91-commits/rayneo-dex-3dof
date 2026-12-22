@@ -91,7 +91,7 @@ class HandMouseTest {
     fun ilToccoAgganciatoResta() {
         val p = PinchTouch(slop = 24f)
         p.hover(130f, 130f, 0)
-        p.pressHere(118f, 141f)
+        p.pressAt(118f, 141f, 200_000_000L)
         assertEquals(130f, p.x, 0f); assertEquals(130f, p.y, 0f)
         assertFalse(p.drag(130f, 150f)); assertEquals(130f, p.x, 0f)
         p.drag(150f, 141f)

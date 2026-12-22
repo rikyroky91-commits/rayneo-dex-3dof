@@ -50,7 +50,7 @@ class Menus(private val host: MenuHost) {
     private val gestures = listOf(
         tr("Muovi la mano: il puntatore si sposta come con un mouse e si aggancia alle icone", "Move your hand: the pointer moves like with a mouse and snaps to icons"),
         tr("Pugno: il puntatore resta fermo mentre riporti la mano al centro", "Fist: the pointer stays put while you bring your hand back"),
-        tr("Pizzico: tocca. Tenuto: trascina e scorre", "Pinch: touches. Held: drags and scrolls"),
+        tr("Chiudi e riapri le dita: clic. Chiudi e muovi: trascina e scorre", "Close and open your fingers: click. Close and move: drags and scrolls"),
         tr("Due pizzichi: ingrandisce", "Two pinches: zooms"),
         tr("V con indice e medio: menu contestuale", "V sign: context menu"),
         tr("Tre dita: indietro", "Three fingers: back"),
@@ -82,7 +82,7 @@ class Menus(private val host: MenuHost) {
             Item.Act(tr("Apri il Cinema", "Open Cinema"), tr("Scegli l'app: YouTube, Netflix, Prime Video...", "Pick an app: YouTube, Netflix, Prime Video..."), { tr("Scegli cosa guardare", "Choose what to watch") }) { host.chooseCinema() },
         )),
         Group("🧊", "3D", tr("Profondità su tutto il desktop", "Depth on the whole desktop"), listOf(
-            Item.Live(tr("Come si accende", "How to turn it on")) { tr("Negli occhiali tieni premuti insieme volume sinistro e luminosità destra. L'app se ne accorge da sola.", "On the glasses hold left volume and right brightness together. The app notices by itself.") },
+            Item.Live(tr("Come si accende", "How to turn it on")) { tr("Negli occhiali tieni premuti insieme volume sinistro e luminosità destra. L'app se ne accorge da sola. Se restano neri, il telefono non accetta il 3D: ripremi gli stessi tasti.", "On the glasses hold left volume and right brightness together. The app notices by itself.") },
             Item.Pick(tr("3D dal 2D", "2D to 3D"), tr("Dà profondità a video, foto e giochi normali. Più è forte, prima si stancano gli occhi.", "Adds depth to ordinary videos, photos and games. The stronger, the sooner your eyes tire."), options = depth, get = { Prefs.depth3d }) { Prefs.depth3d = it },
             Item.Pick(tr("Dove", "Where"), tr("Ovunque, o solo quando un'app è a schermo intero.", "Everywhere, or only when an app is full screen."), options = listOf(tr("Ovunque", "Everywhere"), tr("Schermo intero", "Full screen")), get = { Prefs.depthWhere }) { Prefs.depthWhere = it },
             Item.Pick(tr("Film già in 3D", "Films already in 3D"), tr("Se il file ha due immagini, scegli come sono messe e aprilo a schermo intero.", "If the file holds two pictures, choose their layout and open it full screen."),

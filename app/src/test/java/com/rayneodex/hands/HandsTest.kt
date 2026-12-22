@@ -115,12 +115,19 @@ class HandsTest {
     @Test
     fun pizzicoSenzaTremolio() {
         val h = HandPose()
-        h.update(hand(.08f, fingers = false), 0); assertFalse(h.pinched); assertTrue(h.pointing)
-        h.update(hand(.015f, fingers = false), 1); assertTrue(h.pinched)
-        h.update(hand(.032f, fingers = false), 2); assertTrue(h.pinched) // tra le due soglie resta chiuso
-        h.update(hand(.08f, fingers = false), 3); assertTrue(h.pinched) // un fotogramma solo non basta
-        h.update(hand(.08f, fingers = false), 4); assertFalse(h.pinched)
-        h.update(hand(.08f, fingers = false, index = false), 5); assertFalse(h.pointing) // pugno
+        var t = 0L
+        fun see(gap: Float, times: Int, steady: Boolean = true) = repeat(times) { t += 22_000_000L; h.update(hand(gap, fingers = false), t, steady = steady) }
+        see(.07f, 10); assertFalse(h.pinched); assertTrue(h.pointing)
+        see(.015f, 1); see(.07f, 3); assertFalse("una lettura sbagliata non è un clic", h.pinched)
+        see(.015f, 4); assertTrue(h.pinched)
+        see(.032f, 5); assertTrue(h.pinched) // tra le due soglie resta chiuso
+        see(.07f, 1); see(.015f, 2); assertTrue("un fotogramma solo non molla", h.pinched)
+        see(.07f, 4); assertFalse(h.pinched)
+        // mano rilassata: dita semichiuse, che ballano
+        see(.07f, 30); for (i in 0..60) { see(.042f + (i % 3) * .003f, 1); assertFalse("rilassata", h.pinched) }
+        // in volo non si clicca
+        see(.07f, 30); see(.015f, 6, steady = false); assertFalse(h.pinched)
+        see(.07f, 10); h.update(hand(.08f, fingers = false, index = false), t + 1); assertFalse(h.pointing) // pugno
     }
 
     /** Mano con le sole dita [up] distese (0 = indice ... 3 = mignolo), V larga. */

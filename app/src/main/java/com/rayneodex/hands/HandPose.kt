@@ -35,10 +35,17 @@ class HandPose {
         PALM(1_100_000_000L, 0.02f), // lungo e fermo: a mano rilassata il menu si apriva da solo e fermava tutto
     }
 
-    private var openFrames = 0
-    private var level = 0f
+    private val last = FloatArray(3)
+    private var seen = 0
+    private val pastT = LongArray(32)
+    private val pastGap = FloatArray(32)
+    private var past = 0
+    private var openSince = 0L
+    /** La mano si è riaperta davvero dopo l'ultimo pizzico: solo allora può farne un altro. */
+    private var armed = false
+    private var shut = 0
+    private var opened = 0
     private var tight = 0f
-    private var lastT = 0L
     private var closingAt = 0L
     /** Pollice e indice si stanno avvicinando: il bersaglio si blocca adesso, prima del pizzico. */
     var closing = false
@@ -53,29 +60,12 @@ class HandPose {
     var begun = false
         private set
 
-    /** [x],[y] = dove sta la mano, in metri: un gesto vale solo tenendola ferma, così spostando il puntatore non ne partono. */
-    fun update(w: FloatArray, t: Long, x: Float = 0f, y: Float = 0f) {
+    /** [steady] falso = mano in volo o appena alzata: non comincia nessun pizzico.
+     * [x],[y] = dove sta la mano, in metri: un gesto vale solo tenendola ferma, così spostando il puntatore non ne partono. */
+    fun update(w: FloatArray, t: Long, x: Float = 0f, y: Float = 0f, steady: Boolean = true) {
         begun = false
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
-        gap = dist(w, 4, 8) / hand
-        // quanto sono aperte di solito le dita di questa mano: un pizzico è una chiusura netta rispetto a lì, anche se la camera
-        // non le vede mai toccarsi (dal vivo si fermavano a 0,26-0,36)
-        val dt = if (lastT == 0L) 0f else ((t - lastT) / 1e9f).coerceIn(0f, 0.2f)
-        lastT = t
-        if (gap > level) level = gap else if (!pinched) level += (gap - level) * (dt / 1.5f)
-        if (!pinched && (gap < CLOSE || (gap < 0.5f && gap < level * 0.5f))) {
-            pinched = true
-            tight = gap
-            openFrames = 0
-        } else if (pinched) {
-            tight = minOf(tight, gap)
-            // un fotogramma sbagliato non deve lasciare la presa a metà trascinamento
-            openFrames = if (gap > (tight + 0.12f).coerceIn(0.4f, OPEN)) openFrames + 1 else 0
-            if (openFrames >= 2) pinched = false
-        }
-        val near = !pinched && gap < level * 0.72f && gap < 0.8f
-        if (!near) closingAt = 0L else if (closingAt == 0L) closingAt = t
-        closing = near && t - closingAt < 700_000_000L
+        pinch(dist(w, 4, 8) / hand, t, steady)
         val index = extended(w, 6, 8)
         // per puntare basta che non sia chiuso nel pugno: verso la camera, o mentre va al pollice, sembra più corto
         pointing = pinched || index || dist(w, 0, 8) > dist(w, 0, 6)
@@ -115,6 +105,45 @@ class HandPose {
         }
     }
 
+    /**
+     * Tarato su una prova vera (2026-12-22): con la mano rilassata l'apertura sta a 0,45-0,55 e un pizzico scende a 0,15-0,38,
+     * con letture sbagliate in mezzo. Quindi: valore di mezzo fra tre, due letture di fila, partenza da dita aperte.
+     */
+    private fun pinch(raw: Float, t: Long, steady: Boolean) {
+        last[seen++ % 3] = raw
+        gap = if (seen < 3) raw else maxOf(minOf(last[0], last[1]), minOf(maxOf(last[0], last[1]), last[2]))
+        pastT[past % 32] = t; pastGap[past % 32] = gap; past++
+        var peak = 0f
+        var before = gap
+        for (i in 0 until minOf(past, 32)) {
+            val age = t - pastT[i]
+            if (age < 400_000_000L) peak = maxOf(peak, pastGap[i])
+            if (age in 60_000_000L..140_000_000L) before = maxOf(before, pastGap[i])
+        }
+        if (pinched) {
+            tight = minOf(tight, gap)
+            opened = if (gap > (tight + 0.16f).coerceIn(0.44f, 0.55f)) opened + 1 else 0
+            if (opened >= 2) { pinched = false; openSince = 0L }
+            closing = false
+            return
+        }
+        if (gap > (tight + 0.2f).coerceIn(0.46f, 0.6f)) {
+            if (openSince == 0L) openSince = t
+            if (t - openSince >= 100_000_000L) armed = true
+        } else openSince = 0L
+        val low = gap < CLOSE || (gap < DIP && peak > 0.62f)
+        if (!low) shut = 0 else if (armed && steady && ++shut >= 2) {
+            pinched = true
+            armed = false
+            tight = gap
+            shut = 0
+            opened = 0
+        }
+        val near = !pinched && armed && (low || (gap < 0.7f && before - gap > 0.12f) || (gap < 0.5f && peak > 0.62f))
+        if (!near) closingAt = 0L else if (closingAt == 0L) closingAt = t
+        closing = near && t - closingAt < 400_000_000L
+    }
+
     private fun read(w: FloatArray, gap: Float): Sign {
         if (!extended(w, 10, 12)) return Sign.NONE
         val ring = extended(w, 14, 16)
@@ -146,7 +175,9 @@ class HandPose {
     }
 
     companion object {
-        const val CLOSE = 0.36f
-        const val OPEN = 0.55f
+        /** Dita chiuse, comunque ci siano arrivate. */
+        const val CLOSE = 0.33f
+        /** Basta questo se un attimo prima erano ben aperte: la camera spesso non le vede toccarsi. */
+        const val DIP = 0.42f
     }
 }

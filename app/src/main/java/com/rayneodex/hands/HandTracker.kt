@@ -56,8 +56,8 @@ internal class HandTracker(private val context: Context, private val orientation
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setNumHands(lane.hands)
             .setMinHandDetectionConfidence(0.45f)
-            .setMinHandPresenceConfidence(0.4f)
-            .setMinTrackingConfidence(0.4f)
+            .setMinHandPresenceConfidence(0.5f)
+            .setMinTrackingConfidence(0.5f)
             .setResultListener { r, image -> found(lane, r, image.width, image.height) }
             .setErrorListener { e -> Log.w("RayNeoDesk", "mani", e); lane.sent = 0L }
             .build(),
