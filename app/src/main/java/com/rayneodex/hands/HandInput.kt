@@ -264,7 +264,7 @@ object HandInput {
             status = when {
                 hands.isEmpty() -> "cerco le mani"
                 calibrating -> "da allineare"
-                else -> "${hands.size} ${if (hands.size == 1) "mano" else "mani"}, ${HandTracker.costMs.toInt()} ms"
+                else -> "✋ ${hands.size}, ${HandTracker.costMs.toInt()} ms"
             }
             show()
             log()

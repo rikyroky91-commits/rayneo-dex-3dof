@@ -147,6 +147,22 @@ class PagesTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
     fun inglese() = all("en")
 
+    @Test
+    @Config(qualifiers = "es-rES-w411dp-h891dp-xhdpi")
+    fun spagnolo() = all("es")
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w411dp-h891dp-xhdpi")
+    fun francese() = all("fr")
+
+    @Test
+    @Config(qualifiers = "de-rDE-w411dp-h891dp-xhdpi")
+    fun tedesco() = all("de")
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w411dp-h891dp-xhdpi")
+    fun portoghese() = all("pt")
+
     /** Ogni riquadro dell'Holo Desk risponde al centro, e i bordi non si confondono. */
     @Test
     fun riquadriHolo() {

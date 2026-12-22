@@ -34,11 +34,15 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.rayneodex.BuildConfig
+import com.rayneodex.Languages
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.pose.AxisSolver
 import com.rayneodex.shizuku.ShizukuBridge
 import com.rayneodex.usb.GlassesImu
+import com.rayneodex.shown
+import com.rayneodex.tr
+import com.rayneodex.usb.GlassesModel
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -112,7 +116,7 @@ class GlassesTestActivity : Activity() {
         buildUi()
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.ITALIAN
+                tts?.language = Languages.locale
                 ttsReady = true
             }
         }
@@ -143,7 +147,7 @@ class GlassesTestActivity : Activity() {
             setPadding(dp(18), dp(16), dp(18), dp(28))
         }
         page.addView(TextView(this).apply {
-            text = "Prova occhiali"
+            text = tr("Prova occhiali", "Glasses test")
             textSize = 24f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
@@ -232,49 +236,49 @@ class GlassesTestActivity : Activity() {
         when (next) {
             Step.INTRO -> {
                 say(
-                    "Prima di iniziare",
-                    "1. Collega i RayNeo al telefono e indossali.\n" +
-                        "2. Stai seduto con la schiena dritta e guarda davanti a te.\n" +
-                        "3. Segui le istruzioni: sono anche a voce e ogni passo dura pochi secondi.\n\n" +
-                        "Alla fine l'app imposta da sola gli assi del sensore e prepara un rapporto da condividere.",
+                    tr("Prima di iniziare", "Before you start"),
+                    "1. " + tr("Collega gli occhiali al telefono e indossali.", "Plug the glasses into the phone and put them on.") + "\n" +
+                        "2. " + tr("Stai seduto con la schiena dritta e guarda davanti a te.", "Sit up straight and look ahead.") + "\n" +
+                        "3. " + tr("Segui le istruzioni: sono anche a voce e ogni passo dura pochi secondi.", "Follow the instructions: they are spoken too, and each step takes a few seconds.") + "\n\n" +
+                        tr("Alla fine l'app imposta da sola gli assi del sensore e prepara un rapporto da condividere.", "At the end the app sets the sensor axes by itself and prepares a report to share."),
                 )
-                setButtons("Inizia" to { startTest() }, "Solo rapporto (senza movimenti)" to { finishTest(skipped = true) })
+                setButtons(tr("Inizia", "Start") to { startTest() }, tr("Solo rapporto (senza movimenti)", "Report only (no movements)") to { finishTest(skipped = true) })
             }
             Step.WAIT_IMU -> {
-                say("Collegamento al sensore", "Aspetto i dati del sensore degli occhiali…")
-                setButtons("Annulla" to { go(Step.INTRO) })
+                say(tr("Collegamento al sensore", "Connecting to the sensor"), tr("Aspetto i dati del sensore degli occhiali…", "Waiting for data from the glasses' sensor…"))
+                setButtons(tr("Annulla", "Cancel") to { go(Step.INTRO) })
             }
             Step.STILL -> {
                 resetStill()
                 synchronized(lock) { sampling = Step.STILL }
-                say("Testa ferma", "Guarda dritto davanti a te e tieni la testa ferma.", "Guarda dritto e tieni la testa ferma.")
-                setButtons("Annulla" to { go(Step.INTRO) })
+                say(tr("Testa ferma", "Head still"), tr("Guarda dritto davanti a te e tieni la testa ferma.", "Look straight ahead and keep your head still."), tr("Guarda dritto e tieni la testa ferma.", "Look straight ahead and keep your head still."))
+                setButtons(tr("Annulla", "Cancel") to { go(Step.INTRO) })
             }
             Step.YAW, Step.PITCH, Step.ROLL -> {
                 synchronized(lock) { sampling = next }
                 when (next) {
-                    Step.YAW -> say("Gira la testa a destra", "Gira la testa verso destra, di almeno 30 gradi, poi torna al centro.", "Gira la testa a destra, poi torna al centro.")
-                    Step.PITCH -> say("Guarda in alto", "Alza lo sguardo verso il soffitto, poi torna al centro.", "Guarda in alto, poi torna al centro.")
-                    else -> say("Inclina verso destra", "Inclina la testa verso la spalla destra, poi torna dritto.", "Inclina la testa verso la spalla destra, poi torna dritto.")
+                    Step.YAW -> say(tr("Gira la testa a destra", "Turn your head right"), tr("Gira la testa verso destra, di almeno 30 gradi, poi torna al centro.", "Turn your head to the right by at least 30 degrees, then come back to the centre."), tr("Gira la testa a destra, poi torna al centro.", "Turn your head right, then come back to the centre."))
+                    Step.PITCH -> say(tr("Guarda in alto", "Look up"), tr("Alza lo sguardo verso il soffitto, poi torna al centro.", "Look up towards the ceiling, then come back to the centre."), tr("Guarda in alto, poi torna al centro.", "Look up, then come back to the centre."))
+                    else -> say(tr("Inclina verso destra", "Tilt to the right"), tr("Inclina la testa verso la spalla destra, poi torna dritto.", "Tilt your head towards your right shoulder, then straighten up."), tr("Inclina la testa verso la spalla destra, poi torna dritto.", "Tilt your head towards your right shoulder, then straighten up."))
                 }
-                setButtons("Ricomincia questo passo" to { go(next) }, "Annulla" to { go(Step.INTRO) })
+                setButtons(tr("Ricomincia questo passo", "Restart this step") to { go(next) }, tr("Annulla", "Cancel") to { go(Step.INTRO) })
             }
             Step.RESULT -> showResult()
             Step.DRIFT -> {
                 driftStartYaw = Float.NaN
-                say("Testa ferma 10 secondi", "Guarda dritto e resta fermo: misuro quanto si sposta lo schermo da solo.", "Ora resta fermo per dieci secondi.")
-                setButtons("Salta" to { go(Step.VERIFY_YAW) })
+                say(tr("Testa ferma 10 secondi", "Head still for 10 seconds"), tr("Guarda dritto e resta fermo: misuro quanto si sposta lo schermo da solo.", "Look straight ahead and stay still: I am measuring how far the screen moves by itself."), tr("Ora resta fermo per dieci secondi.", "Now stay still for ten seconds."))
+                setButtons(tr("Salta", "Skip") to { go(Step.VERIFY_YAW) })
             }
             Step.VERIFY_YAW -> {
                 GlassesImu.pose.recenter()
                 verifyYawMax = 0f
-                say("Prova: gira a destra", "Gira la testa a destra e torna al centro: controllo che gli assi nuovi funzionino.", "Prova finale. Gira la testa a destra.")
-                setButtons("Salta" to { verifyYawOk = null; go(Step.VERIFY_PITCH) })
+                say(tr("Prova: gira a destra", "Check: turn right"), tr("Gira la testa a destra e torna al centro: controllo che gli assi nuovi funzionino.", "Turn your head right and come back to the centre: I am checking that the new axes work."), tr("Prova finale. Gira la testa a destra.", "Final check. Turn your head right."))
+                setButtons(tr("Salta", "Skip") to { verifyYawOk = null; go(Step.VERIFY_PITCH) })
             }
             Step.VERIFY_PITCH -> {
                 verifyPitchMax = 0f
-                say("Prova: guarda in alto", "Guarda in alto e torna al centro.", "Ora guarda in alto.")
-                setButtons("Salta" to { verifyPitchOk = null; finishTest() })
+                say(tr("Prova: guarda in alto", "Check: look up"), tr("Guarda in alto e torna al centro.", "Look up and come back to the centre."), tr("Ora guarda in alto.", "Now look up."))
+                setButtons(tr("Salta", "Skip") to { verifyPitchOk = null; finishTest() })
             }
             Step.DONE -> Unit
         }
@@ -297,15 +301,15 @@ class GlassesTestActivity : Activity() {
         if (GlassesImu.isRunning()) return true
         val dev = GlassesImu.find(usb)
         if (dev == null) {
-            say("Occhiali non trovati", "Non vedo i RayNeo sulla porta USB-C. Collegali e riprova.\n\nPuoi comunque creare il rapporto: contiene le informazioni su schermi e telefono.")
-            setButtons("Riprova" to { startTest() }, "Solo rapporto" to { finishTest(skipped = true) })
+            say(tr("Occhiali non trovati", "Glasses not found"), tr("Non vedo gli occhiali sulla porta USB-C. Collegali e riprova.", "The glasses are not visible on the USB-C port. Plug them in and try again.") + "\n\n" + tr("Puoi comunque creare il rapporto: contiene le informazioni su schermi e telefono.", "You can still create the report: it holds details about screens and phone."))
+            setButtons(tr("Riprova", "Try again") to { startTest() }, tr("Solo rapporto", "Report only") to { finishTest(skipped = true) })
             return false
         }
         if (!usb.hasPermission(dev)) {
             val pi = PendingIntent.getBroadcast(this, 1, Intent(ACTION_USB_PERMISSION).setPackage(packageName), PendingIntent.FLAG_MUTABLE)
             usb.requestPermission(dev, pi)
-            say("Permesso USB", "Consenti a RayNeo Desk di usare gli occhiali nella finestra che è comparsa.")
-            setButtons("Riprova" to { startTest() })
+            say(tr("Permesso USB", "USB permission"), tr("Consenti a RayNeo Desk di usare gli occhiali nella finestra che è comparsa.", "Allow RayNeo Desk to use the glasses in the window that just appeared."))
+            setButtons(tr("Riprova", "Try again") to { startTest() })
             return false
         }
         GlassesImu.start(this, dev)
@@ -317,8 +321,8 @@ class GlassesTestActivity : Activity() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && step == Step.INTRO) startTest()
             else if (!intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
-                say("Permesso USB negato", "Senza permesso non posso leggere il sensore degli occhiali.")
-                setButtons("Riprova" to { startTest() }, "Solo rapporto" to { finishTest(skipped = true) })
+                say(tr("Permesso USB negato", "USB permission denied"), tr("Senza permesso non posso leggere il sensore degli occhiali.", "Without permission the app cannot read the glasses' sensor."))
+                setButtons(tr("Riprova", "Try again") to { startTest() }, tr("Solo rapporto", "Report only") to { finishTest(skipped = true) })
             }
         }
     }
@@ -333,7 +337,7 @@ class GlassesTestActivity : Activity() {
     private fun elapsed() = SystemClock.elapsedRealtime() - stepStart
 
     private fun update() {
-        val imu = "sensore: ${GlassesImu.status} [${GlassesImu.transportMode}] ${fmt(GlassesImu.rateHz)} Hz"
+        val imu = tr("sensore", "sensor") + ": ${shown(GlassesImu.status)} [${GlassesImu.transportMode}] ${fmt(GlassesImu.rateHz)} Hz"
         when (step) {
             Step.WAIT_IMU -> {
                 liveView.text = imu
@@ -342,8 +346,8 @@ class GlassesTestActivity : Activity() {
                     buzz(); go(Step.STILL)
                 } else if (elapsed() > 8000) {
                     note("Sensore: nessun dato in 8 s (${GlassesImu.status})")
-                    say("Nessun dato dal sensore", "Gli occhiali sono collegati ma il sensore non manda dati. Il rapporto aiuterà a capire perché.")
-                    setButtons("Crea il rapporto" to { finishTest(skipped = true) }, "Riprova" to { GlassesImu.stop(); startedImu = false; startTest() })
+                    say(tr("Nessun dato dal sensore", "No data from the sensor"), tr("Gli occhiali sono collegati ma il sensore non manda dati. Il rapporto aiuterà a capire perché.", "The glasses are connected but the sensor sends no data. The report will help find out why."))
+                    setButtons(tr("Crea il rapporto", "Create the report") to { finishTest(skipped = true) }, tr("Riprova", "Try again") to { GlassesImu.stop(); startedImu = false; startTest() })
                     step = Step.DONE
                 }
             }
@@ -402,19 +406,19 @@ class GlassesTestActivity : Activity() {
         }
         val aMag = sqrt(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2])
         val maxStd = std.max()
-        liveView.text = "$imu\nfermo da ${fmt(dur)} s · tremolio ${fmt(maxStd)} °/s · gravità ${fmt(aMag)} m/s²"
+        liveView.text = "$imu\n" + tr("fermo da %s s · tremolio %s °/s · gravità %s m/s²", "still for %s s · tremor %s °/s · gravity %s m/s²").format(fmt(dur), fmt(maxStd), fmt(aMag))
         if (dur < 2f) {
             if (elapsed() > 25000) {
                 note("Testa ferma: non riuscito in 25 s")
-                say("Non riesco a misurare", "Il sensore si muove troppo o i dati arrivano a scatti.")
-                setButtons("Riprova" to { go(Step.STILL) }, "Crea il rapporto" to { finishTest(skipped = true) })
+                say(tr("Non riesco a misurare", "Cannot measure"), tr("Il sensore si muove troppo o i dati arrivano a scatti.", "The sensor moves too much or the data arrives unevenly."))
+                setButtons(tr("Riprova", "Try again") to { go(Step.STILL) }, tr("Crea il rapporto", "Create the report") to { finishTest(skipped = true) })
                 step = Step.DONE
             }
             return
         }
         if (maxStd > 2.5f) { // si è mosso: ricomincia
             resetStill()
-            textView.text = "Ti sei mosso: guarda dritto e resta fermo."
+            textView.text = tr("Ti sei mosso: guarda dritto e resta fermo.", "You moved: look straight ahead and stay still.")
             return
         }
         gravity = acc
@@ -428,12 +432,12 @@ class GlassesTestActivity : Activity() {
     private fun updateMove() {
         var cur: Float; var peak: Float
         synchronized(lock) { cur = integ.currentDeg; peak = integ.peakDeg }
-        liveView.text = "rotazione ${fmt(cur)}° · massimo ${fmt(peak)}°"
+        liveView.text = tr("rotazione %s° · massimo %s°", "rotation %s° · maximum %s°").format(fmt(cur), fmt(peak))
         val done = peak >= 25f && cur <= 0.4f * peak && elapsed() > 600
         val timeout = elapsed() > 12000
         if (!done && !timeout) return
         if (peak < AxisSolver.MIN_MOVE_DEG) {
-            say(titleView.text.toString(), "Movimento troppo piccolo (${fmt(peak)}°). Riprova con un movimento più ampio.", "Movimento troppo piccolo, riprova.")
+            say(titleView.text.toString(), tr("Movimento troppo piccolo (%s°). Riprova con un movimento più ampio.", "Movement too small (%s°). Try again with a wider one.").format(fmt(peak)), tr("Movimento troppo piccolo, riprova.", "Movement too small, try again."))
             stepStart = SystemClock.elapsedRealtime()
             synchronized(lock) { integ.reset() }
             return
@@ -452,18 +456,18 @@ class GlassesTestActivity : Activity() {
         val res = AxisSolver.solve(g, y, p, r)
         solved = res
         val sb = StringBuilder()
-        sb.append("Movimenti: destra ${fmt(res.yawDeg)}°, in alto ${fmt(res.pitchDeg)}°, inclinazione ${fmt(res.rollDeg)}°\n")
-        sb.append("Precisione: ${pct(res.yawFit)} · ${pct(res.pitchFit)} · ${pct(res.rollFit)}\n")
-        sb.append("Giroscopio: ${if (res.gyroSign < 0) "segno invertito" else "segno normale"}")
+        sb.append(tr("Movimenti: destra %s°, in alto %s°, inclinazione %s°", "Movements: right %s°, up %s°, tilt %s°").format(fmt(res.yawDeg), fmt(res.pitchDeg), fmt(res.rollDeg))).append('\n')
+        sb.append(tr("Precisione", "Accuracy")).append(": ${pct(res.yawFit)} · ${pct(res.pitchFit)} · ${pct(res.rollFit)}\n")
+        if (!res.ok) for (p in res.problems) sb.append("• $p\n")
         note("Assi calcolati: segno ${res.gyroSign.toInt()}, montaggio ${res.mount.joinToString(" ") { fmt(it, 3) }}, precisione ${pct(res.yawFit)}/${pct(res.pitchFit)}/${pct(res.rollFit)}, inclinazione asse ${fmt(res.yawTiltDeg)}°")
         liveView.text = sb
         if (res.ok) {
-            say("Assi trovati", "I movimenti sono coerenti. Applico gli assi e faccio una prova finale.", "Assi trovati.")
-            setButtons("Applica gli assi e continua" to { applyAxes(res) }, "Ripeti i movimenti" to { go(Step.STILL) })
+            say(tr("Assi trovati", "Axes found"), tr("I movimenti sono coerenti. Applico gli assi e faccio una prova finale.", "The movements are consistent. The axes will be applied, then a final check."), tr("Assi trovati.", "Axes found."))
+            setButtons(tr("Applica gli assi e continua", "Apply the axes and continue") to { applyAxes(res) }, tr("Ripeti i movimenti", "Repeat the movements") to { go(Step.STILL) })
         } else {
             note("Problemi: ${res.problems.joinToString("; ")}")
-            say("Qualcosa non torna", res.problems.joinToString("\n") { "• $it" } + "\n\nRipeti i movimenti con calma, uno alla volta.", "Qualcosa non torna, ripeti i movimenti.")
-            setButtons("Ripeti i movimenti" to { go(Step.STILL) }, "Crea il rapporto senza applicare" to { finishTest() })
+            say(tr("Qualcosa non torna", "Something does not add up"), tr("Ripeti i movimenti con calma, uno alla volta.", "Repeat the movements calmly, one at a time."), tr("Qualcosa non torna, ripeti i movimenti.", "Something does not add up, repeat the movements."))
+            setButtons(tr("Ripeti i movimenti", "Repeat the movements") to { go(Step.STILL) }, tr("Crea il rapporto senza applicare", "Create the report without applying") to { finishTest() })
         }
     }
 
@@ -491,7 +495,7 @@ class GlassesTestActivity : Activity() {
     private fun updateDrift() {
         val pose = GlassesImu.pose
         if (!pose.calibrated) {
-            liveView.text = pose.status
+            liveView.text = shown(pose.status)
             if (elapsed() > 25000) {
                 note("Deriva: calibrazione non riuscita (${pose.status})")
                 go(Step.VERIFY_YAW)
@@ -506,7 +510,7 @@ class GlassesTestActivity : Activity() {
             return
         }
         val secs = (now - driftStartNs) / 1000f
-        liveView.text = "imbardata ${fmt(a[0])}° · beccheggio ${fmt(a[1])}° · ${fmt(secs)} / 10 s"
+        liveView.text = tr("destra %s° · in alto %s°", "right %s° · up %s°").format(fmt(a[0]), fmt(a[1])) + " · ${fmt(secs)} / 10 s"
         if (secs >= 10f) {
             driftDegPerMin = a[0] / secs * 60f
             note("Deriva a testa ferma: ${fmt(driftDegPerMin)} °/min (imbardata ${fmt(a[0])}° in ${fmt(secs)} s)")
@@ -517,13 +521,13 @@ class GlassesTestActivity : Activity() {
 
     private fun updateVerify() {
         if (!GlassesImu.pose.calibrated) {
-            liveView.text = GlassesImu.pose.status
+            liveView.text = shown(GlassesImu.pose.status)
             return
         }
         val a = headAngles() ?: return
         if (step == Step.VERIFY_YAW) {
             if (abs(a[0]) > abs(verifyYawMax)) verifyYawMax = a[0]
-            liveView.text = "imbardata ${fmt(a[0])}° (massimo ${fmt(verifyYawMax)}°)"
+            liveView.text = tr("rotazione %s° · massimo %s°", "rotation %s° · maximum %s°").format(fmt(a[0]), fmt(verifyYawMax))
             if (verifyYawMax > 20f || verifyYawMax < -20f || elapsed() > 10000) {
                 verifyYawOk = verifyYawMax > 20f
                 note("Prova finale destra: ${if (verifyYawOk == true) "ok" else "NO"} (massimo ${fmt(verifyYawMax)}°, atteso > +20°)")
@@ -531,7 +535,7 @@ class GlassesTestActivity : Activity() {
             }
         } else {
             if (abs(a[1]) > abs(verifyPitchMax)) verifyPitchMax = a[1]
-            liveView.text = "beccheggio ${fmt(a[1])}° (massimo ${fmt(verifyPitchMax)}°)"
+            liveView.text = tr("rotazione %s° · massimo %s°", "rotation %s° · maximum %s°").format(fmt(a[1]), fmt(verifyPitchMax))
             if (verifyPitchMax > 15f || verifyPitchMax < -15f || elapsed() > 10000) {
                 verifyPitchOk = verifyPitchMax > 15f
                 note("Prova finale in alto: ${if (verifyPitchOk == true) "ok" else "NO"} (massimo ${fmt(verifyPitchMax)}°, atteso > +15°)")
@@ -546,7 +550,7 @@ class GlassesTestActivity : Activity() {
         step = Step.DONE
         synchronized(lock) { sampling = null }
         if (skipped) note("Movimenti saltati")
-        say("Preparo il rapporto…", "")
+        say(tr("Preparo il rapporto…", "Preparing the report…"), "")
         setButtons()
         thread(name = "rapporto") {
             val text = buildReport()
@@ -560,20 +564,20 @@ class GlassesTestActivity : Activity() {
             ui.post {
                 report = text
                 val verdict = when {
-                    skipped -> "Rapporto pronto."
-                    verifyYawOk == true && verifyPitchOk == true -> "Tutto ok: gli assi funzionano. Gli occhiali sono pronti per il desktop in 3DoF."
-                    applied -> "Assi applicati, ma la prova finale non è riuscita del tutto: manda il rapporto."
-                    else -> "Test finito senza applicare gli assi: manda il rapporto."
+                    skipped -> tr("Rapporto pronto.", "Report ready.")
+                    verifyYawOk == true && verifyPitchOk == true -> tr("Tutto ok: gli assi funzionano. Gli occhiali sono pronti per il desktop in 3DoF.", "All good: the axes work. The glasses are ready for the 3DoF desktop.")
+                    applied -> tr("Assi applicati, ma la prova finale non è riuscita del tutto: manda il rapporto.", "Axes applied, but the final check did not fully pass: send the report.")
+                    else -> tr("Test finito senza applicare gli assi: manda il rapporto.", "Test finished without applying the axes: send the report.")
                 }
-                say("Fatto", verdict + "\n\nCondividi il rapporto (Telegram, email, Drive…) per mandarlo a chi ti aiuta." +
-                    (file?.let { "\nSalvato anche in ${it.path}" } ?: ""), "Test finito.")
-                liveView.text = "versione ${BuildConfig.VERSION_NAME}"
+                say(tr("Fatto", "Done"), verdict + "\n\n" + tr("Condividi il rapporto (Telegram, email, Drive…) per mandarlo a chi ti aiuta.", "Share the report (Telegram, email, Drive…) with whoever is helping you.") +
+                    (file?.let { "\n" + tr("Salvato anche in", "Also saved in") + " ${it.path}" } ?: ""), tr("Test finito.", "Test finished."))
+                liveView.text = "RayNeo Desk ${BuildConfig.VERSION_NAME}"
                 reportView.text = text
                 setButtons(
-                    "Condividi il rapporto" to { share() },
-                    "Copia il rapporto" to { copy() },
-                    "Ripeti il test" to { go(Step.INTRO) },
-                    "Chiudi" to { finish() },
+                    tr("Condividi il rapporto", "Share the report") to { share() },
+                    tr("Copia il rapporto", "Copy the report") to { copy() },
+                    tr("Ripeti il test", "Repeat the test") to { go(Step.INTRO) },
+                    tr("Chiudi", "Close") to { finish() },
                 )
             }
         }
@@ -585,12 +589,12 @@ class GlassesTestActivity : Activity() {
             putExtra(Intent.EXTRA_SUBJECT, "RayNeo Desk – rapporto del test occhiali")
             putExtra(Intent.EXTRA_TEXT, report)
         }
-        startActivity(Intent.createChooser(send, "Condividi il rapporto"))
+        startActivity(Intent.createChooser(send, tr("Condividi il rapporto", "Share the report")))
     }
 
     private fun copy() {
         getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("RayNeo Desk", report))
-        Toast.makeText(this, "Rapporto copiato", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("Rapporto copiato", "Report copied"), Toast.LENGTH_SHORT).show()
     }
 
     private fun buildReport(): String {
@@ -609,11 +613,11 @@ class GlassesTestActivity : Activity() {
         sb.append("Stato: ${GlassesImu.status} [${GlassesImu.transportMode}], ${fmt(GlassesImu.rateHz)} Hz, pacchetti ${GlassesImu.packets}, ${fmt(GlassesImu.temperature)} °C\n")
         val dev = GlassesImu.find(usb)
         if (dev == null) {
-            sb.append("Occhiali RayNeo (1bbb:af50) non trovati. Dispositivi USB: ")
+            sb.append("Occhiali non riconosciuti. Dispositivi USB: ")
             sb.append(usb.deviceList.values.joinToString { "%04x:%04x".format(it.vendorId, it.productId) }.ifEmpty { "nessuno" }).append('\n')
         } else {
             val names = try { "${dev.manufacturerName} ${dev.productName}" } catch (_: Throwable) { "(nomi non leggibili senza permesso)" }
-            sb.append("Dispositivo ${"%04x:%04x".format(dev.vendorId, dev.productId)} $names, permesso ${usb.hasPermission(dev)}\n")
+            sb.append("${GlassesModel.of(dev)?.label}: dispositivo ${"%04x:%04x".format(dev.vendorId, dev.productId)} $names, permesso ${usb.hasPermission(dev)}\n")
             for (i in 0 until dev.interfaceCount) {
                 val itf = dev.getInterface(i)
                 sb.append("  interfaccia ${itf.id} classe ${itf.interfaceClass}/${itf.interfaceSubclass}:")

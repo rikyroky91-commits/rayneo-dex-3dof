@@ -2,4 +2,8 @@
 <resources>
     <!-- RayNeo Air 4 Pro: VID 0x1BBB, PID 0xAF50 -->
     <usb-device vendor-id="7099" product-id="44880" />
+    <!-- XREAL Air, Air 2, Air 2 Pro: VID 0x3318, PID 0x0424, 0x0428, 0x0432 -->
+    <usb-device vendor-id="13080" product-id="1060" />
+    <usb-device vendor-id="13080" product-id="1064" />
+    <usb-device vendor-id="13080" product-id="1074" />
 </resources>

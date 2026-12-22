@@ -64,7 +64,9 @@ download above.
 | 🌌 **A room for your films** | Put a video in full screen and it moves to Cinema by itself, in a dark room lit by the colours of the film. |
 | 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |
 | ⚡ **Start without Shizuku** | Pair once with a six-digit code. After a reboot the app starts its own service. |
-| ✨ **An app anyone can use** | One step at a time to get going, plain words for every setting, advanced options tucked away but all there. English and Italian. |
+| ✨ **An app anyone can use** | One step at a time to get going, plain words for every setting, advanced options tucked away but all there. English, Italian, Spanish, French, German and Brazilian Portuguese: tap 🌐 on the first page. |
+| ✋ **Drag inside web pages** | Tap, put your finger straight back down and move: it selects text and moves cards and files, without clicking them first. |
+| 🕶️ **XREAL Air, Air 2 and Air 2 Pro** | First support for their motion sensor, written from the public protocol. **Nobody has tried it on real glasses yet**: if you own a pair, please tell us. |
 
 ![Holo Desk and the keyboard, both inside the glasses](docs/screens/holo-desk.png)
 

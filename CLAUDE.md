@@ -393,11 +393,26 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   resta aperta mentre si scrive, scala della vista allargata, pannello sopra a un video HDR.
 - **Interfaccia** (`ui/Kit`, `HomePage`, `SettingsPage`, `GuidePage`, `Menus`): tre pagine in basso. Ogni impostazione nuova va aggiunta in
   `Menus.settings()` (nome semplice + cosa cambia per chi usa; `advanced = true` se serve a pochi) e, se è rapida, in `Menus.holo()`.
-  Testi con `tr("italiano", "inglese")`; stato dettagliato, diagnostica e test guidato sono ancora solo in italiano.
+  Testi con `tr("italiano", "inglese")`, vedi «Lingue».
 - **Vedere le pagine senza telefono**: `PagesTest` (Robolectric) le disegna in `app/build/pagine`. Con
   `gh workflow run build-apk.yml --ref <ramo> -f pagine=true` finiscono nel ramo `pagine`; da lì vengono le immagini in `docs/screens`.
 - Il README è uguale su `main` e sul ramo: le novità del ramo stanno in «Coming next». **All'unione** vanno spostate nelle funzioni e vanno
   aggiornati nomi dei pulsanti e passi di installazione.
+
+## Dai primi utenti su Reddit (2026-12-22, ramo `lingue-xreal-trascinamento`): **solo test, niente provato dal vivo**
+- **Lingue** (`Tr.kt`, `resources/lingue/<codice>.txt`): it, en, es, fr, de, pt-BR. Ogni testo nuovo va scritto con `tr("italiano", "inglese")` **e aggiunto ai
+  quattro file** (inglese, tabulazione, traduzione), altrimenti `LanguagesTest` fallisce. Niente `$variabili` dentro a `tr`: `%s` e `.format`. Gli stati interni
+  restano in italiano e si traducono solo mostrandoli (`shown`, elenco in `Languages.STATES`). Lingua scelta in `Prefs.language`, da 🌐 in Inizio o da
+  Impostazioni; `MainActivity.languageChanged` ricostruisce le pagine senza ricreare la schermata, che fermerebbe il desktop. Dettagli tecnici, registro e
+  rapporto del test restano in italiano apposta. Traduzioni fatte da Claude: nessun madrelingua le ha rilette.
+- **Trascinare nei siti** (segnalato: «click and drag within browser windows does not work»). Letto nel codice, non riprodotto: «doppio tocco e tieni» mandava
+  un clic intero e poi una seconda pressione entro 300 ms (per un sito un doppio clic), e 0,6 s dopo quel clic `refocus` toglieva il fuoco al desktop a metà
+  trascinamento. Ora `TapDrag`: la pressione del primo tocco resta giù 200 ms e il trascinamento continua con quella. Prezzo: ogni clic col tocco si
+  rilascia 200 ms dopo (non nel Cinema né nei nostri menu). `refocus` aspetta la fine del trascinamento, e il mouse aereo non si ferma se si apre la tastiera.
+  Con le **mani** il trascinamento resta un dito: nei siti scorre, non seleziona. Chi l'ha segnalato parlava di DeX in generale: quello di Samsung non dipende da noi.
+- **XREAL Air / Air 2 / Air 2 Pro** (`usb/XrealImu`, `GlassesModel`): stesso percorso dei RayNeo, cambiano comandi e pacchetti; protocollo da ar-drivers-rs (MIT).
+  **Nessuno l'ha provato su occhiali veri.** Da farsi mandare: Impostazioni → Occhiali → Test guidato → rapporto. Air 2 Ultra escluso (altra interfaccia,
+  pacchetti da 512 byte). Campo visivo lasciato a quello dei RayNeo (anche per loro 46° in diagonale).
 
 ## Salotto 3D (2026-12-22, ramo di prova): calcolato e visto in anteprima, **mai provato negli occhiali**
 Chiesto dall'utente: una stanza «futuristica tech ma calda», divano, schermo centrale, oggetti da prendere e lanciare; «se graficamente viene abbozzato

@@ -14,7 +14,9 @@ import com.rayneodex.desktop.AirMouse
 import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.desktop.TapDrag
 import com.rayneodex.hands.CameraSpot
 import com.rayneodex.render.CinemaSpatial
 import com.rayneodex.tr
@@ -100,10 +102,14 @@ class PadView(
     private var downCx = 0f
     private var downScreen = DesktopSession.active
     private var downCy = 0f
-    private var lastTapUp = 0L
     private var lastTapX = 0f
     private var lastTapY = 0f
     private var dragByTap = false
+    private val tapDrag = TapDrag(InputSender::dragStart, InputSender::dragEnd) {
+        // meno di 40 ms dopo il rilascio Android non lo riconosce come doppio clic
+        postDelayed({ InputSender.click() }, 60)
+    }
+    private val tapOver = Runnable { tapDrag.timeout() }
     /** Mouse aereo: secondo dito premuto col pollice già appoggiato = tasto sinistro giù. */
     private var secondPress = false
     /** True se in questo gesto è già scattato il ricentraggio con 2 dita tenute. */
@@ -152,6 +158,8 @@ class PadView(
         removeCallbacks(engage)
         removeCallbacks(longPress)
         removeCallbacks(twoFingerRecenter)
+        removeCallbacks(tapOver)
+        tapDrag.finish()
         if (AirMouse.onBackTap === backTapFeedback) AirMouse.onBackTap = null
         super.onDetachedFromWindow()
     }
@@ -254,16 +262,17 @@ class PadView(
                 secondPress = false
                 recentered = false
                 removeCallbacks(twoFingerRecenter)
-                // doppio tocco e tieni = trascina
-                if (e.eventTime - lastTapUp < 300 && hypot(e.x - lastTapX, e.y - lastTapY) < slop * 4) {
+                // doppio tocco e tieni = trascina, con la pressione del primo tocco
+                if (tapDrag.down(hypot(e.x - lastTapX, e.y - lastTapY) < slop * 4)) {
                     dragByTap = true
-                    InputSender.dragStart()
+                    if (airMode) AirMouse.freeze(90) // un doppio clic veloce non deve spostare niente
                     performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 }
                 if (airMode) postDelayed(engage, if (dragByTap) 0L else 90L)
-                else postDelayed(longPress, 450)
+                else if (!dragByTap) postDelayed(longPress, 450)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                tapDrag.finish()
                 // pollice appoggiato da un po' + secondo dito = tasto sinistro (clic, o trascina se lo tieni).
                 // Solo con la "frizione": se il cursore segue sempre, due dita devono poter scorrere e fare zoom.
                 if (airMode && Prefs.secondFingerClick && !Prefs.airAlways && e.pointerCount == 2 && maxPointers == 1 &&
@@ -377,7 +386,10 @@ class PadView(
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 val tap = up && !moved && !recentered && e.eventTime - downAt < 250
                 recentered = false
-                if (InputSender.dragging) {
+                val pressing = tapDrag.up(tap && maxPointers == 1 && e.eventTime - downAt < 180)
+                if (pressing) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                } else if (InputSender.dragging) {
                     InputSender.dragEnd()
                 } else if (tap) {
                     when {
@@ -391,14 +403,19 @@ class PadView(
                                 Cursor.x = downCx; Cursor.y = downCy
                                 InputSender.hover()
                             }
-                            InputSender.click(MotionEvent.BUTTON_PRIMARY)
-                            lastTapUp = e.eventTime
+                            // nel Cinema e nei nostri menu non c'è niente da trascinare: clic subito
+                            if (Cinema.active || HoloDesk.modal) InputSender.click(MotionEvent.BUTTON_PRIMARY)
+                            else {
+                                if (airMode) AirMouse.freeze(TapDrag.HOLD_MS)
+                                tapDrag.tap()
+                                removeCallbacks(tapOver)
+                                postDelayed(tapOver, TapDrag.HOLD_MS)
+                            }
                             lastTapX = e.x; lastTapY = e.y
                         }
                     }
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 }
-                if (!tap || maxPointers != 1) lastTapUp = 0L
             }
         }
         return true

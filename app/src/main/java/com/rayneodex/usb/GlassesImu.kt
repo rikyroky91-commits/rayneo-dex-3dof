@@ -25,10 +25,12 @@ import java.util.concurrent.TimeoutException
  *
  * Usa trasferimento interrupt nativo (UsbRequest) con ripiego su bulkTransfer, e riconosce da solo
  * se il firmware invia i dati in streaming continuo oppure richiede il comando 66 01 a ogni campione.
+ * Con gli XREAL cambiano solo comandi e pacchetti ([XrealImu]); lettura, orologio e posa sono gli stessi.
  */
 object GlassesImu {
-    const val VID = 0x1BBB
-    const val PID = 0xAF50
+    /** Occhiali dell'ultima connessione. */
+    @Volatile var model = GlassesModel.RAYNEO_AIR_4_PRO
+        private set
 
     val pose = HeadPose()
     val clock = DeviceClock()
@@ -54,12 +56,14 @@ object GlassesImu {
     fun isStreaming() = running && lastPacketNanos != 0L && System.nanoTime() - lastPacketNanos < 500_000_000L
 
     fun find(um: UsbManager): UsbDevice? =
-        um.deviceList.values.firstOrNull { it.vendorId == VID && it.productId == PID }
+        um.deviceList.values.firstOrNull { GlassesModel.of(it) != null }
 
     @Synchronized
     fun start(context: Context, device: UsbDevice) {
         if (running) return
         running = true
+        model = GlassesModel.of(device) ?: GlassesModel.RAYNEO_AIR_4_PRO
+        temperature = 0f
         lastPacketNanos = 0L
         startedAt = System.nanoTime()
         rateHz = 0f
@@ -154,15 +158,17 @@ object GlassesImu {
             fail("impossibile aprire gli occhiali, riprovo")
             return
         }
+        val xreal = model.xreal
         var iface: UsbInterface? = null
         var ep: UsbEndpoint? = null
         loop@ for (i in 0 until device.interfaceCount) {
             val itf = device.getInterface(i)
+            if (xreal && itf.id != model.imu) continue
             for (e in 0 until itf.endpointCount) {
                 val endpoint = itf.getEndpoint(e)
                 val isIntIn = endpoint.type == UsbConstants.USB_ENDPOINT_XFER_INT &&
                     endpoint.direction == UsbConstants.USB_DIR_IN
-                if (endpoint.address == 0x81 && isIntIn) {
+                if ((xreal || endpoint.address == 0x81) && isIntIn) {
                     iface = itf; ep = endpoint; break@loop
                 }
                 if (ep == null && isIntIn && itf.interfaceClass == UsbConstants.USB_CLASS_HID) {
@@ -190,36 +196,46 @@ object GlassesImu {
             return
         }
 
+        val face: UsbInterface = iface
+        val input: UsbEndpoint = ep
+        // Prima delle UsbRequest: la taratura si legge a domanda e risposta.
+        val out = (0 until face.endpointCount).map { face.getEndpoint(it) }.firstOrNull { it.direction == UsbConstants.USB_DIR_OUT }
+        val xrealBias = if (!xreal) FloatArray(3) else
+            XrealImu.begin({ xrealSend(conn, out, face.id, it) }, { b -> if (alive()) conn.bulkTransfer(input, b, b.size, 250) else -1 })
+        if (xreal) Log.i(TAG, "${model.label}: errore di fabbrica del giroscopio ${xrealBias.joinToString(" ")} gradi/s")
+        val sample = XrealImu.Sample()
+
         // Trasferimento interrupt nativo con UsbRequest; ripiego su bulkTransfer se non supportato.
         // Tante richieste in coda insieme: con una sola, ogni ritardo del thread era un campione perso (da 495 a 465 al
         // secondo con le mani accese e il telefono caldo, 2026-12-22).
         reqBroken = false
-        slots = List(QUEUE) { Slot(UsbRequest(), ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN)) }
+        slots = List(if (xreal) QUEUE * 2 else QUEUE) { Slot(UsbRequest(), ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN)) }
             .filter { s -> s.req.initialize(conn, ep).also { ok -> if (!ok) try { s.req.close() } catch (_: Throwable) {} } }
 
         val bulkBuf = ByteArray(64)
         val bulkBb = ByteBuffer.wrap(bulkBuf).order(ByteOrder.LITTLE_ENDIAN)
 
-        var index = iface.id
+        var index = face.id
         var pollEachFrame = false
-        var modeDetected = false
+        var modeDetected = xreal // trasmettono sempre da soli
         var gotFirst = false
         var misses = 0
         var lastEnable = 0L
         var count = 0
         var rateStart = System.nanoTime()
 
-        val sent = sendCommand(conn, index, 0x01)
-        Log.i(TAG, "IMU: interfaccia ${iface.id}, comando di avvio $sent")
+        fun enable() = if (xreal) (if (xrealSend(conn, out, face.id, XrealImu.command(XrealImu.STREAM, 1))) 64 else -1)
+            else sendCommand(conn, index, 0x01)
+        val sent = if (xreal) 64 else enable()
+        if (xreal) transportMode = if (native()) "streaming (interrupt)" else "streaming (bulk)"
+        Log.i(TAG, "IMU: interfaccia ${face.id}, comando di avvio $sent")
         val opened = System.nanoTime()
         var stalled = false
         lastEnable = opened
-        status = "in attesa dei dati IMU (interfaccia ${iface.id})"
+        status = "in attesa dei dati IMU (interfaccia ${face.id})"
 
         while (alive()) {
-            if (pollEachFrame) {
-                sendCommand(conn, index, 0x01)
-            }
+            if (pollEachFrame) enable()
 
             val timeoutMs = when {
                 gotFirst && !modeDetected -> 100 // arriva un secondo pacchetto da solo?
@@ -230,7 +246,9 @@ object GlassesImu {
             val bb = readPacket(conn, ep, bulkBuf, bulkBb, timeoutMs)
             val now = System.nanoTime()
 
-            if (bb != null && bb.get(0) == 0x99.toByte() && bb.get(1) == 0x65.toByte()) {
+            val good = bb != null && if (xreal) XrealImu.parse(bb, xrealBias, sample)
+                else bb.get(0) == 0x99.toByte() && bb.get(1) == 0x65.toByte()
+            if (bb != null && good) {
                 if (!gotFirst) {
                     gotFirst = true
                     Log.i(TAG, "IMU: primi dati dopo ${(now - opened) / 1_000_000} ms")
@@ -242,16 +260,20 @@ object GlassesImu {
                 lastPacketNanos = now
                 packets++
                 count++
-                val ax = bb.getFloat(4); val ay = bb.getFloat(8); val az = bb.getFloat(12)
-                val gx = bb.getFloat(16); val gy = bb.getFloat(20); val gz = bb.getFloat(24)
+                if (!xreal) for (i in 0..2) {
+                    sample.acc[i] = bb.getFloat(4 + i * 4)
+                    sample.gyro[i] = bb.getFloat(16 + i * 4)
+                }
+                val (ax, ay, az) = sample.acc
+                val (gx, gy, gz) = sample.gyro
                 // contatore degli occhiali: toglie l'irregolarità degli arrivi
                 val before = clock.status
-                val at = if (bb.limit() >= 44) clock.stamp(bb.getInt(40).toLong(), now) else now
+                val at = if (xreal) clock.stamp(sample.micros, now) else if (bb.limit() >= 44) clock.stamp(bb.getInt(40).toLong(), now) else now
                 if (clock.status !== before) Log.i(TAG, "orologio occhiali: ${clock.status} ${clock.reason}")
                 pose.onSample(ax, ay, az, gx, gy, gz, at)
                 recordSample(ax, ay, az, gx, gy, gz, now, bb)
                 probe?.invoke(ax, ay, az, gx, gy, gz, now)
-                temperature = bb.getFloat(28)
+                if (!xreal) temperature = bb.getFloat(28)
                 if (now - rateStart >= 1_000_000_000L) {
                     rateHz = count * 1e9f / (now - rateStart)
                     count = 0
@@ -265,7 +287,7 @@ object GlassesImu {
                 // Gli Air 4 Pro trasmettono da soli a ~500 Hz, ma il primo pacchetto può essere un residuo e lo
                 // streaming partire dopo qualche decimo di secondo: a metà attesa ripete l'avvio.
                 // (Con 35 ms di attesa finiva in polling a 25 Hz: visto il 2026-12-21.)
-                if (misses == 6) sendCommand(conn, index, 0x01)
+                if (misses == 6) enable()
             } else if (gotFirst && !modeDetected) {
                 // Nessun secondo pacchetto per oltre un secondo → firmware a polling per-frame.
                 modeDetected = true
@@ -273,16 +295,16 @@ object GlassesImu {
                 transportMode = if (native()) "polling (interrupt)" else "polling (bulk)"
             } else if (!pollEachFrame && now - lastPacketNanos > 600_000_000L && now - lastEnable > 600_000_000L) {
                 // Nessun dato: riprova l'avvio, alternando l'indice dell'interfaccia e 0.
-                index = if (index == iface.id) 0 else iface.id
+                index = if (index == face.id) 0 else face.id
                 gotFirst = false
                 misses = 0
-                modeDetected = false
-                sendCommand(conn, index, 0x01)
+                modeDetected = xreal
+                enable()
                 lastEnable = now
                 status = "in attesa dei dati IMU (riprovo, indice $index)"
             } else if (pollEachFrame && lastPacketNanos != 0L && now - lastPacketNanos > 1_200_000_000L) {
                 // In polling ma non arrivano più pacchetti: prova l'altro indice di interfaccia.
-                index = if (index == iface.id) 0 else iface.id
+                index = if (index == face.id) 0 else face.id
                 lastEnable = now
                 status = "in attesa dei dati IMU (polling, indice $index)"
             }
@@ -292,8 +314,8 @@ object GlassesImu {
         for (s in slots) try { s.req.close() } catch (_: Throwable) {}
         slots = emptyList()
         try {
-            sendCommand(conn, index, 0x02)
-            conn.releaseInterface(iface)
+            if (xreal) xrealSend(conn, out, face.id, XrealImu.command(XrealImu.STREAM, 0)) else sendCommand(conn, index, 0x02)
+            conn.releaseInterface(face)
         } catch (_: Throwable) {
         }
         conn.close()
@@ -356,6 +378,10 @@ object GlassesImu {
         }
         for (s in left) s.queued = false
     }
+
+    private fun xrealSend(conn: UsbDeviceConnection, out: UsbEndpoint?, index: Int, packet: ByteArray) =
+        (if (out != null) conn.bulkTransfer(out, packet, packet.size, 600)
+        else conn.controlTransfer(0x21, 0x09, 0x0200, index, packet, packet.size, 600)) == packet.size
 
     private fun sendCommand(conn: UsbDeviceConnection, index: Int, cmd: Int): Int {
         val payload = byteArrayOf(0x66, cmd.toByte())

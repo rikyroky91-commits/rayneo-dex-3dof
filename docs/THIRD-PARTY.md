@@ -37,3 +37,6 @@ needed to do so.
 
 The USB protocol of the glasses' sensor was learned from the notes in
 [william2535/ray-neo-fix](https://github.com/william2535/ray-neo-fix). No code from that project is used.
+
+The USB protocol of the XREAL Air series was learned from [ar-drivers-rs](https://github.com/badicsalex/ar-drivers-rs) (MIT, Copyright (c) 2023
+Alex Badics), itself based on nrealAirLinuxDriver by Tobias Frisch. The driver here is written from scratch in Kotlin.

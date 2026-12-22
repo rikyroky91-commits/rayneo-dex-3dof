@@ -64,7 +64,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:icon="@drawable/ic_recenter_app"
-            android:label="Ricentra"
+            android:label="@string/recenter"
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay">

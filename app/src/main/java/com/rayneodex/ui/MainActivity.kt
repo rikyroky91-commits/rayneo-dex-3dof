@@ -42,6 +42,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.rayneodex.BuildConfig
 import com.rayneodex.IKeyListener
+import com.rayneodex.Languages
 import com.rayneodex.Prefs
 import com.rayneodex.Temps
 import com.rayneodex.desktop.AirMouse
@@ -60,6 +61,7 @@ import com.rayneodex.desktop.GlassesSize
 import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandInput
 import com.rayneodex.pose.FaceCamera
+import com.rayneodex.shown
 import com.rayneodex.tr
 import com.rayneodex.pose.PhonePose
 import com.rayneodex.math.Quat
@@ -99,7 +101,9 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private lateinit var settings: SettingsPage
     private lateinit var guide: GuidePage
     private val kit by lazy { Kit(this) }
-    private val menus by lazy { Menus(this) }
+    private lateinit var menus: Menus
+    /** Testi dei pulsanti che restano, da riscrivere cambiando lingua. */
+    private val labels = ArrayList<Pair<Button, () -> String>>()
     /** Pagina in basso: 0 inizio, 1 impostazioni, 2 guida; [group] = argomento aperto nelle impostazioni, -1 = elenco. */
     private var tab = 0
     private var group = -1
@@ -255,12 +259,42 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun buildUi() {
-        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-
+    /** Tutto quello che contiene testi. */
+    private fun buildPages() {
+        menus = Menus(this)
         home = HomePage(kit, this)
         settings = SettingsPage(kit, menus.settings(), ::recenterSoon) { group = it; showPage() }
         guide = GuidePage(kit) { guidedTest() }
+        HoloDesk.pages = menus.holo()
+        HoloDesk.cinemaPages = menus.holoCinema()
+    }
+
+    /** Non si ricrea la schermata: fermerebbe il desktop. */
+    override fun languageChanged() {
+        Prefs.save()
+        buildPages()
+        for ((b, text) in labels) b.text = text()
+        showPage(true)
+        pad.invalidate()
+        // l'anteprima senza occhiali stava nella pagina di prima
+        if (running && previewView != null && !padOpen) showRenderer()
+        if (running) {
+            Recenter.hideNotification(this)
+            Recenter.showNotification(this)
+        }
+    }
+
+    override fun language() {
+        val codes = Languages.NAMES.keys.toList()
+        AlertDialog.Builder(this).setTitle("Language")
+            .setItems(Languages.NAMES.values.toTypedArray()) { _, i -> Prefs.language = codes[i]; languageChanged() }
+            .show()
+    }
+
+    private fun buildUi() {
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+
+        buildPages()
         scroll = ScrollView(this).apply { isFillViewport = true }
         navBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -275,8 +309,6 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         showPage()
         root.addView(mainPage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
-        HoloDesk.pages = menus.holo()
-        HoloDesk.cinemaPages = menus.holoCinema()
         HoloDesk.post = { ui.post(it) }
         HoloDesk.onHide = { window.insetsController?.hide(WindowInsets.Type.ime()) }
         HoloDesk.info = { Temps.text().ifEmpty { "RayNeo Desk" } }
@@ -318,8 +350,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             k("↑") { DesktopSession.key(KeyEvent.KEYCODE_DPAD_UP) }
             k("↓") { DesktopSession.key(KeyEvent.KEYCODE_DPAD_DOWN) }
             k("→") { DesktopSession.key(KeyEvent.KEYCODE_DPAD_RIGHT) }
-            k("Copia") { DesktopSession.key(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON) }
-            k("Inc.") { DesktopSession.key(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON) }
+            k(tr("Copia", "Copy")) { DesktopSession.key(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON) }
+            labels += (getChildAt(childCount - 1) as Button) to { tr("Copia", "Copy") }
+            k(tr("Incolla", "Paste")) { DesktopSession.key(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON) }
+            labels += (getChildAt(childCount - 1) as Button) to { tr("Incolla", "Paste") }
             k("✕") { window.insetsController?.hide(WindowInsets.Type.ime()) }
         }
 
@@ -346,7 +380,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             cinemaMode = getChildAt(childCount - 1) as Button
             b("Touch") { setCinemaPad(!Prefs.cinemaAir) }
             cinemaPad = getChildAt(childCount - 1) as Button
-            b("Esci") { exitCinema() }
+            b(tr("Esci", "Exit")) { exitCinema() }
+            labels += (getChildAt(childCount - 1) as Button) to { tr("Esci", "Exit") }
         }
         padLayer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -523,7 +558,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     override fun startStop() = if (running) stopAll() else startAll()
     override fun useShizuku() = ShizukuBridge.connectShizuku().also {
-        android.widget.Toast.makeText(this, ShizukuBridge.status, android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, shown(ShizukuBridge.status), android.widget.Toast.LENGTH_LONG).show()
     }
     override fun air() = openPad(air = true)
     override fun touch() = openPad(air = false)
@@ -687,7 +722,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         val temps = Temps.text()
         val service = ShizukuBridge.service != null
         home.update(HomePage.State(
-            service, if (service || SelfStart.status == "non associato") "" else SelfStart.status, glasses != null, running,
+            service, if (service || SelfStart.status == "non associato") "" else shown(SelfStart.status), glasses != null, running,
             listOf(Place.LEFT, Place.RIGHT, Place.UP, Place.DOWN).filter { Recenter.hasScreen(it) },
             listOf(
                 HomePage.Dot(tr("Servizio", "Service"), if (service) tr("Attivo", "On") else tr("Da attivare", "Off"), if (service) Kit.GOOD else Kit.WARN),
@@ -714,46 +749,46 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         val glasses = findGlassesDisplay()
         val sb = SpannableStringBuilder()
         val shizukuOk = ShizukuBridge.service != null
-        sb.line(if (shizukuOk) GOOD else WARN, "Servizio", ShizukuBridge.status)
+        sb.line(if (shizukuOk) GOOD else WARN, tr("Servizio", "Service"), shown(ShizukuBridge.status))
         val deskId = DesktopSession.displayId
         val wins = DesktopWindows.windows.count { it.visible && it.type == 1 }
         when {
-            deskId >= 0 -> sb.line(GOOD, "Desktop", "attivo, ${if (wins == 1) "1 finestra" else "$wins finestre"}" +
-                if (DesktopSession.screens.size > 1) " su ${DesktopSession.screens.size} schermi" else "")
-            running -> sb.line(WARN, "Desktop", DesktopSession.status)
-            else -> sb.line(OFF, "Desktop", "fermo")
+            deskId >= 0 -> sb.line(GOOD, "Desktop", tr("acceso", "on") + ", " + tr("finestre: %d", "windows: %d").format(wins) +
+                (if (DesktopSession.screens.size > 1) ", " + tr("schermi: %d", "screens: %d").format(DesktopSession.screens.size) else ""))
+            running -> sb.line(WARN, "Desktop", shown(DesktopSession.status))
+            else -> sb.line(OFF, "Desktop", shown("fermo"))
         }
         if (glasses != null) {
-            sb.line(GOOD, "Occhiali", "${glasses.mode.physicalWidth}×${glasses.mode.physicalHeight} a ${glasses.mode.refreshRate.toInt()} Hz, HDR: ${hdrTypes(glasses)}")
+            sb.line(GOOD, tr("Occhiali", "Glasses"), "${glasses.mode.physicalWidth}×${glasses.mode.physicalHeight}, ${glasses.mode.refreshRate.toInt()} Hz, HDR: ${hdrTypes(glasses)}")
         } else {
-            sb.line(OFF, "Occhiali", "non collegati")
+            sb.line(OFF, tr("Occhiali", "Glasses"), tr("Non collegati", "Not connected"))
         }
         if (glasses != null && GlassesAudio.output.isNotEmpty()) {
-            sb.line(if (Prefs.glassesAudio && GlassesAudio.output == "dal telefono") WARN else GOOD, "Audio", GlassesAudio.output)
+            sb.line(if (Prefs.glassesAudio && GlassesAudio.output == "dal telefono") WARN else GOOD, "Audio", shown(GlassesAudio.output))
         }
-        if (cinemaOn) sb.line(GOOD, "Cinema", "${Cinema.appName} ${if (Cinema.onGlasses) "sugli occhiali" else "sul desktop (senza occhiali: niente HDR)"} · ${Cinema.status}${if (Cinema.onGlasses) " · 3DoF: ${CinemaSpatial.status}" else ""}")
+        if (cinemaOn) sb.line(GOOD, "Cinema", "${Cinema.appName} ${if (Cinema.onGlasses) tr("sugli occhiali", "on the glasses") else tr("sul desktop (senza occhiali: niente HDR)", "on the desktop (no glasses, so no HDR)")} · ${shown(Cinema.status)}${if (Cinema.onGlasses) " · 3DoF: ${shown(CinemaSpatial.status)}" else ""}")
         val imu = GlassesImu.isStreaming()
         sb.line(
             if (imu && GlassesImu.pose.calibrated) GOOD else if (imu || PoseHub.glassesPresent) WARN else OFF,
-            "Movimento testa",
+            tr("Movimento testa", "Head tracking"),
             when {
-                imu -> "occhiali, ${GlassesImu.pose.status}, ${fmt(GlassesImu.rateHz)} Hz"
-                PoseHub.glassesPresent && running -> GlassesImu.status
-                PoseHub.glassesPresent -> "occhiali, parte con il desktop"
-                else -> PoseHub.sourceName()
+                imu -> "${GlassesImu.model.label}, ${shown(GlassesImu.pose.status)}, ${fmt(GlassesImu.rateHz)} Hz"
+                PoseHub.glassesPresent && running -> shown(GlassesImu.status)
+                PoseHub.glassesPresent -> tr("Parte col desktop", "Starts with the desktop")
+                else -> shown(PoseHub.sourceName())
             },
         )
         if (Prefs.seatLevel > 0) sb.line(
-            if (FaceCamera.running && FaceCamera.seen > 0.8f) GOOD else WARN, if (FaceCamera.inHand) "6DoF, telefono in mano" else "6DoF da seduti",
-            if (!FaceCamera.running) (if (running) FaceCamera.status else "parte con il desktop")
-            else "${FaceCamera.status}, ${(FaceCamera.seen * 100).toInt()}% del tempo, ${(FaceCamera.distance * 100).toInt()} cm",
+            if (FaceCamera.running && FaceCamera.seen > 0.8f) GOOD else WARN, if (FaceCamera.inHand) tr("6DoF, telefono in mano", "6DoF, phone in hand") else tr("6DoF da seduti", "Seated 6DoF"),
+            if (!FaceCamera.running) (if (running) shown(FaceCamera.status) else tr("Parte col desktop", "Starts with the desktop"))
+            else "${shown(FaceCamera.status)}, ${(FaceCamera.seen * 100).toInt()}%, ${(FaceCamera.distance * 100).toInt()} cm",
         )
         if (glasses != null && Stereo.isSideBySide(glasses.mode.physicalWidth, glasses.mode.physicalHeight)) {
-            sb.line(GOOD, "3D", if (Prefs.depth3d == 0) "acceso" else "acceso, 3D dal 2D ${DepthMap.LABELS[Prefs.depth3d]} (${DepthEngine.status})")
+            sb.line(GOOD, "3D", if (Prefs.depth3d == 0) tr("acceso", "on") else tr("acceso, 3D dal 2D", "on, 2D to 3D"))
         }
-        if (HandInput.enabled) sb.line(if (HandInput.status.startsWith("cerco")) WARN else GOOD, "Mani", HandInput.status)
+        if (HandInput.enabled) sb.line(if (HandInput.status.startsWith("cerco")) WARN else GOOD, tr("Mani", "Hands"), shown(HandInput.status))
         val temps = Temps.text()
-        if (temps.isNotEmpty()) sb.line(listOf(GOOD, WARN, HOT)[Temps.level()], "Temperature", temps)
+        if (temps.isNotEmpty()) sb.line(listOf(GOOD, WARN, HOT)[Temps.level()], tr("Temperature", "Temperatures"), temps)
         return sb
     }
 
@@ -774,7 +809,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             d.append("Display occhiali: ${glasses?.let { "${it.displayId} ${it.name}, HDR ${hdrTypes(it)}" } ?: "-"}\n")
             val desk = if (deskId >= 0) displays.getDisplay(deskId) else null
             d.append("HDR desktop: ${desk?.let { hdrTypes(it) } ?: "-"}; telefono ${hdrTypes(displays.getDisplay(Display.DEFAULT_DISPLAY))}\n")
-            d.append("IMU occhiali: ${GlassesImu.status} [${GlassesImu.transportMode}], ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
+            d.append("Occhiali: ${GlassesImu.model.label}\nIMU occhiali: ${GlassesImu.status} [${GlassesImu.transportMode}], ${fmt(GlassesImu.rateHz)} Hz, ${fmt(GlassesImu.temperature)} °C\n")
             d.append("Orologio occhiali: ${GlassesImu.clock.status}\n")
             d.append("Disegno ritardato: ${FramePacer.status}\n")
             d.append("Profondità: ${DepthEngine.status}, ${DepthEngine.lastMs.toInt()} ms\n")
@@ -1209,6 +1244,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     private val refocus = Runnable {
         if (!padOpen || cinemaOn || leavingCinema) return@Runnable
+        // toglierlo a metà di un trascinamento lo interrompeva: si riprova a tasto rilasciato (dragEnd richiama onClicked)
+        if (InputSender.dragging) return@Runnable
         // col joypad il fuoco resta dov'è stato fatto il clic (il gioco, o un menu che altrimenti si chiuderebbe):
         // i tasti volume li legge comunque il servizio
         val task = taskId
@@ -1222,6 +1259,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         }
         keyWorker.execute {
             bringStray(task)
+            if (InputSender.dragging) return@execute
             val r = try { ShizukuBridge.service?.focusPhone(task) } catch (t: Throwable) { "$t" }
             if (r != "ok") Log.i(TAG, "fuoco dopo il clic: $r")
             ui.post { if (padOpen) keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) }
@@ -1400,7 +1438,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun startImu() {
         val dev = GlassesImu.find(usb)
         if (dev == null) {
-            GlassesImu.status = "occhiali RayNeo non trovati su USB"
+            GlassesImu.status = "occhiali non trovati su USB"
             return
         }
         if (usb.hasPermission(dev)) {
@@ -1430,7 +1468,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-                    if (dev != null && dev.vendorId == GlassesImu.VID && dev.productId == GlassesImu.PID) {
+                    if (com.rayneodex.usb.GlassesModel.of(dev) != null) {
                         GlassesImu.stop()
                         GlassesImu.status = "occhiali scollegati"
                         updatePhonePoseState()

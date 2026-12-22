@@ -52,7 +52,8 @@ object AirMouse : SensorEventListener {
     @Volatile var buttonHeld = false
     /** Due dita sullo schermo (rotella, ricentra): cursore fermo. */
     @Volatile var twoFingers = false
-    val engaged get() = !paused && (buttonHeld || touching || (Prefs.airAlways && !twoFingers))
+    /** Mentre si trascina si continua anche a tastiera aperta: selezionando in un campo di testo il puntatore si bloccava. */
+    val engaged get() = (!paused || InputSender.dragging) && (buttonHeld || touching || (Prefs.airAlways && !twoFingers))
 
     @Volatile var rateHz = 0f
         private set

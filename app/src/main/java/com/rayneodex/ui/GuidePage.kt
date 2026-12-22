@@ -17,6 +17,7 @@ class GuidePage(private val k: Kit, private val test: () -> Unit) {
         )),
         Topic("📱", tr("Mouse aereo e touchpad", "Air mouse and touchpad"), listOf(
             tr("1 dito", "1 finger") to tr("tocco = clic · doppio tocco e tieni = trascina", "tap = click · double tap and hold = drag"),
+            tr("Trascinare", "Dragging") to tr("Tocca, riappoggia subito il dito e muovi. Oppure tieni premuto Volume − e muovi. Col touchpad basta anche tenere fermo il dito finché vibra. Nei siti seleziona testo e sposta schede e file.", "Tap, put your finger straight back down and move. Or hold Volume − and move. On the touchpad you can also just hold your finger still until it buzzes. On web pages it selects text and moves cards and files."),
             tr("2 dita", "2 fingers") to tr("scorri · pizzica per lo zoom (nel Cinema allarga lo schermo) · tocco = clic destro · ferme = ricentra", "scroll · pinch to zoom · tap = right click · hold still = recenter"),
             tr("3 dita", "3 fingers") to tr("su o giù = schermi più vicini o lontani · tocco = esci", "up or down = screens closer or farther · tap = exit"),
             tr("4 dita", "4 fingers") to tr("tocco = Holo Desk, il menu negli occhiali", "tap = Holo Desk, the menu in the glasses"),

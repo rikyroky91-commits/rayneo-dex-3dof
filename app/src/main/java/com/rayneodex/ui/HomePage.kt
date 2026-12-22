@@ -7,6 +7,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.rayneodex.pose.PoseHub
+import com.rayneodex.Languages
 import com.rayneodex.Prefs
 import com.rayneodex.BuildConfig
 import com.rayneodex.desktop.Place
@@ -33,6 +34,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
         fun back()
         fun screen(p: Place)
         fun diagnostics()
+        fun language() {}
     }
 
     class Dot(val name: String, val value: String, val color: Int)
@@ -62,6 +64,13 @@ class HomePage(private val k: Kit, private val act: Actions) {
         addView(k.row().apply {
             addView(k.text("RayNeo Desk", 28f, bold = true), LinearLayout.LayoutParams(0, Kit.WRAP, 1f))
             addView(k.text(BuildConfig.VERSION_NAME, 12f, Kit.OFF))
+            // qui e non solo nelle Impostazioni: chi non capisce la lingua deve vederlo subito
+            addView(k.flat(k.text("🌐 " + Languages.current.uppercase(), 14f, Kit.ACCENT_TEXT, true).apply {
+                contentDescription = "Language"
+                gravity = Gravity.CENTER
+                minHeight = k.dp(44)
+                setPadding(k.dp(12), 0, k.dp(8), 0)
+            }) { act.language() })
             setPadding(k.dp(4), k.dp(4), k.dp(4), 0)
         })
         addView(k.text(tr("Samsung DeX su schermi fermi nello spazio", "Samsung DeX on screens fixed in space"), 14f, Kit.MUTED).apply { setPadding(k.dp(4), 0, 0, k.dp(16)) })
@@ -116,7 +125,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
             addView(k.gap(10))
             addView(k.side(
                 k.tile("🤏", tr("Mani", "Hands"), tr("Fai tutto indicando e pizzicando, senza toccare altro", "Do everything by pointing and pinching")) { act.hands() },
-                k.tile("🎬", "Cinema", tr("Un film in HDR, in una stanza buia", "A film in HDR, in a dark room"), Color.rgb(72, 40, 118)) { act.cinema() },
+                k.tile("🎬", tr("Cinema", "Cinema"), tr("Un film in HDR, in una stanza buia", "A film in HDR, in a dark room"), Color.rgb(72, 40, 118)) { act.cinema() },
             ))
             addView(k.gap(10))
             addView(k.tile("🧍", tr("Touchpad con 6DoF", "Touchpad with 6DoF"), tr("Telefono in mano, senza gesti: ti sporgi e gli schermi restano fermi. La camera guarda solo dov'è il viso", "Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is")) { act.startInHand() },

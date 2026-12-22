@@ -56,10 +56,10 @@ object Temps {
     }
 
     fun text(): String = listOfNotNull(
-        skin?.let { "telefono ${it.roundToInt()}°" },
-        cpu?.let { "processore ${it.roundToInt()}°" },
-        battery?.let { "batteria ${it.roundToInt()}°" },
-        glasses?.let { "occhiali ${it.roundToInt()}°" },
+        skin?.let { tr("telefono", "phone") + " ${it.roundToInt()}°" },
+        cpu?.let { tr("processore", "processor") + " ${it.roundToInt()}°" },
+        battery?.let { tr("batteria", "battery") + " ${it.roundToInt()}°" },
+        glasses?.let { tr("occhiali", "glasses") + " ${it.roundToInt()}°" },
     ).joinToString(" · ")
 
     /** 0 normale, 1 caldo (Android inizia a rallentare: superficie da 40°), 2 troppo caldo (da 45°). */

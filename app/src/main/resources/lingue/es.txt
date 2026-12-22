@@ -1,0 +1,552 @@
+phone	teléfono
+processor	procesador
+battery	batería
+glasses	gafas
+not paired	sin vincular
+paired	vinculado
+on	activo
+type the code into the notification	escribe el código en la notificación
+open Developer options → Wireless debugging yourself	abre tú mismo Opciones de desarrollador → Depuración inalámbrica
+pairing	vinculando
+pairing failed	vinculación fallida
+the window with the code is not open	la ventana del código no está abierta
+needs pairing again	hay que vincular de nuevo
+turning on wireless debugging	activando la depuración inalámbrica
+turn on wireless debugging (needs Wi-Fi)	activa la depuración inalámbrica (necesita Wi-Fi)
+connecting to the phone	conectando con el teléfono
+wireless debugging not found: are you on Wi-Fi?	depuración inalámbrica no encontrada: ¿tienes Wi-Fi?
+connection refused	conexión rechazada
+starting the service	iniciando el servicio
+the service does not answer	el servicio no responde
+Shizuku not checked yet	Shizuku aún sin comprobar
+Shizuku service not valid	servicio de Shizuku no válido
+Shizuku service closed	servicio de Shizuku cerrado
+connected through Shizuku	conectado mediante Shizuku
+connected without Shizuku	conectado sin Shizuku
+service closed	servicio cerrado
+Shizuku has stopped	Shizuku se ha detenido
+Shizuku permission denied	permiso de Shizuku denegado
+not started: tap “Pair” in Startup, or start Shizuku	sin iniciar: toca «Vincular» en Inicio del servicio, o inicia Shizuku
+Shizuku is too old: update it	Shizuku es demasiado antiguo: actualízalo
+Shizuku permission needed	falta el permiso de Shizuku
+starting the service...	iniciando el servicio...
+Shizuku error	error de Shizuku
+disconnected	desconectado
+stopped	detenido
+error	error
+service lost	servicio perdido
+waiting for the service	esperando el servicio
+service not connected	servicio no conectado
+off	apagado
+from the glasses	desde las gafas
+from the phone	desde el teléfono
+from headphones or another device	desde los auriculares u otro dispositivo
+glasses not connected	gafas no conectadas
+glasses stopped	gafas detenidas
+glasses connected	gafas conectadas
+glasses unplugged	gafas desenchufadas
+glasses not found on USB	gafas no encontradas por USB
+waiting for USB permission	esperando el permiso USB
+USB permission denied	permiso USB denegado
+cannot open the glasses, retrying	no se pueden abrir las gafas, reintentando
+motion sensor not found	sensor de movimiento no encontrado
+cannot claim the USB interface, retrying	no se puede reservar la interfaz USB, reintentando
+no data from the glasses, reopening the connection	sin datos de las gafas, reabriendo la conexión
+waiting for data	esperando datos
+starting	iniciando
+ready	listo
+none (fixed screen)	ninguno (pantalla fija)
+phone sensors	sensores del teléfono
+opening	abriendo
+camera on	cámara encendida
+looking for your face	buscando tu cara
+face found	cara encontrada
+face found (backup detection)	cara encontrada (detección de reserva)
+face not seen: turn the camera towards you	cara no visible: gira la cámara hacia ti
+with the phone on your chest your face cannot be seen	con el teléfono en el pecho no se te ve la cara
+this camera cannot detect faces	esta cámara no detecta caras
+looking for your hands	buscando tus manos
+to be aligned	por alinear
+Phone on your chest, rear camera clear and facing forward	Teléfono en el pecho, cámara trasera despejada y mirando al frente
+Phone still in front of you, rear camera facing you	Teléfono quieto frente a ti, cámara trasera hacia ti
+Phone still in front of you, screen facing you	Teléfono quieto frente a ti, pantalla hacia ti
+＋ Screen	＋ Pantalla
+－ Screen	－ Pantalla
+⧉ Window	⧉ Ventana
+✕ Close	✕ Cerrar
+Starting the camera…	Encendiendo la cámara…
+Raise a hand between you and the phone	Levanta una mano entre tú y el teléfono
+Point at the circle with your index finger and pinch	Apunta al círculo con el índice y pellizca
+I can't see your hand: raise it between you and the phone	No veo tu mano: levántala entre tú y el teléfono
+Your hand is too close to the phone	Tu mano está demasiado cerca del teléfono
+Your hand is too far from the phone	Tu mano está demasiado lejos del teléfono
+I see your hand: open your fingers a little	Veo tu mano: abre un poco los dedos
+I see your hand: point your index finger at the circle	Veo tu mano: apunta con el índice al círculo
+Perfect: now touch thumb and index finger	Perfecto: ahora junta el pulgar y el índice
+Hand found	Mano encontrada
+while turning your head the axis was tilted %d° from vertical	al girar la cabeza el eje estaba inclinado %d° respecto a la vertical
+“turn right” is not a rotation around the vertical	«gira a la derecha» no es una rotación alrededor de la vertical
+“look up” is not a rotation around the horizontal axis	«mira hacia arriba» no es una rotación alrededor del eje horizontal
+“tilt right” is not a tilt towards the shoulder	«inclina a la derecha» no es una inclinación hacia el hombro
+Pair RayNeo Desk	Vincular RayNeo Desk
+In Wireless debugging tap “Pair device with pairing code”, then type the 6 digits here	En Depuración inalámbrica toca «Vincular dispositivo con código de vinculación» y escribe aquí los 6 dígitos
+Code not valid	Código no válido
+All 6 digits are needed	Hacen falta los 6 dígitos
+Pairing…	Vinculando…
+One moment	Un momento
+Paired	Vinculado
+RayNeo Desk now starts by itself, without Shizuku	RayNeo Desk ahora se inicia solo, sin Shizuku
+Pairing failed	Vinculación fallida
+Open “Pair device with pairing code” again and retry	Abre otra vez «Vincular dispositivo con código de vinculación» y reintenta
+Pairing	Vinculación
+Type the code	Escribe el código
+6 digits	6 dígitos
+Glasses test	Prueba de las gafas
+Before you start	Antes de empezar
+Plug the glasses into the phone and put them on.	Conecta las gafas al teléfono y póntelas.
+Sit up straight and look ahead.	Siéntate con la espalda recta y mira al frente.
+Follow the instructions: they are spoken too, and each step takes a few seconds.	Sigue las instrucciones: también se oyen, y cada paso dura unos segundos.
+At the end the app sets the sensor axes by itself and prepares a report to share.	Al final la app ajusta sola los ejes del sensor y prepara un informe para compartir.
+Start	Empezar
+Report only (no movements)	Solo informe (sin movimientos)
+Connecting to the sensor	Conectando con el sensor
+Waiting for data from the glasses' sensor…	Esperando datos del sensor de las gafas…
+Cancel	Cancelar
+Head still	Cabeza quieta
+Look straight ahead and keep your head still.	Mira al frente y mantén la cabeza quieta.
+Turn your head right	Gira la cabeza a la derecha
+Turn your head to the right by at least 30 degrees, then come back to the centre.	Gira la cabeza a la derecha al menos 30 grados y vuelve al centro.
+Turn your head right, then come back to the centre.	Gira la cabeza a la derecha y vuelve al centro.
+Look up	Mira hacia arriba
+Look up towards the ceiling, then come back to the centre.	Mira hacia el techo y vuelve al centro.
+Look up, then come back to the centre.	Mira hacia arriba y vuelve al centro.
+Tilt to the right	Inclina a la derecha
+Tilt your head towards your right shoulder, then straighten up.	Inclina la cabeza hacia el hombro derecho y luego enderézala.
+Restart this step	Repetir este paso
+Head still for 10 seconds	Cabeza quieta 10 segundos
+Look straight ahead and stay still: I am measuring how far the screen moves by itself.	Mira al frente y no te muevas: mido cuánto se desplaza sola la pantalla.
+Now stay still for ten seconds.	Ahora quédate quieto diez segundos.
+Skip	Saltar
+Check: turn right	Comprobación: gira a la derecha
+Turn your head right and come back to the centre: I am checking that the new axes work.	Gira la cabeza a la derecha y vuelve al centro: compruebo que los ejes nuevos funcionan.
+Final check. Turn your head right.	Comprobación final. Gira la cabeza a la derecha.
+Check: look up	Comprobación: mira hacia arriba
+Look up and come back to the centre.	Mira hacia arriba y vuelve al centro.
+Now look up.	Ahora mira hacia arriba.
+Glasses not found	Gafas no encontradas
+The glasses are not visible on the USB-C port. Plug them in and try again.	No se ven las gafas en el puerto USB-C. Conéctalas y vuelve a intentarlo.
+You can still create the report: it holds details about screens and phone.	Puedes crear el informe de todos modos: contiene datos de las pantallas y del teléfono.
+Try again	Reintentar
+Report only	Solo informe
+USB permission	Permiso USB
+Allow RayNeo Desk to use the glasses in the window that just appeared.	Permite que RayNeo Desk use las gafas en la ventana que acaba de aparecer.
+Without permission the app cannot read the glasses' sensor.	Sin permiso la app no puede leer el sensor de las gafas.
+sensor	sensor
+No data from the sensor	Sin datos del sensor
+The glasses are connected but the sensor sends no data. The report will help find out why.	Las gafas están conectadas pero el sensor no envía datos. El informe ayudará a saber por qué.
+Create the report	Crear el informe
+still for %s s · tremor %s °/s · gravity %s m/s²	quieto %s s · temblor %s °/s · gravedad %s m/s²
+Cannot measure	No se puede medir
+The sensor moves too much or the data arrives unevenly.	El sensor se mueve demasiado o los datos llegan a saltos.
+You moved: look straight ahead and stay still.	Te has movido: mira al frente y quédate quieto.
+rotation %s° · maximum %s°	rotación %s° · máximo %s°
+Movement too small (%s°). Try again with a wider one.	Movimiento demasiado pequeño (%s°). Repítelo más amplio.
+Movement too small, try again.	Movimiento demasiado pequeño, repítelo.
+Movements: right %s°, up %s°, tilt %s°	Movimientos: derecha %s°, arriba %s°, inclinación %s°
+Accuracy	Precisión
+Axes found	Ejes encontrados
+The movements are consistent. The axes will be applied, then a final check.	Los movimientos son coherentes. Se aplicarán los ejes y habrá una comprobación final.
+Axes found.	Ejes encontrados.
+Apply the axes and continue	Aplicar los ejes y continuar
+Repeat the movements	Repetir los movimientos
+Something does not add up	Algo no cuadra
+Repeat the movements calmly, one at a time.	Repite los movimientos con calma, uno a uno.
+Something does not add up, repeat the movements.	Algo no cuadra, repite los movimientos.
+Create the report without applying	Crear el informe sin aplicar
+right %s° · up %s°	derecha %s° · arriba %s°
+Preparing the report…	Preparando el informe…
+Report ready.	Informe listo.
+All good: the axes work. The glasses are ready for the 3DoF desktop.	Todo bien: los ejes funcionan. Las gafas están listas para el escritorio en 3DoF.
+Axes applied, but the final check did not fully pass: send the report.	Ejes aplicados, pero la comprobación final no salió del todo bien: envía el informe.
+Test finished without applying the axes: send the report.	Prueba terminada sin aplicar los ejes: envía el informe.
+Done	Hecho
+Share the report (Telegram, email, Drive…) with whoever is helping you.	Comparte el informe (Telegram, correo, Drive…) con quien te ayuda.
+Also saved in	Guardado también en
+Test finished.	Prueba terminada.
+Share the report	Compartir el informe
+Copy the report	Copiar el informe
+Repeat the test	Repetir la prueba
+Close	Cerrar
+Report copied	Informe copiado
+Getting started	Primeros pasos
+Turn on the service from Home: Wireless debugging opens, tap “Pair device with pairing code” and type the 6 digits into the app's notification.	Activa el servicio desde Inicio: se abre Depuración inalámbrica, toca «Vincular dispositivo con código de vinculación» y escribe los 6 dígitos en la notificación de la app.
+Plug in the glasses and tap “Start the desktop”.	Conecta las gafas y toca «Iniciar el escritorio».
+Look straight ahead and recenter: hold two fingers still on the phone.	Mira al frente y centra: dos dedos quietos sobre el teléfono.
+Air mouse and touchpad	Ratón aéreo y touchpad
+1 finger	1 dedo
+tap = click · double tap and hold = drag	toque = clic · doble toque y mantener = arrastrar
+Dragging	Arrastrar
+Tap, put your finger straight back down and move. Or hold Volume − and move. On the touchpad you can also just hold your finger still until it buzzes. On web pages it selects text and moves cards and files.	Toca, vuelve a apoyar el dedo enseguida y muévelo. O mantén pulsado Volumen − y mueve. En el touchpad también basta con dejar el dedo quieto hasta que vibre. En las webs selecciona texto y mueve tarjetas y archivos.
+2 fingers	2 dedos
+scroll · pinch to zoom · tap = right click · hold still = recenter	desplazar · pellizcar para zoom · toque = clic derecho · quietos = centrar
+3 fingers	3 dedos
+up or down = screens closer or farther · tap = exit	arriba o abajo = pantallas más cerca o más lejos · toque = salir
+4 fingers	4 dedos
+tap = Holo Desk, the menu in the glasses	toque = Holo Desk, el menú dentro de las gafas
+Volume	Volumen
+− = click · + = right click	− = clic · + = clic derecho
+Hands only	Solo con las manos
+The phone	El teléfono
+In front of you with the screen facing you, or turned around with the rear camera, or in your chest pocket. Upright or sideways: it adapts by itself.	Frente a ti con la pantalla hacia ti, o girado con la cámara trasera, o en el bolsillo del pecho. En vertical u horizontal: se adapta solo.
+Raise a hand between you and the phone: the pointer appears in the centre.	Levanta una mano entre tú y el teléfono: el puntero aparece en el centro.
+Hand	Mano
+Move it a few centimetres, like a mouse. The pointer snaps to icons. Close your fist to move it without moving the pointer.	Muévela unos centímetros, como un ratón. El puntero se ajusta a los iconos. Cierra el puño para moverla sin mover el puntero.
+Pinch	Pellizco
+Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom.	Cierra y abre pulgar e índice = un clic. Mantén cerrado y mueve = arrastrar o desplazar. Con las dos manos = zoom.
+Wrist	Muñeca
+Hold the pinch and bend only your hand, up or down: the page keeps scrolling while it stays bent. Straighten it to stop.	Mantén el pellizco y dobla solo la mano, arriba o abajo: la página se desplaza mientras siga doblada. Enderézala para parar.
+Index and middle finger open for half a second = context menu, where you were pointing.	Índice y corazón abiertos medio segundo = menú contextual, donde apuntabas.
+Three fingers	Tres dedos
+Back.	Atrás.
+Still fist	Puño quieto
+Hold it for just over a second: opens or closes the Holo Desk: windows, copy and paste, volume, screens, films. Works in Cinema too.	Mantenlo algo más de un segundo: abre o cierra el Holo Desk: ventanas, copiar y pegar, volumen, pantallas, películas. También funciona en el Cine.
+Two fists	Dos puños
+Lost the pointer? Look straight ahead and hold both fists: it returns to the centre.	¿Has perdido el puntero? Mira al frente y mantén los dos puños: vuelve al centro.
+Typing	Escribir
+Touch a text field: the keyboard appears in the glasses, below the screen.	Toca un campo de texto: el teclado aparece en las gafas, bajo la pantalla.
+Windows and screens	Ventanas y pantallas
+Title bar	Barra de título
+Drag it to move; against an edge it snaps to a half or a quarter.	Arrástrala para mover; contra un borde se ajusta a la mitad o a un cuarto.
+Arrow	Flecha
+Sends the window to the next screen.	Envía la ventana a la pantalla de al lado.
+Corners	Esquinas
+Full screen. To leave, move the pointer to the top.	Pantalla completa. Para salir, lleva el puntero arriba del todo.
+In the DeX taskbar: add a screen, open the Holo Desk.	En la barra de DeX: añade una pantalla, abre el Holo Desk.
+Video, HDR and 3D	Vídeo, HDR y 3D
+Put a video in full screen: it moves to Cinema by itself. Choose HDR10 in the glasses' menu.	Pon un vídeo a pantalla completa: pasa solo al Cine. Elige HDR10 en el menú de las gafas.
+On the glasses press left volume and right brightness together. The whole desktop gets depth.	En las gafas pulsa a la vez volumen izquierdo y brillo derecho. Todo el escritorio gana profundidad.
+Protected videos only show in Cinema. For 3D use the glasses' own conversion.	Los vídeos protegidos solo se ven en el Cine. Para 3D usa la conversión de las propias gafas.
+If something is wrong	Si algo va mal
+Screen tilted or off to the side	Pantalla torcida o a un lado
+Look straight ahead and recenter. If it moves the wrong way, run the guided test.	Mira al frente y centra. Si se mueve al revés, haz la prueba guiada.
+Hands point wrong	Las manos apuntan mal
+Look straight ahead and hold both fists: the pointer returns to the centre.	Mira al frente y mantén los dos puños: el puntero vuelve al centro.
+After a reboot	Tras un reinicio
+Open the app with Wi-Fi on and wait a few seconds.	Abre la app con el Wi-Fi encendido y espera unos segundos.
+Black screen in a video app	Pantalla negra en una app de vídeo
+It is protected: open it from Cinema.	Está protegida: ábrela desde el Cine.
+Licences	Licencias
+Back	Atrás
+Guide	Guía
+Guided glasses test	Prueba guiada de las gafas
+© 2026 rikyroky91-commits. All rights reserved.	© 2026 rikyroky91-commits. Todos los derechos reservados.
+Samsung DeX on screens fixed in space	Samsung DeX en pantallas fijas en el espacio
+HOW DO YOU WANT TO CONTROL IT?	¿CÓMO QUIERES CONTROLARLO?
+Air mouse	Ratón aéreo
+Move the phone, tap to click	Mueve el teléfono, toca para hacer clic
+The phone as a laptop trackpad	El teléfono como el touchpad de un portátil
+Hands	Manos
+Do everything by pointing and pinching	Hazlo todo apuntando y pellizcando
+A film in HDR, in a dark room	Una película en HDR, en una sala oscura
+Touchpad with 6DoF	Touchpad con 6DoF
+Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is	Teléfono en la mano, sin gestos: te inclinas y las pantallas no se mueven. La cámara solo busca dónde está tu cara
+QUICK ACTIONS	ACCIONES RÁPIDAS
+Recenter	Centrar
+Tile	Mosaico
+SCREENS AROUND YOU	PANTALLAS A TU ALREDEDOR
+Tap a spot to add or remove a screen	Toca un sitio para añadir o quitar una pantalla
+Center	Centro
+You are in the 3D lounge: back to black	Estás en el salón 3D: volver al fondo negro
+🛋️  Enter the 3D lounge	🛋️  Entrar en el salón 3D
+Screens fixed in space  ⇄	Pantallas fijas en el espacio  ⇄
+Screens follow your gaze  ⇄	Las pantallas siguen tu mirada  ⇄
+Fixed while using hands or 6DoF  ⇄	Fijas mientras uses manos o 6DoF  ⇄
+STEP 1 OF 2	PASO 1 DE 2
+Turn on the service	Activa el servicio
+Only once: it lets the app create the screens. No root, no other apps.	Solo una vez: permite a la app crear las pantallas. Sin root ni otras apps.
+STEP 2 OF 2	PASO 2 DE 2
+Plug in the glasses	Conecta las gafas
+Use the USB-C cable and allow access when the phone asks. You can also start without them and see a preview here.	Usa el cable USB-C y permite el acceso cuando el teléfono lo pida. También puedes empezar sin ellas y ver aquí una vista previa.
+Turn on now	Activar ahora
+I already use Shizuku	Ya uso Shizuku
+Stop	Detener
+Start the desktop	Iniciar el escritorio
+Left	Izquierda
+Right	Derecha
+Above	Arriba
+Below	Abajo
+Copy	Copiar
+Paste	Pegar
+Exit	Salir
+Home	Inicio
+Settings	Ajustes
+Start the desktop first	Primero inicia el escritorio
+Look straight ahead: recentering in 2 seconds	Mira al frente: centrando en 2 segundos
+Where will the phone be?	¿Dónde estará el teléfono?
+In front of me, screen facing me\n(front camera)	Frente a mí, pantalla hacia mí\n(cámara frontal)
+In front of me, turned around\n(rear camera, sharper)	Frente a mí, girado\n(cámara trasera, más nítida)
+On me, chest pocket or lanyard\n(rear camera facing forward)	Encima, en el bolsillo del pecho o colgado\n(cámara trasera hacia delante)
+Allow notifications: that is where you type the code. Then tap “Turn on now” again	Permite las notificaciones: ahí se escribe el código. Luego toca otra vez «Activar ahora»
+Service	Servicio
+On	Activo
+Off	Apagado
+Glasses	Gafas
+Not connected	No conectadas
+Connected, 3D	Conectadas, 3D
+Connected	Conectadas
+Head tracking	Movimiento de cabeza
+Ready	Listo
+Getting ready	Preparando
+Starts with the desktop	Empieza con el escritorio
+Temperature	Temperatura
+Normal	Normal
+Warm	Templado
+Hot: take a break	Caliente: haz una pausa
+Preview	Vista previa
+windows: %d	ventanas: %d
+screens: %d	pantallas: %d
+on the glasses	en las gafas
+on the desktop (no glasses, so no HDR)	en el escritorio (sin gafas no hay HDR)
+6DoF, phone in hand	6DoF, teléfono en la mano
+Seated 6DoF	6DoF sentado
+on, 2D to 3D	activo, 2D a 3D
+Temperatures	Temperaturas
+Another app…	Otra app…
+What do you want to watch?	¿Qué quieres ver?
+Choose the app	Elige la app
+Air	Aéreo
+This phone does not accept the glasses' 3D mode: press the two buttons again to return to 2D	Este teléfono no acepta el modo 3D de las gafas: pulsa otra vez los dos botones para volver a 2D
+Large	Grandes
+Small, 4K	Pequeños, 4K
+Vivid	Vivos
+Strong HDR	HDR fuerte
+Light	Suave
+Strong	Fuerte
+Glow	Resplandor
+Theatre	Sala de cine
+Stars	Estrellas
+3D lounge	Salón 3D
+Dim	Tenue
+Soft	Ligero
+Natural	Natural
+Wide	Amplio
+Facing me, front camera	Frente a mí, cámara frontal
+Facing me, rear camera	Frente a mí, cámara trasera
+On my chest, rear camera	En el pecho, cámara trasera
+Camera: front	Cámara: frontal
+Camera: rear	Cámara: trasera
+Camera: on chest	Cámara: en el pecho
+Move your hand: the pointer moves like with a mouse and snaps to icons	Mueve la mano: el puntero se mueve como con un ratón y se ajusta a los iconos
+Fist: the pointer stays put while you bring your hand back	Puño: el puntero se queda quieto mientras recolocas la mano
+Close and open your fingers: click. Close and move: drags and scrolls	Cierra y abre los dedos: clic. Cierra y mueve: arrastra y desplaza
+Two pinches: zooms	Dos pellizcos: zoom
+V sign: context menu	V con índice y corazón: menú contextual
+Three fingers: back	Tres dedos: atrás
+Still fist for just over a second: Holo Desk	Puño quieto algo más de un segundo: Holo Desk
+Two still fists: realign the aim	Dos puños quietos: realinea la puntería
+Touch a text field: the keyboard appears	Toca un campo de texto: aparece el teclado
+Medium	Medio
+Hard	Fuerte
+ Applies the next time you start the desktop.	 Se aplica la próxima vez que inicies el escritorio.
+Screens	Pantallas
+Size, shape and behaviour	Tamaño, forma y comportamiento
+Screen size	Tamaño de las pantallas
+Like stepping closer or back. Also with three fingers on the phone.	Como acercarte o alejarte. También con tres dedos en el teléfono.
+Curved screens	Pantallas curvas
+The edges come towards you, like a curved monitor.	Los bordes vienen hacia ti, como un monitor curvo.
+Desktop colours	Colores del escritorio
+Vivid: more contrast and colour. HDR: keeps the glasses in HDR mode outside videos too, with corrected colours. Strong HDR: no correction, very saturated (experimental).	Vivos: más contraste y color. HDR: mantiene las gafas en modo HDR también fuera de los vídeos, con los colores corregidos. HDR fuerte: sin corrección, muy saturado (experimental).
+Screen follows me	La pantalla me sigue
+Slowly follows your gaze instead of staying put. Handy when walking or on a train. Pauses while hands or 6DoF are on.	Sigue despacio tu mirada en vez de quedarse fija. Útil al caminar o en el tren. Se pausa con las manos o el 6DoF activos.
+DeX taskbar and icons	Barra e iconos de DeX
+The bigger they are, the less room for windows.	Cuanto más grandes, menos sitio para las ventanas.
+Text in windows	Texto en las ventanas
+Makes the content of apps bigger.	Agranda el contenido de las apps.
+Keep the horizon level	Mantener el horizonte recto
+The screen stays level even when you tilt your head.	La pantalla sigue horizontal aunque inclines la cabeza.
+Glasses field of view	Campo de visión de las gafas
+If the screen drifts along when you turn your head, lower it. If it runs the other way, raise it.	Si al girar la cabeza la pantalla te sigue un poco, bájalo. Si se escapa hacia el otro lado, súbelo.
+A real room around the screens	Una sala de verdad alrededor de las pantallas
+Sit in the lounge	Estar en el salón
+The screen hangs in front of the sofa and lights the room with its colours. With your hands you can pick up and throw the things on the table. For Cinema: Room around the video, 3D lounge.	La pantalla está frente al sofá e ilumina la sala con sus colores. Con las manos puedes coger y lanzar los objetos de la mesa. Para el Cine: Ambiente alrededor del vídeo, Salón 3D.
+Lights	Luces
+Dim or off: the colours of the screen show more across the room.	Tenues o apagadas: los colores de la pantalla se ven más en toda la sala.
+Video and Cinema	Vídeo y Cine
+HDR, dark room, light from the film's colours	HDR, sala oscura, luz con los colores de la película
+Automatic Cinema	Cine automático
+A video or game that goes full screen on the desktop moves to Cinema by itself; videos in HDR.	Un vídeo o juego a pantalla completa en el escritorio pasa solo al Cine; los vídeos, en HDR.
+Room around the video	Ambiente alrededor del vídeo
+The light takes the colours of the film. Turn it off if HDR looks less bright.	La luz toma los colores de la película. Apágalo si el HDR parece menos brillante.
+Games at 1440p in Cinema	Juegos a 1440p en el Cine
+The game sees a 2560x1440 screen and the picture is scaled down for the glasses: cleaner, but warmer. Applies the next time the game starts.	El juego ve una pantalla de 2560x1440 y la imagen se reduce para las gafas: más limpia, pero calienta más. Se aplica la próxima vez que se inicie el juego.
+Cinema screen size	Tamaño de la pantalla del Cine
+Smaller lets you see the room around it. During the film: pinch with both hands, or two fingers on the phone, and spread.	Más pequeña deja ver la sala. Durante la película: pellizca con las dos manos, o con dos dedos en el teléfono, y separa.
+Open Cinema	Abrir el Cine
+Pick an app: YouTube, Netflix, Prime Video...	Elige una app: YouTube, Netflix, Prime Video...
+Choose what to watch	Elige qué ver
+Depth on the whole desktop	Profundidad en todo el escritorio
+How to turn it on	Cómo se activa
+On the glasses hold left volume and right brightness together. The app notices by itself.	En las gafas mantén a la vez volumen izquierdo y brillo derecho. La app se da cuenta sola.
+2D to 3D	2D a 3D
+Adds depth to ordinary videos, photos and games. The stronger, the sooner your eyes tire.	Da profundidad a vídeos, fotos y juegos normales. Cuanto más fuerte, antes se cansan los ojos.
+Where	Dónde
+Everywhere, or only when an app is full screen.	En todas partes, o solo con una app a pantalla completa.
+Everywhere	En todas partes
+Full screen	Pantalla completa
+Films already in 3D	Películas ya en 3D
+If the file holds two pictures, choose their layout and open it full screen.	Si el archivo tiene dos imágenes, elige cómo están colocadas y ábrelo a pantalla completa.
+No	No
+Side by side	Lado a lado
+Side by side, 32:9	Lado a lado, 32:9
+Top and bottom	Arriba y abajo
+Head movement	Movimiento de la cabeza
+Leaning, getting closer, smoothness	Inclinarse, acercarse, fluidez
+Lean and the screens stay where they are. Uses the camera only to know where your face is: nothing is saved.	Te inclinas y las pantallas se quedan donde están. Usa la cámara solo para saber dónde está tu cara: no se guarda nada.
+Phone in hand	Teléfono en la mano
+For 6DoF while the phone is your trackpad or mouse: tells the phone's movements from your head's. Off: phone resting in front of you. Not used while hands are on.	Para el 6DoF con el teléfono como touchpad o ratón: distingue los movimientos del teléfono de los de la cabeza. Apagado: teléfono apoyado frente a ti. No se usa con las manos activas.
+Depth when turning your head	Profundidad al girar la cabeza
+Mimics how your eyes move around your neck. Does not use the camera.	Imita cómo se mueven los ojos alrededor del cuello. No usa la cámara.
+Quicker response	Respuesta más rápida
+Draws each picture at the last possible moment. Turn off only if you see stutter.	Dibuja cada imagen en el último momento posible. Apágala solo si ves tirones.
+Motion prediction	Anticipación del movimiento
+If the screen lags when you turn, raise it. If it shakes or runs ahead, lower it.	Si la pantalla se retrasa al girar, súbela. Si tiembla o se adelanta, bájala.
+Mouse and touchpad	Ratón y touchpad
+Speed and ways to click	Velocidad y formas de hacer clic
+Air mouse speed	Velocidad del ratón aéreo
+Touchpad speed	Velocidad del touchpad
+Pointer always follows	El puntero sigue siempre
+Off: it moves only while your thumb is on the screen.	Apagado: solo se mueve con el pulgar en la pantalla.
+Tap on the back = click	Toque en la parte trasera = clic
+How hard the tap must be.	Lo fuerte que debe ser el toque.
+Second finger = click	Segundo dedo = clic
+Only when the pointer does not always follow.	Solo cuando el puntero no sigue siempre.
+Hands and camera	Manos y cámara
+Everything with your hands, nothing to touch	Todo con las manos, sin tocar nada
+Where the phone is	Dónde está el teléfono
+Upright or sideways, it works that out by itself. Also applies to seated 6DoF, which cannot work on your chest: it needs to see your face.	En vertical u horizontal, lo detecta solo. Vale también para el 6DoF sentado, que en el pecho no funciona: necesita ver tu cara.
+Use your hands	Usar las manos
+Camera images stay on the phone and are never saved.	Las imágenes de la cámara se quedan en el teléfono y nunca se guardan.
+Hand pointer speed	Velocidad del puntero con la mano
+Higher: smaller hand movements are enough.	Más alta: basta mover menos la mano.
+Snap to icons	Ajuste a los iconos
+How much the pointer sticks to nearby icons and buttons. Strong shakes less but pulls you more.	Cuánto se pega el puntero a los iconos y botones cercanos. Fuerte tiembla menos, pero te arrastra más.
+Show your hands	Mostrar las manos
+Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema.	Dibuja en las gafas el contorno de la mano alrededor del puntero, para ver cómo se cierran los dedos. No aparece en el Cine.
+Scroll by bending your wrist	Desplazar doblando la muñeca
+Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand.	Mantén cerrados pulgar e índice y dobla la mano arriba o abajo: la página se desplaza mientras siga doblada. Para arrastrar, mueve toda la mano.
+Wrist scroll speed	Velocidad de desplazamiento con la muñeca
+Higher: a smaller bend is enough.	Más alta: basta doblar menos.
+Hand works as a mouse	La mano hace de ratón
+Off: the pointer goes where your finger points, but it needs aligning and shakes more.	Apagado: el puntero va donde apunta el dedo, pero hay que alinearlo y tiembla más.
+The gestures	Los gestos
+Align	Alinear
+If the aim is off: point at the circle and pinch. With the glasses on, just open both hands.	Si la puntería está desviada: apunta al círculo y pellizca. Con las gafas puestas, basta con abrir las dos manos.
+Align again	Alinear de nuevo
+Sound	Sonido
+Where the sound comes from	De dónde sale el sonido
+Sound from the glasses	Sonido desde las gafas
+Off: it stays on the phone. Headphones always come first.	Apagado: se queda en el teléfono. Los auriculares siempre tienen prioridad.
+Sensors and orientation	Sensores y orientación
+Guided test	Prueba guiada
+One minute, with spoken instructions. Sets the axes by itself.	Un minuto, con instrucciones habladas. Ajusta los ejes sola.
+Run the test	Hacer la prueba
+Recalibrate the sensor	Recalibrar el sensor
+With the glasses still on a table, if the screen drifts.	Con las gafas quietas sobre una mesa, si la pantalla se desliza.
+Recalibrate	Recalibrar
+Flip up and down	Invertir arriba y abajo
+Flip left and right	Invertir izquierda y derecha
+Flip rotation	Invertir la rotación
+If the screen turns the wrong way.	Si la pantalla gira al revés.
+Phone moves the preview	El teléfono mueve la vista previa
+Without glasses, the preview follows the phone's movement.	Sin gafas, la vista previa sigue los movimientos del teléfono.
+Startup	Inicio del servicio
+Service and pairing	Servicio y vinculación
+Turn on with no other app	Activar sin otras apps
+Pairs the app with the phone's wireless debugging. Only once.	Vincula la app con la depuración inalámbrica del teléfono. Solo una vez.
+Pair	Vincular
+Reconnect	Reconectar
+After a reboot, or if the service stopped. Needs Wi-Fi. Works with Shizuku too.	Tras un reinicio, o si el servicio se ha detenido. Necesita Wi-Fi. También funciona con Shizuku.
+Reconnect now	Reconectar ahora
+Language	Idioma
+App language	Idioma de la app
+Automatic: the phone's language, or English if it is not available.	Automático: el del teléfono, o inglés si no está disponible.
+Automatic	Automático
+Diagnostics	Diagnóstico
+Status and technical details	Estado y detalles técnicos
+Status	Estado
+Technical details	Detalles técnicos
+Controls	Controles
+Open apps	Apps abiertas
+Keyboard	Teclado
+Play and pause	Reproducir y pausar
+Volume down	Bajar volumen
+Volume up	Subir volumen
+Align hands	Alinear las manos
+Use hands	Usar las manos
+Show hands	Mostrar manos
+Stop the desktop	Detener el escritorio
+Window	Ventana
+Tile all	Mosaico de todas
+Maximise or restore	Maximizar o restaurar
+Minimise	Minimizar
+Next screen	Pantalla siguiente
+Close window	Cerrar ventana
+Edit	Editar
+Cut	Cortar
+Select all	Seleccionar todo
+Undo	Deshacer
+Delete	Borrar
+Closer	Más cerca
+Farther	Más lejos
+Curved	Curvas
+Flat	Planas
+Colours: 	Colores: 
+Snap: 	Ajuste: 
+Follow me	Me siguen
+Lounge	Salón
+Tidy the table	Ordenar la mesa
+Bigger screen	Pantalla más grande
+Smaller screen	Pantalla más pequeña
+Video and 3D	Vídeo y 3D
+Room: 	Ambiente: 
+2D to 3D: 	2D a 3D: 
+3D everywhere	3D en todo
+3D full screen only	3D solo a pantalla completa
+3D films: off	Películas 3D: no
+3D films: type 	Películas 3D: tipo 
+6DoF: face not seen	6DoF: cara no visible
+6DoF: 	6DoF: 
+Sound in the glasses	Sonido en las gafas
+Lights: 	Luces: 
+Back 10 s	Atrás 10 s
+Forward 10 s	Adelante 10 s
+Leave Cinema	Salir del Cine
+View	Vista
+Fixed in space	Fija en el espacio
+Follows your head	Sigue tu cabeza
+2 fingers = scroll · pinch = zoom · tap = right click	2 dedos = desplazar · pellizcar = zoom · toque = clic derecho
+2 fingers held still = recenter	2 dedos quietos = centrar
+3 fingers up or down = screens closer or farther	3 dedos arriba o abajo = pantallas más cerca o más lejos
+tap with 4 fingers = Holo Desk menu	toque con 4 dedos = menú Holo Desk
+tap with 3 fingers or Back = exit	toque con 3 dedos o Atrás = salir
+Phone on you, rear camera facing forward.	Teléfono encima, cámara trasera hacia delante.
+Phone in front of you, rear camera facing you.	Teléfono frente a ti, cámara trasera hacia ti.
+Phone in front of you, half a metre away.	Teléfono frente a ti, a medio metro.
+Upright or sideways, both work.	En vertical u horizontal, da igual.
+Raise a hand and move it like a mouse.	Levanta una mano y muévela como un ratón.
+index finger = pointer · pinch = touch	índice = puntero · pellizco = toque
+V = context menu · three fingers = back	V = menú contextual · tres dedos = atrás
+still fist = Holo Desk · two fists = realign	puño quieto = Holo Desk · dos puños = realinear
+tap the phone with 3 fingers = exit	toque con 3 dedos en el teléfono = salir
+Move the phone: the pointer follows.	Mueve el teléfono: el puntero lo sigue.
+Keep your thumb on the screen and move the phone.	Deja el pulgar en la pantalla y mueve el teléfono.
+Volume − = click · Volume + = right click	Volumen − = clic · Volumen + = clic derecho
+One finger moves the pointer.	Un dedo mueve el puntero.
+Desktop running	Escritorio en marcha
+Recenter the view	Centrar la vista
+Look straight ahead and tap here	Mira al frente y toca aquí
+Hide advanced options  ▴	Ocultar opciones avanzadas  ▴
+Advanced options (%d)  ▾	Opciones avanzadas (%d)  ▾
+Back to normal	Volver a lo normal
+Cinema	Cine
+Film	Película

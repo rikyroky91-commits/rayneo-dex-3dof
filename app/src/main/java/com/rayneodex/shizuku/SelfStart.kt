@@ -15,7 +15,10 @@ import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import com.rayneodex.BuildConfig
+import com.rayneodex.Prefs
 import com.rayneodex.R
+import com.rayneodex.shown
+import com.rayneodex.tr
 import io.github.muntashirakon.adb.AdbPairingRequiredException
 import io.github.muntashirakon.adb.android.AdbMdns
 import java.net.InetSocketAddress
@@ -73,7 +76,7 @@ object SelfStart {
     fun beginPairing(c: Context) {
         init(c)
         status = "scrivi il codice nella notifica"
-        note("Associa RayNeo Desk", "In «Debug wireless» tocca «Associa dispositivo con codice», poi scrivi qui le 6 cifre", input = true)
+        note(tr("Associa RayNeo Desk", "Pair RayNeo Desk"), tr("In «Debug wireless» tocca «Associa dispositivo con codice», poi scrivi qui le 6 cifre", "In Wireless debugging tap “Pair device with pairing code”, then type the 6 digits here"), input = true)
         val i = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(":settings:fragment_args_key", "toggle_adb_wireless")
             .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", "toggle_adb_wireless") })
@@ -88,22 +91,22 @@ object SelfStart {
         try {
             val digits = code.filter { it.isDigit() }
             if (digits.length != 6) {
-                note("Codice non valido", "Servono le 6 cifre", input = true)
+                note(tr("Codice non valido", "Code not valid"), tr("Servono le 6 cifre", "All 6 digits are needed"), input = true)
                 return@execute
             }
             status = "associazione"
-            note("Associazione…", "Un momento", input = false)
+            note(tr("Associazione…", "Pairing…"), tr("Un momento", "One moment"), input = false)
             val at = find(AdbMdns.SERVICE_TYPE_TLS_PAIRING, 7000)
                 ?: throw IllegalStateException("la finestra del codice non è aperta")
             link.pair(at.first, at.second, digits)
             sp.edit().putBoolean("paired", true).apply()
             status = "associato"
-            note("Associato", "RayNeo Desk ora parte da solo, senza Shizuku", input = false)
+            note(tr("Associato", "Paired"), tr("RayNeo Desk ora parte da solo, senza Shizuku", "RayNeo Desk now starts by itself, without Shizuku"), input = false)
             launch()
         } catch (t: Throwable) {
             Log.w(TAG, "associazione", t)
             status = "associazione non riuscita: ${t.message}"
-            note("Associazione non riuscita", "${t.message}. Riapri «Associa dispositivo con codice» e riprova", input = true)
+            note(tr("Associazione non riuscita", "Pairing failed"), shown(t.message.orEmpty()) + ". " + tr("Riapri «Associa dispositivo con codice» e riprova", "Open “Pair device with pairing code” again and retry"), input = true)
         } finally {
             done()
         }
@@ -228,14 +231,14 @@ object SelfStart {
 
     private fun note(title: String, text: String, input: Boolean) {
         val nm = app.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Associazione", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Associazione", "Pairing"), NotificationManager.IMPORTANCE_HIGH))
         val icon = Icon.createWithResource(app, R.drawable.ic_recenter)
         val b = Notification.Builder(app, CHANNEL).setSmallIcon(icon).setContentTitle(title).setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true)
         if (input) {
             val pi = PendingIntent.getBroadcast(app, 0, Intent(app, PairingReceiver::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            b.addAction(Notification.Action.Builder(icon, "Scrivi il codice", pi)
-                .addRemoteInput(RemoteInput.Builder(CODE).setLabel("6 cifre").build()).build())
+            b.addAction(Notification.Action.Builder(icon, tr("Scrivi il codice", "Type the code"), pi)
+                .addRemoteInput(RemoteInput.Builder(CODE).setLabel(tr("6 cifre", "6 digits")).build()).build())
         }
         nm.notify(NOTE, b.build())
     }
@@ -244,6 +247,7 @@ object SelfStart {
 class PairingReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(SelfStart.CODE)?.toString() ?: return
+        Prefs.init(context) // la lingua scelta
         SelfStart.init(context)
         ShizukuBridge.init(context)
         val pending = goAsync()

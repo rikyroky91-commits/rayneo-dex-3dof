@@ -1,6 +1,7 @@
 package com.rayneodex.ui
 
 import android.view.KeyEvent
+import com.rayneodex.Languages
 import com.rayneodex.Prefs
 import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.DesktopSession
@@ -12,11 +13,14 @@ import com.rayneodex.hands.HandInput
 import com.rayneodex.render.HdrVeil
 import com.rayneodex.pose.FaceCamera
 import com.rayneodex.pose.PoseHub
+import com.rayneodex.lower
 import com.rayneodex.tr
 import com.rayneodex.usb.GlassesImu
 
 /** Quello che i menu chiedono alla schermata principale. */
 interface MenuHost {
+    /** Le pagine vanno riscritte da capo: i testi si leggono costruendole. */
+    fun languageChanged() {}
     fun cameraChanged()
     fun phonePoseChanged()
     fun roomChanged()
@@ -143,6 +147,14 @@ class Menus(private val host: MenuHost) {
             Item.Act(tr("Attiva senza altre app", "Turn on with no other app"), tr("Associa l'app al debug wireless del telefono. Si fa una volta sola.", "Pairs the app with the phone's wireless debugging. Only once."), { tr("Associa", "Pair") }) { host.pair() },
             Item.Act(tr("Ricollega", "Reconnect"), tr("Dopo un riavvio, o se il servizio si è fermato. Serve il Wi-Fi. Funziona anche con Shizuku.", "After a reboot, or if the service stopped. Needs Wi-Fi. Works with Shizuku too."), { tr("Ricollega adesso", "Reconnect now") }) { host.reconnect() },
         )),
+        // il titolo anche in inglese: chi non capisce la lingua attuale deve poterlo trovare
+        Group("🌐", if (Languages.current == "en") "Language" else tr("Lingua", "Language") + " · Language", (listOf("en", "it", "es").map { Languages.NAMES[it] }).joinToString(", ") + "…", listOf(
+            Item.Pick(tr("Lingua dell'app", "App language"), tr("Automatica: quella del telefono, o inglese se non c'è.", "Automatic: the phone's language, or English if it is not available."),
+                options = listOf(tr("Automatica", "Automatic")) + Languages.NAMES.values, get = { Languages.NAMES.keys.indexOf(Prefs.language) + 1 }) {
+                Prefs.language = Languages.NAMES.keys.elementAtOrElse(it - 1) { "" }
+                host.languageChanged()
+            },
+        )),
         Group("🩺", tr("Diagnostica", "Diagnostics"), tr("Stato e dettagli tecnici", "Status and technical details"), listOf(
             Item.Live(tr("Stato", "Status")) { host.statusText() },
             Item.Live(tr("Dettagli tecnici", "Technical details"), mono = true) { host.detailsText() },
@@ -203,8 +215,8 @@ class Menus(private val host: MenuHost) {
                 Tile("⊕", { tr("Più vicini", "Closer") }) { save { Prefs.zoomAll(1.15f) } },
                 Tile("⊖", { tr("Più lontani", "Farther") }) { save { Prefs.zoomAll(1 / 1.15f) } },
                 Tile("◠", { if (Prefs.curved) tr("Curvi", "Curved") else tr("Piatti", "Flat") }, { Prefs.curved }) { save { Prefs.curved = !Prefs.curved } },
-                Tile("◐", { tr("Colori: ", "Colours: ") + if (Prefs.colors >= Prefs.COLORS_HDR) colors[Prefs.colors] else colors[Prefs.colors].lowercase() }, { Prefs.colors > 0 }) { save { Prefs.colors = next(Prefs.colors, colors) }; HdrVeil.refresh() },
-                Tile("⌖", { tr("Aggancio: ", "Snap: ") + snap[Prefs.snapLevel].lowercase() }, { Prefs.snapLevel > 0 }) { save { Prefs.snapLevel = next(Prefs.snapLevel, snap) } },
+                Tile("◐", { tr("Colori: ", "Colours: ") + lower(colors[Prefs.colors]) }, { Prefs.colors > 0 }) { save { Prefs.colors = next(Prefs.colors, colors) }; HdrVeil.refresh() },
+                Tile("⌖", { tr("Aggancio: ", "Snap: ") + lower(snap[Prefs.snapLevel]) }, { Prefs.snapLevel > 0 }) { save { Prefs.snapLevel = next(Prefs.snapLevel, snap) } },
                 Tile("⇄", { tr("Mi seguono", "Follow me") }, { Prefs.smoothFollow }) { save { Prefs.smoothFollow = !Prefs.smoothFollow }; PoseHub.recenter() },
             )),
             HoloDesk.Page(tr("Salotto 3D", "3D lounge"), listOf(
@@ -215,27 +227,27 @@ class Menus(private val host: MenuHost) {
                 Tile("⊖", { tr("Schermo più piccolo", "Smaller screen") }) { save { Prefs.zoomAll(1 / 1.15f) } },
             )),
             // l'elenco sta negli occhiali: sul telefono, nero, non si vedrebbe
-            HoloDesk.Page("Cinema", host.videoApps().take(12).map { (pkg, name) -> Tile("▶", { name }, close = true) { host.watch(pkg, name) } }),
+            HoloDesk.Page(tr("Cinema", "Cinema"), host.videoApps().take(12).map { (pkg, name) -> Tile("▶", { name }, close = true) { host.watch(pkg, name) } }),
             HoloDesk.Page(tr("Video e 3D", "Video and 3D"), listOf(
                 Tile("▣", { tr("Cinema automatico", "Automatic Cinema") }, { Prefs.autoCinema }) { save { Prefs.autoCinema = !Prefs.autoCinema } },
-                Tile("☀", { tr("Ambiente: ", "Room: ") + room[Prefs.ambient].lowercase() }, { Prefs.ambient > 0 }) { save { Prefs.ambient = next(Prefs.ambient, room) }; host.roomChanged() },
-                Tile("3D", { tr("3D dal 2D: ", "2D to 3D: ") + depth[Prefs.depth3d].lowercase() }, { Prefs.depth3d > 0 }) { save { Prefs.depth3d = next(Prefs.depth3d, depth) } },
+                Tile("☀", { tr("Ambiente: ", "Room: ") + lower(room[Prefs.ambient]) }, { Prefs.ambient > 0 }) { save { Prefs.ambient = next(Prefs.ambient, room) }; host.roomChanged() },
+                Tile("3D", { tr("3D dal 2D: ", "2D to 3D: ") + lower(depth[Prefs.depth3d]) }, { Prefs.depth3d > 0 }) { save { Prefs.depth3d = next(Prefs.depth3d, depth) } },
                 Tile("⛶", { if (Prefs.depthWhere == 0) tr("3D ovunque", "3D everywhere") else tr("3D a schermo intero", "3D full screen only") }) { save { Prefs.depthWhere = 1 - Prefs.depthWhere } },
                 Tile("◫", { if (Prefs.video3d == 0) tr("Film in 3D: no", "3D films: off") else tr("Film in 3D: tipo ", "3D films: type ") + Prefs.video3d }, { Prefs.video3d > 0 }) { save { Prefs.video3d = (Prefs.video3d + 1) % 4 } },
-                Tile("⤢", { if (FaceCamera.following && FaceCamera.seen < 0.2f) tr("6DoF: viso non visto", "6DoF: face not seen") else tr("6DoF: ", "6DoF: ") + seat[Prefs.seatLevel].lowercase() }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
+                Tile("⤢", { if (FaceCamera.following && FaceCamera.seen < 0.2f) tr("6DoF: viso non visto", "6DoF: face not seen") else tr("6DoF: ", "6DoF: ") + lower(seat[Prefs.seatLevel]) }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
                 Tile("☏", { tr("Touchpad con 6DoF", "Touchpad with 6DoF") }, { FaceCamera.running && FaceCamera.inHand }, close = true) { host.startInHand() },
                 Tile("♪", { tr("Suono negli occhiali", "Sound in the glasses") }, { Prefs.glassesAudio }) { host.audio(!Prefs.glassesAudio) },
             )),
         )
     }
 
-    private fun lightTile() = Tile("☼", { tr("Luci: ", "Lights: ") + lights[Prefs.roomLight].lowercase() }, { Prefs.roomLight > 0 }) { Prefs.roomLight = (Prefs.roomLight + 2) % 3; Prefs.save() }
+    private fun lightTile() = Tile("☼", { tr("Luci: ", "Lights: ") + lower(lights[Prefs.roomLight]) }, { Prefs.roomLight > 0 }) { Prefs.roomLight = (Prefs.roomLight + 2) % 3; Prefs.save() }
 
     /** Durante un film: si comanda e si esce senza telefono. */
     fun holoCinema(): List<HoloDesk.Page> {
         fun key(icon: String, name: String, code: Int, close: Boolean = false) = Tile(icon, { name }, close = close) { Cinema.key(code) }
         return listOf(
-            HoloDesk.Page("Film", listOf(
+            HoloDesk.Page(tr("Film", "Film"), listOf(
                 key("⏯", tr("Play e pausa", "Play and pause"), KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE),
                 key("«", tr("Indietro di 10 s", "Back 10 s"), KeyEvent.KEYCODE_DPAD_LEFT),
                 key("»", tr("Avanti di 10 s", "Forward 10 s"), KeyEvent.KEYCODE_DPAD_RIGHT),
@@ -250,7 +262,7 @@ class Menus(private val host: MenuHost) {
             HoloDesk.Page(tr("Vista", "View"), listOf(
                 Tile("◎", { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
                 Tile("◇", { if (Prefs.cinema3dof) tr("Fermo nello spazio", "Fixed in space") else tr("Segue la testa", "Follows your head") }, { Prefs.cinema3dof }) { host.cinema3dof(!Prefs.cinema3dof) },
-                Tile("☀", { tr("Ambiente: ", "Room: ") + room[Prefs.ambient].lowercase() }, { Prefs.ambient > 0 }) { Prefs.ambient = (Prefs.ambient + 1) % room.size; Prefs.save(); host.roomChanged() },
+                Tile("☀", { tr("Ambiente: ", "Room: ") + lower(room[Prefs.ambient]) }, { Prefs.ambient > 0 }) { Prefs.ambient = (Prefs.ambient + 1) % room.size; Prefs.save(); host.roomChanged() },
                 lightTile(),
                 Tile("↺", { tr("Riordina il tavolino", "Tidy the table") }, close = true) { HandInput.toys?.tidy() },
                 Tile("✋", { if (HandInput.enabled) tr("Allinea le mani", "Align hands") else tr("Usa le mani", "Use hands") }, { HandInput.enabled }, close = true) {

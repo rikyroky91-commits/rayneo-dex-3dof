@@ -1,5 +1,6 @@
 package com.rayneodex.pose
 
+import com.rayneodex.tr
 import com.rayneodex.math.Vec3
 import kotlin.math.abs
 import kotlin.math.acos
@@ -73,7 +74,7 @@ object AxisSolver {
         val yawTiltDeg = acos(abs(gDot).coerceIn(0f, 1f)) * RAD2DEG
         val up = if (yawTiltDeg <= 35f) scale(gLine, if (gDot >= 0f) 1f else -1f) else uYaw
         if (yawTiltDeg > 35f) {
-            problems += "girando la testa l'asse era inclinato di ${yawTiltDeg.toInt()}° rispetto alla verticale"
+            problems += tr("girando la testa l'asse era inclinato di %d° rispetto alla verticale", "while turning your head the axis was tilted %d° from vertical").format(yawTiltDeg.toInt())
         }
         val pSigned = scale(pitchAxis, sign)
         val right = Vec3.normalized(sub(pSigned, scale(up, Vec3.dot(pSigned, up))))
@@ -83,9 +84,9 @@ object AxisSolver {
         val yawFit = -sign * Vec3.dot(yawAxis, up)
         val pitchFit = sign * Vec3.dot(pitchAxis, right)
         val rollFit = -sign * Vec3.dot(rollAxis, backFinal)
-        if (yawFit < 0.6f) problems += "«gira a destra» non è una rotazione attorno alla verticale"
-        if (pitchFit < 0.6f) problems += "«guarda in alto» non è una rotazione attorno all'asse orizzontale"
-        if (rollFit < 0.6f) problems += "«inclina a destra» non è un'inclinazione verso la spalla"
+        if (yawFit < 0.6f) problems += tr("«gira a destra» non è una rotazione attorno alla verticale", "“turn right” is not a rotation around the vertical")
+        if (pitchFit < 0.6f) problems += tr("«guarda in alto» non è una rotazione attorno all'asse orizzontale", "“look up” is not a rotation around the horizontal axis")
+        if (rollFit < 0.6f) problems += tr("«inclina a destra» non è un'inclinazione verso la spalla", "“tilt right” is not a tilt towards the shoulder")
 
         val mount = floatArrayOf(
             right[0], right[1], right[2],

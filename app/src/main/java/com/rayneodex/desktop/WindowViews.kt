@@ -191,7 +191,7 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
                 pressZone = zoneAt(e.x / k)
                 if (pressZone == ZONE_TITLE) {
                     // il secondo clic ingrandisce solo al rilascio e da fermo: col touchpad «doppio tocco e tieni» è un trascinamento
-                    twice = e.eventTime - lastTitleDown < 350
+                    twice = e.eventTime - lastTitleDown < 500
                     lastTitleDown = if (twice) 0L else e.eventTime
                     downX = e.rawX; downY = e.rawY
                     windows.dragBegin(taskId, 0, e.rawX / k, e.rawY / k, e.x / k, e.y / k, lw)

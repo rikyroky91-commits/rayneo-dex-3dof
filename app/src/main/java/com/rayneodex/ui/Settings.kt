@@ -59,7 +59,7 @@ class SettingsPage(private val k: Kit, private val groups: List<Group>, private 
         val more = g.items.filter { it.advanced }
         if (more.isEmpty()) return@apply
         addView(k.flat(k.text(
-            if (advanced) tr("Nascondi le opzioni avanzate  ▴", "Hide advanced options  ▴") else tr("Opzioni avanzate (${more.size})  ▾", "Advanced options (${more.size})  ▾"),
+            if (advanced) tr("Nascondi le opzioni avanzate  ▴", "Hide advanced options  ▴") else tr("Opzioni avanzate (%d)  ▾", "Advanced options (%d)  ▾").format(more.size),
             15f, Kit.ACCENT_TEXT, true,
         ).apply { setPadding(k.dp(8), k.dp(14), k.dp(8), k.dp(14)) }) { advanced = !advanced; refresh() }, below())
         if (advanced) for (i in more) addView(item(i, refresh), below())
