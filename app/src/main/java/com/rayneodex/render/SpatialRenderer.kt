@@ -588,7 +588,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         internal const val DISTANCE = 2f
         /** Una mano di 18 cm occupa circa 8 gradi: si leggono le dita senza coprire la finestra. */
         private const val HAND_SCALE = 1.5f
-        private const val MEASURED_AHEAD_NS = 35_000_000L
+        internal const val MEASURED_AHEAD_NS = 35_000_000L
         /** Gli occhiali sono in 3D (3840x1080). */
         @Volatile var stereo = false
             private set

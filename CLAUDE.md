@@ -195,7 +195,12 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   freccia, ricentro automatico dopo 2,5 s, latenza.
 - Prova dal PC: `am broadcast -a com.rayneodex.SPATIAL --ei display 0 --ei secs 10 --ef yaw 3 --ef pitch 0 --ef roll 5`
   (`--ez straight true` = senza rotazione; senza `yaw` usa la testa vera). HDR: `dumpsys SurfaceFlinger`, dataspace e «Comp Type».
-- Limiti: schermo piatto, niente prospettiva ai bordi.
+- **Deriva e tremolio solo nel Cinema** (segnalati dall'utente il 2026-12-23, corretti nel codice, **da provare con gli occhiali**; la posa della testa è la stessa del desktop):
+  (1) `FlatPose` faceva una media: a 5-10° il punto guardato scivolava di 4-5 px; ora è esatto. (2) Il video seguiva il Choreographer (schermo del telefono) con un anticipo a
+  stima e la stanza aveva una posa sua: ora il ritmo lo dà `AmbientRoom` con `FramePacer` sul display degli occhiali, una posa sola per tutti e due (`CinemaSpatial.frame`/`send`); con ambiente
+  «spento» resta uno sfondo nero 64x36 per il ritmo. Se manca, riprende il Choreographer. (3) Con «Tieni l'orizzonte dritto» l'hardware arrotonda i bordi a pixel interi: `PixelSnap`.
+  Da leggere: `dumpsys SurfaceFlinger` (il video HDR resta `DEVICE`?), «disegno ritardato» nel registro, e che lo strato della stanza dia tempi veri (`surfaceChanged` = «in misura»).
+- Limiti: schermo piatto, niente prospettiva ai bordi (fino a ~35 px a 10° di lato): si vede come un leggero ondeggiare degli angoli, e toglierlo vorrebbe dire rinunciare all'HDR.
 
 ## Schermo intero in 3DoF e schermi 4K (v0.1.57-60, provati il 2026-12-21 via adb con gli occhiali collegati)
 - **Schermo intero** (quattro angoli nella barra del titolo, `ScreenWindows.makeFullscreen`): la finestra copre tutto e gli altri

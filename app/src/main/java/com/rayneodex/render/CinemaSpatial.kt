@@ -10,19 +10,30 @@ import com.rayneodex.pose.PoseHub
 import com.rayneodex.shizuku.ShizukuBridge
 import kotlin.math.abs
 
-/** Muove il video del Cinema secondo la testa, a ogni fotogramma. La copia la tiene il servizio shell (SpatialLayer). */
+/**
+ * Muove il video del Cinema secondo la testa. La copia la tiene il servizio shell (SpatialLayer). Il ritmo lo dà [AmbientRoom], che
+ * disegna sul display degli occhiali: una sola posa per fotogramma, calcolata per l'istante in cui si vedrà, va sia alla stanza sia
+ * al video, che partono insieme ([frame]). Prima il video seguiva il Choreographer, cioè lo schermo del telefono (un'altra frequenza, che
+ * cala quando è nero e fermo), con un anticipo stimato, e la stanza una posa sua: tremolio e scivolamento solo nel Cinema (2026-12-23).
+ */
 object CinemaSpatial {
-    /** Qui lo strato arriva allo schermo prima del 3DoF disegnato con OpenGL: serve meno anticipo. Da misurare. */
+    /** Solo finché non si sanno i tempi veri: qui lo strato arriva allo schermo prima del 3DoF disegnato con OpenGL. */
     private const val LESS_AHEAD_NS = 12_000_000L
+    /** La stanza non dà più il ritmo da tanto così: ci pensa il telefono, come prima. */
+    private const val ALONE_NS = 250_000_000L
 
-    private val thread = HandlerThread("cinema-3dof").apply { start() }
+    private val thread = HandlerThread("cinema-3dof", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val handler = Handler(thread.looper)
-    // tutto da qui in giù solo sul thread
-    private var displayId = -1
+    @Volatile private var displayId = -1
     private var width = 0
     private var height = 0
+    private var hz = 60f
+    // da qui in giù col lucchetto [now]: scrivono il thread della stanza o, se manca, questo
+    @Volatile private var drivenAt = 0L
     private val head = FloatArray(9)
     private val eye = FloatArray(3)
+    private val far = FloatArray(3)
+    private val snap = PixelSnap()
     private val now = FloatArray(6)
     private val sent = FloatArray(6)
     private var sentShow = false
@@ -45,8 +56,11 @@ object CinemaSpatial {
         status = r
         Log.i("RayNeoDesk", "cinema in 3DoF sul display $display: $r")
         if (r != "ok") return@post
-        displayId = display; width = w; height = h
-        fresh = true; frames = 0; moves = 0
+        width = w; height = h
+        hz = try { Prefs.app?.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(display)?.mode?.refreshRate } catch (_: Throwable) { null } ?: 60f
+        synchronized(now) { fresh = true; frames = 0; moves = 0; snap.reset() }
+        drivenAt = 0L
+        displayId = display
         active = true
         openRoom()
         Choreographer.getInstance().postFrameCallback(tick)
@@ -60,13 +74,13 @@ object CinemaSpatial {
     fun roomChanged() = handler.post {
         if (displayId < 0) return@post
         val now = room
-        if (now != null && (Prefs.ambient == 0 || now.real != (Prefs.ambient == Prefs.ROOM_3D))) closeRoom()
+        if (now != null && (now.plain != (Prefs.ambient == 0) || now.real != (Prefs.ambient == Prefs.ROOM_3D))) closeRoom()
         if (room == null) openRoom()
     }
 
     private fun openRoom() {
-        if (Prefs.ambient == 0) return
-        val r = try { AmbientRoom(width, height) } catch (t: Throwable) { Log.w("RayNeoDesk", "stanza", t); return }
+        // anche senza stanza: uno sfondo nero minuscolo, che dà il ritmo degli occhiali
+        val r = try { AmbientRoom(width, height, hz) } catch (t: Throwable) { Log.w("RayNeoDesk", "stanza", t); return }
         val ok = try { ShizukuBridge.service?.setRoom(r.layer, r.bw, r.bh) } catch (t: Throwable) { "$t" }
         Log.i("RayNeoDesk", "stanza attorno al video: $ok")
         if (ok == "ok") room = r else r.stop()
@@ -88,28 +102,54 @@ object CinemaSpatial {
         Log.i("RayNeoDesk", "cinema in 3DoF spento ($moves spostamenti in $frames fotogrammi)")
     }
 
+    /**
+     * Un fotogramma della stanza, dal suo thread: scrive la posa in [headOut] e [eyeOut] (in unità della scena) e prepara il video, da
+     * mandare con [send] quando la stanza è disegnata. [present] = quando si vedrà, 0 = non si sa.
+     */
+    fun frame(present: Long, headOut: FloatArray, eyeOut: FloatArray) = synchronized(now) {
+        drivenAt = System.nanoTime()
+        pose(if (present != 0L) present - SpatialRenderer.MEASURED_AHEAD_NS else drivenAt - LESS_AHEAD_NS)
+        head.copyInto(headOut)
+        eye.copyInto(eyeOut)
+        // senza tempi veri la stanza resta in coda più del video: le serve più anticipo
+        if (present == 0L && testHead == null) PoseHub.computeHead(drivenAt, headOut, advanceFollow = false)
+    }
+
+    fun send() = synchronized(now) { if (displayId >= 0) move() }
+
     private val tick: Choreographer.FrameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(t: Long) {
             if (displayId < 0) return
             Choreographer.getInstance().postFrameCallback(this)
-            frames++
-            val fixed = testHead
-            if (fixed != null) System.arraycopy(fixed, 0, head, 0, 9)
-            else if (!PoseHub.computeHead(System.nanoTime() - LESS_AHEAD_NS, head)) {
-                for (i in 0..8) head[i] = if (i % 4 == 0) 1f else 0f
+            if (System.nanoTime() - drivenAt < ALONE_NS) return
+            synchronized(now) {
+                // l'istante del fotogramma, non quello in cui ci si è svegliati: quello balla
+                pose(t - LESS_AHEAD_NS)
+                move()
             }
-            EyePosition.compute(head, t, eye)
-            for (i in 0..2) eye[i] /= SpatialRenderer.DISTANCE
-            val show = FlatPose.compute(head, width, height, Prefs.hfovDeg, Prefs.cinemaDeg, now, Prefs.lockRoll || testStraight, eye)
-            if (!fresh && show == sentShow && (!show || still())) return
-            fresh = false
-            sentShow = show
-            System.arraycopy(now, 0, sent, 0, 6)
-            moves++
-            try {
-                ShizukuBridge.service?.moveSpatial(show, now)
-            } catch (_: Throwable) {
-            }
+        }
+    }
+
+    private fun pose(at: Long) {
+        val fixed = testHead
+        if (fixed != null) System.arraycopy(fixed, 0, head, 0, 9)
+        else if (!PoseHub.computeHead(at, head)) for (i in 0..8) head[i] = if (i % 4 == 0) 1f else 0f
+        EyePosition.compute(head, at, eye)
+    }
+
+    private fun move() {
+        frames++
+        for (i in 0..2) far[i] = eye[i] / SpatialRenderer.DISTANCE
+        val show = FlatPose.compute(head, width, height, Prefs.hfovDeg, Prefs.cinemaDeg, now, Prefs.lockRoll || testStraight, far)
+        if (show) snap.apply(now, width, height)
+        if (!fresh && show == sentShow && (!show || still())) return
+        fresh = false
+        sentShow = show
+        System.arraycopy(now, 0, sent, 0, 6)
+        moves++
+        try {
+            ShizukuBridge.service?.moveSpatial(show, now)
+        } catch (_: Throwable) {
         }
     }
 
