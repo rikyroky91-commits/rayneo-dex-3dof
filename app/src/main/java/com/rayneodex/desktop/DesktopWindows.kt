@@ -27,6 +27,7 @@ private const val EDGE_OUT = 10 // fuori dalla finestra
 private const val EDGE_IN = 5 // dentro la finestra
 private const val CORNER = 28
 private const val TYPE_STANDARD = 1
+private const val TYPE_HOME = 2
 private const val TYPE_RECENTS = 3
 private const val MIN_W = 420
 private const val MIN_H = 300
@@ -84,6 +85,8 @@ object DesktopWindows {
     val windows: List<Win> get() = screens.values.flatMap { it.windows }
     val status: String get() = screens.entries.joinToString { "${it.key}: ${it.value.status}" }.ifEmpty { "spento" }
 
+    internal val context get() = app
+
     fun init(context: Context) {
         app = context.applicationContext
     }
@@ -96,6 +99,7 @@ object DesktopWindows {
 
     fun stop(id: Int) {
         screens.remove(id)?.stop()
+        Desk.forget(id)
         ScreenButtons.forget(id)
     }
 
@@ -137,6 +141,17 @@ object DesktopWindows {
 
     /** Pulsanti delle barre, per la mira assistita delle mani. */
     fun boxes(id: Int): List<SnapTargets.Box> = screens[id]?.boxes ?: emptyList()
+
+    /** Per la barra della scrivania (telefoni senza DeX): le app aperte su uno schermo, anche ridotte a icona. */
+    fun tasks(id: Int) = screens[id]?.windows?.filter { it.type == TYPE_STANDARD && it.pkg.isNotEmpty() } ?: emptyList()
+    fun minimize(id: Int, taskId: Int) { screens[id]?.minimize(taskId) }
+    fun raise(id: Int, taskId: Int) {
+        worker.execute { try { ShizukuBridge.service?.focusTask(taskId) } catch (_: Throwable) {} }
+        refreshSoon()
+    }
+    fun showDesktop(id: Int) {
+        for (t in tasks(id)) if (t.visible) minimize(id, t.taskId)
+    }
 
     fun setPaused(pause: Boolean) = screens.values.forEach { it.setPaused(pause) }
     fun refreshSoon() = screens.values.forEach { it.refreshSoon() }
@@ -341,7 +356,7 @@ class ScreenWindows(private val app: Context) {
             out += DesktopWindows.Win(
                 taskId = p[0].toIntOrNull() ?: continue,
                 mode = p[1].toIntOrNull() ?: 0,
-                type = p[2].toIntOrNull() ?: 0,
+                type = if (Desk.isDesk(p[5].trim())) TYPE_HOME else p[2].toIntOrNull() ?: 0,
                 visible = p[3] == "1",
                 bounds = Rect(b[0], b[1], b[2], b[3]),
                 pkg = p[5],
@@ -358,6 +373,7 @@ class ScreenWindows(private val app: Context) {
     private fun apply(list: List<DesktopWindows.Win>) {
         windows = list
         if (running) bringBack(list)
+        if (running) Desk.check(displayId, list.any { Desk.isDesk(it.pkg.trim()) })
         if (!running || drag != null || SystemClock.uptimeMillis() < settleUntil) return
         val w = wm ?: return
         val c = wctx ?: return
@@ -431,7 +447,8 @@ class ScreenWindows(private val app: Context) {
             hidePill()
         }
         val recents = list.any { it.visible && it.type == TYPE_RECENTS }
-        fullscreen = fs != null && !recents
+        // senza finestre libere ogni app è a schermo intero: gli altri schermi restano accesi
+        fullscreen = fs != null && !recents && !Desk.needsReboot
         syncLayers()
         ScreenButtons.update(displayId, fs == null || recents, recents)
     }

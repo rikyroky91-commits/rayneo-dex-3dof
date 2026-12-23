@@ -1,8 +1,8 @@
-# RayNeo Desk licence
+# Real Dex for Glasses licence
 
 Copyright © 2026 rikyroky91-commits. **All rights reserved.**
 
-The source code is published so that it can be read and checked. RayNeo Desk is **not open source** and is **not free
+The source code is published so that it can be read and checked. Real Dex for Glasses is **not open source** and is **not free
 software**: being able to see it does not give permission to copy it.
 
 ## You may
@@ -10,7 +10,7 @@ software**: being able to see it does not give permission to copy it.
 - download the app from the official Releases of this repository, install it and use it on your own devices, for personal,
   non-commercial use;
 - read the source code on GitHub, and link to this page;
-- show the app in use in reviews, photos and videos, naming RayNeo Desk and linking to this page.
+- show the app in use in reviews, photos and videos, naming Real Dex for Glasses and linking to this page.
 
 ## You may not, without prior written permission from the copyright holder
 
@@ -41,4 +41,4 @@ liable for damage, data loss or malfunction arising from its use.
 
 These permissions end automatically if you break these terms.
 
-RayNeo Desk is not affiliated with Samsung or RayNeo. Names and trademarks belong to their owners.
+Real Dex for Glasses is not affiliated with Samsung or RayNeo. Names and trademarks belong to their owners.

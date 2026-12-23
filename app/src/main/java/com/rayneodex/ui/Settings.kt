@@ -4,6 +4,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.rayneodex.Prefs
+import com.rayneodex.R
 import com.rayneodex.tr
 
 /** Una voce delle impostazioni: nome semplice, spiegazione di cosa cambia per chi usa l'app. */
@@ -20,27 +21,33 @@ sealed class Item(val title: String, val help: String, val advanced: Boolean) {
     class Live(title: String, val mono: Boolean = false, val text: () -> CharSequence) : Item(title, "", false)
 }
 
-class Group(val icon: String, val title: String, val summary: String, val items: List<Item>)
+/** [scene] = un angolo della stanza in cima alla pagina (0 = niente). */
+class Group(val icon: Int, val title: String, val summary: String, val items: List<Item>, val scene: Int = 0)
 
 /** Disegna l'elenco degli argomenti e la pagina di ognuno. */
-class SettingsPage(private val k: Kit, private val groups: List<Group>, private val recenter: () -> Unit, private val open: (Int) -> Unit) {
+class SettingsPage(private val k: Kit, private val groups: List<Group>, private val recenter: () -> Unit, private val tour: () -> Unit = {}, private val open: (Int) -> Unit) {
     private val live = ArrayList<Pair<TextView, Item.Live>>()
     var advanced = false
         private set
 
-    fun list(): View = k.column(16).apply {
-        addView(k.text(tr("Impostazioni", "Settings"), 28f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(14)) })
-        addView(k.button("◎  " + tr("Ricentra la vista", "Recenter the view"), Kit.ACCENT, 16f) { recenter() }, below())
-        for ((i, g) in groups.withIndex()) {
-            val r = k.row().apply { setPadding(k.dp(16), k.dp(14), k.dp(14), k.dp(14)) }
-            r.addView(k.text(g.icon, 24f).apply { minWidth = k.dp(42) })
-            r.addView(k.column().apply {
-                addView(k.text(g.title, 17f, bold = true))
-                addView(k.text(g.summary, 13f, Kit.MUTED))
-            }, LinearLayout.LayoutParams(0, Kit.WRAP, 1f))
-            r.addView(k.text("›", 26f, Kit.MUTED).apply { setPadding(k.dp(8), 0, 0, k.dp(3)) })
-            addView(k.clickable(r) { open(i) }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP).apply { bottomMargin = k.dp(10) })
-        }
+    /** Ci si è girati verso il camino. */
+    fun list(): View = k.column().apply {
+        addView(k.scene(R.drawable.room_fire, tr("Impostazioni", "Settings"), 250))
+        addView(k.column(16).apply {
+            addView(k.button(k.label(R.drawable.ic_target, tr("Ricentra la vista", "Recenter the view")), Kit.ACCENT, 16f) { recenter() }, below())
+            addView(k.button(k.label(R.drawable.ic_learn, tr("Rivedi il tutorial", "Replay the tutorial")), Kit.SOFT, 16f) { tour() }, below())
+            for ((i, g) in groups.withIndex()) {
+                val r = k.row().apply { setPadding(k.dp(4), k.dp(13), k.dp(4), k.dp(13)); minimumHeight = k.dp(66) }
+                r.addView(k.icon(g.icon, 26, Kit.ACCENT_TEXT).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = k.dp(18) })
+                r.addView(k.column().apply {
+                    addView(k.text(g.title, 18f, bold = true))
+                    addView(k.text(g.summary, 14f, Kit.MUTED))
+                }, LinearLayout.LayoutParams(0, Kit.WRAP, 1f))
+                r.addView(k.text("›", 24f, Kit.MUTED).apply { setPadding(k.dp(8), 0, k.dp(4), k.dp(3)) })
+                if (i > 0) addView(View(k.c).apply { setBackgroundColor(Kit.LINE) }, LinearLayout.LayoutParams(Kit.MATCH, k.dp(1)))
+                addView(k.flat(r) { open(i) }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
+            }
+        })
     }
 
     fun page(index: Int, back: () -> Unit, refresh: () -> Unit): View = k.column(16).apply {
@@ -50,10 +57,11 @@ class SettingsPage(private val k: Kit, private val groups: List<Group>, private 
             addView(k.flat(k.text("‹  " + tr("Impostazioni", "Settings"), 16f, Kit.ACCENT_TEXT, true).apply { setPadding(k.dp(4), k.dp(10), k.dp(12), k.dp(10)) }, back),
                 LinearLayout.LayoutParams(Kit.WRAP, Kit.WRAP))
             addView(View(k.c), LinearLayout.LayoutParams(0, 1, 1f))
-            addView(k.flat(k.text("◎  " + tr("Ricentra", "Recenter"), 16f, Kit.ACCENT_TEXT, true).apply { setPadding(k.dp(12), k.dp(10), k.dp(4), k.dp(10)) }) { recenter() },
+            addView(k.flat(k.text(k.label(R.drawable.ic_target, tr("Ricentra", "Recenter"), Kit.ACCENT_TEXT, 19), 16f, Kit.ACCENT_TEXT, true).apply { setPadding(k.dp(12), k.dp(10), k.dp(4), k.dp(10)) }) { recenter() },
                 LinearLayout.LayoutParams(Kit.WRAP, Kit.WRAP))
         }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
-        addView(k.text(g.title, 28f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(2)) })
+        if (g.scene != 0) addView(k.scene(g.scene, "", 330))
+        addView(k.text(g.title, 30f, bold = true).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(2)) })
         addView(k.text(g.summary, 14f, Kit.MUTED).apply { setPadding(k.dp(4), 0, 0, k.dp(14)) })
         for (i in g.items) if (!i.advanced) addView(item(i, refresh), below())
         val more = g.items.filter { it.advanced }

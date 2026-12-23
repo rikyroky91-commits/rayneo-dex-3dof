@@ -21,10 +21,15 @@ object Prefs {
 
     /** Lingua dell'app: un codice di [Languages.NAMES], vuoto = quella del telefono. */
     @Volatile var language = ""
+    /** Tutorial già visto o saltato: non si apre più da solo. */
+    @Volatile var tourDone = false
 
     @Volatile var curved = true
     /** Schermi oltre a quello centrale, in ordine di aggiunta (nomi di Place separati da virgola). */
     @Volatile var extras = ""
+    /** Telefoni senza DeX: ultime app aperte dalla scrivania, e l'accensione in cui si sono attivate le finestre libere. */
+    @Volatile var deskRecent = ""
+    @Volatile var freeformBoot = -1
     @Volatile var panelDeg = 40f
     /**
      * Campo visivo ORIZZONTALE degli occhiali. Il produttore dà 201" a 6 m = 46° in diagonale, cioè 40,7° in
@@ -147,8 +152,11 @@ object Prefs {
         val p = context.applicationContext.getSharedPreferences("rayneo", Context.MODE_PRIVATE)
         sp = p
         language = p.getString("language", null).orEmpty().takeIf { it in Languages.NAMES }.orEmpty()
+        tourDone = p.getBoolean("tourDone", tourDone)
         curved = p.getBoolean("curved", curved)
         // fino alla v0.1.44 c'era solo il numero: 2 = destra, 3 = destra e sinistra
+        deskRecent = p.getString("deskRecent", null) ?: ""
+        freeformBoot = p.getInt("freeformBoot", -1)
         extras = p.getString("extras", null) ?: when (p.getInt("screens", 1)) { 1 -> ""; 2 -> "RIGHT"; else -> "RIGHT,LEFT" }
         panelDeg = p.getFloat("panelDeg", panelDeg)
         hfovDeg = p.getFloat("hfovH", hfovDeg)
@@ -199,8 +207,11 @@ object Prefs {
     fun save() {
         sp?.edit()
             ?.putString("language", language)
+            ?.putBoolean("tourDone", tourDone)
             ?.putBoolean("curved", curved)
             ?.putString("extras", extras)
+            ?.putString("deskRecent", deskRecent)
+            ?.putInt("freeformBoot", freeformBoot)
             ?.putFloat("panelDeg", panelDeg)
             ?.putInt("cameraSpot", cameraSpot)
             ?.putBoolean("phoneInHand", phoneInHand)

@@ -7,6 +7,7 @@ import com.rayneodex.BuildConfig
 import com.rayneodex.IDesktopService
 import com.rayneodex.Prefs
 import com.rayneodex.shizuku.ShizukuBridge
+import com.rayneodex.ui.Phone
 import java.util.concurrent.Executors
 
 /**
@@ -113,7 +114,7 @@ object DesktopSession {
             val main = displayId
             if (main >= 0) {
                 val tasks = svc.listWindows(id).lineSequence().map { it.split('|') }
-                    .filter { it.size >= 6 && it[2] == "1" }.mapNotNull { it[0].toIntOrNull() }.toList()
+                    .filter { it.size >= 6 && it[2] == "1" && !Desk.isDesk(it[5].trim()) }.mapNotNull { it[0].toIntOrNull() }.toList()
                 for (t in tasks) svc.moveTask(t, main)
                 if (tasks.isNotEmpty()) Thread.sleep(300)
             }
@@ -168,6 +169,8 @@ object DesktopSession {
         val win = svc.setDisplayWindowingMode(id, DesktopWindows.MODE_FREEFORM)
         // Permesso per le barre del titolo (finestre overlay dell'app sul desktop).
         svc.exec("appops set ${BuildConfig.APPLICATION_ID} SYSTEM_ALERT_WINDOW allow")
+        // solo sui telefoni senza DeX: la scrivania la mette l'app
+        if (!Phone.dex) DesktopWindows.context?.let { Desk.prepare(it, svc); Desk.open(svc, id) }
         status = "desktop $id attivo (tastiera: $ime, finestre: $win)" + if (warn.isNotEmpty()) " — $warn" else ""
         Log.i("RayNeoDesk", "$name: $status")
         DesktopWindows.start(id)
@@ -198,6 +201,9 @@ object DesktopSession {
     }
 
     fun key(keyCode: Int, metaState: Int = 0) {
+        // senza DeX quei due tasti li serve la scrivania dell'app
+        if (!Phone.dex && keyCode == KeyEvent.KEYCODE_HOME) return DesktopWindows.showDesktop(activeId)
+        if (!Phone.dex && keyCode == KeyEvent.KEYCODE_APP_SWITCH) return DesktopWindows.tileAll()
         worker.execute {
             val id = activeId
             val svc = ShizukuBridge.service ?: return@execute

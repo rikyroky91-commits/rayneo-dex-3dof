@@ -8,7 +8,7 @@
     </linearGradient>
   </defs>
   <rect width="960" height="430" rx="18" fill="#0e1016"/>
-  <text x="480" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#f2f3f7">How RayNeo Desk works</text>
+  <text x="480" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#f2f3f7">How Real Dex for Glasses works</text>
 
   <!-- phone -->
   <rect x="40" y="80" width="230" height="300" rx="26" fill="url(#g)" stroke="#3a4152" stroke-width="2"/>
@@ -25,7 +25,7 @@
 
   <!-- app -->
   <rect x="360" y="110" width="240" height="240" rx="16" fill="url(#g)" stroke="#2e6ee6" stroke-width="2"/>
-  <text x="480" y="142" text-anchor="middle" font-size="16" font-weight="700" fill="#f2f3f7">RayNeo Desk app</text>
+  <text x="480" y="142" text-anchor="middle" font-size="16" font-weight="700" fill="#f2f3f7">Real Dex for Glasses app</text>
   <text x="480" y="175" text-anchor="middle" font-size="13" fill="#c9cdd8">Shizuku service (no root)</text>
   <text x="480" y="200" text-anchor="middle" font-size="13" fill="#c9cdd8">head tracking from the</text>
   <text x="480" y="218" text-anchor="middle" font-size="13" fill="#c9cdd8">glasses' USB IMU</text>

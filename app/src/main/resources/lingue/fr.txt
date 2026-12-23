@@ -88,14 +88,14 @@ while turning your head the axis was tilted %d° from vertical	en tournant la t�
 “turn right” is not a rotation around the vertical	« tournez à droite » n'est pas une rotation autour de la verticale
 “look up” is not a rotation around the horizontal axis	« regardez en haut » n'est pas une rotation autour de l'axe horizontal
 “tilt right” is not a tilt towards the shoulder	« inclinez à droite » n'est pas une inclinaison vers l'épaule
-Pair RayNeo Desk	Associer RayNeo Desk
+Pair Real Dex for Glasses	Associer Real Dex for Glasses
 In Wireless debugging tap “Pair device with pairing code”, then type the 6 digits here	Dans Débogage sans fil, touchez « Associer l'appareil avec un code d'association », puis saisissez ici les 6 chiffres
 Code not valid	Code non valide
 All 6 digits are needed	Il faut les 6 chiffres
 Pairing…	Association…
 One moment	Un instant
 Paired	Associé
-RayNeo Desk now starts by itself, without Shizuku	RayNeo Desk démarre désormais seul, sans Shizuku
+Real Dex for Glasses now starts by itself, without Shizuku	Real Dex for Glasses démarre désormais seul, sans Shizuku
 Pairing failed	Échec de l'association
 Open “Pair device with pairing code” again and retry	Rouvrez « Associer l'appareil avec un code d'association » et réessayez
 Pairing	Association
@@ -139,7 +139,7 @@ You can still create the report: it holds details about screens and phone.	Vous 
 Try again	Réessayer
 Report only	Rapport seul
 USB permission	Autorisation USB
-Allow RayNeo Desk to use the glasses in the window that just appeared.	Autorisez RayNeo Desk à utiliser les lunettes dans la fenêtre qui vient d'apparaître.
+Allow Real Dex for Glasses to use the glasses in the window that just appeared.	Autorisez Real Dex for Glasses à utiliser les lunettes dans la fenêtre qui vient d'apparaître.
 Without permission the app cannot read the glasses' sensor.	Sans autorisation, l'app ne peut pas lire le capteur des lunettes.
 sensor	capteur
 No data from the sensor	Aucune donnée du capteur
@@ -240,8 +240,6 @@ Back	Retour
 Guide	Guide
 Guided glasses test	Test guidé des lunettes
 © 2026 rikyroky91-commits. All rights reserved.	© 2026 rikyroky91-commits. Tous droits réservés.
-Samsung DeX on screens fixed in space	Samsung DeX sur des écrans fixes dans l'espace
-HOW DO YOU WANT TO CONTROL IT?	COMMENT VOULEZ-VOUS LE COMMANDER ?
 Air mouse	Souris aérienne
 Move the phone, tap to click	Bougez le téléphone, touchez pour cliquer
 The phone as a laptop trackpad	Le téléphone comme pavé tactile
@@ -250,26 +248,18 @@ Do everything by pointing and pinching	Tout faire en pointant et en pinçant
 A film in HDR, in a dark room	Un film en HDR, dans une salle sombre
 Touchpad with 6DoF	Touchpad avec 6DoF
 Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is	Téléphone en main, sans gestes : penchez-vous, les écrans ne bougent pas. La caméra cherche seulement où est votre visage
-QUICK ACTIONS	ACTIONS RAPIDES
 Recenter	Recentrer
 Tile	Mosaïque
-SCREENS AROUND YOU	ÉCRANS AUTOUR DE VOUS
-Tap a spot to add or remove a screen	Touchez un emplacement pour ajouter ou retirer un écran
 Center	Centre
-You are in the 3D lounge: back to black	Vous êtes dans le salon 3D : revenir au fond noir
-🛋️  Enter the 3D lounge	🛋️  Entrer dans le salon 3D
 Screens fixed in space  ⇄	Écrans fixes dans l'espace  ⇄
 Screens follow your gaze  ⇄	Les écrans suivent votre regard  ⇄
 Fixed while using hands or 6DoF  ⇄	Fixes pendant l'usage des mains ou du 6DoF  ⇄
-STEP 1 OF 2	ÉTAPE 1 SUR 2
 Turn on the service	Activez le service
 Only once: it lets the app create the screens. No root, no other apps.	Une seule fois : il permet à l'app de créer les écrans. Ni root, ni autre app.
-STEP 2 OF 2	ÉTAPE 2 SUR 2
 Plug in the glasses	Branchez les lunettes
 Use the USB-C cable and allow access when the phone asks. You can also start without them and see a preview here.	Utilisez le câble USB-C et autorisez l'accès quand le téléphone le demande. Vous pouvez aussi commencer sans elles et voir un aperçu ici.
 Turn on now	Activer maintenant
 I already use Shizuku	J'utilise déjà Shizuku
-Stop	Arrêter
 Start the desktop	Démarrer le bureau
 Left	Gauche
 Right	Droite
@@ -325,7 +315,6 @@ Strong	Fort
 Glow	Lueur
 Theatre	Salle
 Stars	Étoiles
-3D lounge	Salon 3D
 Dim	Tamisées
 Soft	Doux
 Natural	Naturel
@@ -368,7 +357,7 @@ Glasses field of view	Champ de vision des lunettes
 If the screen drifts along when you turn your head, lower it. If it runs the other way, raise it.	Si l'écran vous suit un peu quand vous tournez la tête, baissez. S'il part dans l'autre sens, augmentez.
 A real room around the screens	Une vraie pièce autour des écrans
 Sit in the lounge	S'installer au salon
-The screen hangs in front of the sofa and lights the room with its colours. With your hands you can pick up and throw the things on the table. For Cinema: Room around the video, 3D lounge.	L'écran est devant le canapé et éclaire la pièce de ses couleurs. Avec les mains, vous pouvez prendre et lancer les objets de la table. Pour le Cinéma : Ambiance autour de la vidéo, Salon 3D.
+The screen hangs in front of the sofa and lights the room with its colours. With your hands you can pick up and throw the things on the table. For Cinema: Room around the video, VR lounge.	L'écran est devant le canapé et éclaire la pièce de ses couleurs. Avec les mains, vous pouvez prendre et lancer les objets de la table. Pour le Cinéma : Ambiance autour de la vidéo, Salon VR.
 Lights	Lumières
 Dim or off: the colours of the screen show more across the room.	Tamisées ou éteintes : les couleurs de l'écran se voient davantage dans la pièce.
 Video and Cinema	Vidéo et Cinéma
@@ -550,3 +539,101 @@ Advanced options (%d)  ▾	Options avancées (%d)  ▾
 Back to normal	Revenir à la normale
 Cinema	Cinéma
 Film	Film
+Write to me	Écrivez-moi
+An idea, something that does not work, a phone or glasses you have tried: I read everything.	Une idée, quelque chose qui ne marche pas, un téléphone ou des lunettes que vous avez essayés : je lis tout.
+What were you doing? What happened?	Que faisiez-vous ? Que s'est-il passé ?
+I would like it to…	J'aimerais que…
+Idea	Idée
+Problem	Problème
+Add phone and version	Ajouter téléphone et version
+Write something first	Écrivez d'abord quelque chose
+Continue on GitHub	Continuer sur GitHub
+Private message on Reddit	Message privé sur Reddit
+The site opens with your text ready and you send it: you need an account. On GitHub everyone can read it. The text is also on your clipboard in case it is missing.	Le site s'ouvre avec le texte déjà prêt et c'est vous qui l'envoyez : il faut un compte. Sur GitHub, tout le monde peut le lire. Le texte reste aussi dans le presse-papiers s'il venait à manquer.
+No browser: the text is on your clipboard	Aucun navigateur : le texte est dans le presse-papiers
+Tutorial: try the gestures	Tutoriel : essayez les gestes
+Ideas or problems? Write to me	Des idées ou des problèmes ? Écrivez-moi
+It starts here	Tout commence ici
+All good?	Tout va bien ?
+Green means ready. Tap here if something is wrong: you will find the details.	Vert veut dire prêt. Touchez ici si quelque chose ne va pas : vous trouverez les détails.
+Choose how to control it	Choisissez comment le commander
+Air mouse: point with the phone. Touchpad: as you just practised. Hands: gestures only. Cinema: for films.	Souris aérienne : vous pointez avec le téléphone. Touchpad : comme vous venez de vous exercer. Mains : par gestes seulement. Cinéma : pour les films.
+Quick actions	Actions rapides
+Recenter if the screen has drifted, Tile to arrange the windows. Below, choose whether the screens stay put or follow you.	Recentrer si l'écran est parti sur le côté, Mosaïque pour ranger les fenêtres. Plus bas, choisissez si les écrans restent fixes ou vous suivent.
+Add screens	Ajoutez des écrans
+Settings and Guide	Réglages et Guide
+In Settings you adjust size, speed and language. The Guide explains every gesture, hands included.	Dans Réglages, vous ajustez taille, vitesse et langue. Le Guide explique chaque geste, y compris ceux des mains.
+Replay the tutorial	Revoir le tutoriel
+Leave the tutorial	Quitter le tutoriel
+Welcome to Real Dex for Glasses	Bienvenue dans Real Dex for Glasses
+Samsung DeX on big screens fixed in space, controlled from your phone.	Samsung DeX sur de grands écrans fixes dans l'espace, commandés depuis le téléphone.
+Practise the gestures on a pretend desktop. No glasses needed.	Exercez-vous aux gestes sur un bureau fictif. Pas besoin des lunettes.
+See where everything is in the app.	Voyez où se trouve chaque chose dans l'app.
+Set up what is missing and start.	Préparez ce qui manque et lancez-vous.
+Start: it takes two minutes	Commencer : deux minutes suffisent
+I already know how to use it	Je sais déjà m'en servir
+Perfect!	Parfait !
+Try it below, like on a touchpad	Essayez ci-dessous, comme sur un pavé tactile
+Next	Suivant
+Skip this one	Passer celui-ci
+Move the pointer	Déplacez le pointeur
+Slide one finger and bring the arrow onto the circle. With the air mouse you move the phone instead; the rest is the same.	Glissez un doigt et amenez la flèche sur le cercle. Avec la souris aérienne, c'est le téléphone qu'on bouge ; le reste est pareil.
+Click	Cliquez
+Bring the arrow onto the button, then tap quickly. The Volume − key clicks too.	Amenez la flèche sur le bouton, puis touchez brièvement. La touche Volume − clique aussi.
+Drag	Glissez
+With the arrow on the card: tap, put your finger straight back down and take it to the box. This is how you move windows and select text.	Flèche sur la carte : touchez, reposez aussitôt le doigt et emmenez-la dans le cadre. C'est ainsi qu'on déplace les fenêtres et qu'on sélectionne du texte.
+Scroll	Faites défiler
+Two fingers upwards, down to the end of the page. Spread them instead to zoom in.	Deux doigts vers le haut, jusqu'au bas de la page. Écartez-les pour zoomer.
+Right click	Clic droit
+A quick tap with two fingers opens the menu of what you are pointing at. Volume + does the same.	Un toucher bref à deux doigts ouvre le menu de ce que vous pointez. Volume + fait pareil.
+Bring the screen back in front of you	Ramenez l'écran devant vous
+The most useful gesture: look straight ahead and hold two fingers still until it buzzes.	Le geste le plus utile : regardez droit devant vous et gardez deux doigts immobiles jusqu'à la vibration.
+Bring the screens closer	Rapprochez les écrans
+Three fingers up bring all the screens closer, down push them away.	Trois doigts vers le haut rapprochent tous les écrans, vers le bas les éloignent.
+Open the Holo Desk	Ouvrez le Holo Desk
+A tap with four fingers opens the menu inside the glasses: windows, volume, keyboard, screens. A tap with three leaves the touchpad.	Un toucher à quatre doigts ouvre le menu dans les lunettes : fenêtres, volume, clavier, écrans. À trois doigts, vous quittez le touchpad.
+Almost: tap, go straight back down and keep your finger down until the box	Presque : touchez, redescendez aussitôt et ne levez pas le doigt avant le cadre
+Almost: bring the arrow onto the button first	Presque : amenez d'abord la flèche sur le bouton
+Now you know all you need	Vous savez maintenant l'essentiel
+Only once: Wireless debugging opens, you tap “Pair device with pairing code” and type the 6 digits into the app's notification.	Une seule fois : Débogage sans fil s'ouvre, touchez « Associer l'appareil avec un code d'association » et saisissez les 6 chiffres dans la notification de l'app.
+With the USB-C cable. Without them you can still start, with a preview on the phone.	Avec le câble USB-C. Sans elles, vous pouvez quand même commencer, avec un aperçu sur le téléphone.
+Want to see the tutorial again? It is in Settings and in the Guide. At the bottom of the Guide you can write to me with ideas and problems.	Envie de revoir le tutoriel ? Il est dans Réglages et dans le Guide. En bas du Guide, vous pouvez m'écrire vos idées et vos problèmes.
+Later	Plus tard
+Service is on	Service activé
+Glasses connected	Lunettes connectées
+Finish	Terminer
+Click me	Cliquez-moi
+Here	Ici
+Card	Carte
+Straight ahead	Droit devant vous
+I drifted to the side	Je suis parti sur le côté
+Bring me closer	Rapprochez-moi
+Where is the menu?	Où est le menu ?
+End of the page	Bas de la page
+Practice area	Zone d'entraînement
+A desktop on big screens fixed in space, controlled from your phone.	Un bureau sur de grands écrans fixes dans l'espace, commandé depuis le téléphone.
+Adjust	Régler
+All apps	Toutes les applis
+Apps open full screen	Les applis s'ouvrent en plein écran
+First turn on the service, below	Activez d'abord le service, ci-dessous
+Glasses connected, all set	Lunettes connectées, tout est prêt
+Glasses not connected: you will see it here	Lunettes non connectées : vous le verrez ici
+How do you want to control it?	Comment voulez-vous le commander ?
+In the taskbar at the bottom: add a screen, open the Holo Desk.	Dans la barre du bas : ajouter un écran, ouvrir le Holo Desk.
+On Xiaomi, Redmi and POCO turn on “USB debugging (Security settings)” in Developer options. On OPPO, OnePlus and realme turn on “Disable permission monitoring”.	Sur Xiaomi, Redmi et POCO, activez « Débogage USB (paramètres de sécurité) » dans les options pour les développeurs. Sur OPPO, OnePlus et realme, activez « Désactiver la surveillance des autorisations ».
+Restart the phone just once: from then on apps open in windows. For now they open full screen.	Redémarrez le téléphone une seule fois : ensuite les applis s'ouvriront en fenêtres. Pour l'instant, elles s'ouvrent en plein écran.
+Restart the phone the first time: only then does Android allow windows.	La première fois, redémarrez le téléphone : Android n'autorise les fenêtres qu'après.
+Screens only	Écrans seuls
+Screens only or the lounge	Écrans seuls ou le salon
+Screens only: black all around. VR lounge: the lights come on and you are sitting in this room.	Écrans seuls : tout est noir autour. Salon VR : les lumières s'allument et vous voilà assis dans cette pièce.
+Show the desktop	Afficher le bureau
+Step 1 of 2	Étape 1 sur 2
+Step 2 of 2	Étape 2 sur 2
+Tap the TV to turn the desktop on. If something is missing, the step to take appears here.	Touchez la télé pour allumer le bureau. S'il manque quelque chose, l'étape à suivre apparaît ici.
+Taskbar and icons	Barre et icônes
+The glasses stay black	Les lunettes restent noires
+The phone's USB-C port must have video output (DisplayPort). Many budget phones do not.	Le port USB-C du téléphone doit avoir une sortie vidéo (DisplayPort). Beaucoup de téléphones d'entrée de gamme n'en ont pas.
+The pointer does not click	Le pointeur ne clique pas
+Turn the desktop off	Éteindre le bureau
+Up to five: tap a frame and the screen appears there, around you.	Jusqu'à cinq : touchez un cadre et l'écran apparaît là, autour de vous.
+VR lounge	Salon VR

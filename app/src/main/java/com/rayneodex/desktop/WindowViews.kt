@@ -112,7 +112,7 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
     override fun paint(canvas: Canvas) {
         val w = lw.toFloat()
         val h = lh.toFloat()
-        bg.color = if (focused) Color.rgb(52, 56, 66) else Color.rgb(36, 38, 44)
+        bg.color = if (focused) Color.rgb(66, 48, 38) else Color.rgb(40, 32, 28)
         canvas.drawRoundRect(RectF(0f, 0f, w, h + 12f), 10f, 10f, bg)
 
         val closeL = w - btnW
@@ -237,7 +237,7 @@ class TitleBarView(context: Context, private val windows: ScreenWindows, private
 @SuppressLint("ViewConstructor")
 class ResizeEdgeView(context: Context, private val windows: ScreenWindows, private val taskId: Int, private val mask: Int) : DeskView(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2.5f }
-    private val glow = Paint().apply { color = Color.argb(110, 120, 180, 255) }
+    private val glow = Paint().apply { color = Color.argb(110, 255, 184, 100) }
     private var hover = false
 
     override val look get() = "$hover"
@@ -249,7 +249,7 @@ class ResizeEdgeView(context: Context, private val windows: ScreenWindows, priva
         if (hover) canvas.drawRect(0f, 0f, w, h, glow)
         if (mask == DesktopWindows.EDGE_R or DesktopWindows.EDGE_B) {
             // righine nell'angolo della finestra (che finisce 10 px prima del bordo della vista)
-            paint.color = if (hover) Color.rgb(120, 180, 255) else Color.argb(170, 200, 200, 200)
+            paint.color = if (hover) Color.rgb(255, 184, 100) else Color.argb(170, 200, 200, 200)
             val ex = w - 10f
             val ey = h - 10f
             for (i in 1..3) {
@@ -283,9 +283,9 @@ class ResizeEdgeView(context: Context, private val windows: ScreenWindows, priva
 /** Contorno mostrato durante spostamento, ridimensionamento e aggancio. */
 class OutlineView(context: Context) : DeskView(context) {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.rgb(120, 180, 255)
+        style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.rgb(255, 184, 100)
     }
-    private val fill = Paint().apply { color = Color.argb(40, 120, 180, 255) }
+    private val fill = Paint().apply { color = Color.argb(40, 255, 184, 100) }
 
     override fun paint(canvas: Canvas) {
         canvas.drawRect(0f, 0f, lw.toFloat(), lh.toFloat(), fill)
@@ -316,7 +316,7 @@ class FullscreenPillView(context: Context, private val windows: ScreenWindows) :
     var taskId = -1
     private var label = ""
     private var hoverZone = 0
-    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(44, 47, 56) }
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(44, 34, 29) }
     private val hl = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 18f }
 

@@ -12,6 +12,7 @@ import android.opengl.Matrix
 import android.util.Log
 import com.rayneodex.Prefs
 import com.rayneodex.hands.HandInput
+import com.rayneodex.vr.RoomIntro
 import com.rayneodex.vr.RoomMesh
 import com.rayneodex.vr.Toys
 import java.nio.ByteBuffer
@@ -24,7 +25,7 @@ import kotlin.math.tan
  * schermo in diretta. La usano il desktop ([SpatialRenderer]) e il Cinema ([AmbientRoom]), ognuno col suo contesto OpenGL.
  * Tutto sul thread OpenGL di chi la crea; si disegna su un'immagine a parte con i bordi lisci (4 campioni) e profondità a 24 bit.
  */
-class RoomScene(context: Context) {
+class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel Cinema (null) resta tutto subito. */ private val intro: RoomIntro? = null) {
     private class Files(val bin: ByteBuffer, val mesh: RoomMesh, val images: List<Bitmap>, val vert: String, val frag: String)
 
     private val app = context.applicationContext
@@ -68,7 +69,11 @@ class RoomScene(context: Context) {
     /** Pronta da mostrare; prima si resta sul nero. */
     val ready get() = stage > NAMES.size + 1
 
+    /** Quanto manca, da mostrare a chi aspetta: 1 = pronta (o non arriverà). */
+    val loaded: Float get() = if (failed || ready) 1f else if (files == null) 0.12f else 0.35f + 0.65f * stage / (NAMES.size + 2)
+
     init {
+        if (intro != null) progress = 0f
         Thread({
             try {
                 fun bytes(n: String) = app.assets.open("stanza/$n").use { it.readBytes() }
@@ -227,6 +232,7 @@ class RoomScene(context: Context) {
 
     /** Da qui a [end] si disegna, schermi compresi, sull'immagine con i bordi lisci. Falso = stanza non ancora pronta. */
     fun begin(w: Int, h: Int): Boolean {
+        if (intro != null) progress = loaded
         if (failed) return false
         if (!ready) { load(); return false }
         if (w != bufW || h != bufH) {
@@ -308,9 +314,10 @@ class RoomScene(context: Context) {
         GLES30.glUniform3f(u("uEye"), eye[0] * Toys.UNIT, eye[1] * Toys.UNIT, eye[2] * Toys.UNIT)
         GLES30.glUniform4f(u("uRect"), 0f, Toys.SCREEN, hw, hh)
         GLES30.glUniform4fv(u("uBlock"), 6, BLOCKS, 0)
-        GLES30.glUniform1f(u("uLamp"), lamp)
+        val light = lamp * (intro?.lamps ?: 1f)
+        GLES30.glUniform1f(u("uLamp"), light)
         // al buio l'occhio si abitua: la stessa luce dello schermo sembra di più
-        GLES30.glUniform1f(u("uBright"), 3f - lamp)
+        GLES30.glUniform1f(u("uBright"), 3f - light)
         GLES30.glUniform1f(u("uTime"), (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f)
         GLES30.glUniform1f(u("uWide"), wide)
         val list = toys?.toys ?: emptyList()
@@ -322,10 +329,43 @@ class RoomScene(context: Context) {
         done()
         // gli schermi non si nascondono mai dietro ai mobili, ma la loro profondità resta: un oggetto lanciato ci passa davanti o dietro
         GLES30.glDepthFunc(GLES30.GL_ALWAYS)
+        intro?.let { if (it.veil > 0f) veil(it.veil) }
+    }
+
+    private var plain = 0
+    private var glow = 0
+
+    /** Nero sopra alla stanza, sotto agli schermi, senza toccarne la profondità. */
+    private fun veil(a: Float) {
+        if (plain == 0) plain = GlUtil.program(FLAT_VS, VEIL_FS)
+        GLES30.glUseProgram(plain)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(plain, "uAlpha"), a)
+        GLES30.glDepthMask(false)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ZERO, GLES30.GL_ONE)
+        quad()
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glDepthMask(true)
+    }
+
+    /** La striscia di luce sotto allo schermo centrale che si riempie mentre la stanza si carica, e sfuma quando affiora. */
+    fun strip(mvp: FloatArray, aspect: Float) {
+        val i = intro ?: return
+        if (i.veil <= 0f || !i.loading) return
+        if (glow == 0) glow = GlUtil.program(STRIP_VS, STRIP_FS)
+        val hw = 2f * tan(Math.toRadians(i.deg.coerceAtMost(120f) / 2.0)).toFloat()
+        GLES30.glUseProgram(glow)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(glow, "uMvp"), 1, false, mvp, 0)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(glow, "uAt"), hw * i.line, -hw / aspect - 0.075f, 0.045f, i.veil)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE)
+        quad()
+        GLES30.glDisable(GLES30.GL_BLEND)
     }
 
     /** Gli oggetti, dopo gli schermi. */
     fun things(mvp: FloatArray) {
+        if ((intro?.veil ?: 0f) > 0.5f) return
         val list = toys?.toys ?: return
         GLES30.glDepthFunc(GLES30.GL_LESS)
         GLES30.glEnable(GLES30.GL_CULL_FACE)
@@ -382,6 +422,7 @@ class RoomScene(context: Context) {
 
     /** Anche fuori dal thread OpenGL: le texture spariscono col contesto. */
     fun stop() {
+        if (intro != null) progress = 1f
         if (HandInput.toys === toys) HandInput.toys = null
         sounds?.release()
         sounds = null
@@ -395,10 +436,14 @@ class RoomScene(context: Context) {
         GLES30.glDeleteFramebuffers(3, intArrayOf(fbo, imageFbo, zonesFbo), 0)
         GLES30.glDeleteRenderbuffers(2, buffers, 0)
         GLES30.glDeleteVertexArrays(1, intArrayOf(vao), 0)
-        for (p in intArrayOf(program, shrink, average, dots)) if (p != 0) GLES30.glDeleteProgram(p)
+        for (p in intArrayOf(program, shrink, average, dots, plain, glow)) if (p != 0) GLES30.glDeleteProgram(p)
     }
 
     companion object {
+        /** Quanto è pronta la stanza del desktop: la prima pagina ci accende la sua luce. */
+        @Volatile var progress = 1f
+            private set
+
         private const val SMALL_W = 256
         private const val SMALL_H = 144
         private val LAMPS = floatArrayOf(0.05f, 0.35f, 1f)
@@ -413,6 +458,30 @@ class RoomScene(context: Context) {
 layout(location = 0) in vec2 aPos;
 out vec2 vUv;
 void main() { vUv = aPos; gl_Position = vec4(aPos * 2.0 - 1.0, 0.0, 1.0); }"""
+
+        private const val VEIL_FS = """#version 300 es
+precision mediump float;
+uniform float uAlpha;
+out vec4 fragColor;
+void main() { fragColor = vec4(0.0, 0.0, 0.0, uAlpha); }"""
+
+        /** uAt: metà larghezza, altezza, metà spessore, forza. A 2 unità dagli occhi come gli schermi. */
+        private const val STRIP_VS = """#version 300 es
+uniform mat4 uMvp;
+uniform vec4 uAt;
+layout(location = 0) in vec2 aPos;
+out vec2 vUv;
+void main() { vUv = aPos * 2.0 - 1.0; gl_Position = uMvp * vec4(vUv.x * uAt.x, uAt.y + vUv.y * uAt.z, -2.0, 1.0); }"""
+
+        private const val STRIP_FS = """#version 300 es
+precision highp float; // come nel vertex: uAt è in tutti e due
+uniform vec4 uAt;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+    float d = abs(vUv.y), g = pow(1.0 - d, 3.0) * 0.55 + smoothstep(0.16, 0.04, d);
+    fragColor = vec4(vec3(1.0, 0.66, 0.30) * g * uAt.w * (1.0 - smoothstep(0.9, 1.0, abs(vUv.x))), 1.0);
+}"""
 
         private const val DOT_VS = """#version 300 es
 uniform mat4 uMvp;

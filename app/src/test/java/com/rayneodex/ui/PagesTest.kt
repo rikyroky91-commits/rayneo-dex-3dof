@@ -1,22 +1,34 @@
 package com.rayneodex.ui
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Looper
 import android.view.View
 import android.view.View.MeasureSpec
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
+import com.rayneodex.Prefs
 import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.Place
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Duration
 
 /** Disegna ogni pagina come sul telefono (build/pagine/): si vedono testi tagliati e sovrapposti senza installare niente. */
 @RunWith(RobolectricTestRunner::class)
@@ -82,6 +94,7 @@ class PagesTest {
     }
 
     private fun all(lang: String) {
+        tour(lang)
         val c = ApplicationProvider.getApplicationContext<Context>()
         val k = Kit(c)
         val dots = listOf(
@@ -93,6 +106,15 @@ class PagesTest {
             shoot("$lang-home-first", h.view)
             h.update(HomePage.State(true, "", true, true, listOf(Place.LEFT, Place.RIGHT), dots))
             shoot("$lang-home", h.view)
+            // desktop spento e pronto; poi acceso nel salotto, mentre la stanza si carica e a stanza pronta
+            h.update(HomePage.State(true, "", true, false, emptyList(), dots))
+            shoot("$lang-home-ready", h.view)
+            Prefs.room(true)
+            h.update(HomePage.State(true, "", true, true, listOf(Place.LEFT), dots, 0.6f))
+            shoot("$lang-home-vr", h.view)
+            h.update(HomePage.State(true, "", false, true, emptyList(), dots))
+            shoot("$lang-home-preview", h.view)
+            Prefs.room(false)
         }
         val menus = Menus(host)
         val groups = menus.settings()
@@ -111,7 +133,7 @@ class PagesTest {
                 shoot("$lang-settings-$i", v)
             }
         }
-        shoot("$lang-guide", GuidePage(k) {}.view {})
+        shoot("$lang-guide", GuidePage(k, { "Real Dex for Glasses 0.1.120, en\nsamsung SM-S947B, Android 17\nGlasses: RayNeo Air 4 Pro, 1920x1080@60" }) {}.view {})
         HoloDesk.pages = menus.holo()
         HoloDesk.info = { "38 °C" }
         for (i in HoloDesk.pages.indices) {
@@ -162,6 +184,93 @@ class PagesTest {
     @Test
     @Config(qualifiers = "pt-rBR-w411dp-h891dp-xhdpi")
     fun portoghese() = all("pt")
+
+    /** Tutte le tappe del tutorial, sopra alla vera prima pagina e dentro a una finestra vera. */
+    private fun tour(lang: String) {
+        val a = Robolectric.buildActivity(Activity::class.java).also { it.get().setTheme(android.R.style.Theme_DeviceDefault_NoActionBar) }.setup().get()
+        val k = Kit(a)
+        val home = HomePage(k, actions)
+        val scroll = ScrollView(a).apply { addView(home.view) }
+        val nav = k.text("Inizio      Impostazioni      Guida", 14f)
+        val root = FrameLayout(a).apply {
+            addView(k.column().apply {
+                addView(scroll, LinearLayout.LayoutParams(Kit.MATCH, 0, 1f))
+                addView(nav, LinearLayout.LayoutParams(Kit.MATCH, k.dp(64)))
+            })
+        }
+        a.setContentView(root)
+        var service = false
+        val t = Tour(k, object : Tour.Host {
+            override fun chooseLanguage() {}
+            override fun service() = service
+            override fun glasses() = false
+            override fun running() = false
+            override fun spots(): List<Tour.Spot> {
+                home.touring = true
+                home.update(HomePage.State(service, "", false, false, emptyList()))
+                return home.spots(nav)
+            }
+            override fun reveal(v: View, then: () -> Unit) {
+                scroll.post {
+                    if (v !== nav) {
+                        val r = Rect(0, 0, v.width, v.height)
+                        scroll.offsetDescendantRectToMyCoords(v, r)
+                        scroll.scrollTo(0, Tour.scrollFor(r.top, r.bottom, scroll.height, k.dp(20)))
+                    }
+                    scroll.post(then)
+                }
+            }
+            override fun tourPair() {}
+            override fun tourStart() {}
+            override fun tourEnd() {}
+        })
+        root.addView(t, FrameLayout.LayoutParams(Kit.MATCH, Kit.MATCH))
+        assertEquals(1 + Lesson.entries.size + 7 + 1, t.steps)
+        for (i in 0 until t.steps) {
+            t.show(i)
+            // le animazioni si ripetono per sempre: si avanza di poco invece di aspettare che finiscano
+            repeat(22) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60)) }
+            save("$lang-tour-%02d".format(i), Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) })
+        }
+        service = true
+        t.refresh()
+        assertTrue(t.back())
+        t.show(0)
+        assertFalse(t.back())
+    }
+
+    /** La scrivania dei telefoni senza DeX, come si vede negli occhiali (1600x900). */
+    @Test
+    @Config(qualifiers = "it-rIT-w1600dp-h900dp-land-mdpi")
+    fun scrivania() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val pm = shadowOf(app.packageManager)
+        for (n in listOf("Chrome", "YouTube", "Files", "Gallery", "Gmail", "Calculator", "Clock", "Maps", "Notes", "Photos", "Spotify", "Settings")) {
+            val i = android.content.pm.ActivityInfo().apply { packageName = "app." + n.lowercase(); name = "Main"; nonLocalizedLabel = n; applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = packageName } }
+            pm.addOrUpdateActivity(i)
+            pm.addIntentFilterForActivity(android.content.ComponentName(i.packageName, "Main"), android.content.IntentFilter(android.content.Intent.ACTION_MAIN).apply { addCategory(android.content.Intent.CATEGORY_LAUNCHER) })
+        }
+        Prefs.deskRecent = "app.chrome,app.youtube,app.files,app.settings"
+        DeskActivity.drawing = true
+        try {
+            val a = Robolectric.buildActivity(DeskActivity::class.java).setup().get()
+            for (n in 0 until 20) { Thread.sleep(100); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+            assertFalse(a.isFinishing)
+            val v = a.window.decorView
+            val b = Bitmap.createBitmap(1600, 900, Bitmap.Config.ARGB_8888)
+            v.measure(MeasureSpec.makeMeasureSpec(1600, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(900, MeasureSpec.EXACTLY))
+            v.layout(0, 0, 1600, 900)
+            v.draw(Canvas(b))
+            save("scrivania", b)
+            val m = a.menuForTest()
+            m.measure(MeasureSpec.makeMeasureSpec(800, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(680, MeasureSpec.EXACTLY))
+            m.layout(0, 0, 800, 680)
+            save("scrivania-app", Bitmap.createBitmap(800, 680, Bitmap.Config.ARGB_8888).also { m.draw(Canvas(it)) })
+        } finally {
+            DeskActivity.drawing = false
+            Prefs.deskRecent = ""
+        }
+    }
 
     /** Ogni riquadro dell'Holo Desk risponde al centro, e i bordi non si confondono. */
     @Test

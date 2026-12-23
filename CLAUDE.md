@@ -1,4 +1,4 @@
-# RayNeo Desk — istruzioni per Claude
+# Real Dex for Glasses (prima «RayNeo Desk») — istruzioni per Claude
 
 Rispondi in italiano.
 
@@ -195,7 +195,12 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
   freccia, ricentro automatico dopo 2,5 s, latenza.
 - Prova dal PC: `am broadcast -a com.rayneodex.SPATIAL --ei display 0 --ei secs 10 --ef yaw 3 --ef pitch 0 --ef roll 5`
   (`--ez straight true` = senza rotazione; senza `yaw` usa la testa vera). HDR: `dumpsys SurfaceFlinger`, dataspace e «Comp Type».
-- Limiti: schermo piatto, niente prospettiva ai bordi.
+- **Deriva e tremolio solo nel Cinema** (segnalati dall'utente il 2026-12-23, corretti nel codice, **da provare con gli occhiali**; la posa della testa è la stessa del desktop):
+  (1) `FlatPose` faceva una media: a 5-10° il punto guardato scivolava di 4-5 px; ora è esatto. (2) Il video seguiva il Choreographer (schermo del telefono) con un anticipo a
+  stima e la stanza aveva una posa sua: ora il ritmo lo dà `AmbientRoom` con `FramePacer` sul display degli occhiali, una posa sola per tutti e due (`CinemaSpatial.frame`/`send`); con ambiente
+  «spento» resta uno sfondo nero 64x36 per il ritmo. Se manca, riprende il Choreographer. (3) Con «Tieni l'orizzonte dritto» l'hardware arrotonda i bordi a pixel interi: `PixelSnap`.
+  Da leggere: `dumpsys SurfaceFlinger` (il video HDR resta `DEVICE`?), «disegno ritardato» nel registro, e che lo strato della stanza dia tempi veri (`surfaceChanged` = «in misura»).
+- Limiti: schermo piatto, niente prospettiva ai bordi (fino a ~35 px a 10° di lato): si vede come un leggero ondeggiare degli angoli, e toglierlo vorrebbe dire rinunciare all'HDR.
 
 ## Schermo intero in 3DoF e schermi 4K (v0.1.57-60, provati il 2026-12-21 via adb con gli occhiali collegati)
 - **Schermo intero** (quattro angoli nella barra del titolo, `ScreenWindows.makeFullscreen`): la finestra copre tutto e gli altri
@@ -412,6 +417,27 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **XREAL Air / Air 2 / Air 2 Pro** (`usb/XrealImu`, `GlassesModel`): stesso percorso dei RayNeo, cambiano comandi e pacchetti; protocollo da ar-drivers-rs (MIT).
   **Nessuno l'ha provato su occhiali veri.** Da farsi mandare: Impostazioni → Occhiali → Test guidato → rapporto. Air 2 Ultra escluso (altra interfaccia,
   pacchetti da 512 byte). Campo visivo lasciato a quello dei RayNeo (anche per loro 46° in diagonale).
+
+## Tutorial e «Scrivimi» (2026-12-22, ramo `tutorial-e-suggerimenti`): **solo test e pagine disegnate, mai provati sul telefono**
+Chiesto dall'utente: «tutorial interattivo, una guida e tour per chi non sa usare l'app la prima volta», richiamabile, e un campo per mandargli idee e problemi.
+- **Tutorial** (`ui/Tour`, `TourViews`, `TourGame`): benvenuto → 8 esercizi su una scrivania finta (`Lesson`) → 6 tappe sulla prima pagina vera (`HomePage.spots`) → cosa manca per
+  partire. Si apre da solo se `Prefs.tourDone` è falso (quindi una volta anche a chi aggiorna); poi da Impostazioni e Guida. Sta sopra a `mainPage` e non manda niente al desktop.
+  `TourPad` ripete gesti e tempi di `PadView`: **cambiando un gesto lì va cambiato anche qui**, nella lezione e nelle traduzioni. Il permesso delle notifiche si chiede alla fine.
+- **Scrivimi** (`ui/Feedback`, in fondo alla Guida, con un collegamento in fondo a Inizio): l'app non ha un server. Prepara il testo e apre GitHub (issue, pubblica) o un messaggio
+  Reddit privato all'account dell'utente; invia la persona. Versione, telefono e occhiali si vedono prima di inviare e si possono togliere. Niente `labels` nell'indirizzo di GitHub:
+  senza permessi sulla repo dà errore 404.
+
+## Nuovo aspetto, nome e telefoni senza DeX (2026-12-22, ramo `tutorial-e-suggerimenti`): **solo test e pagine disegnate**
+- **Nome** scelto dall'utente: «Real Dex for Glasses». Pacchetto `com.rayneodex`, firma, `RayNeoDesk.apk`, tag del registro, nome dei display e dispositivo adb (`AdbLink`)
+  restano quelli di prima: cambiandoli si romperebbero aggiornamenti, associazione e link.
+- **Aspetto** (scelto dall'utente fra più proposte; quello di prima «sembra proprio fatto da un ia banale», e i disegni piatti di una stanza «fanno schifo»): l'app è il salotto. Inizio = la tv
+  (`ui/RoomView`, `HomePage`, misure in unità del disegno, 390 di larghezza), Impostazioni = il camino, Guida = la finestra, tutorial = tavolino. Foto `room_*.webp` fatte con
+  `tools/stanza/anteprima.html`. Riempimenti **scuri** (chiesto): colori solo da `Kit`. Niente emoji né titoli tutti maiuscoli: disegni `ic_*` con `Kit.icon`/`Kit.label`. `ic_recenter` è della notifica.
+- **Entrata nel salotto VR** (`vr/RoomIntro`, chiesta dall'utente): caricamento con la striscia di luce, poi la stanza affiora, gli schermi prendono la misura, si accendono le lampade. Solo sul
+  desktop; nel Cinema `RoomScene(context)` senza `intro` si comporta come prima.
+- **Telefoni senza DeX** (`desktop/Desk`, `ui/DeskActivity`, `Phone.dex`): **l'utente vuole che su Samsung non cambi niente**: ogni differenza passa da `Phone.dex` e un test lo controlla. La
+  scrivania è un'attività a schermo intero senza fuoco (toccandola Android la porterebbe davanti), sotto alle finestre. Senza `minimizeTaskById` la finestra va dietro alla scrivania. Le finestre
+  libere vogliono un riavvio (`needsReboot`). **Mai provato su un telefono vero**: da verificare avvio, ordine delle finestre, clic, uscita.
 
 ## Salotto 3D (2026-12-22, ramo di prova): calcolato e visto in anteprima, **mai provato negli occhiali**
 Chiesto dall'utente: una stanza «futuristica tech ma calda», divano, schermo centrale, oggetti da prendere e lanciare; «se graficamente viene abbozzato

@@ -1,6 +1,6 @@
 # Third-party components
 
-RayNeo Desk itself is covered by [its own licence](../LICENSE.md). The parts below belong to their authors and keep their licences.
+Real Dex for Glasses itself is covered by [its own licence](../LICENSE.md). The parts below belong to their authors and keep their licences.
 The full texts are in [docs/licenses](licenses). None of these components has been modified.
 
 ## Core
@@ -11,6 +11,7 @@ The full texts are in [docs/licenses](licenses). None of these components has be
 | [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) 4.3 | system APIs from the shell service | [Apache-2.0](licenses/Apache-2.0.txt), LSPosed |
 | [Kotlin standard library](https://github.com/JetBrains/kotlin) | language runtime | [Apache-2.0](licenses/Apache-2.0.txt), JetBrains s.r.o. and contributors |
 | [AndroidX](https://github.com/androidx/androidx) | annotations and small helpers | [Apache-2.0](licenses/Apache-2.0.txt), The Android Open Source Project |
+| [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) (font) | the interface | [OFL-1.1](licenses/OFL-1.1-familjen-grotesk.txt), Copyright 2021 The Familjen Grotesk Project Authors |
 
 ## Hands, 6DoF, 3D, start without Shizuku
 
@@ -30,7 +31,7 @@ The full texts are in [docs/licenses](licenses). None of these components has be
 | [BoringSSL](https://github.com/google/boringssl) code | inside Conscrypt and spake2-java | [several, listed in its licence file](licenses/boringssl.txt) |
 
 **About the LGPL library.** spake2-java is used unmodified; its source code is at the link above. It is a separate library inside the APK
-(`libspake2.so` and its Java classes): you may replace it with your own modified version, and the RayNeo Desk licence allows what is
+(`libspake2.so` and its Java classes): you may replace it with your own modified version, and the Real Dex for Glasses licence allows what is
 needed to do so.
 
 ## Documentation only

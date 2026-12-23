@@ -88,14 +88,14 @@ while turning your head the axis was tilted %d° from vertical	al girar la cabez
 “turn right” is not a rotation around the vertical	«gira a la derecha» no es una rotación alrededor de la vertical
 “look up” is not a rotation around the horizontal axis	«mira hacia arriba» no es una rotación alrededor del eje horizontal
 “tilt right” is not a tilt towards the shoulder	«inclina a la derecha» no es una inclinación hacia el hombro
-Pair RayNeo Desk	Vincular RayNeo Desk
+Pair Real Dex for Glasses	Vincular Real Dex for Glasses
 In Wireless debugging tap “Pair device with pairing code”, then type the 6 digits here	En Depuración inalámbrica toca «Vincular dispositivo con código de vinculación» y escribe aquí los 6 dígitos
 Code not valid	Código no válido
 All 6 digits are needed	Hacen falta los 6 dígitos
 Pairing…	Vinculando…
 One moment	Un momento
 Paired	Vinculado
-RayNeo Desk now starts by itself, without Shizuku	RayNeo Desk ahora se inicia solo, sin Shizuku
+Real Dex for Glasses now starts by itself, without Shizuku	Real Dex for Glasses ahora se inicia solo, sin Shizuku
 Pairing failed	Vinculación fallida
 Open “Pair device with pairing code” again and retry	Abre otra vez «Vincular dispositivo con código de vinculación» y reintenta
 Pairing	Vinculación
@@ -139,7 +139,7 @@ You can still create the report: it holds details about screens and phone.	Puede
 Try again	Reintentar
 Report only	Solo informe
 USB permission	Permiso USB
-Allow RayNeo Desk to use the glasses in the window that just appeared.	Permite que RayNeo Desk use las gafas en la ventana que acaba de aparecer.
+Allow Real Dex for Glasses to use the glasses in the window that just appeared.	Permite que Real Dex for Glasses use las gafas en la ventana que acaba de aparecer.
 Without permission the app cannot read the glasses' sensor.	Sin permiso la app no puede leer el sensor de las gafas.
 sensor	sensor
 No data from the sensor	Sin datos del sensor
@@ -240,8 +240,6 @@ Back	Atrás
 Guide	Guía
 Guided glasses test	Prueba guiada de las gafas
 © 2026 rikyroky91-commits. All rights reserved.	© 2026 rikyroky91-commits. Todos los derechos reservados.
-Samsung DeX on screens fixed in space	Samsung DeX en pantallas fijas en el espacio
-HOW DO YOU WANT TO CONTROL IT?	¿CÓMO QUIERES CONTROLARLO?
 Air mouse	Ratón aéreo
 Move the phone, tap to click	Mueve el teléfono, toca para hacer clic
 The phone as a laptop trackpad	El teléfono como el touchpad de un portátil
@@ -250,26 +248,18 @@ Do everything by pointing and pinching	Hazlo todo apuntando y pellizcando
 A film in HDR, in a dark room	Una película en HDR, en una sala oscura
 Touchpad with 6DoF	Touchpad con 6DoF
 Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is	Teléfono en la mano, sin gestos: te inclinas y las pantallas no se mueven. La cámara solo busca dónde está tu cara
-QUICK ACTIONS	ACCIONES RÁPIDAS
 Recenter	Centrar
 Tile	Mosaico
-SCREENS AROUND YOU	PANTALLAS A TU ALREDEDOR
-Tap a spot to add or remove a screen	Toca un sitio para añadir o quitar una pantalla
 Center	Centro
-You are in the 3D lounge: back to black	Estás en el salón 3D: volver al fondo negro
-🛋️  Enter the 3D lounge	🛋️  Entrar en el salón 3D
 Screens fixed in space  ⇄	Pantallas fijas en el espacio  ⇄
 Screens follow your gaze  ⇄	Las pantallas siguen tu mirada  ⇄
 Fixed while using hands or 6DoF  ⇄	Fijas mientras uses manos o 6DoF  ⇄
-STEP 1 OF 2	PASO 1 DE 2
 Turn on the service	Activa el servicio
 Only once: it lets the app create the screens. No root, no other apps.	Solo una vez: permite a la app crear las pantallas. Sin root ni otras apps.
-STEP 2 OF 2	PASO 2 DE 2
 Plug in the glasses	Conecta las gafas
 Use the USB-C cable and allow access when the phone asks. You can also start without them and see a preview here.	Usa el cable USB-C y permite el acceso cuando el teléfono lo pida. También puedes empezar sin ellas y ver aquí una vista previa.
 Turn on now	Activar ahora
 I already use Shizuku	Ya uso Shizuku
-Stop	Detener
 Start the desktop	Iniciar el escritorio
 Left	Izquierda
 Right	Derecha
@@ -325,7 +315,6 @@ Strong	Fuerte
 Glow	Resplandor
 Theatre	Sala de cine
 Stars	Estrellas
-3D lounge	Salón 3D
 Dim	Tenue
 Soft	Ligero
 Natural	Natural
@@ -368,7 +357,7 @@ Glasses field of view	Campo de visión de las gafas
 If the screen drifts along when you turn your head, lower it. If it runs the other way, raise it.	Si al girar la cabeza la pantalla te sigue un poco, bájalo. Si se escapa hacia el otro lado, súbelo.
 A real room around the screens	Una sala de verdad alrededor de las pantallas
 Sit in the lounge	Estar en el salón
-The screen hangs in front of the sofa and lights the room with its colours. With your hands you can pick up and throw the things on the table. For Cinema: Room around the video, 3D lounge.	La pantalla está frente al sofá e ilumina la sala con sus colores. Con las manos puedes coger y lanzar los objetos de la mesa. Para el Cine: Ambiente alrededor del vídeo, Salón 3D.
+The screen hangs in front of the sofa and lights the room with its colours. With your hands you can pick up and throw the things on the table. For Cinema: Room around the video, VR lounge.	La pantalla está frente al sofá e ilumina la sala con sus colores. Con las manos puedes coger y lanzar los objetos de la mesa. Para el Cine: Ambiente alrededor del vídeo, Salón VR.
 Lights	Luces
 Dim or off: the colours of the screen show more across the room.	Tenues o apagadas: los colores de la pantalla se ven más en toda la sala.
 Video and Cinema	Vídeo y Cine
@@ -550,3 +539,101 @@ Advanced options (%d)  ▾	Opciones avanzadas (%d)  ▾
 Back to normal	Volver a lo normal
 Cinema	Cine
 Film	Película
+Write to me	Escríbeme
+An idea, something that does not work, a phone or glasses you have tried: I read everything.	Una idea, algo que no funciona, un teléfono o unas gafas que has probado: lo leo todo.
+What were you doing? What happened?	¿Qué estabas haciendo? ¿Qué pasó?
+I would like it to…	Me gustaría que…
+Idea	Idea
+Problem	Problema
+Add phone and version	Añadir teléfono y versión
+Write something first	Primero escribe algo
+Continue on GitHub	Continuar en GitHub
+Private message on Reddit	Mensaje privado en Reddit
+The site opens with your text ready and you send it: you need an account. On GitHub everyone can read it. The text is also on your clipboard in case it is missing.	Se abre la web con el texto ya preparado y lo envías tú: hace falta una cuenta. En GitHub lo puede leer todo el mundo. El texto queda también en el portapapeles por si faltara.
+No browser: the text is on your clipboard	No hay navegador: el texto está en el portapapeles
+Tutorial: try the gestures	Tutorial: prueba los gestos
+Ideas or problems? Write to me	¿Ideas o problemas? Escríbeme
+It starts here	Se empieza aquí
+All good?	¿Todo bien?
+Green means ready. Tap here if something is wrong: you will find the details.	Verde significa listo. Toca aquí si algo falla: encontrarás los detalles.
+Choose how to control it	Elige cómo controlarlo
+Air mouse: point with the phone. Touchpad: as you just practised. Hands: gestures only. Cinema: for films.	Ratón aéreo: apuntas con el teléfono. Touchpad: como acabas de practicar. Manos: solo con gestos. Cine: para películas.
+Quick actions	Acciones rápidas
+Recenter if the screen has drifted, Tile to arrange the windows. Below, choose whether the screens stay put or follow you.	Centrar si la pantalla se ha ido a un lado, Mosaico para ordenar las ventanas. Debajo eliges si las pantallas se quedan fijas o te siguen.
+Add screens	Añade pantallas
+Settings and Guide	Ajustes y Guía
+In Settings you adjust size, speed and language. The Guide explains every gesture, hands included.	En Ajustes cambias tamaño, velocidad e idioma. La Guía explica cada gesto, también los de las manos.
+Replay the tutorial	Repetir el tutorial
+Leave the tutorial	Salir del tutorial
+Welcome to Real Dex for Glasses	Bienvenido a Real Dex for Glasses
+Samsung DeX on big screens fixed in space, controlled from your phone.	Samsung DeX en grandes pantallas fijas en el espacio, controladas desde el teléfono.
+Practise the gestures on a pretend desktop. No glasses needed.	Practicas los gestos en un escritorio de prueba. No hacen falta las gafas.
+See where everything is in the app.	Ves dónde está cada cosa en la app.
+Set up what is missing and start.	Preparas lo que falta y empiezas.
+Start: it takes two minutes	Empezar: son dos minutos
+I already know how to use it	Ya sé cómo se usa
+Perfect!	¡Perfecto!
+Try it below, like on a touchpad	Pruébalo aquí abajo, como en un touchpad
+Next	Siguiente
+Skip this one	Saltar este
+Move the pointer	Mueve el puntero
+Slide one finger and bring the arrow onto the circle. With the air mouse you move the phone instead; the rest is the same.	Desliza un dedo y lleva la flecha al círculo. Con el ratón aéreo se mueve el teléfono; lo demás es igual.
+Click	Haz clic
+Bring the arrow onto the button, then tap quickly. The Volume − key clicks too.	Lleva la flecha al botón y da un toque rápido. La tecla Volumen − también hace clic.
+Drag	Arrastra
+With the arrow on the card: tap, put your finger straight back down and take it to the box. This is how you move windows and select text.	Con la flecha sobre la tarjeta: toca, vuelve a apoyar el dedo enseguida y llévala al recuadro. Así mueves ventanas y seleccionas texto.
+Scroll	Desplázate
+Two fingers upwards, down to the end of the page. Spread them instead to zoom in.	Dos dedos hacia arriba, hasta el final de la página. Si los separas, haces zoom.
+Right click	Clic derecho
+A quick tap with two fingers opens the menu of what you are pointing at. Volume + does the same.	Un toque rápido con dos dedos abre el menú de lo que estás señalando. Volumen + hace lo mismo.
+Bring the screen back in front of you	Vuelve a poner la pantalla frente a ti
+The most useful gesture: look straight ahead and hold two fingers still until it buzzes.	El gesto más útil: mira al frente y mantén dos dedos quietos hasta que vibre.
+Bring the screens closer	Acerca las pantallas
+Three fingers up bring all the screens closer, down push them away.	Tres dedos hacia arriba acercan todas las pantallas; hacia abajo las alejan.
+Open the Holo Desk	Abre el Holo Desk
+A tap with four fingers opens the menu inside the glasses: windows, volume, keyboard, screens. A tap with three leaves the touchpad.	Un toque con cuatro dedos abre el menú dentro de las gafas: ventanas, volumen, teclado, pantallas. Con tres dedos sales del touchpad.
+Almost: tap, go straight back down and keep your finger down until the box	Casi: toca, vuelve a bajar enseguida y no levantes el dedo hasta el recuadro
+Almost: bring the arrow onto the button first	Casi: primero lleva la flecha al botón
+Now you know all you need	Ya sabes todo lo que necesitas
+Only once: Wireless debugging opens, you tap “Pair device with pairing code” and type the 6 digits into the app's notification.	Solo una vez: se abre Depuración inalámbrica, tocas «Vincular dispositivo con código de vinculación» y escribes los 6 dígitos en la notificación de la app.
+With the USB-C cable. Without them you can still start, with a preview on the phone.	Con el cable USB-C. Sin ellas también puedes empezar, con una vista previa en el teléfono.
+Want to see the tutorial again? It is in Settings and in the Guide. At the bottom of the Guide you can write to me with ideas and problems.	¿Quieres repetir el tutorial? Está en Ajustes y en la Guía. Al final de la Guía puedes escribirme ideas y problemas.
+Later	Más tarde
+Service is on	Servicio activo
+Glasses connected	Gafas conectadas
+Finish	Terminar
+Click me	Púlsame
+Here	Aquí
+Card	Tarjeta
+Straight ahead	Justo frente a ti
+I drifted to the side	Me he ido a un lado
+Bring me closer	Acércame
+Where is the menu?	¿Dónde está el menú?
+End of the page	Fin de la página
+Practice area	Zona de práctica
+A desktop on big screens fixed in space, controlled from your phone.	Un escritorio en pantallas grandes fijas en el espacio, controlado desde el teléfono.
+Adjust	Ajustar
+All apps	Todas las apps
+Apps open full screen	Las apps se abren a pantalla completa
+First turn on the service, below	Primero activa el servicio, aquí abajo
+Glasses connected, all set	Gafas conectadas, todo listo
+Glasses not connected: you will see it here	Gafas no conectadas: lo verás aquí
+How do you want to control it?	¿Cómo quieres controlarlo?
+In the taskbar at the bottom: add a screen, open the Holo Desk.	En la barra de abajo: añade una pantalla, abre el Holo Desk.
+On Xiaomi, Redmi and POCO turn on “USB debugging (Security settings)” in Developer options. On OPPO, OnePlus and realme turn on “Disable permission monitoring”.	En Xiaomi, Redmi y POCO activa «Depuración USB (ajustes de seguridad)» en Opciones de desarrollador. En OPPO, OnePlus y realme activa «Desactivar supervisión de permisos».
+Restart the phone just once: from then on apps open in windows. For now they open full screen.	Reinicia el teléfono una sola vez: desde entonces las apps se abren en ventanas. Por ahora se abren a pantalla completa.
+Restart the phone the first time: only then does Android allow windows.	La primera vez reinicia el teléfono: solo entonces Android permite las ventanas.
+Screens only	Solo pantallas
+Screens only or the lounge	Solo pantallas o el salón
+Screens only: black all around. VR lounge: the lights come on and you are sitting in this room.	Solo pantallas: todo negro alrededor. Salón VR: se encienden las luces y estás sentado en esta habitación.
+Show the desktop	Mostrar el escritorio
+Step 1 of 2	Paso 1 de 2
+Step 2 of 2	Paso 2 de 2
+Tap the TV to turn the desktop on. If something is missing, the step to take appears here.	Toca la tele para encender el escritorio. Si falta algo, aquí aparece el paso que debes dar.
+Taskbar and icons	Barra e iconos
+The glasses stay black	Las gafas se quedan en negro
+The phone's USB-C port must have video output (DisplayPort). Many budget phones do not.	El puerto USB-C del teléfono debe tener salida de vídeo (DisplayPort). Muchos teléfonos económicos no la tienen.
+The pointer does not click	El puntero no hace clic
+Turn the desktop off	Apagar el escritorio
+Up to five: tap a frame and the screen appears there, around you.	Hasta cinco: toca un marco y la pantalla aparece ahí, a tu alrededor.
+VR lounge	Salón VR

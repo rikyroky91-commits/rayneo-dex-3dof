@@ -155,7 +155,7 @@ class GlassesTestActivity : Activity() {
         titleView = TextView(this).apply {
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(170, 190, 255))
+            setTextColor(Color.rgb(255, 200, 130))
             setPadding(0, dp(18), 0, dp(6))
         }
         textView = TextView(this).apply {
@@ -168,13 +168,13 @@ class GlassesTestActivity : Activity() {
             typeface = Typeface.MONOSPACE
             setTextColor(Color.rgb(150, 220, 170))
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply { setColor(Color.rgb(20, 22, 28)); cornerRadius = dp(10).toFloat() }
+            background = GradientDrawable().apply { setColor(Color.rgb(33, 23, 18)); cornerRadius = dp(10).toFloat() }
         }
         buttons = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         reportView = TextView(this).apply {
             textSize = 11f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.rgb(190, 190, 200))
+            setTextColor(Color.rgb(207, 184, 162))
             setTextIsSelectable(true)
             setPadding(0, dp(16), 0, 0)
         }
@@ -184,7 +184,7 @@ class GlassesTestActivity : Activity() {
         page.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
         page.addView(reportView)
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(12, 13, 17))
+            setBackgroundColor(Color.rgb(20, 11, 7))
             addView(page)
         }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
@@ -203,7 +203,7 @@ class GlassesTestActivity : Activity() {
                 isAllCaps = false
                 textSize = 16f
                 setTextColor(Color.WHITE)
-                backgroundTintList = ColorStateList.valueOf(if (i == 0) Color.rgb(46, 110, 230) else Color.rgb(44, 46, 54))
+                backgroundTintList = ColorStateList.valueOf(if (i == 0) Color.rgb(112, 56, 20) else Color.rgb(44, 37, 37))
                 setOnClickListener { item.second() }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply { topMargin = dp(6) })
         }
@@ -308,7 +308,7 @@ class GlassesTestActivity : Activity() {
         if (!usb.hasPermission(dev)) {
             val pi = PendingIntent.getBroadcast(this, 1, Intent(ACTION_USB_PERMISSION).setPackage(packageName), PendingIntent.FLAG_MUTABLE)
             usb.requestPermission(dev, pi)
-            say(tr("Permesso USB", "USB permission"), tr("Consenti a RayNeo Desk di usare gli occhiali nella finestra che è comparsa.", "Allow RayNeo Desk to use the glasses in the window that just appeared."))
+            say(tr("Permesso USB", "USB permission"), tr("Consenti a Real Dex for Glasses di usare gli occhiali nella finestra che è comparsa.", "Allow Real Dex for Glasses to use the glasses in the window that just appeared."))
             setButtons(tr("Riprova", "Try again") to { startTest() })
             return false
         }
@@ -571,7 +571,7 @@ class GlassesTestActivity : Activity() {
                 }
                 say(tr("Fatto", "Done"), verdict + "\n\n" + tr("Condividi il rapporto (Telegram, email, Drive…) per mandarlo a chi ti aiuta.", "Share the report (Telegram, email, Drive…) with whoever is helping you.") +
                     (file?.let { "\n" + tr("Salvato anche in", "Also saved in") + " ${it.path}" } ?: ""), tr("Test finito.", "Test finished."))
-                liveView.text = "RayNeo Desk ${BuildConfig.VERSION_NAME}"
+                liveView.text = "Real Dex for Glasses ${BuildConfig.VERSION_NAME}"
                 reportView.text = text
                 setButtons(
                     tr("Condividi il rapporto", "Share the report") to { share() },
@@ -586,20 +586,20 @@ class GlassesTestActivity : Activity() {
     private fun share() {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "RayNeo Desk – rapporto del test occhiali")
+            putExtra(Intent.EXTRA_SUBJECT, "Real Dex for Glasses – rapporto del test occhiali")
             putExtra(Intent.EXTRA_TEXT, report)
         }
         startActivity(Intent.createChooser(send, tr("Condividi il rapporto", "Share the report")))
     }
 
     private fun copy() {
-        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("RayNeo Desk", report))
+        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Real Dex for Glasses", report))
         Toast.makeText(this, tr("Rapporto copiato", "Report copied"), Toast.LENGTH_SHORT).show()
     }
 
     private fun buildReport(): String {
         val sb = StringBuilder()
-        sb.append("RayNeo Desk – rapporto del test occhiali\n")
+        sb.append("Real Dex for Glasses – rapporto del test occhiali\n")
         sb.append("App ${BuildConfig.VERSION_NAME} · ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())}\n")
         sb.append("Telefono: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), build ${Build.DISPLAY}\n")
         sb.append("Shizuku: ${if (ShizukuBridge.service != null) "collegato" else "NON collegato"} · desktop ${if (DesktopSession.displayId >= 0) "attivo (display ${DesktopSession.displayId})" else "spento"}\n")

@@ -347,10 +347,21 @@ class DesktopService : IDesktopService.Stub {
 
     override fun moveSpatial(show: Boolean, m: FloatArray?) {
         if (m == null || m.size < 6) return
+        // un ritardo qui fa scattare il video: passa davanti al resto, poi il thread torna com'era
+        val tid = Process.myTid()
+        val before = try { Process.getThreadPriority(tid) } catch (_: Throwable) { 0 }
+        try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        } catch (_: Throwable) {
+        }
         try {
             spatial?.move(show, m[0], m[1], m[2], m[3], m[4], m[5])
         } catch (t: Throwable) {
             error = "cinema 3DoF: ${t.cause ?: t}"
+        }
+        try {
+            Process.setThreadPriority(before)
+        } catch (_: Throwable) {
         }
     }
 
@@ -711,6 +722,13 @@ class DesktopService : IDesktopService.Stub {
         } catch (t: Throwable) {
             errors += "IMultiTaskingBinder: ${t.cause ?: t}"
         }
+        // 3) telefoni senza le funzioni di Samsung: la finestra va dietro alla scrivania dell'app
+        if (!Build.MANUFACTURER.equals("samsung", ignoreCase = true)) try {
+            applyMode(taskId, 0, front = false)
+            return "ok"
+        } catch (t: Throwable) {
+            errors += "in fondo: ${t.cause ?: t}"
+        }
         error = errors.joinToString("; ")
         return error
     }
@@ -720,19 +738,21 @@ class DesktopService : IDesktopService.Stub {
      * finestre, e deve essere una **transizione**: con `applyTransaction` SystemUI non se ne accorge e l'immagine resta
      * ritagliata alle misure di prima.
      */
-    private fun applyMode(taskId: Int, mode: Int, bounds: Rect = Rect()) {
-        val info = (atmCall("getTasks", 200, false, false, -1) as List<*>).firstOrNull { it != null && readField(it, "taskId") == taskId }
+    private fun applyMode(taskId: Int, mode: Int, bounds: Rect = Rect(), front: Boolean = true) {
+        val all = try { atmCall("getTasks", 200, false, false, -1) } catch (_: NoSuchMethodException) { atmCall("getTasks", 200, false, false) } // Android 12
+        val info = (all as List<*>).firstOrNull { it != null && readField(it, "taskId") == taskId }
             ?: throw IllegalStateException("finestra $taskId assente")
         val token = readField(info, "token") ?: throw IllegalStateException("finestra $taskId senza token")
         val type = Class.forName("android.window.WindowContainerTransaction")
         val change = type.getConstructor().newInstance()
         val tokenType = Class.forName("android.window.WindowContainerToken")
-        type.getMethod("setWindowingMode", tokenType, Int::class.java).invoke(change, token, mode)
+        // 0 = resta com'è, cambia solo l'ordine
+        if (mode != 0) type.getMethod("setWindowingMode", tokenType, Int::class.java).invoke(change, token, mode)
         // a tutto schermo le misure della finestra non devono restare
         if (mode == 1 || !bounds.isEmpty) {
             type.getMethod("setBounds", tokenType, Rect::class.java).invoke(change, token, if (mode == 1) Rect() else bounds)
         }
-        type.getMethod("reorder", tokenType, Boolean::class.java).invoke(change, token, true)
+        type.getMethod("reorder", tokenType, Boolean::class.java).invoke(change, token, front)
         val organizer = atmCall("getWindowOrganizerController") ?: throw IllegalStateException("WindowOrganizer assente")
         val start = organizer.javaClass.methods.firstOrNull { it.name == "startNewTransition" && it.parameterTypes.size == 2 }
         if (start != null) start.invoke(organizer, TRANSIT_CHANGE, change)

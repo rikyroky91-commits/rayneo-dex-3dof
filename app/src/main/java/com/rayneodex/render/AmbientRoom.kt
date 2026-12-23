@@ -11,8 +11,6 @@ import android.util.Log
 import android.view.Surface
 import android.view.SurfaceControl
 import com.rayneodex.Prefs
-import com.rayneodex.pose.EyePosition
-import com.rayneodex.pose.PoseHub
 import com.rayneodex.shizuku.ShizukuBridge
 import java.nio.ByteBuffer
 import kotlin.math.exp
@@ -23,11 +21,13 @@ import kotlin.math.tan
  * pavimento o un cielo di stelle ([Prefs.ambient]). È uno strato a parte, sotto al video: l'immagine HDR non si tocca.
  * I colori li legge il servizio shell, 16x9 punti otto volte al secondo; i video protetti danno nero → luce neutra.
  */
-class AmbientRoom(private val width: Int, private val height: Int) {
+class AmbientRoom(private val width: Int, private val height: Int, private val hz: Float) {
+    /** Nessuna stanza: resta lo sfondo nero, ma il ritmo degli occhiali serve lo stesso a [CinemaSpatial]. */
+    val plain = Prefs.ambient == 0
     /** La stanza 3D ([RoomScene]) invece della sola luce: piena risoluzione, colori del video letti più fini, per i riflessi. */
     val real = Prefs.ambient == Prefs.ROOM_3D
-    val bw = if (real) 1920 else 960
-    val bh = if (real) 1080 else 540
+    val bw = if (real) 1920 else if (plain) 64 else 960
+    val bh = if (real) 1080 else if (plain) 36 else 540
     private val cols = if (real) 64 else 16
     private val rows = if (real) 36 else 9
     val layer: SurfaceControl = SurfaceControl.Builder().setName("RayNeoRoom").setBufferSize(bw, bh)
@@ -37,6 +37,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
     private val target = FloatArray(cols * rows * 3)
     @Volatile private var fresh = false
 
+    private val pacer = FramePacer(hz)
     private val draw = Thread({ loop() }, "ambiente")
     private val sample = Thread({ sampleLoop() }, "colori-video")
 
@@ -122,13 +123,16 @@ class AmbientRoom(private val width: Int, private val height: Int) {
     // in fondo ai campi: i thread li usano subito
     init {
         draw.start()
-        sample.start()
+        if (!plain) sample.start()
     }
 
     private fun loop() {
         try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY)
             open()
+            pacer.surfaceChanged()
             if (real) return lounge()
+            if (plain) return black()
             val p = GlUtil.program(VS, FS)
             GLES30.glUseProgram(p)
             fun u(n: String) = GLES30.glGetUniformLocation(p, n)
@@ -148,6 +152,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
             val bytes = ByteBuffer.allocateDirect(cols * rows * 4)
             var last = System.nanoTime()
             while (running) {
+                CinemaSpatial.frame(pacer.begin(), head, eye)
                 val now = System.nanoTime()
                 val k = 1f - exp(-(now - last) / 0.18e9).toFloat()
                 last = now
@@ -164,8 +169,6 @@ class AmbientRoom(private val width: Int, private val height: Int) {
                 bytes.position(0)
                 GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, cols, rows, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bytes)
 
-                if (!PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)) for (i in 0..8) head[i] = if (i % 4 == 0) 1f else 0f
-                EyePosition.compute(head, now, eye)
                 val tx = tan(Math.toRadians(Prefs.hfovDeg / 2.0)).toFloat()
                 val half = SpatialRenderer.DISTANCE * tan(Math.toRadians(Prefs.cinemaDeg / 2.0)).toFloat()
                 GLES30.glUniformMatrix3fv(uHead, 1, true, head, 0) // per righe
@@ -174,7 +177,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
                 GLES30.glUniform2f(uHalf, half, half * height / width)
                 GLES30.glUniform1i(uMode, Prefs.ambient)
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
-                if (!EGL14.eglSwapBuffers(dpy, win)) break
+                if (!together()) break
             }
         } catch (t: Throwable) {
             status = "errore: ${t.message}"
@@ -195,6 +198,7 @@ class AmbientRoom(private val width: Int, private val height: Int) {
             val aspect = width.toFloat() / height
             var last = System.nanoTime()
             while (running) {
+                CinemaSpatial.frame(pacer.begin(), head, eye)
                 val now = System.nanoTime()
                 val k = 1f - exp(-(now - last) / 0.09e9).toFloat()
                 last = now
@@ -211,8 +215,6 @@ class AmbientRoom(private val width: Int, private val height: Int) {
                 bytes.position(0)
                 scene.watch(bytes, cols, rows)
                 if (scene.begin(bw, bh)) {
-                    if (!PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)) for (i in 0..8) head[i] = if (i % 4 == 0) 1f else 0f
-                    EyePosition.compute(head, now, eye)
                     com.rayneodex.math.Mat3.toView(head, view, eye)
                     val tall = Math.toDegrees(2 * kotlin.math.atan(tan(Math.toRadians(Prefs.hfovDeg / 2.0)) / aspect)).toFloat()
                     android.opengl.Matrix.perspectiveM(proj, 0, tall, aspect, 0.05f, 50f)
@@ -226,9 +228,27 @@ class AmbientRoom(private val width: Int, private val height: Int) {
                     GLES30.glClearColor(0f, 0f, 0f, 1f)
                     GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                 }
-                if (!EGL14.eglSwapBuffers(dpy, win)) break
+                if (!together()) break
             }
         } finally { scene.stop() }
+    }
+
+    private fun black() {
+        val head = FloatArray(9)
+        val eye = FloatArray(3)
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        while (running) {
+            CinemaSpatial.frame(pacer.begin(), head, eye)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            if (!together()) break
+        }
+    }
+
+    /** Stanza e video nello stesso fotogramma: si aspetta che la stanza sia disegnata davvero, poi partono uno dietro l'altra. */
+    private fun together(): Boolean {
+        GLES30.glFinish()
+        CinemaSpatial.send()
+        return EGL14.eglSwapBuffers(dpy, win)
     }
 
     private fun open() {
