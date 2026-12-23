@@ -119,8 +119,8 @@ Tap **Stop** or close the app. The virtual screens go away and open apps return 
 
 Write from the app, at the bottom of the **Guide**, or [open an issue](https://github.com/rikyroky91-commits/rayneo-dex-3dof/issues) with your phone, glasses and app version.
 The guided test ends with a report you can share: it helps a lot, above all with XREAL glasses.
-If this version gives you trouble, [v0.1.65](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/tag/v0.1.65) is the previous one,
-in Italian only and with Shizuku required: uninstall the app before going back to it.
+If this version gives you trouble, [v0.1.114](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/tag/v0.1.114) is the previous one,
+without the new look and the tutorial: uninstall the app before going back to it.
 
 ## What has been tested
 
