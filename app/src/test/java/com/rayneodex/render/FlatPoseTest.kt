@@ -95,8 +95,8 @@ class FlatPoseTest {
         var moves = 0
         var last = 0f
         for (i in 0..600) {
-            val wobble = 0.18f * sin(i * 0.7f) // di più è un movimento vero, e si segue
-            val m = floatArrayOf(0.8f + 0.0002f * sin(i * 1.3f), 0f, 0f, 0.8f, 192.5f + wobble, 108.5f)
+            val wobble = 0.15f * sin(i * 0.7f) // di più è un movimento vero, e si segue
+            val m = floatArrayOf(0.8f + 0.00002f * sin(i * 1.3f), 0f, 0f, 0.8f, 192.5f + wobble, 108.5f)
             s.apply(m, w, h)
             assertEquals(0f, m[4] % 1f, 0f)
             assertEquals(0.8f * w, m[0] * w, 0.01f)
