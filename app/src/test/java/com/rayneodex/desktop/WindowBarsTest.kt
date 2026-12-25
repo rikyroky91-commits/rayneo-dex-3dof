@@ -3,6 +3,8 @@ package com.rayneodex.desktop
 import android.app.Application
 import android.view.MotionEvent
 import androidx.test.core.app.ApplicationProvider
+import com.rayneodex.Prefs
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -23,22 +25,41 @@ class WindowBarsTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val windows = ScreenWindows(app)
 
+    @After
+    fun comePrima() { Prefs.deskSize = Prefs.SIZE_NORMAL; DesktopSession.prepare() }
+
     @Test
     fun laBarraSiDisegnaSenzaFinestra() {
-        val bar = TitleBarView(app, windows, 7)
-        bar.update("com.example.app", true, false)
-        val k = DesktopSession.scale
-        val image = bar.shot(800, DesktopWindows.BAR_H)
-        assertEquals(800 * k, image.width)
-        assertEquals(DesktopWindows.BAR_H * k, image.height)
-        assertEquals(255, image.getPixel(400 * k, 20 * k) ushr 24)
-        // ogni pulsante ha qualcosa disegnato dentro, ed è dentro alla barra
-        val back = image.getPixel(400 * k, 20 * k)
-        assertEquals(4, bar.targets().size)
-        for (r in bar.targets()) {
-            assertTrue(r.left >= 0 && r.right <= 800)
-            assertTrue("$r vuoto", (r.left until r.right).any { x -> (4 until 36).any { y -> image.getPixel(x * k, y * k) != back } })
+        for (size in Prefs.SIZE_LARGE..Prefs.SIZE_4K) {
+            Prefs.deskSize = size
+            DesktopSession.prepare()
+            val bar = TitleBarView(app, windows, 7)
+            bar.update("com.example.app", true, false)
+            val image = bar.shot(800, DesktopWindows.BAR_H)
+            assertEquals(DesktopSession.span(800), image.width)
+            assertEquals(DesktopSession.span(DesktopWindows.BAR_H), image.height)
+            fun at(x: Int, y: Int) = image.getPixel(DesktopSession.px(x), DesktopSession.px(y))
+            val back = at(400, 20)
+            assertEquals(255, back ushr 24)
+            // ogni pulsante ha qualcosa disegnato dentro, ed è dentro alla barra
+            assertEquals(4, bar.targets().size)
+            for (r in bar.targets()) {
+                assertTrue(r.left >= 0 && r.right <= 800)
+                assertTrue("$r vuoto", (r.left until r.right).any { x -> (4 until 36).any { y -> at(x, y) != back } })
+            }
         }
+    }
+
+    @Test
+    fun inDueKAndataERitornoDannoLoStessoNumero() {
+        Prefs.deskSize = Prefs.SIZE_2K
+        DesktopSession.prepare()
+        assertEquals(2560, DesktopSession.px(DesktopSession.WIDTH))
+        assertEquals(1440, DesktopSession.px(DesktopSession.HEIGHT))
+        assertEquals(320, DesktopSession.px(DesktopSession.dpi))
+        for (v in -500..2500) assertEquals(v, DesktopSession.logical(DesktopSession.px(v)))
+        // tra la barra del titolo e la sua finestra non resta mai una riga vuota
+        for (top in 40..900) assertTrue(DesktopSession.px(top - 40) + DesktopSession.span(40) >= DesktopSession.px(top))
     }
 
     @Test

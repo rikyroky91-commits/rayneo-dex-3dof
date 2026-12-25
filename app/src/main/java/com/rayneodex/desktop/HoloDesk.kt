@@ -1,5 +1,6 @@
 package com.rayneodex.desktop
 
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -8,8 +9,10 @@ import android.graphics.Typeface
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.text.format.DateFormat
 import android.util.Log
 import android.view.KeyEvent
+import com.rayneodex.Languages
 import com.rayneodex.Prefs
 import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandAim
@@ -26,13 +29,14 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * Holo Desk: il menu nello spazio, davanti agli schermi, con comandi e impostazioni rapide. Si apre col pulsante ☰ nella
+ * Holo Desk: il menu nello spazio, davanti agli schermi, con app, comandi e impostazioni rapide ([DashLayout]). Si apre col pulsante ☰ nella
  * barra di DeX, con quattro dita sul telefono o tenendo fermo il pugno; dentro si usa con mouse, touchpad o mani. Finché è aperto
  * il puntatore è suo. Per scrivere diventa una tastiera ([showKeyboard]), nel Cinema sta sopra al video ([enterCinema]). Lo stesso pannello mostra i messaggi ([hint]), per esempio l'allineamento delle mani.
  */
 object HoloDesk {
+    /** Tastiera, messaggi e menu del Cinema. */
     const val W = 1200
-    /** Basso e largo poco più di metà vista: prima (34° x 21°) copriva tutto, e non piaceva (2026-12-22). */
+    /** Nel Cinema resta basso: sopra al film deve coprire poco. */
     const val H = 440
     private const val HINT_H = 520
     /** Larghezza in gradi: la tastiera è più grande perché i tasti sono piccoli. */
@@ -40,8 +44,8 @@ object HoloDesk {
     private const val KEYS_DEG = 34f
     /** Metri: più vicino degli schermi, così in 3D sta davvero davanti. */
     const val DIST = 1.5f
-    /** Il menu si apre poco sotto allo sguardo: il centro resta libero. */
-    private const val MENU_DOWN = 6f
+    /** La dashboard sta davanti allo sguardo, appena sotto: alta com'è, più in basso uscirebbe dalla vista. */
+    private const val MENU_DOWN = 1.5f
     /** La tastiera sta sotto allo sguardo, così si vede quello che si scrive. */
     private const val KEYS_TILT = -11f
     private const val COLS = 6
@@ -51,8 +55,14 @@ object HoloDesk {
     private const val TILE_H = 138f
     private const val TABS_H = 64f
 
-    class Tile(val icon: String, val label: () -> String, val on: () -> Boolean = { false }, val close: Boolean = false, val run: () -> Unit)
-    class Page(val title: String, val tiles: List<Tile>)
+    /** [icon] = disegno, [image] = icona vera di un'app, [sure] = chiede conferma con un secondo tocco. */
+    class Tile(
+        val icon: Int, val label: () -> String, val on: () -> Boolean = { false }, val close: Boolean = false,
+        val sure: Boolean = false, val image: () -> Bitmap? = { null }, val run: () -> Unit,
+    )
+    /** [apps] = la griglia delle app al posto dei comandi. */
+    class Page(val title: String, val icon: Int, val tiles: List<Tile>, val apps: Boolean = false)
+    class Dock(val tile: Tile?, val window: OpenWindow? = null)
     /** Dove e come disegnare un'immagine del pannello: cambiando pannello non si mischiano. */
     class Frame(val image: Bitmap, val tilt: Float, val deg: Float)
 
@@ -61,6 +71,40 @@ object HoloDesk {
     /** Le stesse, durante un film. */
     @Volatile var cinemaPages: List<Page> = emptyList()
     private val book get() = if (flat != null) cinemaPages else pages
+    /** Impostazioni rapide della dashboard. */
+    @Volatile var toggles: List<Tile> = emptyList()
+    @Volatile var slides: List<Slide> = emptyList()
+    /** Comandi a sinistra e a destra delle finestre aperte. */
+    @Volatile var dockStart: List<Tile> = emptyList()
+    @Volatile var dockEnd: List<Tile> = emptyList()
+    @Volatile var windows: () -> List<OpenWindow> = { emptyList() }
+    @Volatile var openApp: (DeskApp) -> Unit = {}
+    /** Si sta aprendo: è il momento di controllare se ci sono app nuove. */
+    @Volatile var onShow: () -> Unit = {}
+    private var apps: List<DeskApp> = emptyList()
+    private var recent: List<DeskApp> = emptyList()
+    private var appPage = 0
+    private var dock: List<Dock> = emptyList()
+    private var asked: Tile? = null
+    private var askedAt = 0L
+    /** Levetta tenuta, -1 = nessuna. */
+    private var held = -1
+    private var pagedAt = 0L
+
+    /** Icone e caratteri: li dà la schermata principale. */
+    @Volatile var resources: Resources? = null
+        set(v) { field = v; brush = v?.let { HoloPaint(it) } }
+    private var brush: HoloPaint? = null
+
+    /** La dashboard intera; nel Cinema, con la tastiera e coi messaggi il pannello è quello piccolo. */
+    private val dash get() = flat == null && !keyboard && message == null
+    val width get() = if (dash) DashLayout.W else W
+
+    fun setApps(all: List<DeskApp>, lately: List<DeskApp>) {
+        apps = all
+        recent = lately.take(DashLayout.COLS)
+        redraw()
+    }
     /** Riga in alto: batteria, temperatura... */
     @Volatile var info: () -> String = { "" }
     /** Esegue un comando sul thread dell'interfaccia. */
@@ -99,10 +143,14 @@ object HoloDesk {
     val modal get() = open && (!keyboard || !HandInput.enabled)
     /** Il puntatore ora sta qui e non sul desktop. Con le mani solo se ci è sopra. */
     val takes get() = over || (modal && !HandInput.inView())
-    val height get() = if (keyboard) HoloKeys.H.toInt() else H
+    val height get() = if (keyboard) HoloKeys.H.toInt() else if (dash) DashLayout.H else H
     private var menuTilt = 0f
     private val tilt get() = if (keyboard) KEYS_TILT else menuTilt
-    private val deg get() = if (keyboard) KEYS_DEG else MENU_DEG
+    private val deg get() = if (keyboard) KEYS_DEG else if (dash) Prefs.menuDeg else MENU_DEG
+
+    /** Da 0 a 1 mentre compare: per il disegno 3D. */
+    val fade: Float get() = ((SystemClock.uptimeMillis() - shownAt) / 170f).coerceIn(0f, 1f).let { 1 - (1 - it) * (1 - it) }
+    @Volatile private var shownAt = 0L
 
     fun showKeyboard() {
         if (!visible || message != null) return
@@ -162,6 +210,7 @@ object HoloDesk {
 
     /** Pizzico tenuto su Cancella o sulle frecce. */
     fun repeat() {
+        if (held >= 0) return slideTo(x)
         if (!keyboard || !over) return
         val i = at(x, y)
         if (i != pressedKey || keys.getOrNull(i)?.key?.repeats != true) return
@@ -239,9 +288,14 @@ object HoloDesk {
         yaw = gaze?.get(0) ?: 0f
         menuTilt = ((gaze?.get(1) ?: 0f) - MENU_DOWN).coerceIn(-32f, 15f)
         keyboard = false
-        x = W / 2f; y = H / 2f
+        page = 0
+        appPage = 0
+        held = -1
+        asked = null
+        x = width / 2f; y = height / 2f
         hover = -1
         open = true
+        post { onShow() }
         redraw()
     }
 
@@ -249,6 +303,7 @@ object HoloDesk {
         open = false
         keyboard = false
         over = false
+        drop()
         frame = null
         clearPanel()
     }
@@ -276,9 +331,9 @@ object HoloDesk {
     }
 
     fun move(dx: Float, dy: Float) {
-        x = (x + dx).coerceIn(0f, W - 1f)
+        x = (x + dx).coerceIn(0f, width - 1f)
         y = (y + dy).coerceIn(0f, height - 1f)
-        track()
+        if (held >= 0) slideTo(x) else track()
     }
 
     /** Punto indicato da una mano, in gradi. Falso se è fuori dal pannello. */
@@ -301,13 +356,13 @@ object HoloDesk {
         if (z < 0.2) return false
         val half = tan(Math.toRadians(deg / 2.0))
         val u = sin(a) * cos(p) / z / half
-        val v = (sin(p) * cos(t) - far * sin(t)) / z / (half * height / W)
-        return land(((u + 1) / 2 * W).toFloat(), ((1 - v) / 2 * height).toFloat())
+        val v = (sin(p) * cos(t) - far * sin(t)) / z / (half * height / width)
+        return land(((u + 1) / 2 * width).toFloat(), ((1 - v) / 2 * height).toFloat())
     }
 
     private fun land(px: Float, py: Float): Boolean {
-        if (px < -30f || px > W + 30f || py < -20f || py > height + 20f) return false
-        x = px.coerceIn(0f, W - 1f)
+        if (px < -30f || px > width + 30f || py < -20f || py > height + 20f) return false
+        x = px.coerceIn(0f, width - 1f)
         y = py.coerceIn(0f, height - 1f)
         over = true
         track()
@@ -324,29 +379,88 @@ object HoloDesk {
 
     fun click() {
         if (keyboard) return press(at(x, y))
-        when (val h = at(x, y)) {
-            -1 -> if (y < TOP && x > W - 110f) close()
-            in 100..199 -> { page = h - 100; hover = -1; redraw() }
-            else -> book.getOrNull(page)?.tiles?.getOrNull(h)?.let { t ->
-                if (t.close) close()
-                post {
-                    t.run()
-                    redraw()
-                }
+        held = -1
+        val hit = at(x, y)
+        Log.i("RayNeoDesk", "menu: tocco %.0f,%.0f = %d (sezione %d, pagina %d)".format(x, y, hit, page, appPage))
+        when (val h = hit) {
+            -1 -> if (!dash && y < TOP && x > W - 110f) close()
+            in DashLayout.SECTION until DashLayout.TOGGLE -> { page = h - DashLayout.SECTION; appPage = 0; hover = -1; redraw() }
+            in DashLayout.TOGGLE until DashLayout.SLIDE -> run(toggles.getOrNull(h - DashLayout.TOGGLE))
+            in DashLayout.SLIDE until DashLayout.DOCK -> { held = h - DashLayout.SLIDE; slideTo(x) }
+            in DashLayout.DOCK until DashLayout.PREV -> {
+                val d = dock.getOrNull(h - DashLayout.DOCK) ?: return
+                if (d.window != null) { close(); post { d.window.run() } } else run(d.tile)
             }
+            DashLayout.PREV -> turn(-1)
+            DashLayout.NEXT -> turn(1)
+            in DashLayout.APP..DashLayout.APP + DashLayout.PER_PAGE -> slots()?.getOrNull(h - DashLayout.APP)?.let { a -> close(); post { openApp(a) } }
+            else -> run(book.getOrNull(page)?.tiles?.getOrNull(h))
         }
     }
 
-    /** Rotella: cambia pagina. */
+    private fun run(t: Tile?) {
+        if (t == null) return
+        val now = SystemClock.uptimeMillis()
+        if (t.sure && (asked !== t || now - askedAt > 4000)) {
+            asked = t
+            askedAt = now
+            return redraw()
+        }
+        asked = null
+        if (t.close) close()
+        post {
+            t.run()
+            redraw()
+        }
+    }
+
+    /** Mouse o dito premuti e tenuti: serve alle levette. */
+    fun grab() { if (dash && at(x, y) in DashLayout.SLIDE until DashLayout.DOCK) click() }
+
+    val sliding get() = held >= 0
+
+    /** Lasciati. Vero se si stava muovendo una levetta: allora non è un clic. */
+    fun drop(): Boolean {
+        if (held < 0) return false
+        held = -1
+        post { Prefs.save() } // una volta sola, non a ogni movimento
+        return true
+    }
+
+    private fun slideTo(px: Float) {
+        val i = held
+        val s = slides.getOrNull(i) ?: return
+        val v = DashLayout.value(i, px)
+        post { s.set(v); redraw() }
+    }
+
+    private fun slots(): List<DeskApp?>? = if (dash && book.getOrNull(page)?.apps == true) DashLayout.slots(apps, recent, appPage) else null
+
+    private fun turn(by: Int) {
+        appPage = (appPage + by).coerceIn(0, DashLayout.pages(apps.size, recent.size) - 1)
+        hover = -1
+        redraw()
+    }
+
+    /** Rotella: cambia pagina delle app, o sezione. */
     fun scroll(v: Float) {
         if (keyboard || kotlin.math.abs(v) < 0.6f || book.isEmpty()) return
-        page = (page + if (v < 0) 1 else -1).coerceIn(0, book.size - 1)
+        if (dash) {
+            // una girata di rotella sono tanti scatti: una pagina alla volta
+            val now = SystemClock.uptimeMillis()
+            if (now - pagedAt < 220) return
+            pagedAt = now
+        }
+        val by = if (v < 0) 1 else -1
+        if (slots() != null) return turn(by)
+        page = (page + by).coerceIn(0, book.size - 1)
         redraw()
     }
 
     /** Riquadro sotto a un punto; 100 + n = linguetta n; -1 = niente. */
     fun at(px: Float, py: Float): Int {
         if (keyboard) return HoloKeys.at(keys, px, py)
+        if (dash) return DashLayout.at(px, py, book.size, book.getOrNull(page)?.tiles?.size ?: 0, slots(), DashLayout.pages(apps.size, recent.size), toggles.size, slides.size, dock.size)
         if (py > H - TABS_H - 8f) {
             if (book.isEmpty()) return -1
             val w = (W - 2 * SIDE) / book.size
@@ -364,8 +478,16 @@ object HoloDesk {
 
     private fun tileW() = (W - 2 * SIDE - (COLS - 1) * GAP) / COLS
 
+    /** Con le mani il menu si chiude col pugno; col mouse serve un pulsante, e sta in fondo alla barra. */
+    private fun refreshDock() {
+        val open = try { windows() } catch (_: Throwable) { emptyList() }
+        val room = (DOCK_MAX - dockStart.size - dockEnd.size).coerceAtLeast(0)
+        dock = dockStart.map { Dock(it) } + open.take(room).map { Dock(null, it) } + dockEnd.map { Dock(it) }
+    }
+
     fun redraw() {
         if (!shown) return
+        stale = true
         handler.removeCallbacks(paint)
         handler.post(paint)
     }
@@ -374,12 +496,55 @@ object HoloDesk {
         if (!shown) return@Runnable
         val m = message
         val typing = keyboard && m == null
+        val f = flat
+        if (dash) {
+            refreshDock()
+            // un'immagine grande si rifà solo se è cambiato qualcosa: ogni secondo sarebbe calore per niente
+            val s = state()
+            val look = look(s)
+            if (stale || look != drawn || frame == null) {
+                stale = false
+                drawn = look
+                val b = Bitmap.createBitmap(DashLayout.W, DashLayout.H, Bitmap.Config.ARGB_8888)
+                brush?.dashboard(Canvas(b), s)
+                show(Frame(b, menuTilt, Prefs.menuDeg))
+            }
+            return@Runnable schedule()
+        }
         val b = Bitmap.createBitmap(W, if (typing) HoloKeys.H.toInt() else if (m != null) HINT_H else H, Bitmap.Config.ARGB_8888)
         if (m != null) drawHint(Canvas(b), m) else if (typing) drawKeys(Canvas(b)) else drawMenu(Canvas(b))
-        val f = flat
-        if (f != null) place(f, b) else frame = Frame(b, if (typing) KEYS_TILT else if (m != null) 0f else menuTilt, if (typing) KEYS_DEG else MENU_DEG)
+        if (f != null) place(f, b) else show(Frame(b, if (typing) KEYS_TILT else if (m != null) 0f else menuTilt, if (typing) KEYS_DEG else MENU_DEG))
         schedule()
     }
+
+    @Volatile private var stale = true
+    private var drawn = ""
+
+    private fun show(f: Frame) {
+        // chiuso mentre si disegnava: non deve ricomparire
+        if (!shown) return
+        if (frame == null) shownAt = SystemClock.uptimeMillis()
+        frame = f
+    }
+
+    private fun state(): DashState {
+        val now = Date()
+        if (asked != null && SystemClock.uptimeMillis() - askedAt > 4000) asked = null
+        return DashState(
+            book, page, hover, slots().orEmpty(), recent.isNotEmpty(), appPage, DashLayout.pages(apps.size, recent.size), toggles, slides, dock,
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), SimpleDateFormat(DateFormat.getBestDateTimePattern(Languages.locale, "EEEdMMM"), Languages.locale).format(now), info(), asked,
+        )
+    }
+
+    private fun look(s: DashState) = buildString {
+        append(s.time).append(s.date).append(s.status).append(s.asked != null)
+        for (t in s.toggles + s.sections.getOrNull(s.section)?.tiles.orEmpty()) append(t.label()).append(t.on())
+        for (v in s.slides) append(v.show()).append((v.get() * 200).toInt())
+        for (d in s.dock) append(d.window?.name).append(d.window?.front)
+    }
+
+    /** Per i test. */
+    internal fun drawDashboard(c: Canvas) { refreshDock(); brush?.dashboard(c, state()) }
 
     /** L'orologio va avanti. */
     private fun schedule() {
@@ -449,7 +614,7 @@ object HoloDesk {
             val mid = l + w / 2
             if (i == hover) c.drawRoundRect(l, top, l + w, top + TILE_H, 24f, 24f, fill(Color.argb(56, 255, 255, 255)))
             c.drawCircle(mid, top + 42f, 34f, fill(if (t.on()) ACCENT else Color.argb(255, 66, 50, 42)))
-            fitted(c, t.icon, mid, top + 55f, 56f, text(34f, align = Paint.Align.CENTER))
+            brush?.icon(c, t.icon, mid, top + 42f, 38f, Color.WHITE)
             label(c, t.label(), mid, top + 102f, w - 14f)
         }
         val tw = (W - 2 * SIDE) / book.size.coerceAtLeast(1)
@@ -477,6 +642,8 @@ object HoloDesk {
         fitted(c, s.substring(cut + 1), x, y + 25f, room, Paint(p))
     }
 
+    /** Posti nella barra: di più non entrano nella larghezza del menu. */
+    private const val DOCK_MAX = 15
     private val ACCENT = Color.rgb(168, 88, 32)
     private val GUIDE = Color.rgb(255, 200, 130)
     private val MUTED = Color.rgb(214, 194, 174)

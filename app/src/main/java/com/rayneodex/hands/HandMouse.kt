@@ -1,6 +1,5 @@
 package com.rayneodex.hands
 
-import com.rayneodex.math.OneEuro
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -12,8 +11,7 @@ import kotlin.math.hypot
  * Solo conti, niente Android. Angoli negli assi degli schermi: destra e su positivi.
  */
 class HandMouse {
-    private val fx = OneEuro(minCutoff = 1.2f, beta = 0.25f)
-    private val fy = OneEuro(minCutoff = 1.2f, beta = 0.25f)
+    private val smooth = HandLead()
     private val now = FloatArray(3)
     private val was = FloatArray(3)
     private var heading: FloatArray? = null
@@ -65,8 +63,8 @@ class HandMouse {
             z = depth
             now.copyInto(was)
             rawX = 0f; rawY = 0f; outX = 0f; outY = 0f
-            fx.reset(); fy.reset()
-            fx.filter(0f, 0f); fy.filter(0f, 0f)
+            smooth.reset()
+            smooth.add(0f, 0f, 0f)
             return
         }
         val dt = (t - lastT) / 1e9f
@@ -82,8 +80,9 @@ class HandMouse {
         now.copyInto(was)
         rawX += (wx * h[1] - wy * h[0]) * DEG_PER_M
         rawY += wz * DEG_PER_M
-        val nx = fx.filter(rawX, dt)
-        val ny = fy.filter(rawY, dt)
+        smooth.add(rawX, rawY, dt)
+        val nx = smooth.x
+        val ny = smooth.y
         val dx = nx - outX
         val dy = ny - outY
         outX = nx; outY = ny

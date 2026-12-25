@@ -209,7 +209,7 @@ Index and middle finger open for half a second = context menu, where you were po
 Three fingers	Drei Finger
 Back.	Zurück.
 Still fist	Ruhige Faust
-Hold it for just over a second: opens or closes the Holo Desk: windows, copy and paste, volume, screens, films. Works in Cinema too.	Etwas über eine Sekunde halten: öffnet oder schließt das Holo Desk: Fenster, Kopieren und Einfügen, Lautstärke, Bildschirme, Filme. Geht auch im Kino.
+Hold it for just over a second: opens or closes the Holo Desk: all your apps, open windows, quick settings, screens, films. Works in Cinema too.	Etwas über eine Sekunde halten: öffnet oder schließt das Holo Desk: alle Apps, offene Fenster, Schnelleinstellungen, Bildschirme, Filme. Geht auch im Kino.
 Two fists	Zwei Fäuste
 Lost the pointer? Look straight ahead and hold both fists: it returns to the centre.	Zeiger verloren? Schau geradeaus und halt beide Fäuste geschlossen: Er kommt zur Mitte zurück.
 Typing	Schreiben
@@ -306,8 +306,6 @@ What do you want to watch?	Was möchtest du ansehen?
 Choose the app	App auswählen
 Air	Luft
 This phone does not accept the glasses' 3D mode: press the two buttons again to return to 2D	Dieses Telefon unterstützt den 3D-Modus der Brille nicht: Drück die beiden Tasten noch einmal, um zu 2D zurückzukehren
-Large	Groß
-Small, 4K	Klein, 4K
 Vivid	Lebhaft
 Strong HDR	Starkes HDR
 Light	Leicht
@@ -347,10 +345,7 @@ Desktop colours	Desktop-Farben
 Vivid: more contrast and colour. HDR: keeps the glasses in HDR mode outside videos too, with corrected colours. Strong HDR: no correction, very saturated (experimental).	Lebhaft: mehr Kontrast und Farbe. HDR: hält die Brille auch außerhalb von Videos im HDR-Modus, mit korrigierten Farben. Starkes HDR: ohne Korrektur, sehr gesättigt (experimentell).
 Screen follows me	Bildschirm folgt mir
 Slowly follows your gaze instead of staying put. Handy when walking or on a train. Pauses while hands or 6DoF are on.	Folgt langsam deinem Blick, statt stehen zu bleiben. Praktisch beim Gehen oder im Zug. Pausiert, solange Hände oder 6DoF aktiv sind.
-DeX taskbar and icons	DeX-Leiste und Symbole
-The bigger they are, the less room for windows.	Je größer sie sind, desto weniger Platz bleibt für Fenster.
 Text in windows	Text in Fenstern
-Makes the content of apps bigger.	Vergrößert den Inhalt der Apps.
 Keep the horizon level	Horizont gerade halten
 The screen stays level even when you tilt your head.	Der Bildschirm bleibt waagerecht, auch wenn du den Kopf neigst.
 Glasses field of view	Sichtfeld der Brille
@@ -425,8 +420,6 @@ Scroll by bending your wrist	Scrollen mit dem Handgelenk
 Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand.	Halt Daumen und Zeigefinger geschlossen und knick die Hand nach oben oder unten ab: Die Seite scrollt, solange sie abgeknickt bleibt. Zum Ziehen die ganze Hand bewegen.
 Wrist scroll speed	Scrollgeschwindigkeit des Handgelenks
 Higher: a smaller bend is enough.	Höher: Ein kleinerer Knick genügt.
-Hand works as a mouse	Hand arbeitet als Maus
-Off: the pointer goes where your finger points, but it needs aligning and shakes more.	Aus: Der Zeiger geht dorthin, wohin der Finger zeigt, muss aber ausgerichtet werden und zittert mehr.
 The gestures	Die Gesten
 Align	Ausrichten
 If the aim is off: point at the circle and pinch. With the glasses on, just open both hands.	Wenn das Zielen nicht stimmt: Zeig auf den Kreis und kneif. Mit aufgesetzter Brille genügt es, beide Hände zu öffnen.
@@ -464,7 +457,6 @@ Diagnostics	Diagnose
 Status and technical details	Status und technische Details
 Status	Status
 Technical details	Technische Details
-Controls	Steuerung
 Open apps	Offene Apps
 Keyboard	Tastatur
 Play and pause	Wiedergabe und Pause
@@ -473,7 +465,6 @@ Volume up	Lauter
 Align hands	Hände ausrichten
 Use hands	Hände benutzen
 Show hands	Hände anzeigen
-Stop the desktop	Desktop stoppen
 Window	Fenster
 Tile all	Alle kacheln
 Maximise or restore	Maximieren oder wiederherstellen
@@ -486,10 +477,8 @@ Select all	Alles auswählen
 Undo	Rückgängig
 Delete	Löschen
 Closer	Näher
-Farther	Weiter weg
 Curved	Gewölbt
 Flat	Flach
-Colours: 	Farben: 
 Snap: 	Einrasten: 
 Follow me	Folgen mir
 Lounge	Lounge
@@ -503,9 +492,6 @@ Room: 	Raum:
 3D full screen only	3D nur im Vollbild
 3D films: off	3D-Filme: aus
 3D films: type 	3D-Filme: Typ 
-6DoF: face not seen	6DoF: Gesicht nicht sichtbar
-6DoF: 	6DoF: 
-Sound in the glasses	Ton in der Brille
 Lights: 	Licht: 
 Back 10 s	10 s zurück
 Forward 10 s	10 s vor
@@ -591,7 +577,7 @@ The most useful gesture: look straight ahead and hold two fingers still until it
 Bring the screens closer	Hol die Bildschirme näher
 Three fingers up bring all the screens closer, down push them away.	Drei Finger nach oben holen alle Bildschirme näher, nach unten schieben sie weg.
 Open the Holo Desk	Öffne das Holo Desk
-A tap with four fingers opens the menu inside the glasses: windows, volume, keyboard, screens. A tap with three leaves the touchpad.	Mit vier Fingern tippen öffnet das Menü in der Brille: Fenster, Lautstärke, Tastatur, Bildschirme. Mit drei Fingern verlässt du das Touchpad.
+A tap with four fingers opens the menu inside the glasses: apps, windows, volume, screens. A tap with three leaves the touchpad.	Mit vier Fingern tippen öffnet das Menü in der Brille: Apps, Fenster, Lautstärke, Bildschirme. Mit drei Fingern verlässt du das Touchpad.
 Almost: tap, go straight back down and keep your finger down until the box	Fast: Tippe, setz sofort wieder auf und heb den Finger erst im Rahmen
 Almost: bring the arrow onto the button first	Fast: Beweg zuerst den Pfeil auf die Taste
 Now you know all you need	Jetzt weißt du alles, was du brauchst
@@ -630,10 +616,57 @@ Show the desktop	Desktop anzeigen
 Step 1 of 2	Schritt 1 von 2
 Step 2 of 2	Schritt 2 von 2
 Tap the TV to turn the desktop on. If something is missing, the step to take appears here.	Tippe auf den Fernseher, um den Desktop einzuschalten. Fehlt etwas, erscheint hier der nächste Schritt.
-Taskbar and icons	Leiste und Symbole
 The glasses stay black	Die Brille bleibt schwarz
 The phone's USB-C port must have video output (DisplayPort). Many budget phones do not.	Der USB-C-Anschluss des Handys braucht eine Videoausgabe (DisplayPort). Viele günstige Handys haben keine.
 The pointer does not click	Der Zeiger klickt nicht
 Turn the desktop off	Desktop ausschalten
 Up to five: tap a frame and the screen appears there, around you.	Bis zu fünf: Tippe auf einen Rahmen und der Bildschirm erscheint dort, um dich herum.
 VR lounge	VR-Lounge
+Win + arrows: snap the window to half or a quarter of the screen, maximise, minimise	Win + Pfeiltasten: Fenster an die Hälfte oder ein Viertel des Bildschirms andocken, maximieren, minimieren
+Win + Shift + arrows: move the window to the next screen	Win + Umschalt + Pfeiltasten: Fenster auf den Bildschirm daneben verschieben
+Win + Ctrl + arrows: go to the next screen	Win + Strg + Pfeiltasten: zum Bildschirm daneben wechseln
+Alt + Tab: switch window · Alt + F4: close · Alt + Enter: full screen	Alt + Tab: Fenster wechseln · Alt + F4: schließen · Alt + Eingabe: Vollbild
+Win: apps · Win + D: desktop · Win + E: files · Win + Tab: open apps	Win: Apps · Win + D: Desktop · Win + E: Dateien · Win + Tab: offene Apps
+Win + plus or minus: screens closer or farther · Win + R: recenter · Win + H: Holo Desk	Win + Plus oder Minus: Bildschirme näher oder weiter weg · Win + R: zentrieren · Win + H: Holo Desk
+In a full screen game the Alt combinations go to the game	In einem Spiel im Vollbild gehen die Alt-Kombinationen an das Spiel
+Real mouse and keyboard	Echte Maus und Tastatur
+Connected to the phone by Bluetooth or USB	Über Bluetooth oder USB mit dem Handy verbunden
+Use them in the glasses	In der Brille benutzen
+They control the desktop as on a PC, while the phone stays free. Off: the phone uses them.	Sie steuern den Desktop wie an einem PC, das Handy bleibt frei. Aus: Das Handy benutzt sie.
+Real mouse speed	Geschwindigkeit der echten Maus
+Keyboard shortcuts	Tastenkürzel
+Desktop resolution	Desktop-Auflösung
+The higher it is, the sharper the text.	Je höher sie ist, desto schärfer der Text.
+But the DeX taskbar and icons get smaller: Samsung draws them in fixed pixels.	Leiste und Symbole von DeX werden dann aber kleiner: Samsung zeichnet sie in festen Pixeln.
+Size of the content of apps. At 75% more of it fits.	Größe des Inhalts der Apps. Bei 75 % passt mehr hinein.
+How you aim	Zielen
+Hand: it moves like a mouse. Head: look at something and pinch, with your hand resting low as long as the camera sees it; to drag, keep pinching and move your hand. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Hand: Sie bewegt sich wie eine Maus. Kopf: Du schaust etwas an und tippst Daumen und Zeigefinger zusammen, die Hand liegt bequem unten, solange die Kamera sie sieht; zum Ziehen die Finger geschlossen halten und die Hand bewegen. Finger: Der Zeiger geht dorthin, wohin der Zeigefinger zeigt, muss aber ausgerichtet werden und zittert mehr.
+Head	Kopf
+Finger	Finger
+Aim: 	Zielen: 
+Games	Spiele
+Phone as a gamepad, games at 1440p	Handy als Gamepad, Spiele in 1440p
+Phone as a gamepad	Handy als Gamepad
+Hold the phone sideways: sticks, buttons and triggers, without looking at it. The sticks appear where you put your thumbs; tap twice to press one. Also opens from the Holo Desk.	Halte das Handy quer: Sticks, Tasten und Trigger, ohne hinzusehen. Die Sticks erscheinen dort, wo du die Daumen auflegst; zweimal tippen drückt sie. Öffnet sich auch über das Holo Desk.
+Gyro aiming	Zielen per Gyroskop
+Turning the phone moves the view, more precise than the stick.	Drehst du das Handy, bewegt sich die Sicht, genauer als mit dem Stick.
+With LT	Mit LT
+Always	Immer
+Gyro speed	Geschwindigkeit des Gyroskops
+Gyro: off	Gyroskop: aus
+Gyro: with LT	Gyroskop: mit LT
+Gyro: always	Gyroskop: immer
+Hold: exit	Halten: beenden
+The gamepad does not start	Das Gamepad startet nicht
+Open	Öffnen
+Loading apps…	Apps werden geladen…
+Sure?	Sicher?
+Battery	Akku
+Menu size	Größe des Menüs
+The menu in the glasses, the one a fist opens.	Das Menü in der Brille, das sich mit der Faust öffnet.
+Apps	Apps
+Face?	Gesicht?
+Colours	Farben
+Audio	Audio
+Pause	Pause
+Stop	Stopp

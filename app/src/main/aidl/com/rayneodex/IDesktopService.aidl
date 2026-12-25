@@ -3,6 +3,7 @@ package com.rayneodex;
 import android.graphics.Bitmap;
 import android.view.SurfaceControl;
 import com.rayneodex.IKeyListener;
+import com.rayneodex.IPcListener;
 import android.view.Surface;
 
 // Servizio che gira nel processo di Shizuku (utente shell, uid 2000).
@@ -76,4 +77,22 @@ interface IDesktopService {
     // App aperta dal desktop ma finita sul telefono, davanti alla finestra ownTask: la porta su quel display.
     // Il numero della sua finestra, 0 se non ce n'era, -1 se non è riuscito.
     int bringFromPhone(int ownTask, int displayId) = 36;
+
+    // Mouse e tastiera veri tenuti per il desktop (null = lasciali ad Android). Si richiama quando se ne collega uno.
+    // "<mouse> <tastiere> <perché le tastiere no, se non si può>".
+    String pcInput(IPcListener listener, int displayId, boolean mouse, boolean keyboard) = 37;
+    // Schermo su cui scrive la tastiera vera. "ok" o l'errore.
+    String aimKeyboard(int displayId) = 38;
+    // Un gioco davanti: le combinazioni con Alt vanno a lui.
+    oneway void gameKeys(boolean on) = 39;
+    // Un'app ha catturato il puntatore (giochi in cui il mouse gira la visuale).
+    boolean pointerCaptured() = 40;
+    // Mouse finto per quei giochi (displayId -1 = toglilo). "ok" o l'errore.
+    String gameMouse(int displayId) = 41;
+    oneway void moveGameMouse(float dx, float dy, float wheel, float hWheel) = 42;
+    oneway void gameButton(int button, boolean down) = 43;
+    // Joypad finto, comandato dal telefono (displayId -1 = toglilo). "ok" o l'errore.
+    String gamepad(int displayId) = 44;
+    // sticks = levetta sinistra x, y, destra x, y (giù positivo), grilletti; un bit per pulsante; croce -1, 0, 1.
+    oneway void moveGamepad(in float[] sticks, int buttons, int hatX, int hatY) = 45;
 }

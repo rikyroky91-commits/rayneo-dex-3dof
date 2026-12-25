@@ -196,7 +196,7 @@ class Tour(private val k: Kit, private val host: Host) : FrameLayout(k.c) {
         Lesson.RIGHT -> tr("Clic destro", "Right click") to tr("Un tocco veloce con due dita apre il menu di quello che stai puntando. Anche Volume + fa lo stesso.", "A quick tap with two fingers opens the menu of what you are pointing at. Volume + does the same.")
         Lesson.RECENTER -> tr("Rimetti lo schermo davanti a te", "Bring the screen back in front of you") to tr("È il gesto più utile: guarda dritto e tieni ferme due dita finché vibra.", "The most useful gesture: look straight ahead and hold two fingers still until it buzzes.")
         Lesson.SCREENS -> tr("Avvicina gli schermi", "Bring the screens closer") to tr("Tre dita verso l'alto avvicinano tutti gli schermi, verso il basso li allontanano.", "Three fingers up bring all the screens closer, down push them away.")
-        Lesson.MENU -> tr("Apri l'Holo Desk", "Open the Holo Desk") to tr("Un tocco con quattro dita apre il menu dentro agli occhiali: finestre, volume, tastiera, schermi. Con tre dita invece esci dal touchpad.", "A tap with four fingers opens the menu inside the glasses: windows, volume, keyboard, screens. A tap with three leaves the touchpad.")
+        Lesson.MENU -> tr("Apri l'Holo Desk", "Open the Holo Desk") to tr("Un tocco con quattro dita apre il menu dentro agli occhiali: app, finestre, volume, schermi. Con tre dita invece esci dal touchpad.", "A tap with four fingers opens the menu inside the glasses: apps, windows, volume, screens. A tap with three leaves the touchpad.")
     }
 
     private fun miss(l: Lesson) = when (l) {

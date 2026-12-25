@@ -53,15 +53,17 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uPanelMvp = -1
     private var uPanelTex = -1
     private var uPanelTexture = -1
-    private var uPanelSpread = -1
+    private var uPanelTexels = -1
     private var uCursorMvp = -1
 
     /** Uno schermo virtuale disegnato nello spazio. */
     private class Panel(val screen: DesktopSession.Screen, val texture: Int) {
+        val width = DesktopSession.px(DesktopSession.WIDTH)
+        val height = DesktopSession.px(DesktopSession.HEIGHT)
         @Volatile var frameAvailable = false
         val texMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
         val surfaceTexture = SurfaceTexture(texture).apply {
-            setDefaultBufferSize(DesktopSession.WIDTH * DesktopSession.scale, DesktopSession.HEIGHT * DesktopSession.scale)
+            setDefaultBufferSize(width, height)
             setOnFrameAvailableListener { frameAvailable = true }
         }
         val surface = Surface(surfaceTexture)
@@ -125,7 +127,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelMvp = GLES30.glGetUniformLocation(panelProgram, "uMvp")
         uPanelTex = GLES30.glGetUniformLocation(panelProgram, "uTex")
         uPanelTexture = GLES30.glGetUniformLocation(panelProgram, "uTexture")
-        uPanelSpread = GLES30.glGetUniformLocation(panelProgram, "uSpread")
+        uPanelTexels = GLES30.glGetUniformLocation(panelProgram, "uTexels")
         uPanelCrop = GLES30.glGetUniformLocation(panelProgram, "uCrop")
         uCursorGrab = GLES30.glGetUniformLocation(cursorProgram, "uGrab")
         holoProgram = 0
@@ -241,6 +243,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             Matrix.setIdentityM(view, 0)
             eye.fill(0f)
         }
+        HandInput.onHead()
         easeCursor(now)
         easeRoam(now)
         if (!stereo) {
@@ -321,8 +324,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 val at = g.shape?.at
                 if (i == 0 && p.screen === active) drawHand(g, easedX, easedY) else if (i > 0 && at?.screen === p.screen) drawHand(g, at.x, at.y)
             }
-            if (hand && p.screen === active && !Cursor.hidden && !HoloDesk.takes && HoloDesk.message == null) drawCursor(easedX, easedY, HandInput.grabbing)
-            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.takes && HoloDesk.message == null) drawCursor(it.x, it.y, it.pinched) }
+            if (hand && p.screen === active && !Cursor.hidden && !HoloDesk.takes && HoloDesk.message == null) drawCursor(easedX, easedY, grip)
+            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.takes && HoloDesk.message == null) drawCursor(it.x, it.y, if (it.pinched) 1f else 0f) }
         }
         if (scene != null) {
             scene.things(mvp)
@@ -343,7 +346,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (Prefs.showHands) hands.draw(hands.ghosts[0], panelMvp, 0f, if (r[3] > 0f) -0.02f else 0f, -d, 1f, 0f, HAND_SCALE * d / DISTANCE)
         if (r[3] > 0f) return
         quad(cursorBuffer, 0f, 0f, -d + 0.01f, d * 0.0049f, d * 0.0049f)
-        drawDot(false)
+        drawDot(0f)
     }
 
     /** Ricostruisce la geometria se cambiano dimensione o curvatura. */
@@ -394,13 +397,13 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uPanelPop, pop)
         GLES30.glUniform1f(uPanelVivid, if (Prefs.colors == Prefs.COLORS_VIVID) 1f else 0f)
         GLES30.glUniform1f(uPanelWide, HdrVeil.wide)
-        GLES30.glUniform1f(uPanelDim, if (frame) 0f else if (HoloDesk.message != null) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.8f else 1f)
+        GLES30.glUniform1f(uPanelDim, if (frame) 0f else if (HoloDesk.message != null) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.5f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, p.depth)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         }
-        GLES30.glUniform1f(uPanelSpread, if (DesktopSession.scale > 1) 1f else 0f)
+        GLES30.glUniform2f(uPanelTexels, p.width.toFloat(), p.height.toFloat())
         fb.position(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 20, fb)
         GLES30.glEnableVertexAttribArray(0)
@@ -440,7 +443,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         Matrix.setRotateM(model, 0, -HoloDesk.yaw, 0f, 1f, 0f)
         if (frame.tilt != 0f) Matrix.rotateM(model, 0, frame.tilt, 1f, 0f, 0f)
         Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
-        val hw = HoloDesk.DIST * tan(Math.toRadians(frame.deg / 2.0)).toFloat()
+        val fade = HoloDesk.fade
+        val hw = HoloDesk.DIST * tan(Math.toRadians(frame.deg / 2.0)).toFloat() * (0.93f + 0.07f * fade)
         val hh = hw * image.height / image.width
         quad(holoBuffer, 0f, 0f, -HoloDesk.DIST, hw, hh)
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -449,15 +453,16 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(holoProgram, "uMvp"), 1, false, panelMvp, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, holoTexture)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(holoProgram, "uTexture"), 0)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(holoProgram, "uFade"), fade)
         strip(holoBuffer)
         GLES30.glDisable(GLES30.GL_BLEND)
         if (!HoloDesk.takes) return
         val s = HoloDesk.DIST * 0.0049f
-        val x = (HoloDesk.x / HoloDesk.W * 2 - 1) * hw
+        val x = (HoloDesk.x / image.width * 2 - 1) * hw
         val y = (1 - HoloDesk.y / image.height * 2) * hh
         hands.draw(hands.ghosts[0], panelMvp, x, y, -HoloDesk.DIST + 0.005f, 1f, 0f, HAND_SCALE * HoloDesk.DIST / DISTANCE)
         quad(cursorBuffer, x, y, -HoloDesk.DIST + 0.01f, s, s)
-        drawDot(false)
+        drawDot(0f)
     }
 
     private fun quad(b: FloatBuffer, x: Float, y: Float, z: Float, hw: Float, hh: Float) {
@@ -479,12 +484,12 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
-    private fun drawDot(grab: Boolean) {
+    private fun drawDot(grab: Float) {
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(cursorProgram)
         GLES30.glUniformMatrix4fv(uCursorMvp, 1, false, panelMvp, 0)
-        GLES30.glUniform1f(uCursorGrab, if (grab) 1f else 0f)
+        GLES30.glUniform1f(uCursorGrab, grab)
         strip(cursorBuffer)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
@@ -492,6 +497,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var easedX = 0f
     private var easedY = 0f
     private var easedAt = 0L
+    /** Il cerchio si stringe con le dita e diventa blu quando il pizzico vale. */
+    private var grip = 0f
     private var easedOn: Any? = null
 
     /** Le mani arrivano meno spesso dei fotogrammi: fra una e l'altra il puntatore scorre invece di saltare. */
@@ -500,6 +507,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         easedAt = now
         val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f))
         easedOn = DesktopSession.active
+        grip += ((if (HandInput.enabled) HandInput.strength else 0f) - grip) * (if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / 0.03f) else 1f)
         hands.ease(dt, if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f)) else 1f)
         easedX += k * (Cursor.x - easedX)
         easedY += k * (Cursor.y - easedY)
@@ -549,7 +557,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         hands.draw(g, panelMvp, cx, cy, cz, rx, rz, HAND_SCALE)
     }
 
-    private fun drawCursor(atX: Float, atY: Float, grab: Boolean) {
+    private fun drawCursor(atX: Float, atY: Float, grab: Float) {
         if (DesktopSession.displayId < 0) return
         locate(atX, atY)
         val s = panelWidth * 0.007f
@@ -608,7 +616,7 @@ void main() {
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float;
 uniform samplerExternalOES uTexture;
-uniform float uSpread;
+uniform vec2 uTexels; // misure dell'immagine
 uniform mat4 uTex;
 uniform vec4 uCrop;
 uniform highp sampler2D uDepth;
@@ -666,24 +674,52 @@ vec4 tint(vec4 c) {
     return vec4(uDim * clamp(v, 0.0, 1.0), uDim * c.a);
 }
 
+// Ingrandita o a misura: filtro bicubico (Catmull-Rom) in cinque letture. Quello di serie è una media di quattro punti, e siccome la testa
+// non sta mai ferma il testo passava di continuo da nitido a sfocato.
+vec4 sharp(vec2 uv) {
+    vec2 p = uv * uTexels;
+    vec2 c = floor(p - 0.5) + 0.5;
+    vec2 f = p - c;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w = w1 + w2;
+    vec2 t0 = (c - 1.0) / uTexels;
+    vec2 t = (c + w2 / w) / uTexels;
+    vec2 t3 = (c + 2.0) / uTexels;
+    float a0 = w.x * w0.y, a1 = w0.x * w.y, a2 = w.x * w.y, a3 = w3.x * w.y, a4 = w.x * w3.y;
+    vec4 s = a0 * texture(uTexture, vec2(t.x, t0.y)) + a1 * texture(uTexture, vec2(t0.x, t.y)) + a2 * texture(uTexture, t)
+        + a3 * texture(uTexture, vec2(t3.x, t.y)) + a4 * texture(uTexture, vec2(t.x, t3.y));
+    return clamp(s / (a0 + a1 + a2 + a3 + a4), 0.0, 1.0);
+}
+
 void main() {
     vec2 a = uPop == 0.0 ? vUv : source(vUv);
     vec2 uv = (uTex * vec4(uCrop.xy + a * uCrop.zw, 0.0, 1.0)).xy;
-    if (uSpread == 0.0) { fragColor = tint(texture(uTexture, uv)); return; }
-    // 4K visto da lontano: più punti per pixel, altrimenti il testo sfarfalla (niente mipmap su queste texture)
     vec2 flat2 = (uTex * vec4(uCrop.xy + vUv * uCrop.zw, 0.0, 1.0)).xy; // senza gli strappi del 3D
-    vec2 dx = dFdx(flat2) * uSpread;
-    vec2 dy = dFdy(flat2) * uSpread;
-    fragColor = tint(0.25 * (texture(uTexture, uv + 0.125 * dx + 0.375 * dy) + texture(uTexture, uv - 0.125 * dx - 0.375 * dy)
-        + texture(uTexture, uv + 0.375 * dx - 0.125 * dy) + texture(uTexture, uv - 0.375 * dx + 0.125 * dy)));
+    vec2 dx = dFdx(flat2);
+    vec2 dy = dFdy(flat2);
+    // quanti punti dell'immagine cadono in un pixel degli occhiali
+    float per = max(length(dx * uTexels), length(dy * uTexels));
+    float many = smoothstep(1.4, 1.7, per); // il 2K a grandezza normale ne ha 1,36: resta tutto al filtro nitido
+    vec4 c = vec4(0.0);
+    if (many < 1.0) c += (1.0 - many) * sharp(uv);
+    // immagine rimpicciolita (4K, o schermo lontano): più punti per pixel, altrimenti il testo sfarfalla (niente mipmap su queste texture)
+    dx *= 0.7 + 0.3 * smoothstep(2.2, 3.2, per); // più vicini di un pixel finché basta: meno sfocato
+    dy *= 0.7 + 0.3 * smoothstep(2.2, 3.2, per);
+    if (many > 0.0) c += many * 0.25 * (texture(uTexture, uv + 0.125 * dx + 0.375 * dy) + texture(uTexture, uv - 0.125 * dx - 0.375 * dy)
+        + texture(uTexture, uv + 0.375 * dx - 0.125 * dy) + texture(uTexture, uv - 0.375 * dx + 0.125 * dy));
+    fragColor = tint(c);
 }"""
 
         private const val HOLO_FS = """#version 300 es
 precision mediump float;
 uniform sampler2D uTexture;
+uniform float uFade;
 in vec2 vLocal;
 out vec4 fragColor;
-void main() { fragColor = texture(uTexture, vec2(vLocal.x, -vLocal.y) * 0.5 + 0.5); }"""
+void main() { fragColor = texture(uTexture, vec2(vLocal.x, -vLocal.y) * 0.5 + 0.5) * uFade; }"""
 
         private const val CURSOR_VS = """#version 300 es
 uniform mat4 uMvp;
@@ -697,13 +733,13 @@ void main() {
 
         private const val CURSOR_FS = """#version 300 es
 precision mediump float;
-uniform float uGrab; // dito appoggiato: più piccolo e blu
+uniform float uGrab; // dita che si chiudono: più piccolo; dito appoggiato: blu
 in vec2 vLocal;
 out vec4 fragColor;
 void main() {
     float d = length(vLocal) * (1.0 + 0.45 * uGrab);
     if (d > 1.0) discard;
-    vec3 c = d < 0.62 ? mix(vec3(1.0), vec3(0.18, 0.55, 1.0), uGrab) : vec3(0.05, 0.05, 0.05);
+    vec3 c = d < 0.62 ? mix(vec3(1.0), vec3(0.18, 0.55, 1.0), smoothstep(0.88, 1.0, uGrab)) : vec3(0.05, 0.05, 0.05);
     fragColor = vec4(c, 0.95);
 }"""
     }

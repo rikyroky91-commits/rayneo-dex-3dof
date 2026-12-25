@@ -14,7 +14,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
 import com.rayneodex.Prefs
+import com.rayneodex.desktop.DashLayout
+import com.rayneodex.desktop.DeskApp
 import com.rayneodex.desktop.HoloDesk
+import com.rayneodex.desktop.OpenWindow
 import com.rayneodex.desktop.Place
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -136,9 +139,10 @@ class PagesTest {
         shoot("$lang-guide", GuidePage(k, { "Real Dex for Glasses 0.1.120, en\nsamsung SM-S947B, Android 17\nGlasses: RayNeo Air 4 Pro, 1920x1080@60" }) {}.view {})
         HoloDesk.pages = menus.holo()
         HoloDesk.info = { "38 °C" }
+        dashboard(menus, k.c)
         for (i in HoloDesk.pages.indices) {
             HoloDesk.showPage(i)
-            save("$lang-holo-$i", Bitmap.createBitmap(HoloDesk.W, HoloDesk.H, Bitmap.Config.ARGB_8888).also { HoloDesk.drawMenu(Canvas(it)) })
+            save("$lang-dash-$i", Bitmap.createBitmap(HoloDesk.width, HoloDesk.height, Bitmap.Config.ARGB_8888).also { HoloDesk.drawDashboard(Canvas(it)) })
         }
         save("$lang-holo-hint", Bitmap.createBitmap(HoloDesk.W, 520, Bitmap.Config.ARGB_8888).also { HoloDesk.drawHint(Canvas(it), "Punta il cerchio con l'indice e pizzica") })
         HoloDesk.showPage(0)
@@ -272,15 +276,149 @@ class PagesTest {
         }
     }
 
-    /** Ogni riquadro dell'Holo Desk risponde al centro, e i bordi non si confondono. */
+    /** App e finestre finte: le icone vere ci sono solo sul telefono. */
+    private fun dashboard(menus: Menus, c: Context) {
+        HoloDesk.resources = c.resources
+        HoloDesk.toggles = menus.quick()
+        HoloDesk.slides = menus.slides()
+        HoloDesk.dockStart = menus.dockStart()
+        HoloDesk.dockEnd = menus.dockEnd()
+        val names = listOf("Chrome", "YouTube", "Archivio", "Galleria", "Gmail", "Impostazioni", "GeForce NOW", "Calcolatrice", "Calendario", "Fotocamera", "Microsoft Outlook", "Netflix", "Note", "Orologio", "Prime Video", "Spotify", "Telegram", "Moonlight", "WhatsApp", "Xbox").map { com.rayneodex.tr(it, mapOf("Archivio" to "Files", "Galleria" to "Gallery", "Impostazioni" to "Settings", "Calcolatrice" to "Calculator", "Calendario" to "Calendar", "Fotocamera" to "Camera", "Note" to "Notes", "Orologio" to "Clock")[it] ?: it) }
+        val apps = names.mapIndexed { i, n ->
+            val icon = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
+            Canvas(icon).drawRoundRect(0f, 0f, 144f, 144f, 44f, 44f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.HSVToColor(floatArrayOf(i * 47f % 360, 0.6f, 0.85f)) })
+            DeskApp("p$i", "p$i/.A", n, icon)
+        }
+        HoloDesk.setApps(apps, apps.take(6))
+        HoloDesk.windows = { apps.take(3).mapIndexed { i, a -> OpenWindow(a.name, a.icon, i == 0) {} } }
+    }
+
+    /** Ogni riquadro del menu del Cinema risponde al centro, e i bordi non si confondono. */
     @Test
     fun riquadriHolo() {
         HoloDesk.pages = Menus(host).holo()
-        for (p in HoloDesk.pages + Menus(host).holoCinema()) assertTrue(p.title, p.tiles.size <= 12)
+        HoloDesk.cinemaPages = Menus(host).holoCinema()
+        for (p in HoloDesk.pages + HoloDesk.cinemaPages) assertTrue(p.title, p.tiles.size <= 12)
+        assertTrue(Menus(host).quick().size <= 9)
+        HoloDesk.enterCinema(9, 1920, 1080)
+        HoloDesk.showPage(0)
         assertTrue(HoloDesk.at(126f, 140f) == 0)
         assertTrue(HoloDesk.at(1074f, 140f) == 5)
         assertTrue(HoloDesk.at(126f, 290f) == 6)
-        assertTrue(HoloDesk.at(300f, 405f) == 101)
+        assertTrue(HoloDesk.at(300f, 405f) == 100)
         assertTrue(HoloDesk.at(5f, 140f) == -1)
+        HoloDesk.leaveCinema()
     }
+
+    /** La dashboard col puntatore: apre un'app, chiede conferma prima di fermare, muove il volume. */
+    @Test
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xhdpi")
+    fun dashboardColPuntatore() {
+        var volume = 0.2f
+        val h = object : MenuHost by host {
+            override val volumeLevel get() = volume
+            override fun setVolume(v: Float) { volume = v }
+            override fun stopDesktop() { stopped++ }
+        }
+        val menus = Menus(h)
+        HoloDesk.post = { it() }
+        HoloDesk.pages = menus.holo()
+        dashboard(menus, ApplicationProvider.getApplicationContext<Context>())
+        var opened = ""
+        HoloDesk.openApp = { opened = it.name }
+        HoloDesk.visible = true
+        HoloDesk.drawDashboard(Canvas(Bitmap.createBitmap(1500, 800, Bitmap.Config.ARGB_8888)))
+        fun press(b: com.rayneodex.desktop.Box) { HoloDesk.move(b.cx - HoloDesk.x, b.cy - HoloDesk.y); HoloDesk.click() }
+
+        HoloDesk.show()
+        press(DashLayout.app(1))
+        assertEquals("YouTube", opened)
+        assertTrue("si chiude aprendo un'app", !HoloDesk.open)
+
+        HoloDesk.show()
+        press(DashLayout.next)
+        press(DashLayout.app(0))
+        assertEquals("prima pagina: 6 recenti e 12 app", "Note", opened)
+
+        HoloDesk.show()
+        val v = DashLayout.slide(0)
+        HoloDesk.move(v.cx - HoloDesk.x, v.cy - HoloDesk.y)
+        HoloDesk.grab()
+        assertEquals(0.5f, volume, 0.01f)
+        HoloDesk.move(9000f, -300f)
+        assertEquals("tenuta, segue anche fuori", 1f, volume, 0f)
+        assertTrue(HoloDesk.drop())
+        HoloDesk.move(-9000f, 0f)
+        assertEquals("lasciata, non si muove più", 1f, volume, 0f)
+
+        val stop = DashLayout.dock(6, 8) // tre comandi, tre finestre, ferma, chiudi
+        press(stop)
+        assertEquals("un tocco solo non ferma il desktop", 0, stopped)
+        assertTrue(HoloDesk.open)
+        press(stop)
+        assertEquals(1, stopped)
+        HoloDesk.show()
+        press(DashLayout.section(3, HoloDesk.pages.size))
+        assertTrue("una sezione non chiude il menu", HoloDesk.open)
+        press(DashLayout.dock(7, 8))
+        assertTrue(!HoloDesk.open)
+        HoloDesk.visible = false
+    }
+
+    /** Con la mano: ogni app si apre puntandola, la levetta si muove col pizzico tenuto e si lascia riaprendo le dita. */
+    @Test
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xhdpi")
+    fun dashboardConLaMano() {
+        var volume = 0f
+        val menus = Menus(object : MenuHost by host {
+            override val volumeLevel get() = volume
+            override fun setVolume(v: Float) { volume = v }
+        })
+        HoloDesk.post = { it() }
+        HoloDesk.pages = menus.holo()
+        dashboard(menus, ApplicationProvider.getApplicationContext<Context>())
+        var opened = ""
+        HoloDesk.openApp = { opened = it.name }
+        HoloDesk.visible = true
+        val head = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+        // il pannello è girato verso chi guarda, un grado e mezzo sotto
+        val tilt = Math.toRadians(-1.5)
+        val half = Math.tan(Math.toRadians(Prefs.menuDeg / 2.0))
+        fun aim(x: Float, y: Float): Boolean {
+            val u = (x / 750.0 - 1) * half
+            val v = (1 - y / 400.0) * half * 800 / 1500
+            val up = v * Math.cos(tilt) + Math.sin(tilt)
+            val far = Math.cos(tilt) - v * Math.sin(tilt)
+            return HoloDesk.point(Math.toDegrees(Math.atan2(u, far)).toFloat(), Math.toDegrees(Math.atan2(up, Math.hypot(u, far))).toFloat(), head)
+        }
+        val names = mutableListOf<String>()
+        for (i in 0 until 18) {
+            HoloDesk.show()
+            val b = DashLayout.app(i)
+            assertTrue(aim(b.cx, b.cy))
+            assertEquals(b.cx, HoloDesk.x, 1f)
+            assertEquals(b.cy, HoloDesk.y, 1f)
+            HoloDesk.click()
+            names += opened
+        }
+        assertEquals("le sei recenti e poi le prime dodici", 12, names.toSet().size)
+        assertEquals(names.take(6), names.subList(6, 12))
+        HoloDesk.show()
+        assertFalse("fuori dal menu si lavora sul desktop", aim(1600f, 400f))
+        val s = DashLayout.slide(0)
+        aim(s.cx, s.cy)
+        HoloDesk.click()
+        assertTrue(HoloDesk.sliding)
+        aim(s.r - 40f, s.cy)
+        HoloDesk.repeat()
+        assertTrue("segue la mano: $volume", volume > 0.95f)
+        HoloDesk.drop()
+        aim(s.cx, s.cy)
+        HoloDesk.repeat()
+        assertTrue("riaperte le dita, resta lì", volume > 0.95f)
+        HoloDesk.close()
+        HoloDesk.visible = false
+    }
+
+    private var stopped = 0
 }

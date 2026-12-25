@@ -35,10 +35,11 @@ object Cursor {
     @Volatile var y = DesktopSession.HEIGHT / 2f
 
     private val edge = StickyEdge()
+    private val side = StickyEdge()
     private val idle = IdleHide()
 
     /** Fermo da un po': non si disegna. */
-    val hidden get() = !InputSender.dragging && idle.hidden(SystemClock.uptimeMillis())
+    val hidden get() = GameLook.active || !InputSender.dragging && idle.hidden(SystemClock.uptimeMillis())
     fun used() = idle.used(SystemClock.uptimeMillis())
 
     /** Messo lì da una mano. */
@@ -51,15 +52,19 @@ object Cursor {
 
     fun moveBy(dx: Float, dy: Float) {
         if (HoloDesk.modal) return HoloDesk.move(dx, dy)
+        if (GameLook.move(dx, dy)) return
         var nx = x + dx
         var ny = y + dy
-        // oltre il bordo si passa allo schermo accanto, se c'è (non mentre si trascina una finestra)
-        // e con un'app a schermo intero si resta lì: gli altri schermi sono spenti
-        if (!Cinema.active && !InputSender.dragging && !DesktopWindows.isFullscreen(DesktopSession.activeId)) {
-            val dCol = if (nx < 0f) -1 else if (nx > width - 1f) 1 else 0
+        // oltre il bordo si passa allo schermo accanto, se c'è; trascinando si passa solo con una finestra presa dalla barra, e
+        // insistendo: altrimenti non si potrebbe più agganciarla a quel lato.
+        // Con un'app a schermo intero si resta lì: gli altri schermi sono spenti
+        val carry = InputSender.dragging && DesktopWindows.carrying
+        if (!Cinema.active && (!InputSender.holding || carry) && !DesktopWindows.isFullscreen(DesktopSession.activeId)) {
+            val dCol = if (carry) -side.push(nx, width) else if (nx < 0f) -1 else if (nx > width - 1f) 1 else 0
             if (dCol != 0) DesktopSession.neighbor(DesktopSession.active, dCol, 0)?.let {
                 DesktopSession.active = it
-                nx -= dCol * width
+                // insistendo si è andati oltre solo di quel tanto: si entra dal bordo
+                nx = if (carry) (if (dCol > 0) 0f else width - 1f) else nx - dCol * width
             }
             val dRow = edge.push(ny, height)
             if (dRow != 0) DesktopSession.neighbor(DesktopSession.active, 0, dRow)?.let {
@@ -92,18 +97,32 @@ object InputSender {
     private var downTime = 0L
     @Volatile var dragging = false
         private set
+    /** Tasto destro o centrale di un mouse vero tenuto giù. */
+    @Volatile private var other = 0
+    val holding get() = dragging || other != 0
+    /** Schermo in cui è stato premuto il tasto: il resto del trascinamento va lì anche se il puntatore passa a quello accanto. */
+    @Volatile private var origin: DesktopSession.Screen? = null
 
     /** Da misure logiche a pixel veri; il Cinema sugli occhiali lavora già in pixel. */
-    private fun pixels() = if (Cinema.active && Cinema.onGlasses) 1 else DesktopSession.scale
+    private fun pixels() = if (Cinema.active && Cinema.onGlasses) 1f else DesktopSession.scale
 
     private fun send(action: Int, buttonState: Int, actionButton: Int, v: Float = 0f, h: Float = 0f) {
         val svc = ShizukuBridge.service ?: return
-        val id = if (Cinema.active) Cinema.displayId else DesktopSession.activeId
+        val from = origin?.takeIf { !Cinema.active && it.displayId >= 0 && it !== DesktopSession.active }
+        val id = if (Cinema.active) Cinema.displayId else from?.displayId ?: DesktopSession.activeId
         if (id < 0) return
-        if (!Cinema.active && DesktopWindows.take(id, action, Cursor.x, Cursor.y, downTime)) return
+        var x = Cursor.x
+        var y = Cursor.y
+        if (from != null) {
+            // fuori dallo schermo di partenza, dalla parte di quello in cui si è adesso
+            val to = DesktopSession.active.place
+            x += (to.col - from.place.col) * Cursor.width
+            y -= (to.row - from.place.row) * Cursor.height
+        }
+        if (!Cinema.active && DesktopWindows.take(id, action, x, y, downTime)) return
         try {
             val k = pixels()
-            svc.injectMouse(id, action, Cursor.x * k, Cursor.y * k, buttonState, actionButton, v, h, downTime)
+            svc.injectMouse(id, action, x * k, y * k, buttonState, actionButton, v, h, downTime)
         } catch (_: Throwable) {
         }
     }
@@ -112,7 +131,7 @@ object InputSender {
 
     /** Muove il cursore. Le richieste si accorpano: col giroscopio arrivano a 200 al secondo. */
     fun hover() {
-        if (HoloDesk.modal) return
+        if (HoloDesk.modal || GameLook.active) return
         if (!hoverPending.compareAndSet(false, true)) return
         worker.execute {
             hoverPending.set(false)
@@ -123,6 +142,7 @@ object InputSender {
 
     private fun sendHover() {
         if (dragging) send(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_PRIMARY, 0)
+        else if (other != 0) send(MotionEvent.ACTION_MOVE, other, 0)
         else send(MotionEvent.ACTION_HOVER_MOVE, 0, 0)
     }
 
@@ -137,7 +157,13 @@ object InputSender {
     fun click(button: Int = MotionEvent.BUTTON_PRIMARY) = worker.execute {
         Cursor.used()
         if (HoloDesk.modal) {
-            if (button == MotionEvent.BUTTON_PRIMARY) HoloDesk.click() else HoloDesk.close()
+            if (button == MotionEvent.BUTTON_PRIMARY) { HoloDesk.click(); HoloDesk.drop() } else HoloDesk.close()
+            return@execute
+        }
+        if (GameLook.button(button, true)) {
+            Thread.sleep(40) // un gioco guarda i tasti a ogni fotogramma: troppo veloce non lo vedrebbe
+            GameLook.button(button, false)
+            onClicked?.invoke()
             return@execute
         }
         val own = ownButton()
@@ -155,13 +181,46 @@ object InputSender {
         onClicked?.invoke()
     }
 
+    /** Tasti destro e centrale di un mouse vero, premuti e rilasciati quando lo fa la mano. */
+    fun button(button: Int, down: Boolean) = worker.execute {
+        Cursor.used()
+        if (HoloDesk.modal) {
+            if (down) HoloDesk.close()
+            return@execute
+        }
+        if (GameLook.button(button, down)) return@execute
+        if (down) {
+            if (holding || ownButton() != null) return@execute
+            origin = DesktopSession.active
+            downTime = SystemClock.uptimeMillis()
+            other = button
+            send(MotionEvent.ACTION_DOWN, button, 0)
+            send(MotionEvent.ACTION_BUTTON_PRESS, button, button)
+        } else if (other == button) {
+            send(MotionEvent.ACTION_BUTTON_RELEASE, 0, button)
+            send(MotionEvent.ACTION_UP, 0, 0)
+            other = 0
+            origin = null
+            downTime = 0L
+            DesktopWindows.refreshSoon()
+            onClicked?.invoke()
+        }
+    }
+
     private var inMenu = false
+    private var inGame = false
 
     fun dragStart() = worker.execute {
         inMenu = HoloDesk.modal
-        if (inMenu) return@execute
+        if (inMenu) {
+            HoloDesk.grab()
+            return@execute
+        }
+        inGame = GameLook.button(MotionEvent.BUTTON_PRIMARY, true)
+        if (inGame) return@execute
         pressed = ownButton()
-        if (pressed != null) return@execute
+        if (pressed != null || holding) return@execute
+        origin = DesktopSession.active
         downTime = SystemClock.uptimeMillis()
         dragging = true
         send(MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY, 0)
@@ -172,7 +231,13 @@ object InputSender {
         Cursor.used()
         if (inMenu) {
             inMenu = false
-            HoloDesk.click()
+            if (!HoloDesk.drop()) HoloDesk.click()
+            return@execute
+        }
+        if (inGame) {
+            inGame = false
+            GameLook.button(MotionEvent.BUTTON_PRIMARY, false)
+            onClicked?.invoke()
             return@execute
         }
         pressed?.let {
@@ -184,6 +249,7 @@ object InputSender {
         send(MotionEvent.ACTION_BUTTON_RELEASE, 0, MotionEvent.BUTTON_PRIMARY)
         send(MotionEvent.ACTION_UP, 0, 0)
         dragging = false
+        origin = null
         downTime = 0L
         DesktopWindows.refreshSoon()
         onClicked?.invoke()
@@ -251,6 +317,7 @@ object InputSender {
     fun scroll(vertical: Float, horizontal: Float = 0f) = worker.execute {
         Cursor.used()
         if (HoloDesk.modal) return@execute HoloDesk.scroll(vertical)
+        if (GameLook.scroll(vertical, horizontal)) return@execute
         send(MotionEvent.ACTION_SCROLL, 0, 0, vertical, horizontal)
     }
 }

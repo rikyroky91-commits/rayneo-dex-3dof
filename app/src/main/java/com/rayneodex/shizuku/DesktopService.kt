@@ -22,6 +22,7 @@ import android.view.Surface
 import android.view.SurfaceControl
 import com.rayneodex.IDesktopService
 import com.rayneodex.IKeyListener
+import com.rayneodex.IPcListener
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.reflect.Method
 import kotlin.system.exitProcess
@@ -65,6 +66,9 @@ class DesktopService : IDesktopService.Stub {
         showPointer(-1)
         coverDisplay(-1, null)
         listenVolumeKeys(null)
+        pcInput(null, -1, false, false)
+        gameMouse(-1)
+        gamepad(-1)
         clickTargets(-1)
         releaseDesktop()
     }
@@ -291,7 +295,7 @@ class DesktopService : IDesktopService.Stub {
         })
         val ev = MotionEvent.obtain(
             if (downTime > 0) downTime else now, now, action, 1, props, coords,
-            0, buttonState, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0,
+            pc?.meta ?: 0, buttonState, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0,
         )
         try {
             if (actionButton != 0) setActionButton?.invoke(ev, actionButton)
@@ -467,6 +471,97 @@ class DesktopService : IDesktopService.Stub {
         if (devices.isEmpty()) return "errore: tasti volume non trovati"
         volumeKeys = VolumeKeys(listener, devices)
         "ok"
+    }
+
+    // ---------------------------------------------------------------- mouse, tastiera e joypad
+
+    private val pcLock = Any()
+    @Volatile private var pc: PcInput? = null
+    @Volatile private var mouse: GameMouse? = null
+    private var pad: Uhid? = null
+
+    override fun pcInput(listener: IPcListener?, displayId: Int, mouse: Boolean, keyboard: Boolean): String = synchronized(pcLock) {
+        if (listener == null || (!mouse && !keyboard)) {
+            pc?.stop()
+            pc = null
+            return "0 0"
+        }
+        return try {
+            val found = PcDevice.parse(exec("getevent -pil 2>/dev/null"))
+                .map { PcDevice(it.path, it.id, it.mouse && mouse, it.keyboard && keyboard) }.filter { it.mouse || it.keyboard }
+            var p = pc
+            if (p != null && p.same(listener, found)) p.aim(displayId)
+            else {
+                p?.stop()
+                pc = null
+                p = PcInput(listener, found, displayId)
+                p.game = this.mouse
+                p.gameKeys = gameKeysOn
+                pc = p
+            }
+            "${p.mice} ${p.keyboards} ${p.problem}".trim()
+        } catch (t: Throwable) {
+            error = "mouse e tastiera: ${t.cause ?: t}"
+            "0 0 $error"
+        }
+    }
+
+    override fun aimKeyboard(displayId: Int): String = synchronized(pcLock) { pc?.aim(displayId) ?: "ok" }
+
+    @Volatile private var gameKeysOn = false
+
+    override fun gameKeys(on: Boolean) {
+        gameKeysOn = on
+        pc?.gameKeys = on
+    }
+
+    override fun pointerCaptured(): Boolean = PointerCapture.on(exec("dumpsys input | grep -i 'pointer *capture'"))
+
+    override fun gameMouse(displayId: Int): String = synchronized(pcLock) {
+        pc?.game = null
+        mouse?.close()
+        mouse = null
+        if (displayId < 0) return "ok"
+        return try {
+            val m = GameMouse(displayId)
+            mouse = m
+            pc?.game = m
+            if (m.link == "ok") "ok" else "ok, ma ${m.link}"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}".also { error = it }
+        }
+    }
+
+    override fun moveGameMouse(dx: Float, dy: Float, wheel: Float, hWheel: Float) {
+        try { mouse?.move(dx, dy, wheel, hWheel) } catch (t: Throwable) { error = "mouse finto: $t" }
+    }
+
+    override fun gameButton(button: Int, down: Boolean) {
+        try { mouse?.button(button, down) } catch (t: Throwable) { error = "mouse finto: $t" }
+    }
+
+    override fun gamepad(displayId: Int): String = synchronized(pcLock) {
+        val port = "${PcDevice.PORT}joypad"
+        pad?.close()
+        pad = null
+        DisplayLink.clear(port)
+        if (displayId < 0) return "ok"
+        return try {
+            val link = DisplayLink.set(port, displayId)
+            pad = Uhid(HidPad.ID, port, HidPad.DESCRIPTOR)
+            if (link == "ok") "ok" else "ok, ma $link"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}".also { error = it }
+        }
+    }
+
+    override fun moveGamepad(sticks: FloatArray?, buttons: Int, hatX: Int, hatY: Int) {
+        if (sticks == null || sticks.size < 6) return
+        try {
+            pad?.send(HidPad.report(sticks[0], sticks[1], sticks[2], sticks[3], sticks[4], sticks[5], buttons, hatX, hatY))
+        } catch (t: Throwable) {
+            error = "joypad finto: $t"
+        }
     }
 
     override fun focusPhone(taskId: Int): String = when {

@@ -12,7 +12,7 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 
-private fun appLabel(context: Context, pkg: String): String {
+internal fun appLabel(context: Context, pkg: String): String {
     if (pkg.isEmpty()) return ""
     return try {
         val pm = context.packageManager
@@ -25,11 +25,11 @@ private fun appLabel(context: Context, pkg: String): String {
 /** Vista sul desktop virtuale: disegna e riceve il mouse in misure logiche, qualunque sia la risoluzione vera. */
 abstract class DeskView(context: Context) : View(context) {
     protected val k = DesktopSession.scale
-    protected val lw get() = width / k
-    protected val lh get() = height / k
+    protected val lw get() = DesktopSession.logical(width)
+    protected val lh get() = DesktopSession.logical(height)
 
     final override fun onDraw(canvas: Canvas) {
-        canvas.scale(k.toFloat(), k.toFloat())
+        canvas.scale(k, k)
         paint(canvas)
     }
 
@@ -45,14 +45,16 @@ abstract class DeskView(context: Context) : View(context) {
     /** Disegno su un'immagine, senza passare dalla finestra (che Android può tenere nascosta). */
     fun shot(w: Int, h: Int): Bitmap {
         fit(w, h)
-        return Bitmap.createBitmap(w * k, h * k, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+        return Bitmap.createBitmap(DesktopSession.span(w), DesktopSession.span(h), Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
     }
 
     /** Una vista aggiunta mentre Android nasconde le finestre può non avere ancora misure. */
     fun fit(w: Int, h: Int) {
-        if (width == w * k && height == h * k) return
-        measure(MeasureSpec.makeMeasureSpec(w * k, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h * k, MeasureSpec.EXACTLY))
-        layout(0, 0, w * k, h * k)
+        val pw = DesktopSession.span(w)
+        val ph = DesktopSession.span(h)
+        if (width == pw && height == ph) return
+        measure(MeasureSpec.makeMeasureSpec(pw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ph, MeasureSpec.EXACTLY))
+        layout(0, 0, pw, ph)
     }
 }
 

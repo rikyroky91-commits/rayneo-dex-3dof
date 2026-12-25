@@ -60,6 +60,21 @@ class SeatTracker {
     /** Telefono in mano: come si muovono testa (assi degli schermi) e telefono (mondo). Nullo = telefono fermo su un supporto. */
     class InHand(val head: Motion, val phone: Motion)
     @Volatile var inHand: InHand? = null
+
+    /** Telefono appoggiato: come si muove la testa secondo gli occhiali (assi degli schermi). Nullo = c'è solo la camera. */
+    @Volatile var motion: Motion? = null
+        set(value) {
+            if (value === field) return
+            field = value
+            reglide = true
+        }
+    @Volatile private var reglide = false
+    private val glide = HeadGlide()
+    private val angle = SeatAngle()
+    private val whole = FloatArray(3)
+    private val neckSeen = FloatArray(3)
+    private val lead = FloatArray(3)
+    private var leadK = 0f
     private val split = HandSplit()
     private val apart = FloatArray(3)
     private val none = FloatArray(3)
@@ -101,12 +116,13 @@ class SeatTracker {
             out[2] = -(w[0] * heading[0] + w[1] * heading[1])
         }
         for (i in 0..2) raw[i] = split.head[i] - neck[i]
-        settle(t, dt) { i, back -> split.shift(i, -back) }
+        settle(t, dt, neck, null) { i, back -> split.shift(i, -back) }
     }
 
     @Synchronized
     fun reset() {
         split.reset()
+        glide.reset(); angle.reset(); leadK = 0f; learned = 0f
         hasRef = false; wantRef = true; lastT = 0L; strange = 0; weight = 0f; lastOut = 0L
         shown.fill(0f); still.fill(0f)
     }
@@ -150,7 +166,9 @@ class SeatTracker {
         val dt = if (lastT == 0L) 0.033f else ((t - lastT) / 1e9f).coerceIn(0.005f, 0.2f)
         lastT = t
         if (wantRef || !hasRef) {
-            heading = PhoneTurn.forward(rot, spot) ?: heading
+            // da che parte sta il telefono non cambia ricentrando
+            PhoneTurn.forward(rot, spot)?.let { heading = spin(it, learned) }
+            angle.reset()
             wantRef = false
             hasRef = true
             strange = 0
@@ -205,12 +223,45 @@ class SeatTracker {
             resetFilters()
         } else if (again) resetFilters()
         strange = 0
-        settle(t, dt) { i, back -> ref[i] += back }
+        val m = motion
+        if (m != null) align(t, dt, neck, m)
+        settle(t, dt, neck, m) { i, back -> ref[i] += back; glide.shift(i, back) }
+    }
+
+    private var learned = 0f
+    private fun spin(h: FloatArray, by: Float): FloatArray {
+        val c = kotlin.math.cos(by); val s = kotlin.math.sin(by)
+        return floatArrayOf(h[0] * c + h[1] * s, h[1] * c - h[0] * s)
+    }
+
+    /** Il telefono non sta proprio davanti: gli assi della camera si girano piano fino a quelli degli occhiali, e solo in movimento. */
+    private fun align(t: Long, dt: Float, neck: FloatArray, m: Motion) {
+        angle.seen(raw[0] + neck[0], raw[2] + neck[2], t, m)
+        if (calm) return
+        val by = angle.angle.coerceIn(-SeatAngle.MAX_STEP * dt, SeatAngle.MAX_STEP * dt)
+        if (abs(by) < 1e-5f) return
+        val c = kotlin.math.cos(by); val s = kotlin.math.sin(by)
+        for (v in arrayOf(raw, ref, fade, still)) {
+            val x = v[0]; val z = v[2]
+            v[0] = x * c + z * s
+            v[2] = z * c - x * s
+        }
+        // avanti = -Z: gira insieme agli altri
+        heading = spin(heading, by)
+        learned += by
+        angle.turned(by)
     }
 
     /** Da [raw] a [still]: toglie il tremolio e, se si resta lontani dal centro, riporta piano gli schermi davanti. */
-    private inline fun settle(t: Long, dt: Float, moveCentre: (Int, Float) -> Unit) {
+    private inline fun settle(t: Long, dt: Float, neck: FloatArray, m: Motion?, moveCentre: (Int, Float) -> Unit) {
         val v = floatArrayOf(fx.filter(raw[0], dt), fy.filter(raw[1], dt), fz.filter(raw[2], dt))
+        if (m != null && angle.fits) {
+            // gli occhiali sentono tutto il movimento, collo compreso
+            for (i in 0..2) whole[i] = raw[i] + neck[i]
+            if (reglide || !glide.ready) { reglide = false; glide.start(whole, t) } else glide.seen(whole, t, m)
+            neck.copyInto(neckSeen)
+            for (i in 0..2) v[i] = glide.pos(i) - neck[i]
+        } else glide.reset()
         // tremolio della misura: sotto pochi mm lo schermo non si muove; a testa ferma ci vuole uno spostamento vero
         dead += ((if (calm) DEAD_CALM else DEAD) - dead) * (dt / 0.5f).coerceAtMost(1f)
         for (i in 0..2) {
@@ -246,6 +297,7 @@ class SeatTracker {
 
     private fun resetFilters() {
         fx.reset(); fy.reset(); fz.reset()
+        glide.reset(); angle.cut()
     }
 
     private fun toAxes(x: Float, y: Float, z: Float, neck: FloatArray) {
@@ -258,17 +310,28 @@ class SeatTracker {
     /**
      * Spostamento da applicare adesso. Falso = niente da aggiungere. Perso il viso si resta dov'era: tornare al centro ogni volta faceva
      * scivolare gli schermi anche a testa ferma. Se non lo si ritrova si torna piano, e solo mentre la testa si muove.
+     * [neck] = spostamento del collo adesso, [more] = secondi da anticipare oltre [now].
      */
     @Synchronized
-    fun offset(now: Long, out: FloatArray): Boolean {
+    fun offset(now: Long, out: FloatArray, neck: FloatArray = none, more: Float = 0f): Boolean {
         val dt = if (lastOut == 0L) 0f else ((now - lastOut) / 1e9f).coerceIn(0f, 0.1f)
         lastOut = now
         val live = hasRef && lastT != 0L && now - lastT < LOST_NS
         if (hasRef) weight = (weight + dt / 0.5f).coerceAtMost(1f)
         if (hasRef && !live && now - lastT > GONE_NS && !calm) for (i in 0..2) still[i] *= 1 - dt / BACK_S
-        val k = (dt / 0.05f).coerceAtMost(1f) // la camera va a 30 al secondo, gli occhiali a 60
+        val m = motion
+        val gliding = m != null && live && glide.ready && !held
+        // da fermi l'anticipo è solo tremolio, e girando la testa il sensore sente il giro: allora basta la camera
+        val want = if (!gliding || calm) 0f else ((glide.speed - 0.02f) / 0.04f).coerceIn(0f, 1f) * (1f - (m!!.spin - 25f) / 35f).coerceIn(0f, 1f)
+        leadK += (dt / 0.08f).coerceAtMost(1f) * (want - leadK)
+        if (gliding && leadK > 0.001f) {
+            glide.ahead(now, more, m!!, lead)
+            for (i in 0..2) lead[i] = ((lead[i] - (neck[i] - neckSeen[i])) * leadK).coerceIn(-MAX_LEAD, MAX_LEAD)
+        } else lead.fill(0f)
+        // la camera va a 30 al secondo, gli occhiali a 60; con l'accelerometro gli scalini sono già piccoli
+        val k = (dt / (0.05f - 0.03f * leadK)).coerceAtMost(1f)
         for (i in 0..2) {
-            shown[i] += k * (still[i] - shown[i])
+            shown[i] += k * (still[i] + lead[i] - shown[i])
             out[i] = shown[i] * weight
         }
         return weight > 0f
@@ -285,6 +348,7 @@ class SeatTracker {
         const val SETTLED_NS = 12_000_000_000L
         const val BACK_S = 12f
         const val FADE_S = 0.7f
+        const val MAX_LEAD = 0.12f
         const val DEAD = 0.004f
         /** A testa ferma. Per la distanza vale il doppio: viene dalla larghezza del viso, più incerta. */
         const val DEAD_CALM = 0.012f

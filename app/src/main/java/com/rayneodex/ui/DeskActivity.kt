@@ -57,7 +57,8 @@ class DeskActivity : Activity() {
     private var menu: View? = null
     private var menuWm: WindowManager? = null
     private var shown = ""
-    private val k get() = DesktopSession.scale
+    /** In 4K la barra è la metà. */
+    private val tiny get() = DesktopSession.scale >= 2f
 
     private val displays = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) {}
@@ -106,7 +107,7 @@ class DeskActivity : Activity() {
 
     // ------------------------------------------------------------------ aspetto
 
-    private fun px(v: Int) = v * k
+    private fun px(v: Int) = DesktopSession.px(v)
 
     private fun text(s: String, size: Int, bold: Boolean = false) = TextView(this).apply {
         text = s
@@ -134,7 +135,7 @@ class DeskActivity : Activity() {
         contentDescription = name
         tooltipText = name
         background = hover()
-        val p = px(if (k > 1) 5 else 13)
+        val p = px(if (tiny) 5 else 13)
         setPadding(p, p, p, p)
         setOnClickListener { action() }
     }
@@ -163,18 +164,18 @@ class DeskActivity : Activity() {
 
         val h = DesktopWindows.TASKBAR_H
         val bar = FrameLayout(context).apply { setBackgroundColor(Color.argb(235, 20, 11, 7)) }
-        val w = px(if (k > 1) 32 else 58)
+        val w = px(if (tiny) 32 else 58)
         bar.addView(LinearLayout(context).apply {
             addView(button(R.drawable.ic_apps, tr("Tutte le app", "All apps")) { toggleMenu() }, LinearLayout.LayoutParams(w, -1))
             addView(button(R.drawable.ic_home, tr("Mostra la scrivania", "Show the desktop")) { DesktopWindows.showDesktop(screen) }, LinearLayout.LayoutParams(w, -1))
             addView(button(R.drawable.ic_back, tr("Indietro", "Back")) { DesktopSession.key(android.view.KeyEvent.KEYCODE_BACK) }, LinearLayout.LayoutParams(w, -1))
         }, FrameLayout.LayoutParams(-2, -1).apply { leftMargin = px(4) })
         running = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(running, FrameLayout.LayoutParams(-2, -1).apply { leftMargin = px(if (k > 1) 390 else 600) })
+        bar.addView(running, FrameLayout.LayoutParams(-2, -1).apply { leftMargin = px(if (tiny) 390 else 600) })
         bar.addView(TextClock(context).apply {
             setTextColor(Kit.TEXT)
             typeface = resources.getFont(R.font.familjen_semi)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, px(if (k > 1) 13 else 22).toFloat())
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, px(if (tiny) 13 else 22).toFloat())
             gravity = Gravity.CENTER
         }, FrameLayout.LayoutParams(-2, -1, Gravity.END).apply { rightMargin = px(22) })
         addView(bar, FrameLayout.LayoutParams(-1, px(h), Gravity.BOTTOM))
@@ -255,15 +256,15 @@ class DeskActivity : Activity() {
                 background = hover(if (here) box(Color.argb(70, 255, 200, 130)) else null)
                 contentDescription = a?.name ?: t.pkg
                 tooltipText = contentDescription
-                val p = px(if (k > 1) 4 else 9)
+                val p = px(if (tiny) 4 else 9)
                 addView(ImageView(context).apply {
                     if (a != null) setImageDrawable(a.icon.constantState?.newDrawable(resources) ?: a.icon) else setImageResource(R.drawable.ic_windows)
                     setPadding(p, p, p, p)
                     alpha = if (t.visible) 1f else 0.6f
                 }, FrameLayout.LayoutParams(-1, -1))
-                addView(View(context).apply { setBackgroundColor(if (here) Kit.GLOW else Kit.OFF) }, FrameLayout.LayoutParams(px(if (here) 24 else 10), px(if (k > 1) 2 else 3), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+                addView(View(context).apply { setBackgroundColor(if (here) Kit.GLOW else Kit.OFF) }, FrameLayout.LayoutParams(px(if (here) 24 else 10), px(if (tiny) 2 else 3), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
                 setOnClickListener { if (here) DesktopWindows.minimize(screen, t.taskId) else DesktopWindows.raise(screen, t.taskId) }
-            }, LinearLayout.LayoutParams(px(if (k > 1) 32 else 58), -1))
+            }, LinearLayout.LayoutParams(px(if (tiny) 32 else 58), -1))
         }
     }
 

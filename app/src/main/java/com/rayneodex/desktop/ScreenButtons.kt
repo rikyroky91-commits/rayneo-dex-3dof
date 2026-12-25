@@ -66,7 +66,7 @@ object ScreenButtons {
             val r = try {
                 ShizukuBridge.service?.showButtons(
                     displayId,
-                    list.flatMap { listOf(it.x * DesktopSession.scale, it.y * DesktopSession.scale) }.toIntArray(),
+                    list.flatMap { listOf(DesktopSession.px(it.x), DesktopSession.px(it.y)) }.toIntArray(),
                     list.map { draw(it) }.toTypedArray(),
                 )
             } catch (t: Throwable) { "errore: $t" }
@@ -80,8 +80,8 @@ object ScreenButtons {
 
     private fun draw(b: Button): Bitmap {
         val k = DesktopSession.scale
-        val image = Bitmap.createBitmap(b.w * k, b.h * k, Bitmap.Config.ARGB_8888)
-        val c = Canvas(image).apply { scale(k.toFloat(), k.toFloat()) }
+        val image = Bitmap.createBitmap(DesktopSession.span(b.w), DesktopSession.span(b.h), Bitmap.Config.ARGB_8888)
+        val c = Canvas(image).apply { scale(k, k) }
         val r = b.h / 2f
         c.drawRoundRect(1f, 1f, b.w - 1f, b.h - 1f, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8A4818.toInt() })
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -162,11 +162,15 @@ object ScreenButtons {
     }
 
     private const val PICK_MS = 10_000L
-    // la barra di DeX in 4K è la metà: i pulsanti la seguono, accanto a Indietro
-    private val small get() = DesktopSession.scale > 1
-    private val PICK_W get() = if (small) 88 else 128
-    private val BAR_X get() = if (small) 104 else 190
-    private val BAR_UP get() = if (small) 27 else 48
-    private val BAR_W get() = if (small) 100 else 150
-    private val BAR_H get() = if (small) 26 else 40
+    // la barra di DeX in 2K è tre quarti e in 4K la metà ([DesktopWindows.TASKBAR_H]): i pulsanti la seguono, accanto a Indietro
+    private fun fit(normal: Int, in2k: Int, in4k: Int) = when {
+        DesktopSession.scale >= 2f -> in4k
+        DesktopWindows.TASKBAR_H < 56 -> in2k
+        else -> normal
+    }
+    private val PICK_W get() = fit(128, 112, 88)
+    private val BAR_X get() = fit(190, 148, 104)
+    private val BAR_UP get() = fit(48, 38, 27)
+    private val BAR_W get() = fit(150, 128, 100)
+    private val BAR_H get() = fit(40, 34, 26)
 }

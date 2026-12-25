@@ -1,5 +1,6 @@
 package com.rayneodex.ui
 
+import kotlin.math.roundToInt
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
@@ -53,7 +54,9 @@ import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.Gamepad
 import com.rayneodex.desktop.GlassesAudio
 import com.rayneodex.desktop.HoloDesk
+import com.rayneodex.desktop.GameLook
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.desktop.PcControl
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
 import com.rayneodex.desktop.VideoWatch
@@ -77,6 +80,7 @@ import com.rayneodex.render.HdrVeil
 import com.rayneodex.render.SpatialPresentation
 import com.rayneodex.render.SpatialRenderer
 import com.rayneodex.render.Stereo
+import com.rayneodex.shizuku.PcAct
 import com.rayneodex.shizuku.SelfStart
 import com.rayneodex.shizuku.ShizukuBridge
 import com.rayneodex.usb.GlassesImu
@@ -160,12 +164,14 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         }
         InputSender.onClicked = {
             clickedAt = SystemClock.uptimeMillis()
+            PcControl.aim()
             ui.removeCallbacks(refocus)
             ui.postDelayed(refocus, REFOCUS_MS)
         }
+        PcControl.onAct = { a -> ui.post { if (cinemaOn && (a == PcAct.FULLSCREEN || a == PcAct.CLOSE)) exitCinema() } }
         Gamepad.onStray = { ui.post { strayGamepad() } }
         VideoWatch.onVideo = { pkg, task, from -> ui.post { startCinemaFromDesktop(pkg, task, from) } }
-        ShizukuBridge.onReady = { ui.post { if (padOpen) listenKeys(true) } }
+        ShizukuBridge.onReady = { ui.post { if (padOpen) listenKeys(true); PcControl.refresh() } }
         buildUi()
 
         val filter = IntentFilter().apply {
@@ -327,6 +333,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             ScreenButtons.onPress = null
             InputSender.onClicked = null
             Gamepad.onStray = null
+            PcControl.onAct = null
             VideoWatch.onVideo = null
             FaceCamera.stop()
             ShizukuBridge.onReady = null
@@ -345,8 +352,16 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         home = HomePage(kit, this)
         settings = SettingsPage(kit, menus.settings(), ::recenterSoon, ::startTour) { group = it; showPage() }
         guide = GuidePage(kit, ::feedbackInfo, ::startTour) { guidedTest() }
+        HoloDesk.resources = resources
         HoloDesk.pages = menus.holo()
         HoloDesk.cinemaPages = menus.holoCinema()
+        HoloDesk.toggles = menus.quick()
+        HoloDesk.slides = menus.slides()
+        HoloDesk.dockStart = menus.dockStart()
+        HoloDesk.dockEnd = menus.dockEnd()
+        HoloDesk.windows = apps::open
+        HoloDesk.openApp = apps::launch
+        HoloDesk.onShow = apps::refresh
     }
 
     /** Non si ricrea la schermata: fermerebbe il desktop. */
@@ -392,7 +407,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
         HoloDesk.post = { ui.post(it) }
         HoloDesk.onHide = { window.insetsController?.hide(WindowInsets.Type.ime()) }
-        HoloDesk.info = { Temps.text().ifEmpty { "Real Dex for Glasses" } }
+        HoloDesk.info = {
+            val left = getSystemService(android.os.BatteryManager::class.java)?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 0
+            listOf(if (left in 1..100) tr("Batteria", "Battery") + " $left%" else "", Temps.brief()).filter { it.isNotEmpty() }.joinToString("  ·  ")
+        }
 
         // superficie del mouse (sopra a tutto, nascosta)
         padPreview = object : FrameLayout(this) {
@@ -508,7 +526,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** Luminosità e frequenza schermo telefono: minimo assoluto su OLED nero, normali con tastiera o pagina principale. */
     private fun applyPhoneScreenPowerMode() {
         // con le mani si scrive sulla tastiera negli occhiali: quella sul telefono può restare al buio
-        val blackIdle = padOpen && pad.blackScreen && (!imeVisible || HandInput.enabled)
+        val blackIdle = padOpen && pad.blackScreen && joypad == null && (!imeVisible || HandInput.enabled)
         window.insetsController?.let {
             if (padOpen && !imeVisible) {
                 it.hide(WindowInsets.Type.systemBars())
@@ -518,7 +536,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             }
         }
         val attrs = window.attributes
-        attrs.screenBrightness = if (blackIdle) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        attrs.screenBrightness = if (blackIdle) 0.01f else if (joypad != null) 0.2f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         attrs.preferredRefreshRate = if (blackIdle) minPhoneRefreshRate() else 0f
         window.attributes = attrs
     }
@@ -658,6 +676,27 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         openPad(air = false)
         cameraChanged()
     }
+    private var joypad: JoypadView? = null
+
+    override fun joypad() {
+        if (joypad != null) return
+        if (!padOpen) openPad(air = false)
+        stopHands()
+        HoloDesk.close()
+        AirMouse.stop() // il telefono si muove giocando
+        // toccando una finestra che vuole i tasti il fuoco passerebbe al telefono, e molti giochi si metterebbero in pausa
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        joypad = JoypadView(this) { closeJoypad(); if (padOpen) openPad(pad.airMode) }.also { root.addView(it, FrameLayout.LayoutParams(Kit.MATCH, Kit.MATCH)) }
+        applyPhoneScreenPowerMode()
+    }
+
+    private fun closeJoypad() {
+        root.removeView(joypad ?: return)
+        joypad = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        applyPhoneScreenPowerMode()
+    }
+
     /** Dal telefono si chiede ogni volta: con la camera sbagliata non si vede né la mano né il viso. */
     override fun hands() = chooseSpot()
     override fun cinema() = chooseCinemaApp()
@@ -692,6 +731,17 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun pair() = startPairing()
     override fun reconnect() = ShizukuBridge.connect()
     override fun stopDesktop() = stopAll()
+    private val apps by lazy { AppShelf(this) }
+    override fun appIcon(pkg: String) = apps.icon(pkg)
+    override val volumeLevel get() = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1).toFloat()
+
+    override fun setVolume(v: Float) {
+        val to = (v * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt()
+        if (to == audio.getStreamVolume(AudioManager.STREAM_MUSIC)) return
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, to, 0)
+        keptVolume = to // altrimenti lo si rimetterebbe com'era
+    }
+
     override val volumeNow get() = "${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}"
 
     override fun volume(up: Boolean) {
@@ -896,6 +946,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             for (w in DesktopWindows.windows.filter { it.visible && it.type == 1 }) {
                 d.append("  #${w.taskId} ${w.pkg} ${if (w.mode == 5) "finestra" else "schermo intero"} ${w.bounds.toShortString()}\n")
             }
+            d.append("Mouse e tastiera veri: ${PcControl.status}${if (GameLook.active) ", puntatore catturato da un gioco" else ""}\n")
             d.append("Display occhiali: ${glasses?.let { "${it.displayId} ${it.name}, HDR ${hdrTypes(it)}" } ?: "-"}\n")
             val desk = if (deskId >= 0) displays.getDisplay(deskId) else null
             d.append("HDR desktop: ${desk?.let { hdrTypes(it) } ?: "-"}; telefono ${hdrTypes(displays.getDisplay(Display.DEFAULT_DISPLAY))}\n")
@@ -947,7 +998,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         mainPage.clearFocus()
         imeBar.visibility = if (!cinemaOn && imeVisible) View.VISIBLE else View.GONE
         AirMouse.paused = imeVisible
-        if (air) { stopHands(); AirMouse.start(this) } else AirMouse.stop()
+        if (air && joypad == null) { stopHands(); AirMouse.start(this) } else AirMouse.stop()
         updatePhonePoseState()
         // si prende in mano il mouse guardando davanti: lo schermo si mette lì
         if (opening && black && !cinemaOn) PoseHub.recenter()
@@ -959,6 +1010,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun closePad() {
         if (!padOpen) return
         if (cinemaOn) { exitCinema(); return }
+        closeJoypad()
         padOpen = false
         stopHands()
         HoloDesk.close()
@@ -1200,7 +1252,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         leavingCinema = true
         HoloDesk.leaveCinema()
         // con le mani si continua: chiudere tutto vorrebbe dire riprendere in mano il telefono
-        if (HandInput.enabled && running) openPad(air = false) else closePad()
+        if ((HandInput.enabled || joypad != null) && running) openPad(air = false) else closePad()
         presentationFailures = 0
         focusPhone {
             leavingCinema = false
@@ -1254,7 +1306,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
 
     /** In modalità cinema o con la tastiera aperta i tasti volume restano il volume. */
-    private fun volumeIsMouse() = padOpen && resumed && !cinemaOn && !imeVisible
+    private fun volumeIsMouse() = padOpen && resumed && !cinemaOn && !imeVisible && joypad == null
 
     private fun volumeButton(up: Boolean, down: Boolean) {
         // il dito sul tasto fa sobbalzare il telefono: cursore fermo un attimo, e non è un colpetto sul retro
@@ -1334,24 +1386,41 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         return task
     }
 
-    private val refocus = Runnable {
-        if (!padOpen || cinemaOn || leavingCinema) return@Runnable
+    /** Un gioco può aver catturato il puntatore con quel clic: finché lo tiene, il fuoco resta suo. */
+    private val refocus: Runnable = Runnable {
+        if (!running || leavingCinema || InputSender.holding) return@Runnable
+        val id = if (cinemaOn) Cinema.displayId else DesktopSession.activeId
+        keyWorker.execute {
+            val playing = GameLook.check(id)
+            ui.post {
+                if (playing) {
+                    ui.removeCallbacks(lookWatch)
+                    ui.postDelayed(lookWatch, LOOK_MS)
+                } else backToPhone()
+            }
+        }
+    }
+    private val lookWatch: Runnable = Runnable { refocus.run() }
+
+    private fun backToPhone() {
+        if (!padOpen || cinemaOn || leavingCinema || joypad != null) return
         // toglierlo a metà di un trascinamento lo interrompeva: si riprova a tasto rilasciato (dragEnd richiama onClicked)
-        if (InputSender.dragging) return@Runnable
+        if (InputSender.holding) return
         // col joypad il fuoco resta dov'è stato fatto il clic (il gioco, o un menu che altrimenti si chiuderebbe):
         // i tasti volume li legge comunque il servizio
         val task = taskId
-        if (directKeys && Gamepad.connected()) {
+        // con una tastiera vera che non si può legare al desktop vale lo stesso: ciò che si scrive andrebbe perso
+        if (directKeys && (Gamepad.connected() || PcControl.needsFocus)) {
             keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             keyWorker.execute {
                 val stray = bringStray(task)
                 if (stray > 0) try { ShizukuBridge.service?.focusTask(stray) } catch (_: Throwable) {}
             }
-            return@Runnable
+            return
         }
         keyWorker.execute {
             bringStray(task)
-            if (InputSender.dragging) return@execute
+            if (InputSender.holding) return@execute
             val r = try { ShizukuBridge.service?.focusPhone(task) } catch (t: Throwable) { "$t" }
             if (r != "ok") Log.i(TAG, "fuoco dopo il clic: $r")
             ui.post { if (padOpen) keptVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) }
@@ -1371,6 +1440,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         startImu()
         updateFaceCamera()
         PoseLog.start(this)
+        PcControl.start(this)
         updatePhonePoseState()
         Recenter.showNotification(this)
         showRenderer()
@@ -1387,6 +1457,9 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         Recenter.hideNotification(this)
         ui.removeCallbacks(keepAlive)
         closePad()
+        ui.removeCallbacks(refocus)
+        ui.removeCallbacks(lookWatch)
+        PcControl.stop()
         hideRenderer()
         DesktopSession.stop()
         GlassesImu.stop()
@@ -1585,6 +1658,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 Prefs.colors = intent.getIntExtra("colori", 0).coerceIn(0, Prefs.COLORS_HDR_FULL)
                 return HdrVeil.refresh()
             }
+            if (intent.hasExtra("joypad")) return if (intent.getBooleanExtra("joypad", true)) joypad() else closeJoypad()
             val dir = getExternalFilesDir(null) ?: return
             if (intent.hasExtra("mani")) {
                 val secs = intent.getIntExtra("mani", 30).coerceIn(1, 120)
@@ -1643,6 +1717,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
         /** Attesa dopo un clic prima di riprendere il fuoco: il tempo di aprire la tastiera se si è toccato un campo. */
         private const val REFOCUS_MS = 600L
+        private const val LOOK_MS = 1500L
         private const val STRAY_MS = 5000L
 
         private const val TAG = "RayNeoDesk"

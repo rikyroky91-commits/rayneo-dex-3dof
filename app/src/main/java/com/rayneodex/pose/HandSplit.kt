@@ -16,6 +16,8 @@ class Motion {
     private val sum = FloatArray(3)
     /** Spento non costa niente. */
     @Volatile var on = false
+    /** Quanto in fretta gira la testa, in gradi al secondo. */
+    @Volatile var spin = 0f
 
     @Synchronized
     fun add(t: Long, x: Float, y: Float, z: Float) {
@@ -50,7 +52,7 @@ class Motion {
 
     companion object {
         const val STEP = 10_000_000L
-        private const val SIZE = 64
+        private const val SIZE = 80
     }
 }
 

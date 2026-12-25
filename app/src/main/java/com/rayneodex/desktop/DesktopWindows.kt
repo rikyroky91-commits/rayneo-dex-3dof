@@ -16,7 +16,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.rayneodex.IDesktopService
+import com.rayneodex.shizuku.PcAct
 import com.rayneodex.shizuku.ShizukuBridge
+import com.rayneodex.ui.Phone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
@@ -62,8 +64,8 @@ object DesktopWindows {
     )
 
     const val BAR_H = 40
-    /** La barra di DeX è alta 56 pixel veri a qualsiasi densità: in 4K è la metà, in misure logiche. */
-    val TASKBAR_H get() = 56 / DesktopSession.scale
+    /** La barra di DeX è alta 56 pixel veri a qualsiasi densità: in 4K è la metà, in misure logiche. Quella dell'app si stringe solo in 4K. */
+    val TASKBAR_H get() = if (Phone.dex || DesktopSession.scale >= 2f) DesktopSession.logical(56) else 56
     const val MODE_FULLSCREEN = 1
     const val MODE_FREEFORM = 5
 
@@ -172,11 +174,57 @@ object DesktopWindows {
         screens[DesktopSession.activeId]?.tileAll()
     }
 
+    /** Una finestra presa dalla barra del titolo: trascinandola si può passare allo schermo accanto. */
+    @Volatile var carrying = false
+        internal set
+
+    internal fun on(displayId: Int) = screens[displayId]
+
+    /** Scorciatoie della tastiera vera, sullo schermo in cui si scrive. */
+    fun shortcut(a: PcAct) {
+        val id = PcControl.typingId
+        val s = screens[id] ?: return
+        val here = DesktopSession.screens.firstOrNull { it.displayId == id } ?: return
+        when (a) {
+            PcAct.SNAP_LEFT, PcAct.SNAP_RIGHT, PcAct.SNAP_UP, PcAct.SNAP_DOWN -> s.snapBy(a.ordinal - PcAct.SNAP_LEFT.ordinal)
+            PcAct.MOVE_LEFT, PcAct.MOVE_RIGHT, PcAct.MOVE_UP, PcAct.MOVE_DOWN ->
+                beside(here, a.ordinal - PcAct.MOVE_LEFT.ordinal)?.let { s.sendTop(it) }
+            PcAct.GO_LEFT, PcAct.GO_RIGHT, PcAct.GO_UP, PcAct.GO_DOWN ->
+                beside(here, a.ordinal - PcAct.GO_LEFT.ordinal)?.let { go(it) }
+            PcAct.SWITCH_NEXT, PcAct.SWITCH_PREV -> Switcher.step(s, if (a == PcAct.SWITCH_NEXT) 1 else -1)
+            PcAct.SWITCH_DONE -> Switcher.finish(true)
+            PcAct.SWITCH_CANCEL -> Switcher.finish(false)
+            PcAct.CLOSE -> act(Act.CLOSE, s)
+            PcAct.FULLSCREEN -> act(Act.FULLSCREEN, s)
+            PcAct.DESKTOP -> s.toggleDesktop()
+            PcAct.RECENTS -> DesktopSession.key(android.view.KeyEvent.KEYCODE_APP_SWITCH)
+            PcAct.FILES -> app?.let { c ->
+                FILES.firstNotNullOfOrNull { c.packageManager.getLaunchIntentForPackage(it)?.component }?.let { DesktopSession.launch(it.flattenToString()) }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun beside(from: DesktopSession.Screen, way: Int) =
+        DesktopSession.neighbor(from, if (way == 0) -1 else if (way == 1) 1 else 0, if (way == 2) 1 else if (way == 3) -1 else 0)
+
+    /** Puntatore e tastiera su quello schermo. */
+    internal fun go(to: DesktopSession.Screen) {
+        Cursor.place(to, DesktopSession.WIDTH / 2f, DesktopSession.HEIGHT / 2f)
+        InputSender.hover()
+        PcControl.aim()
+    }
+
+    private val FILES = listOf("com.sec.android.app.myfiles", "com.google.android.apps.nbu.files", "com.google.android.documentsui", "com.android.documentsui")
+
     /** Comandi sulla finestra in uso, per chi non può centrare i pulsanti piccoli della barra del titolo. */
     enum class Act { MAXIMIZE, MINIMIZE, FULLSCREEN, NEXT, CLOSE }
 
     fun act(a: Act) {
-        val s = screens[DesktopSession.activeId] ?: return
+        act(a, screens[DesktopSession.activeId] ?: return)
+    }
+
+    private fun act(a: Act, s: ScreenWindows) {
         val w = s.windows.firstOrNull { it.visible && it.type == 1 } ?: return
         val full = w.mode == MODE_FULLSCREEN
         when (a) {
@@ -198,7 +246,8 @@ class ScreenWindows(private val app: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val worker = DesktopWindows.worker
 
-    private var displayId = -1
+    var displayId = -1
+        private set
     private var wctx: Context? = null
     private var wm: WindowManager? = null
 
@@ -281,6 +330,7 @@ class ScreenWindows(private val app: Context) {
         running = false
         paused = false
         pendingStartId = -1
+        if (drag != null) DesktopWindows.carrying = false
         drag = null
         main.removeCallbacks(poll)
         main.removeCallbacks(retryStart)
@@ -291,7 +341,9 @@ class ScreenWindows(private val app: Context) {
             outline?.let { safeRemove(w, it) }
             topStrip?.let { safeRemove(w, it) }
             pill?.let { safeRemove(w, it) }
+            switcher?.let { safeRemove(w, it) }
         }
+        switcher = null
         overlays.clear(); seen.clear(); restoreBounds.clear()
         outline = null; topStrip = null; pill = null; outlineAt = null
         wm = null; wctx = null
@@ -351,7 +403,7 @@ class ScreenWindows(private val app: Context) {
         for (line in text.lineSequence()) {
             val p = line.split('|')
             if (p.size < 6) continue
-            val b = p[4].split(',').mapNotNull { it.trim().toIntOrNull()?.div(DesktopSession.scale) }
+            val b = p[4].split(',').mapNotNull { it.trim().toIntOrNull()?.let(DesktopSession::logical) }
             if (b.size != 4) continue
             out += DesktopWindows.Win(
                 taskId = p[0].toIntOrNull() ?: continue,
@@ -449,6 +501,7 @@ class ScreenWindows(private val app: Context) {
         val recents = list.any { it.visible && it.type == TYPE_RECENTS }
         // senza finestre libere ogni app è a schermo intero: gli altri schermi restano accesi
         fullscreen = fs != null && !recents && !Desk.needsReboot
+        if (displayId == PcControl.typingId) PcControl.gameKeys(fullscreen && fs != null && VideoWatch.isGame(fs.pkg.trim()))
         syncLayers()
         ScreenButtons.update(displayId, fs == null || recents, recents)
     }
@@ -539,14 +592,14 @@ class ScreenWindows(private val app: Context) {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         if (!touchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         return WindowManager.LayoutParams(
-            r.width() * DesktopSession.scale, r.height() * DesktopSession.scale,
+            DesktopSession.span(r.width()), DesktopSession.span(r.height()),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             flags,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = r.left * DesktopSession.scale
-            y = r.top * DesktopSession.scale
+            x = DesktopSession.px(r.left)
+            y = DesktopSession.px(r.top)
             fitInsetsTypes = 0
             // Sotto 0.8 il sistema non blocca i tocchi che attraversano la finestra.
             if (!touchable) alpha = 0.8f
@@ -562,6 +615,7 @@ class ScreenWindows(private val app: Context) {
         const val TITLE = "RayNeoDesk-overlay"
         private const val KEY_STRIP = -1
         private const val KEY_PILL = -2
+        private const val KEY_SWITCHER = -3
         private const val KEY_OUTLINE = -10 // e i tre successivi, in giù
     }
 
@@ -587,6 +641,7 @@ class ScreenWindows(private val app: Context) {
         val id = displayId
         if (id < 0) return
         val all = ArrayList<Triple<Int, Rect, DeskView>>()
+        switcher?.let { all += Triple(KEY_SWITCHER, switcherAt, it) }
         pill?.let { all += Triple(KEY_PILL, pillRect(), it) }
         topStrip?.let { all += Triple(KEY_STRIP, Rect(0, 0, W, 4), it as DeskView) }
         // bordi prima delle barre: sono piccoli e stanno sopra
@@ -635,12 +690,11 @@ class ScreenWindows(private val app: Context) {
 
     private fun send(id: Int, list: Map<Int, Sprite>) {
         val svc = ShizukuBridge.service ?: return
-        val k = DesktopSession.scale
         val keys = list.keys.toList()
         val r = try {
             svc.showBars(
                 id, keys.toIntArray(),
-                keys.flatMap { list.getValue(it).rect.let { r -> listOf(r.left * k, r.top * k, r.width() * k, r.height() * k) } }.toIntArray(),
+                keys.flatMap { list.getValue(it).rect.let { r -> listOf(DesktopSession.px(r.left), DesktopSession.px(r.top), DesktopSession.span(r.width()), DesktopSession.span(r.height())) } }.toIntArray(),
                 Array(keys.size) { i -> list.getValue(keys[i]).image.takeIf { it !== sent[keys[i]]?.image } },
             )
         } catch (t: Throwable) { "errore: $t" }
@@ -746,6 +800,8 @@ class ScreenWindows(private val app: Context) {
         var moved = false
         var target: Rect? = null
         var snap = SNAP_NONE
+        /** Lo schermo accanto, quando la si porta lì. */
+        var other: ScreenWindows? = null
     }
 
     private var drag: Drag? = null
@@ -753,6 +809,7 @@ class ScreenWindows(private val app: Context) {
     fun dragBegin(taskId: Int, mask: Int, rawX: Float, rawY: Float, localX: Float, localY: Float, viewWidth: Int) {
         val start = boundsOf(taskId) ?: return
         focus(taskId)
+        DesktopWindows.carrying = mask == 0
         drag = Drag(taskId, mask, start, rawX, rawY, (localX / viewWidth.coerceAtLeast(1)).coerceIn(0f, 1f), localY)
     }
 
@@ -772,6 +829,19 @@ class ScreenWindows(private val app: Context) {
             } else {
                 Rect(d.start).apply { offset(dx, dy) }
             }
+            val away = elsewhere(rawX, rawY)
+            if (d.other !== away) (d.other ?: this).hideOutline()
+            d.other = away
+            if (away != null) {
+                // si lavora con le misure di quello schermo
+                val x = Math.floorMod(rawX.toInt(), W).toFloat()
+                val y = Math.floorMod(rawY.toInt(), H).toFloat()
+                val there = away.clampBounds(Rect(r).apply { offset((x - rawX).toInt(), (y - rawY).toInt()) })
+                d.target = there
+                d.snap = away.snapAt(x, y).takeIf { it != SNAP_NONE && away.edgeIsFree(x, y) } ?: SNAP_NONE
+                away.showOutline(Rect(if (d.snap != SNAP_NONE) snapRect(d.snap) else there).apply { top -= DesktopWindows.BAR_H })
+                return
+            }
             val target = clampBounds(r)
             d.target = target
             d.snap = snapAt(rawX, rawY)
@@ -790,9 +860,15 @@ class ScreenWindows(private val app: Context) {
         // l'ultimo spostamento può non essere arrivato: usa la posizione del rilascio
         if (commit && !rawX.isNaN()) dragMove(rawX, rawY)
         drag = null
+        DesktopWindows.carrying = false
+        d.other?.hideOutline()
         hideOutline()
         settleUntil = SystemClock.uptimeMillis() + 350
-        if (commit && d.moved) {
+        val away = d.other
+        if (commit && d.moved && away != null) {
+            val normal = restoreBounds.remove(d.taskId) ?: d.start
+            transfer(d.taskId, away, if (d.snap != SNAP_NONE) snapRect(d.snap) else d.target ?: normal, normal.takeIf { d.snap != SNAP_NONE })
+        } else if (commit && d.moved) {
             if (d.mask == 0) {
                 if (d.snap != SNAP_NONE) {
                     snapTo(d.taskId, d.snap, d.start)
@@ -807,6 +883,144 @@ class ScreenWindows(private val app: Context) {
             }
         }
         main.postDelayed({ refreshNow() }, 380)
+    }
+
+    /** Lo schermo su cui cade un punto fuori da questo, se c'è. */
+    private fun elsewhere(x: Float, y: Float): ScreenWindows? {
+        val dCol = Math.floorDiv(x.toInt(), W)
+        val dRow = -Math.floorDiv(y.toInt(), H)
+        if (dCol == 0 && dRow == 0) return null
+        val here = DesktopSession.screens.firstOrNull { it.displayId == displayId } ?: return null
+        return DesktopSession.neighbor(here, dCol, dRow)?.let { DesktopWindows.on(it.displayId) }
+    }
+
+    /** Dal lato da cui si è entrati non ci si aggancia: si è ancora in viaggio. */
+    private fun edgeIsFree(x: Float, y: Float): Boolean {
+        val here = DesktopSession.screens.firstOrNull { it.displayId == displayId } ?: return true
+        return !(x <= SNAP_EDGE && DesktopSession.neighbor(here, -1, 0) != null) &&
+            !(x >= W - 1 - SNAP_EDGE && DesktopSession.neighbor(here, 1, 0) != null) &&
+            !(y <= SNAP_EDGE && DesktopSession.neighbor(here, 0, 1) != null)
+    }
+
+    /** Porta la finestra su [to] con quelle misure; [normal] = quelle a cui tornerà togliendo l'aggancio. */
+    private fun transfer(taskId: Int, to: ScreenWindows, r: Rect, normal: Rect?) {
+        to.seen.add(taskId) // le misure le ha già
+        if (normal != null) to.restoreBounds[taskId] = Rect(normal) else to.restoreBounds.remove(taskId)
+        restoreBounds.remove(taskId)
+        val id = to.displayId
+        worker.execute {
+            try {
+                ShizukuBridge.service?.let { svc ->
+                    svc.moveTask(taskId, id)
+                    Thread.sleep(250)
+                    resize(svc, taskId, r)
+                }
+            } catch (_: Throwable) {
+            }
+            main.postDelayed({ DesktopWindows.refreshSoon() }, 150)
+        }
+    }
+
+    // ------------------------------------------------------------------ dalla tastiera vera
+
+    private fun top() = windows.firstOrNull { it.visible && it.type == TYPE_STANDARD }
+
+    private fun at(b: Rect): SnapKeys.At {
+        if (b == maxRect()) return SnapKeys.At.MAX
+        return SnapKeys.At.entries.firstOrNull { it >= SnapKeys.At.LEFT && snapRect(code(it)) == b } ?: SnapKeys.At.FREE
+    }
+
+    private fun code(a: SnapKeys.At) = when (a) {
+        SnapKeys.At.FREE -> SNAP_NONE
+        SnapKeys.At.MAX -> SNAP_MAX
+        SnapKeys.At.LEFT -> SNAP_LEFT
+        SnapKeys.At.RIGHT -> SNAP_RIGHT
+        SnapKeys.At.TOP_LEFT -> SNAP_TL
+        SnapKeys.At.TOP_RIGHT -> SNAP_TR
+        SnapKeys.At.BOTTOM_LEFT -> SNAP_BL
+        SnapKeys.At.BOTTOM_RIGHT -> SNAP_BR
+    }
+
+    /** Win + freccia: 0 = sinistra, 1 = destra, 2 = su, 3 = giù. */
+    fun snapBy(way: Int) {
+        main.post {
+            val w = top() ?: return@post
+            if (w.mode == DesktopWindows.MODE_FULLSCREEN) {
+                if (way == 3) makeWindowed(w.taskId)
+                return@post
+            }
+            run(SnapKeys.next(at(w.bounds), way), w)
+            settleUntil = SystemClock.uptimeMillis() + 350
+            main.postDelayed({ refreshNow() }, 400)
+        }
+    }
+
+    private fun run(s: SnapKeys.Step, w: DesktopWindows.Win) {
+        when (s) {
+            is SnapKeys.Snap -> snapTo(w.taskId, code(s.at), w.bounds)
+            is SnapKeys.Beyond -> {
+                val here = DesktopSession.screens.firstOrNull { it.displayId == displayId }
+                val next = here?.let { DesktopSession.neighbor(it, s.dCol, 0) }
+                val to = next?.let { DesktopWindows.on(it.displayId) }
+                if (to == null) return run(s.other, w)
+                transfer(w.taskId, to, snapRect(code(s.there)), restoreBounds[w.taskId] ?: cascadeRect())
+                DesktopWindows.go(next)
+            }
+            SnapKeys.Restore -> applyBounds(w.taskId, restoreBounds.remove(w.taskId) ?: cascadeRect())
+            SnapKeys.Minimize -> minimize(w.taskId)
+            SnapKeys.Stay -> Unit
+        }
+    }
+
+    /** Win + Maiusc + freccia: la finestra davanti va su [to], com'è. */
+    fun sendTop(to: DesktopSession.Screen) {
+        main.post {
+            val w = top()?.takeIf { it.mode == DesktopWindows.MODE_FREEFORM } ?: return@post
+            val s = DesktopWindows.on(to.displayId) ?: return@post
+            transfer(w.taskId, s, w.bounds, restoreBounds[w.taskId])
+            DesktopWindows.go(to)
+        }
+    }
+
+    /** Finestre tolte di mezzo da Win + D, dalla più bassa alla più alta. */
+    private var hiddenByDesktop: List<Int> = emptyList()
+
+    /** Win + D: tutte giù; di nuovo, tornano com'erano. */
+    fun toggleDesktop() {
+        main.post {
+            val up = windows.filter { it.visible && it.type == TYPE_STANDARD }.map { it.taskId }
+            if (up.isNotEmpty()) {
+                hiddenByDesktop = up.reversed()
+                up.forEach { minimize(it) }
+            } else {
+                hiddenByDesktop.filter { id -> windows.any { it.taskId == id } }.forEach { focus(it) }
+                hiddenByDesktop = emptyList()
+                main.postDelayed({ refreshNow() }, 300)
+            }
+        }
+    }
+
+    private var switcher: SwitcherView? = null
+    private var switcherAt = Rect()
+
+    /** Le finestre di Alt + Tab al centro dello schermo, o via con null. */
+    internal fun showSwitcher(items: List<DesktopWindows.Win>?, selected: Int) {
+        val w = wm ?: return
+        val c = wctx ?: return
+        if (items == null) {
+            switcher?.let { safeRemove(w, it) }
+            switcher = null
+            syncLayers()
+            return
+        }
+        val size = SwitcherView.size(items.size)
+        switcherAt = Rect((W - size.first) / 2, (H - size.second) / 2, (W + size.first) / 2, (H + size.second) / 2)
+        val v = switcher ?: SwitcherView(c).also {
+            if (!safeAdd(w, it, params(switcherAt))) return
+            switcher = it
+        }
+        v.set(items.map { it.pkg.trim() }, selected)
+        syncLayers()
     }
 
     private fun resizeFrom(s: Rect, mask: Int, dx: Int, dy: Int): Rect {
@@ -935,8 +1149,8 @@ class ScreenWindows(private val app: Context) {
 
     /** [r] in misure logiche. */
     private fun resize(svc: IDesktopService, taskId: Int, r: Rect) {
-        val k = DesktopSession.scale
-        svc.resizeTask(taskId, r.left * k, r.top * k, r.right * k, r.bottom * k)
+        val p = DesktopSession.px(r)
+        svc.resizeTask(taskId, p.left, p.top, p.right, p.bottom)
     }
 
     /**
@@ -1047,9 +1261,8 @@ class ScreenWindows(private val app: Context) {
     private fun setMode(taskId: Int, mode: Int, bounds: Rect?) = worker.execute {
         val svc = ShizukuBridge.service ?: return@execute
         try {
-            val k = DesktopSession.scale
-            val b = bounds ?: Rect()
-            val ok = svc.setTaskMode(taskId, mode, b.left * k, b.top * k, b.right * k, b.bottom * k)
+            val b = DesktopSession.px(bounds ?: Rect())
+            val ok = svc.setTaskMode(taskId, mode, b.left, b.top, b.right, b.bottom)
             Log.i("RayNeoDesk", "finestra $taskId ${if (mode == 1) "a schermo intero" else "in finestra"}: ${if (ok) "ok" else svc.lastError()}")
             svc.focusTask(taskId)
         } catch (t: Throwable) {

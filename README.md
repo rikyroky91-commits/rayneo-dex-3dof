@@ -49,7 +49,7 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 | ⌨️ **Type when you need to** | Touch a text field in DeX and the Samsung keyboard appears on the phone, with Esc, Tab, arrows, copy and paste. |
 | 🎬 **Watch in Cinema** | YouTube, Netflix, Prime Video, Disney+ and others open on the glasses' own display, the route Android leaves open for HDR and protected streams. The picture can still stay fixed in space. |
 | 🔊 **Hear it from the glasses** | Samsung leaves the sound on the phone. The app moves it, and leaves headphones alone. |
-| 🎮 **Play** | A Bluetooth controller's buttons go to the game instead of the phone. |
+| 🎮 **Play** | A Bluetooth controller's buttons go to the game instead of the phone. No controller? The phone can become one (new, see below). |
 
 ## New in this version
 
@@ -61,8 +61,11 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 | | |
 |---|---|
 | 🤏 **Use your hands** | No mouse, no keyboard, nothing to hold. Point at a window through the lenses and pinch to touch it. A V sign opens the context menu, three fingers go back, two hands zoom, and a keyboard appears in the glasses when you touch a text field. The phone tracks you with its front or rear camera, upright or sideways, on a stand or in your chest pocket. |
-| ☰ **Holo Desk** | A menu that floats in front of the screens. Hold a fist for a second, tap with four fingers or press ☰ in the taskbar. Windows, copy and paste, volume, screens and films, in Cinema too. |
-| 🪑 **Lean in** | Seated 6DoF: move closer or to the side and the screens stay put. The glasses have no camera, so the phone's finds your face. |
+| ☰ **A dashboard like a VR headset's** | Hold a fist for a second, tap with four fingers, press ☰ in the taskbar or Win + H. All your apps with the recent ones first, quick settings and sliders on the right, open windows at the bottom. A smaller one floats over films in Cinema. |
+| 🖱️ **A real mouse and keyboard** | Plug them in or pair them and the desk behaves like a PC: Win + arrows snaps, Alt + Tab switches, Win + E opens files, Win + D shows the desktop. In games the mouse can be captured, as on Windows. |
+| 🔎 **A 2K desktop** | 2560 × 1440 by default, drawn with a sharper filter. 900p, 1080p and 4K are in Settings. |
+| 🕹️ **The phone as a gamepad** | Hold it sideways: sticks that start where your thumbs land, triggers, buttons, and gyro aiming. Games see a real controller. |
+| 🪑 **Lean in** | Seated 6DoF, now combining the camera with the glasses' motion sensor for less lag: move closer or to the side and the screens stay put. The glasses have no camera, so the phone's finds your face. |
 | 🌌 **A room for your films** | Put a video in full screen and it moves to Cinema by itself, in a dark room lit by the colours of the film. |
 | 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |
 | 🛋️ **Sit in the VR lounge** | Swap the black for a real room: sofa, fireplace, a lake outside, lit by the colours of your screen. The lights come up as it loads. It is also the look of the app itself. |
@@ -73,11 +76,9 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 | ✋ **Drag inside web pages** | Tap, put your finger straight back down and move: it selects text and moves cards and files, without clicking them first. |
 | 🕶️ **XREAL Air, Air 2 and Air 2 Pro (experimental)** | First support for their motion sensor, written from the public protocol. **Nobody has tried it on real glasses yet**: if you own a pair, please tell us. |
 
-![Holo Desk and the keyboard, both inside the glasses](docs/screens/holo-desk.png)
+![The dashboard inside the glasses: apps, quick settings and open windows](docs/screens/holo-desk.png)
 
-*Pictures drawn by the app's own code. Below, the real Holo Desk captured from the glasses' picture, in Italian because it follows the phone's language.*
-
-![Holo Desk floating over two windows](docs/demo/holo-desk.jpg)
+*Pictures drawn by the app's own code, with sample apps.*
 
 **Your camera stays yours.** It is off until you turn on hands or seated 6DoF. Images are processed on the phone, never saved and never sent.
 
@@ -130,7 +131,8 @@ without the new look and the tutorial: uninstall the app before going back to it
 | ✅ **On the phone** | Windows, snapping and tiling, keyboard, touchpad, volume keys, scroll and zoom gestures and controller buttons (both simulated) |
 | ⚠️ **Still being judged** | How HDR looks in Cinema, protected streams while fixed in space, slow drift over long sessions, back-tap click, real games, the guided test |
 | 🧪 **In early trials** | Everything under [New in this version](#new-in-this-version): some parts tried briefly on the glasses, others not yet |
-| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge |
+| 💻 **Only on an Android 17 emulator** | The new dashboard, the 2K desktop, real mouse and keyboard shortcuts, the phone as a gamepad (without gyro) |
+| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge, the new hand and 6DoF filters |
 
 **Known limits.** The glasses run at 60 Hz from the phone. HDR and protected video cannot appear on the virtual desktop, only in Cinema.
 Netflix and similar cannot be converted to 3D by the app.

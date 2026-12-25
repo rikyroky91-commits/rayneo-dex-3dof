@@ -1,5 +1,6 @@
 package com.rayneodex.desktop
 
+import android.graphics.Rect
 import android.util.Log
 import android.view.KeyEvent
 import android.view.Surface
@@ -9,6 +10,8 @@ import com.rayneodex.Prefs
 import com.rayneodex.shizuku.ShizukuBridge
 import com.rayneodex.ui.Phone
 import java.util.concurrent.Executors
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * Il desktop virtuale: lo crea (tramite Shizuku) sulla superficie del renderer,
@@ -17,15 +20,21 @@ import java.util.concurrent.Executors
 object DesktopSession {
     /**
      * Misure «logiche» del desktop: tutta l'app ragiona in queste ([prepare]). Gli schermi veri sono [scale] volte più grandi, con
-     * la densità in proporzione (stesse grandezze, più nitide): si converte solo parlando col sistema.
+     * la densità in proporzione (stesse grandezze, più nitide): si converte solo parlando col sistema, con [px], [span] e [logical].
      */
     @Volatile var WIDTH = 1920
         private set
     @Volatile var HEIGHT = 1080
         private set
-    /** 2 = schermi in 4K. */
-    @Volatile var scale = 1
+    /** 1,33 = schermi in 2K, 2 = in 4K. */
+    @Volatile var scale = 1f
         private set
+    /** Il pixel vero di una coordinata logica: andata e ritorno danno lo stesso numero. */
+    fun px(v: Int) = (v * scale).roundToInt()
+    fun px(r: Rect) = Rect(px(r.left), px(r.top), px(r.right), px(r.bottom))
+    /** Quanto è largo o alto un disegno in pixel veri: per eccesso, così tra una barra e la sua finestra non resta una riga vuota. */
+    fun span(v: Int) = ceil(v * scale - 0.01f).toInt()
+    fun logical(px: Int) = (px / scale).roundToInt()
     /** Densità logica: ingrandisce finestre e testi, non la barra e le icone di DeX. */
     @Volatile var dpi = DPI
         private set
@@ -44,7 +53,11 @@ object DesktopSession {
         val large = Prefs.deskSize == Prefs.SIZE_LARGE
         WIDTH = if (large) 1600 else 1920
         HEIGHT = if (large) 900 else 1080
-        scale = if (Prefs.deskSize == Prefs.SIZE_4K) 2 else 1
+        scale = when (Prefs.deskSize) {
+            Prefs.SIZE_2K -> 4f / 3
+            Prefs.SIZE_4K -> 2f
+            else -> 1f
+        }
         dpi = DPI * Prefs.deskDpi / 100
         started = Prefs.deskSize to Prefs.deskDpi
         if (!Cinema.active) Cursor.setArea(WIDTH, HEIGHT)
@@ -157,7 +170,7 @@ object DesktopSession {
     }
 
     private fun create(svc: IDesktopService, screen: Screen, s: Surface, name: String): Boolean {
-        val id = svc.createDesktop(s, WIDTH * scale, HEIGHT * scale, dpi * scale, name)
+        val id = svc.createDesktop(s, px(WIDTH), px(HEIGHT), px(dpi), name)
         if (id < 0) {
             status = "errore: ${svc.lastError()}"
             return false

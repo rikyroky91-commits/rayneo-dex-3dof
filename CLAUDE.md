@@ -221,7 +221,7 @@ Niente `TaskOrganizer`: toglierebbe le finestre a SystemUI.
 - **Grandezza di DeX** (v0.1.63, `DesktopSession.prepare`): barra (56 px), menu delle app, pannello rapido e icone sono in pixel fissi a
   qualsiasi densità. Nel launcher la misura è `dimensione / density * TaskbarScale` (`getB2BDensityDimension`), e `TaskbarScale` si cambia
   solo con un permesso `signature|privileged` o con Knox (`DexManager.setDexTaskBarSize`, licenza aziendale): non percorribile. Quindi
-  crescono solo con **meno pixel**: «Barra e icone di DeX» = grandi (1600x900, +20%, **di serie**), normali (1920x1080), piccole (4K, la metà:
+  crescono solo con **meno pixel**: «Barra e icone di DeX» = grandi (1600x900, +20%, di serie fino al 2026-12-25, ora 2K), normali (1920x1080), piccole (4K, la metà:
   nel menu i nomi diventano «1…»). A 1360x765 il menu delle app esce dallo schermo. Prezzo delle icone grandi: un po' meno nitidezza.
 - «Finestre e testi (DPI)» (`Prefs.deskDpi`, 100/125/150%) ingrandisce il contenuto delle app, non barra e icone; alzandolo i nomi nel
   menu delle app si accorciano. `WIDTH`/`HEIGHT` non sono più costanti: le posizioni vanno calcolate dai bordi. In Recenti il
@@ -465,6 +465,34 @@ serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-
 - Scartato: sporgersi per ingrandire con l'accelerometro (il ritorno elastico riporta indietro lo schermo mentre si è ancora sporti).
 - Resta possibile solo la camera frontale del telefono su un supporto, da seduti (ma il telefono fa da mouse). Una fonte esterna avrà bisogno anche di filtro, ricentro e ritorno dolce quando si perde.
 
+## Come un PC: ramo `pc-vero-6dof-giochi` (2026-12-25): **test ed emulatore, mai provato su S26 Plus, DeX e occhiali**
+- **Desktop 2K di serie** (chiesto dall'utente): 2560x1440, `DesktopSession.scale` 4/3. L'app ragiona sempre a 1920x1080 logici: conversioni **solo** con
+  `DesktopSession.px/span/logical`. «Risoluzione del desktop» = 900p/1080p/2K/4K (`Prefs.deskSize`, chiave salvata `deskPixels`). Prezzo: barra e icone di DeX
+  sono in pixel fissi, quindi più piccole che a 900p. Shader con bicubico (`sharp()`), 4 letture solo quando si rimpicciolisce molto.
+- **Mouse e tastiera veri** (`shizuku/PcInput`, `Uhid`, `HidReports`, `Shortcuts`; `desktop/PcControl`, `MouseFeel`, `SnapKeys`, `Switcher`): il servizio legge
+  `/dev/input` (solo lettura, EVIOCGRAB, mai sul dispositivo di volume e accensione); scorciatoie di Windows; cattura del puntatore per i giochi.
+- **Joypad sul telefono** (`desktop/TouchPad` = conti, `ui/JoypadView` = disegno e sensori): joypad UHID legato allo schermo del gioco, mira col giroscopio
+  (`Prefs.padGyro`). Si apre da Impostazioni, Giochi e dall'Holo Desk. Prova: `am broadcast -a com.rayneodex.RECORD --ez joypad true`.
+- **3DoF/6DoF**: `pose/TurnAhead` (anticipo con l'accelerazione), `pose/HeadGlide` (camera + accelerometro degli occhiali).
+- **Mani** (riferimento Quest e Vision Pro): `HandLead` (filtro con anticipo), `HeadAim` («Come si mira»: Mano/Testa/Dito), pizzico confermato anche
+  nell'immagine (`HandPose.APART/TOUCH`), cerchio che si stringe con le dita.
+- **HDR nelle finestre del desktop: non possibile**. Su Android 17 `VirtualDisplayConfig.Builder` non ha niente per l'HDR, neanche tra i metodi nascosti:
+  i film in HDR restano nel Cinema, sullo schermo vero degli occhiali.
+- **Dashboard al posto del menu del pugno** (chiesta dall'utente: «come quella di dispositivi vr con le impostazioni rapide e le app», quello di prima era «brutto»):
+  `desktop/Dashboard.kt` (`DashLayout` = misure e tocchi, solo conti; `HoloPaint` = disegno), `ui/AppShelf` (app, icone, recenti, finestre aperte), stato in `HoloDesk`.
+  1500x800, larga 30° (`Prefs.menuDeg`, 22-38, «Grandezza del menu»): sezioni a sinistra, app al centro, 9 interruttori e 2 levette a destra, finestre aperte in basso.
+  «Ferma» vuole due tocchi. Nel Cinema resta il pannello piccolo, 1200x440. Icone solo `ic_*`, mai simboli presi dai caratteri. Voci: `Menus.holo/quick/slides/dockStart/dockEnd`.
+  Provata sull'emulatore con un secondo schermo 1920x1080 al posto degli occhiali: app, volume trascinato, sezioni, finestre in barra, tastiera, Cinema e il suo menu. Con le
+  mani solo un test (mira su ogni app). Nel registro: «menu: tocco x,y = codice».
+- **Occhiali finti sull'emulatore**: avviare il desktop e **poi** `settings put global overlay_display_devices 1920x1080/160` (prima, l'app si aprirebbe lì). Per chiudere: `settings delete`.
+- Scorciatoie provate sull'emulatore: Win+E/H/+/-, Ctrl+rotella; Win+Tab senza DeX affianca le finestre (su Samsung deve aprire Recenti). Win+R non lascia tracce: visto solo che non dà errori.
+- Da provare ancora: tastiera nel Cinema, posizione dei nostri pulsanti nella barra di DeX a 2K, dashboard con DeX e con le mani vere.
+- **Android XR** (studiato il 2026-12-25): finestre e pannelli spaziali di Jetpack XR vogliono un dispositivo con `android.software.xr.api.spatial` (Galaxy XR, XREAL AURA): S26 Plus con
+  RayNeo no. Si può usare invece **ARCore** sul telefono (S26+ è nell'elenco, con Depth): posizione vera camminando, telefono addosso e camera posteriore, testa dagli occhiali.
+  La camera è una sola: le mani dovrebbero leggere le immagini di ARCore. **Non fatto**, da decidere con l'utente. OpenXR su telefono: Monado (BSL-1.0), strada lunga.
+- **desk2xr** (GPL-3.0: solo idee, mai codice): barra di tasti Ctrl/Alt/Win bloccabili, disposizioni degli schermi salvate, finestre del PC di casa come schermi. **VertoXR** (chiuso, a
+  pagamento): lettore 180/360°, comandi vocali.
+
 ## Non ancora verificato
 - Più schermi e «avvicina/allontana» con gli occhiali **indossati** (provati con gli occhiali sul tavolo), trascinare una
   finestra da uno schermo all'altro (non c'è: si usa la freccia), temperature con più schermi sotto carico.
@@ -473,7 +501,9 @@ serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-
 - Protocollo da `william2535/ray-neo-fix`, che **non ha licenza**: non copiarne il codice.
 
 ## Build e prova
-- Niente JDK/SDK in locale: l'APK lo compila GitHub Actions a ogni push su `main` (artefatto `rayneo-desk-apk`) e lo
+- **In locale** (PC di casa, dal 2026-12-25): JDK 17 e SDK ci sono, `./gradlew assembleDebug testReleaseUnitTest`. Emulatore Android 17: parte solo con
+  `-gpu host -feature GLESDynamicVersion,GLDirectMem,HasSharedSlotsHostMemoryAllocator`; il servizio ci gira, DeX no.
+- Sugli altri PC niente JDK/SDK: l'APK lo compila GitHub Actions a ogni push su `main` (artefatto `rayneo-desk-apk`) e lo
   pubblica come **Release** `v0.1.<run>` con `RayNeoDesk.apk`; link fisso
   `releases/latest/download/RayNeoDesk.apk` (usato nel README). I push che toccano solo `*.md`/`docs/` non compilano.
   Non aggiungere `android-actions/setup-android` (fallisce: l'SDK è già sul runner).

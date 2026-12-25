@@ -32,8 +32,12 @@ object HandInput {
         val touch = PinchTouch(slop = 60f, backNs = 90_000_000L)
         val mouse = HandMouse()
         val wrist = WristScroll()
+        val head = HeadAim()
+        val spot = FloatArray(2)
         /** Scatti di rotella chiesti dal polso in questo istante. */
         var flow = 0f
+        /** Ha preso una levetta del menu: la lascia riaprendo le dita. */
+        var sliding = false
         var shape = FloatArray(42)
         var snap: SnapTargets.Box? = null
         /** Quando le dita hanno cominciato a chiudersi, e quando hanno chiuso. */
@@ -75,6 +79,9 @@ object HandInput {
         private set
     /** Il puntatore principale sta «toccando». */
     @Volatile var grabbing = false
+        private set
+    /** Quanto sono chiuse le dita del puntatore, 0..1. */
+    @Volatile var strength = 0f
         private set
     @Volatile var second: Mark? = null
         private set
@@ -230,6 +237,41 @@ object HandInput {
 
     internal fun onHands(list: List<HandTracker.Hand>, focal: Float, turn: Int, front: Boolean, t: Long) {
         if (!enabled) return
+        busy = true
+        try { read(list, focal, turn, front, t) } finally { busy = false }
+    }
+
+    @Volatile private var busy = false
+
+    /**
+     * Mira con la testa ([HeadAim]): a ogni fotogramma, non solo a ogni immagine della camera, se no girandosi il puntatore va a scatti.
+     * Dal thread del disegno: se le mani stanno lavorando si salta il giro, senza aspettare.
+     */
+    fun onHead() {
+        if (!enabled || !Prefs.headAim || busy || calibrating || glued()) return
+        synchronized(this) {
+            val t = System.nanoTime()
+            val o = hands.values.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L } ?: return
+            if (o.touch.down || o.pose.closing || o.pose.waving || !o.pose.pointing || toys?.holds(o.key) == true) return
+            byHead(o, t)
+            lastYaw = o.mouse.yaw; lastPitch = o.mouse.pitch
+            land(o, o.mouse.yaw, o.mouse.pitch, false, t)
+            show()
+        }
+    }
+
+    private fun byHead(o: One, t: Long) {
+        val gaze = PoseHub.angles() ?: return
+        o.spot[0] = o.mouse.yaw; o.spot[1] = o.mouse.pitch
+        o.head.follow(gaze[0], gaze[1], t, o.spot)
+        o.mouse.put(o.spot[0], o.spot[1])
+        keepInView(o.mouse)
+    }
+
+    /** Video del Cinema fisso davanti agli occhi: la testa non può indicare niente. */
+    private fun glued() = Cinema.active && Cinema.onGlasses && !CinemaSpatial.active
+
+    private fun read(list: List<HandTracker.Hand>, focal: Float, turn: Int, front: Boolean, t: Long) {
         synchronized(this) {
             val rot = FaceCamera.rotation() ?: return
             PoseHub.computeHead(System.nanoTime(), head, advanceFollow = false)
@@ -303,7 +345,8 @@ object HandInput {
         val was = o.pose.pinched
         val z = HandAim.depth(h.world, h.px, focal)
         // alzando la mano, o spostandola in fretta, non si clicca
-        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > (if (o.pose.calm) CALM_NS else SETTLE_NS) && (!Prefs.handMouse || o.mouse.speed < 40f))
+        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > (if (o.pose.calm) CALM_NS else SETTLE_NS) && (!Prefs.handMouse || o.mouse.speed < 40f),
+            kotlin.math.hypot(h.px[8] - h.px[16], h.px[9] - h.px[17]) * z / focal)
         if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         record?.add(h, o.pose, t)
         val facing = Prefs.cameraSpot != CameraSpot.BODY
@@ -394,8 +437,8 @@ object HandInput {
         val curl = o.pose.curl(h.world)
         if (all.holds(o.key)) {
             if (z !in 0.08f..1.2f) return true // letta male: l'oggetto resta in mano
-            val kx = (h.px[10] + h.px[18]) / 2 / focal
-            val ky = (h.px[11] + h.px[19]) / 2 / focal
+            val kx = knuckles(h, 0) / focal
+            val ky = knuckles(h, 1) / focal
             m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, false)
             keepInView(m)
             lastYaw = m.yaw; lastPitch = m.pitch
@@ -421,6 +464,9 @@ object HandInput {
         return true
     }
 
+    /** Centro delle quattro nocche, che pizzicando restano ferme: con due sole ballava di più. [axis] 0 = x, 1 = y. */
+    private fun knuckles(h: HandTracker.Hand, axis: Int) = (h.px[10 + axis] + h.px[18 + axis] + h.px[26 + axis] + h.px[34 + axis]) / 4
+
     private fun keepInView(m: HandMouse) {
         val gaze = PoseHub.angles() ?: CENTER
         val h = Prefs.hfovDeg / 2 - 0.7f
@@ -441,10 +487,11 @@ object HandInput {
         val pressed = (o.pose.pinched && wasOpen) || o.pose.flick
         aimed++
         if (pressed) pinches++
-        // nocche di indice e medio: pizzicando restano ferme
-        val kx = (h.px[10] + h.px[18]) / 2 / focal
-        val ky = (h.px[11] + h.px[19]) / 2 / focal
-        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state != WristScroll.State.NONE)
+        val lead = hands.values.takeWhile { it !== o }.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L }
+        val head = Prefs.headAim && lead == null && !glued()
+        val kx = knuckles(h, 0) / focal
+        val ky = knuckles(h, 1) / focal
+        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state != WristScroll.State.NONE || (head && !o.touch.down))
         val gaze = PoseHub.angles() ?: CENTER
         if (calibrating) {
             advise(tr("Mano vista", "Hand found"))
@@ -455,7 +502,6 @@ object HandInput {
         }
         val h2 = Prefs.hfovDeg / 2 - 0.7f
         val v2 = Prefs.hfovDeg * 9 / 32 - 0.7f
-        val lead = hands.values.takeWhile { it !== o }.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L }
         if (lead != null && !o.touch.down && !o.pose.closing && !pressed) {
             // seconda mano: accanto alla prima, dalla parte giusta, pronta per ingrandire
             val side = (m.right - lead.mouse.right) * 60f
@@ -464,15 +510,16 @@ object HandInput {
             val inView = abs(lastYaw - gaze[0]) < h2 && abs(lastPitch - gaze[1]) < v2
             if (inView) m.put(lastYaw, lastPitch) else m.put(gaze[0], gaze[1])
         }
+        if (head) { if (o.touch.down || o.pose.closing || pressed) o.head.hold() else byHead(o, System.nanoTime()) }
         // non esce mai dalla vista: al bordo si ferma, come un mouse
         m.put(m.yaw.coerceIn(gaze[0] - h2, gaze[0] + h2), m.pitch.coerceIn(gaze[1] - v2, gaze[1] + v2))
         if (lead == null) { lastYaw = m.yaw; lastPitch = m.pitch }
         ang[0] = m.yaw; ang[1] = m.pitch
         o.pose.missed?.let { Log.i("RayNeoDesk", "mani: pizzico scartato, $it"); o.pose.missed = null }
         if (rows++ % 2 == 0 || pressed) com.rayneodex.pose.Trace.add(
-            "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
+            "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d,%.2f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
                 if (o.pose.closing) 1 else 0, if (o.pose.pinched) 1 else 0, o.pose.sign, o.pose.hold, z, m.yaw, m.pitch, o.touch.x, o.touch.y,
-                if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0),
+                if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0, o.pose.flat),
         )
         if (o.pose.waving && !o.touch.down) return
         land(o, m.yaw, m.pitch, pressed, t)
@@ -511,7 +558,14 @@ object HandInput {
             if (o.touch.down) release(o)
             val inside = HoloDesk.point(yaw, pitch, head)
             if (inside) {
-                if (pressed) HoloDesk.click() else if (o.pose.pinched) HoloDesk.repeat()
+                if (pressed) {
+                    HoloDesk.click()
+                    o.sliding = HoloDesk.sliding
+                } else if (o.pose.pinched) HoloDesk.repeat()
+                else if (o.sliding) {
+                    o.sliding = false
+                    HoloDesk.drop()
+                }
                 return
             }
             HoloDesk.leave()
@@ -520,7 +574,7 @@ object HandInput {
         }
 
         val cinema = Cinema.active && Cinema.onGlasses
-        val glued = cinema && !CinemaSpatial.active // video fisso davanti agli occhi
+        val glued = glued()
         if (o.touch.down && !pressed) o.eyes.copyInto(rest) else {
             EyePosition.compute(head, System.nanoTime(), rest)
             rest.copyInto(o.eyes)
@@ -575,6 +629,8 @@ object HandInput {
                 // Il clic parte aprendo le dita: tenerle chiuse non fa una pressione lunga, che apriva il menu dell'icona col suo
                 // «Rimuovi» (2026-12-22: cancellata una cartella dal desktop). Il clic destro è la V.
                 if (o.contact < 0 && !o.pose.cancelled && !o.touch.moved && o.wrist.state != WristScroll.State.ON && t - o.pinchedAt < 2_000_000_000L) tap(o, screen)
+                // l'ultimo pezzo di strada parte insieme al dito che si alza: se no a volte la pagina si fermava di colpo invece di scivolare
+                if (o.contact >= 0 && o.touch.moved && o.touch.drag(x, y)) moveAll()
                 release(o)
             }
             // il polso scorre la pagina sotto al puntatore, che resta dov'è
@@ -687,6 +743,7 @@ object HandInput {
         val b = live.getOrNull(1)
         second = b?.let { Mark(it.screen!!, it.touch.x, it.touch.y, it.touch.down) }
         grabbing = a?.touch?.down == true
+        strength = if (grabbing) 1f else a?.pose?.strength ?: 0f
         val lead = a ?: hands.values.firstOrNull()
         shapes = if (calibrating) emptyList() else listOfNotNull(lead?.let { it to null }, b?.let { it to second }).map { (o, at) ->
             Shape(o.key, o.shape, o.pose.pinched, o.wrist.state == WristScroll.State.ON, if (o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at)

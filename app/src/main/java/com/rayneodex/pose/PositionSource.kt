@@ -72,7 +72,7 @@ object EyePosition {
             natural.position(head, nowNanos, out)
             remember(nowNanos, out)
             val extra = seat.get()!!
-            if (FaceCamera.tracker.offset(nowNanos, extra)) {
+            if (FaceCamera.tracker.offset(nowNanos, extra, out, Prefs.predictionMs / 1000f)) {
                 // gli schermi sono disegnati a 2 m: a misura vera sporgersi si nota poco. Il collo invece resta com'è: girando la
                 // testa gli schermi ondeggiavano
                 // nella stanza, con cose a un metro, a misura vera si nota eccome

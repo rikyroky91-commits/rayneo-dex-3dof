@@ -78,7 +78,7 @@ object SnapTargets {
                         null
                     }
                     if (a != null) {
-                        val k = DesktopSession.scale.toFloat()
+                        val k = DesktopSession.scale
                         val list = (0 until a.size / 4).map { Box(a[it * 4] / k, a[it * 4 + 1] / k, a[it * 4 + 2] / k, a[it * 4 + 3] / k) }
                         boxes = boxes + (display to list)
                         status = "${list.size} in ${(System.nanoTime() - t0) / 1_000_000} ms"

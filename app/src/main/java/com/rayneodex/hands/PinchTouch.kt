@@ -10,9 +10,9 @@ import kotlin.math.hypot
 class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
     /** Di quanto ci si deve spostare perché diventi un trascinamento. */
     var slop = slop
-    private val ht = LongArray(16)
-    private val hx = FloatArray(16)
-    private val hy = FloatArray(16)
+    private val ht = LongArray(48)
+    private val hx = FloatArray(48)
+    private val hy = FloatArray(48)
     private var n = 0
     private var startX = 0f
     private var startY = 0f

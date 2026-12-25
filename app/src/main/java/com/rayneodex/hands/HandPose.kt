@@ -95,12 +95,22 @@ class HandPose {
     var begun = false
         private set
 
-    /** [steady] falso = mano in volo o appena alzata: non comincia nessun pizzico.
+    private val lastFlat = FloatArray(3)
+    /** Distanza fra le punte com'è nell'immagine, in lunghezze della mano: quella vera non può essere più piccola. Negativa = non si sa. */
+    var flat = -1f
+        private set
+
+    /** Quanto sono chiuse le dita, 0..1: il puntatore si stringe con loro, così si vede il pizzico prima che valga. */
+    val strength get() = if (pinched) 1f else ((0.5f - gap) / 0.2f).coerceIn(0f, 0.9f)
+
+    /** [steady] falso = mano in volo o appena alzata: non comincia nessun pizzico. [tips] = distanza fra le punte nell'immagine, in metri.
      * [x],[y] = dove sta la mano, in metri: un gesto vale solo tenendola ferma, così spostando il puntatore non ne partono. */
-    fun update(w: FloatArray, t: Long, x: Float = 0f, y: Float = 0f, steady: Boolean = true) {
+    fun update(w: FloatArray, t: Long, x: Float = 0f, y: Float = 0f, steady: Boolean = true, tips: Float = -1f) {
         begun = false
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
         flick = false
+        lastFlat[seen % 3] = tips / hand
+        flat = if (seen < 2) tips / hand else middle(lastFlat)
         pinch(dist(w, 4, 8) / hand, t, steady)
         // chiudendo il pugno pollice e indice si toccano: non è un clic. Chi trascina può invece stringere le altre dita
         val fist = fist(w, if (pinched) 1.2f else 1.1f) && !(pinched && t - pinchedAt > 300_000_000L)
@@ -167,7 +177,7 @@ class HandPose {
      */
     private fun pinch(raw: Float, t: Long, steady: Boolean) {
         last[seen++ % 3] = raw
-        gap = if (seen < 3) raw else maxOf(minOf(last[0], last[1]), minOf(maxOf(last[0], last[1]), last[2]))
+        gap = if (seen < 3) raw else middle(last)
         pastT[past % 32] = t; pastGap[past % 32] = gap; past++
         var peak = 0f
         var before = gap
@@ -190,8 +200,11 @@ class HandPose {
             if (t - openSince >= 100_000_000L) armed = true
         } else openSince = 0L
         // da dita spalancate basta che crollino: un pizzico vero da 1,39 a 0,48 non veniva preso
-        val low = gap < CLOSE || (peak > 0.62f && gap < (peak * 0.42f).coerceIn(DIP, 0.52f))
-        if (!low) shut = 0 else if (armed && steady && ++shut >= 2) {
+        // i punti nello spazio sbagliano in profondità: se nell'immagine le punte sono lontane, non si toccano di sicuro
+        val low = flat < APART && (gap < CLOSE || (peak > 0.62f && gap < (peak * 0.42f).coerceIn(DIP, 0.52f)))
+        // chiuse nettamente per tutte e due le misure: non serve aspettare un'altra immagine
+        val sure = gap < TOUCH && flat in 0f..TOUCH
+        if (!low) shut = 0 else if (armed && steady && (++shut >= 2 || sure)) {
             pinched = true
             pinchedAt = t
             cancelled = false
@@ -322,6 +335,8 @@ class HandPose {
     /** Gesto ormai voluto: il puntatore sta fermo. Prima no: con le dita rilassate sembrava che la mano si perdesse. */
     val waving get() = sign != Sign.NONE && hold > 0.5f
 
+    private fun middle(v: FloatArray) = maxOf(minOf(v[0], v[1]), minOf(maxOf(v[0], v[1]), v[2]))
+
     private fun folded(w: FloatArray, joint: Int, tip: Int) = dist(w, 0, tip) < dist(w, 0, joint) * 1.04f
 
     private fun extended(w: FloatArray, joint: Int, tip: Int) = dist(w, 0, tip) > dist(w, 0, joint) * 1.12f
@@ -340,5 +355,9 @@ class HandPose {
         const val LOOSE = 0.68f
         /** Basta questo se un attimo prima erano ben aperte: la camera spesso non le vede toccarsi. */
         const val DIP = 0.42f
+        /** Punte lontane già nell'immagine. */
+        const val APART = 0.45f
+        /** Punte che si toccano senza dubbi. */
+        const val TOUCH = 0.24f
     }
 }

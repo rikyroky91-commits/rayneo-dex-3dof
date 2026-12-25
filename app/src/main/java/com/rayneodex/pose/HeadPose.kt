@@ -11,13 +11,15 @@ import kotlin.math.sqrt
  * ricentraggio e predizione. onSample gira nel thread USB, computeHead nel thread del renderer.
  */
 class HeadPose : PoseSource {
-    class Snapshot(val q: Quat, val wx: Float, val wy: Float, val wz: Float, val t: Long)
+    /** [acc] = come sta cambiando la velocità, vedi [TurnAhead]. */
+    class Snapshot(val q: Quat, val wx: Float, val wy: Float, val wz: Float, val t: Long, val acc: FloatArray)
 
     private class Scratch {
         val r = FloatArray(9)
         val r0 = FloatArray(9)
         val a = FloatArray(9)
         val t = FloatArray(9)
+        val turn = FloatArray(3)
     }
 
     /** Come si muove la testa, negli assi degli schermi (X destra, Y alto, Z dietro): serve a [HandSplit]. */
@@ -50,6 +52,7 @@ class HeadPose : PoseSource {
     /** Testa ferma: non si muove niente, nemmeno lo spostamento del 6DoF. */
     val still get() = hold.on
     private val filter = OrientationFilter()
+    private val ahead = TurnAhead()
     private var bias = FloatArray(3)
     private var upBody = floatArrayOf(0f, 1f, 0f)
     @Volatile private var ref = Quat()
@@ -92,6 +95,7 @@ class HeadPose : PoseSource {
             calib.reset()
             worn.reset()
             hold.reset()
+            ahead.reset()
             biasReady = false
             bias = FloatArray(3)
             sumA.fill(0.0); nA = 0
@@ -173,8 +177,10 @@ class HeadPose : PoseSource {
             rebuildMount(recenterAfter = false)
             ref = levelRef(filter.q, mount)
         }
-        snapshot = Snapshot(filter.q.copy(), wx, wy, wz, t)
+        ahead.add(wx, wy, wz, t)
+        snapshot = Snapshot(filter.q.copy(), wx, wy, wz, t, ahead.a.copyOf())
         if (motion.on) {
+            motion.spin = Math.toDegrees(sqrt(wx * wx + wy * wy + wz * wz).toDouble()).toFloat()
             // corpo → mondo, via la gravità, mondo → corpo al ricentro → assi della testa
             filter.q.toMatrix(mr)
             ref.toMatrix(mr0)
@@ -216,8 +222,9 @@ class HeadPose : PoseSource {
         val h = mount
         val r0q = ref
         val dt = ((nowNanos - s.t) / 1e9f + Prefs.predictionMs / 1000f).coerceIn(0f, 0.07f)
-        val qp = s.q * Quat.fromRotationVector(s.wx * dt, s.wy * dt, s.wz * dt)
         val w = scratch.get()!!
+        TurnAhead.turn(s.wx, s.wy, s.wz, s.acc, dt, w.turn)
+        val qp = s.q * Quat.fromRotationVector(w.turn[0], w.turn[1], w.turn[2])
         qp.toMatrix(w.r)
         r0q.toMatrix(w.r0)
         Mat3.mulAtB(w.r0, w.r, w.a)   // corpo(t) -> corpo(riferimento)

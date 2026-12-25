@@ -214,6 +214,95 @@ class SeatTrackerTest {
         assertEquals(0.10f, o.last().second[0], 0.045f)
     }
 
+    /**
+     * Telefono appoggiato, camera a 30 immagini al secondo in ritardo di 70 ms e con qualche mm di tremolio, occhiali a 60 disegni al
+     * secondo. [side] = di quanto il telefono sta di lato, in gradi. Ritorna, a ogni disegno, tempo, posizione vera e mostrata.
+     */
+    private fun stand(glasses: Boolean, secs: Double, side: Double = 0.0, head: (Double) -> DoubleArray): List<Triple<Double, DoubleArray, FloatArray>> {
+        val s = SeatTracker()
+        val h = Motion()
+        if (glasses) s.motion = h
+        val rnd = java.util.Random(11)
+        val out = ArrayList<Triple<Double, DoubleArray, FloatArray>>()
+        val r = phone(60.0, side)
+        val a = side * PI / 180
+        // il telefono gira attorno a chi guarda: sta sempre a mezzo metro dal viso
+        val from = doubleArrayOf(-sin(a) * -0.45, cos(a) * -0.45, 0.25)
+        for (i in 0 until (secs / 0.002).toInt()) {
+            val t = i * 0.002
+            val ns = 1_000_000_000L + (t * 1e9).toLong()
+            val e = 0.004
+            val x0 = head(t - e); val x1 = head(t); val x2 = head(t + e)
+            val acc = DoubleArray(3) { (x0[it] - 2 * x1[it] + x2[it]) / (e * e) + 0.15 * rnd.nextGaussian() }
+            // errore del sensore più mezzo grado di inclinazione sbagliata
+            h.add(ns, (acc[0] + 0.12).toFloat(), (acc[2] - 0.05).toFloat(), (-acc[1] + 0.09).toFloat())
+            if (i % 17 == 0 && t > 0.1) {
+                val at = head(t - 0.07)
+                val d0 = DoubleArray(3) { from[it] + at[it] }
+                val d = DoubleArray(3) { c -> (0..2).sumOf { r[it * 3 + c] * d0[it] } }
+                d[1] -= 0.12
+                val z = d[2] + 0.004 * rnd.nextGaussian()
+                s.sample(r, ((-d[0] + 0.0012 * rnd.nextGaussian()) / d[2]).toFloat(), ((-d[1] + 0.0012 * rnd.nextGaussian()) / d[2]).toFloat(), z.toFloat(), ns - 70_000_000L, zero)
+            }
+            if (i % 8 == 0) {
+                val o = FloatArray(3)
+                s.offset(ns, o)
+                out += Triple(t, doubleArrayOf(x1[0], x1[2], -x1[1]), o)
+            }
+        }
+        return out
+    }
+
+    private fun error(o: List<Triple<Double, DoubleArray, FloatArray>>, from: Double) = kotlin.math.sqrt(o.filter { it.first > from }
+        .map { (_, x, y) -> (0..2).sumOf { (x[it] - y[it]) * (x[it] - y[it]) } }.average())
+
+    /** Ci si sporge a destra, avanti e in alto, più volte. */
+    private fun lean(t: Double) = doubleArrayOf(
+        move(t % 6, 2.0, 0.7, 0.12) - move(t % 6, 4.5, 0.8, 0.12), move(t % 6, 3.0, 0.8, 0.10) - move(t % 6, 4.5, 0.8, 0.10), move(t % 6, 2.4, 0.6, 0.05) - move(t % 6, 4.5, 0.8, 0.05))
+
+    @Test
+    fun conGliOcchialiLoSpostamentoNonInsegue() {
+        val old = error(stand(false, 20.0) { lean(it) }, 1.9)
+        val new = error(stand(true, 20.0) { lean(it) }, 1.9)
+        println("6DoF, errore efficace in mm: solo camera %.1f, con gli occhiali %.1f".format(old * 1000, new * 1000))
+        assertTrue("da $old a $new", new < old * 0.6)
+    }
+
+    @Test
+    fun telefonoDiLatoGliAssiSiRaddrizzano() {
+        val old = error(stand(false, 40.0, 30.0) { lean(it) }, 25.0)
+        val new = error(stand(true, 40.0, 30.0) { lean(it) }, 25.0)
+        println("telefono a 30° di lato, mm: solo camera %.1f, con gli occhiali %.1f".format(old * 1000, new * 1000))
+        assertTrue("da $old a $new", new < old * 0.5)
+    }
+
+    @Test
+    fun aTestaFermaNonTrema() {
+        val o = stand(true, 12.0) { doubleArrayOf(0.0, 0.0, 0.0) }.filter { it.first > 3 }
+        val step = o.zipWithNext { a, b -> (0..2).maxOf { abs(a.third[it] - b.third[it]) } }
+        println("ferma, mm: scarto massimo %.1f, passo massimo %.2f".format(o.maxOf { it.third.maxOf { v -> abs(v) } } * 1000, step.max() * 1000))
+        assertTrue(o.all { it.third.all { v -> abs(v) < 0.012f } })
+        assertTrue(step.max() < 0.0015f)
+    }
+
+    /** Se gli accelerometri raccontano altro (occhiali su un treno) si torna alla sola camera. */
+    @Test
+    fun seNonVannoDAccordoValeLaCamera() {
+        val a = SeatAngle()
+        val m = Motion()
+        val rnd = java.util.Random(5)
+        var wander = 0.0
+        for (i in 0 until 12_000) {
+            val t = i * 0.005
+            val ns = 1_000_000_000L + (t * 1e9).toLong()
+            wander += 0.02 * (rnd.nextGaussian() * 6 - wander)
+            m.add(ns, wander.toFloat() * 3, 0f, (rnd.nextGaussian() * 0.2).toFloat())
+            if (i % 7 == 0) a.seen((0.1 * sin(t * 4)).toFloat(), 0f, ns, m)
+        }
+        assertTrue("accordo ${a.agree}", !a.fits)
+        assertEquals(0f, a.angle, 0f)
+    }
+
     @Test
     fun unSaltoNonMuoveLoSchermo() {
         val s = SeatTracker()

@@ -130,6 +130,25 @@ class HandsTest {
         see(.07f, 10); h.update(hand(.08f, fingers = false, index = false), t + 1); assertFalse(h.pointing) // pugno
     }
 
+    /** La distanza vista nell'immagine conferma o smentisce quella nello spazio. */
+    @Test
+    fun lImmagineConfermaIlPizzico() {
+        fun after(gap: Float, tips: Float, times: Int): HandPose {
+            val h = HandPose()
+            var t = 0L
+            repeat(12) { t += 25_000_000L; h.update(hand(.08f, fingers = false), t, tips = .07f) }
+            repeat(times) { t += 25_000_000L; h.update(hand(gap, fingers = false), t, tips = tips) }
+            return h
+        }
+        assertFalse("punte lontane nell'immagine: non si toccano", after(.02f, .055f, 8).pinched)
+        assertTrue("nette per tutte e due: vale alla seconda immagine", after(.015f, .012f, 2).pinched)
+        assertFalse("una sola lettura sbagliata no", after(.015f, .012f, 1).pinched)
+        assertFalse("senza conferma se ne aspetta un'altra", after(.015f, .03f, 2).pinched)
+        assertTrue(after(.015f, .03f, 3).pinched)
+        assertEquals(1f, after(.015f, .012f, 3).strength, 0f)
+        assertEquals(0f, after(.08f, .07f, 3).strength, 0f)
+    }
+
     /** Pizzicando in fretta si raccoglie tutta la mano: vale se si riapre subito e resta ferma (letto il 2026-12-22). */
     @Test
     fun ilPizzicoConLaManoRaccoltaVale() {

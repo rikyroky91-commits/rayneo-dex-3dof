@@ -62,6 +62,9 @@ object Temps {
         glasses?.let { tr("occhiali", "glasses") + " ${it.roundToInt()}°" },
     ).joinToString(" · ")
 
+    /** Una sola temperatura, per i menu: quella che si sente in mano, o quella della batteria. */
+    fun brief(): String = (skin ?: battery)?.let { "${it.roundToInt()}°" }.orEmpty()
+
     /** 0 normale, 1 caldo (Android inizia a rallentare: superficie da 40°), 2 troppo caldo (da 45°). */
     fun level(): Int {
         val s = skin ?: battery ?: return 0

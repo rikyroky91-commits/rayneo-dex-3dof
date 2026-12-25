@@ -43,16 +43,27 @@ object Prefs {
     @Volatile var invertGyro = false
     @Volatile var phoneFallback = true
     @Volatile var touchSensitivity = 1.6f
+    /** Mouse e tastiera veri comandano il desktop negli occhiali, non il telefono. */
+    @Volatile var pcInput = true
+    @Volatile var mouseSpeed = 1f
     /** Mouse aereo: pixel del desktop per grado di rotazione del telefono (a velocità media). */
     @Volatile var airGain = 30f
-    /** Grandezza di DeX: barra, menu e icone sono in pixel fissi, quindi crescono con meno pixel (e in 4K si dimezzano). */
+    /** Risoluzione del desktop: 1600x900, 1080p, 2K, 4K. Barra, menu e icone di DeX sono in pixel fissi, quindi crescono con meno pixel. */
     const val SIZE_LARGE = 0
     const val SIZE_NORMAL = 1
-    const val SIZE_4K = 2
+    const val SIZE_2K = 2
+    const val SIZE_4K = 3
+    /** Non più «deskSize»: lì è rimasto salvato il 1600x900 che era di serie, e il 2K (2026-12-25) non sarebbe mai arrivato. */
+    private const val DESK_KEY = "deskPixels"
     /** Come [deskDpi], vale dal prossimo avvio del desktop. */
-    @Volatile var deskSize = SIZE_LARGE
-    /** Densità delle finestre in percentuale: 100, 125 o 150. */
+    @Volatile var deskSize = SIZE_2K
+    /** Densità delle finestre in percentuale: 75, 100, 125 o 150. */
     @Volatile var deskDpi = 100
+    /** Joypad sul telefono (ui/JoypadView): mira col giroscopio, 0 = mai, 1 = tenendo LT, 2 = sempre. */
+    @Volatile var padGyro = 1
+    /** Larghezza della dashboard, in gradi. */
+    @Volatile var menuDeg = 30f
+    @Volatile var padGyroSpeed = 1f
     /** Mouse aereo: il cursore segue sempre il telefono; se falso, solo col pollice appoggiato. */
     @Volatile var airAlways = true
     /** Nel Cinema il cursore si muove col telefono (true) o col dito sul touchpad (false). */
@@ -109,6 +120,8 @@ object Prefs {
     @Volatile var phoneInHand = false
     /** Le mani muovono il puntatore come un mouse; spento = va dove punta il dito (serve l'allineamento). */
     @Volatile var handMouse = true
+    /** Il puntatore va dove guarda la testa e la mano pizzica soltanto (hands/HeadAim); vale solo con [handMouse]. */
+    @Volatile var headAim = false
     @Volatile var handGain = 1f
     /** Pizzico tenuto + polso piegato = rotella (hands/WristScroll). */
     @Volatile var wristScroll = true
@@ -166,10 +179,15 @@ object Prefs {
         invertGyro = p.getBoolean("invertGyro", invertGyro)
         phoneFallback = p.getBoolean("phoneFallback", phoneFallback)
         touchSensitivity = p.getFloat("touchSensitivity", touchSensitivity)
+        pcInput = p.getBoolean("pcInput", pcInput)
+        mouseSpeed = p.getFloat("mouseSpeed", mouseSpeed).coerceIn(0.2f, 5f)
         airGain = p.getFloat("airGain", airGain)
+        menuDeg = p.getFloat("menuDeg", menuDeg).coerceIn(22f, 38f)
+        padGyro = p.getInt("padGyro", padGyro).coerceIn(0, 2)
+        padGyroSpeed = p.getFloat("padGyroSpeed", padGyroSpeed).coerceIn(0.3f, 4f)
         airAlways = p.getBoolean("airAlways", airAlways)
-        deskSize = p.getInt("deskSize", deskSize).coerceIn(SIZE_LARGE, SIZE_4K)
-        deskDpi = p.getInt("deskDpi", deskDpi).coerceIn(100, 150)
+        deskSize = p.getInt(DESK_KEY, deskSize).coerceIn(SIZE_LARGE, SIZE_4K)
+        deskDpi = p.getInt("deskDpi", deskDpi).coerceIn(75, 150)
         cinemaAir = p.getBoolean("cinemaAir", cinemaAir)
         backTapLevel = p.getInt("backTapLevel", backTapLevel)
         secondFingerClick = p.getBoolean("secondFingerClick", secondFingerClick)
@@ -190,6 +208,7 @@ object Prefs {
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
         handMouse = p.getBoolean("handMouse", handMouse)
+        headAim = p.getBoolean("headAim", headAim)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
@@ -223,9 +242,14 @@ object Prefs {
             ?.putBoolean("invertGyro", invertGyro)
             ?.putBoolean("phoneFallback", phoneFallback)
             ?.putFloat("touchSensitivity", touchSensitivity)
+            ?.putBoolean("pcInput", pcInput)
+            ?.putFloat("mouseSpeed", mouseSpeed)
             ?.putFloat("airGain", airGain)
+            ?.putInt("padGyro", padGyro)
+            ?.putFloat("menuDeg", menuDeg)
+            ?.putFloat("padGyroSpeed", padGyroSpeed)
             ?.putBoolean("airAlways", airAlways)
-            ?.putInt("deskSize", deskSize)
+            ?.putInt(DESK_KEY, deskSize)
             ?.putInt("deskDpi", deskDpi)
             ?.putBoolean("cinemaAir", cinemaAir)
             ?.putInt("backTapLevel", backTapLevel)
@@ -246,6 +270,7 @@ object Prefs {
             ?.putFloat("cinemaDeg", cinemaDeg)
             ?.putInt("seatLevel", seatLevel)
             ?.putBoolean("handMouse", handMouse)
+            ?.putBoolean("headAim", headAim)
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
             ?.putFloat("wristSpeed", wristSpeed)

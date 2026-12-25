@@ -156,8 +156,9 @@ object FaceCamera : SensorEventListener {
         latest = null
         tracker.reset()
         phoneMotion.on = held
-        GlassesImu.pose.motion.on = held
+        GlassesImu.pose.motion.on = held || seat
         tracker.inHand = null
+        tracker.motion = null
         try {
             val id = cm.cameraIdList.firstOrNull {
                 cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
@@ -450,7 +451,7 @@ object FaceCamera : SensorEventListener {
             if (GlassesImu.pose.recenters != centred) { centred = GlassesImu.pose.recenters; centredAt = now }
             // e l'immagine è di qualche decina di ms fa
             if (now - centredAt < 250_000_000L) tracker.recenter()
-        }
+        } else tracker.motion = if (GlassesImu.isStreaming() && GlassesImu.pose.calibrated) GlassesImu.pose.motion else null
         tracker.sample(m, ix, iy, z, t, neck, front)
         if (t - logAt > 5_000_000_000L) {
             logAt = t

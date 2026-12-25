@@ -54,6 +54,7 @@ object Cinema {
         val id = target.displayId
         displayId = id
         onGlasses = glasses
+        PcControl.aim()
         appName = name
         taskId = -1
         failed = false
@@ -119,6 +120,7 @@ object Cinema {
         status = ""
         DesktopWindows.setPaused(false)
         Cursor.setArea(DesktopSession.WIDTH, DesktopSession.HEIGHT)
+        PcControl.aim()
 
         val wm = cursorWm
         val v = cursorView
@@ -151,9 +153,8 @@ object Cinema {
     }
 
     private fun window(svc: com.rayneodex.IDesktopService, task: Int) {
-        val k = DesktopSession.scale
-        val w = DesktopSession.WIDTH * k
-        val h = DesktopSession.HEIGHT * k
+        val w = DesktopSession.px(DesktopSession.WIDTH)
+        val h = DesktopSession.px(DesktopSession.HEIGHT)
         svc.setTaskMode(task, DesktopWindows.MODE_FREEFORM, w / 8, h / 9, w * 7 / 8, h * 5 / 6)
     }
 
