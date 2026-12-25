@@ -30,6 +30,9 @@ To ask for permission, open an issue in this repository. Permission is valid onl
 - **Third-party components** keep their own licences, listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md). Nothing here limits the
   rights those licences give you over those components. In particular, for the library under LGPL-3.0 you may modify that
   library for your own use, combine it with the app, and reverse engineer the app to debug such modifications.
+- **ARCore.** The app includes ARCore functionality provided by Google, used only for walk-around 6DoF. Use of ARCore functionality is
+  subject to the then-current versions of the [Google Terms of Service](https://policies.google.com/terms) and the
+  [Google Privacy Policy](https://policies.google.com/privacy).
 - **GitHub's Terms of Service** let other GitHub users view this repository and fork it inside GitHub. They give no other right to
   use, change or distribute the code.
 - **Rights the law gives you** and that cannot be waived, such as quotation or interoperability where they apply.

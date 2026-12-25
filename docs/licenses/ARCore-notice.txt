@@ -1,0 +1,18 @@
+ARCore SDK for Android
+Copyright 2017 Google LLC
+
+Real Dex for Glasses includes the ARCore SDK, unmodified, and uses it only for walk-around 6DoF.
+
+Use of the ARCore SDK is subject to:
+  - the Google APIs Terms of Service       https://developers.google.com/terms
+  - the ARCore Additional Terms of Service https://developers.google.com/ar/develop/terms
+
+This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the
+Google Privacy Policy: https://policies.google.com/privacy
+
+Use of ARCore functionality is subject to the then-current versions of:
+  - the Google Terms of Service            https://policies.google.com/terms
+  - the Google Privacy Policy              https://policies.google.com/privacy
+
+"Google Play Services for AR" is a separate app by Google, installed or updated from the Google Play Store. It is not part of this
+package. Its own open source notices are shown by that app.

@@ -420,5 +420,46 @@ class PagesTest {
         HoloDesk.visible = false
     }
 
+    /** Col 6DoF ci si sposta: il menu resta dov'è, e la mano lo trova lo stesso. */
+    @Test
+    fun menuGiustoAncheSpostandosi() {
+        val menus = Menus(host)
+        HoloDesk.post = { it() }
+        HoloDesk.pages = menus.holo()
+        dashboard(menus, ApplicationProvider.getApplicationContext<Context>())
+        HoloDesk.visible = true
+        val level = Prefs.neckLevel
+        Prefs.neckLevel = 2
+        fun eyes(yaw: Double, pitch: Double): FloatArray {
+            // girando la testa gli occhi si spostano di una ventina di centimetri
+            val a = Math.toRadians(yaw); val b = Math.toRadians(pitch)
+            val r = doubleArrayOf(Math.cos(a), -Math.sin(a) * Math.sin(b), Math.sin(a) * Math.cos(b), 0.0, Math.cos(b), Math.sin(b), -Math.sin(a), -Math.cos(a) * Math.sin(b), Math.cos(a) * Math.cos(b))
+            return FloatArray(3).also { com.rayneodex.pose.EyePosition.compute(FloatArray(9) { i -> r[i].toFloat() }, System.nanoTime(), it) }
+        }
+        val opened = eyes(50.0, 0.0)
+        HoloDesk.show()
+        val now = eyes(-60.0, 25.0)
+        assertTrue("gli occhi si sono spostati davvero", Math.hypot((now[0] - opened[0]).toDouble(), (now[2] - opened[2]).toDouble()) > 0.2)
+        val tilt = Math.toRadians(-1.5)
+        val half = Math.tan(Math.toRadians(Prefs.menuDeg / 2.0))
+        val head = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+        for (i in 0 until 18) {
+            val b = DashLayout.app(i)
+            val u = (b.cx / 750.0 - 1) * half
+            val v = (1 - b.cy / 400.0) * half * 800 / 1500
+            val x = opened[0] - now[0] + HoloDesk.DIST * u
+            val y = opened[1] - now[1] + HoloDesk.DIST * (v * Math.cos(tilt) + Math.sin(tilt))
+            val far = -(opened[2] - now[2]) + HoloDesk.DIST * (Math.cos(tilt) - v * Math.sin(tilt))
+            assertTrue(HoloDesk.point(Math.toDegrees(Math.atan2(x, far)).toFloat(), Math.toDegrees(Math.atan2(y, Math.hypot(x, far))).toFloat(), head))
+            assertEquals(b.cx, HoloDesk.x, 1f)
+            assertEquals(b.cy, HoloDesk.y, 1f)
+        }
+        HoloDesk.close()
+        HoloDesk.visible = false
+        Prefs.neckLevel = 0
+        com.rayneodex.pose.EyePosition.compute(head, System.nanoTime(), FloatArray(3))
+        Prefs.neckLevel = level
+    }
+
     private var stopped = 0
 }

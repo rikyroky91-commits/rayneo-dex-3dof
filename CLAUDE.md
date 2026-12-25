@@ -488,8 +488,21 @@ serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-
 - Scorciatoie provate sull'emulatore: Win+E/H/+/-, Ctrl+rotella; Win+Tab senza DeX affianca le finestre (su Samsung deve aprire Recenti). Win+R non lascia tracce: visto solo che non dà errori.
 - Da provare ancora: tastiera nel Cinema, posizione dei nostri pulsanti nella barra di DeX a 2K, dashboard con DeX e con le mani vere.
 - **Android XR** (studiato il 2026-12-25): finestre e pannelli spaziali di Jetpack XR vogliono un dispositivo con `android.software.xr.api.spatial` (Galaxy XR, XREAL AURA): S26 Plus con
-  RayNeo no. Si può usare invece **ARCore** sul telefono (S26+ è nell'elenco, con Depth): posizione vera camminando, telefono addosso e camera posteriore, testa dagli occhiali.
-  La camera è una sola: le mani dovrebbero leggere le immagini di ARCore. **Non fatto**, da decidere con l'utente. OpenXR su telefono: Monado (BSL-1.0), strada lunga.
+  RayNeo no. Al suo posto **ARCore** sul telefono, qui sotto. OpenXR su telefono: Monado (BSL-1.0), strada lunga.
+- **6DoF camminando con ARCore** (chiesto dall'utente il 2026-12-25; `pose/ArBody`, `BodyWalk`, `MainActivity.startWalk`): telefono al petto, camera posteriore in fuori. ARCore dà la posizione
+  del telefono, la rotazione resta quella degli occhiali. **Provato solo con una camminata simulata nei test e, sull'emulatore, il percorso senza ARCore: mai una sessione vera.**
+  - Collo = telefono + leva (21 cm su, 14 indietro); l'angolo tra petto e testa si impara confrontando gli accelerometri degli occhiali con la camera (`SeatAngle`). In simulazione: errore
+    medio 5,5 mm, massimo 11; senza accelerometri 12 e 25.
+  - **Solo a telefono indossato** (`worn`, schermo bloccato): in mano, come mouse, muoverebbe gli schermi. Il centro si mette da solo quando il telefono sta in piedi e fermo 1,3 s (`Worn`), con una
+    vibrazione. Uscendo tornano camera, 6DoF e «telefono in mano» di prima (`beforeWalk`).
+  - Oltre una certa distanza gli schermi vengono dietro (`BodyWalk.Zone`), nel Cinema prima che sul desktop. Se la camera non vede si resta dov'era; ritrovata, si rientra piano.
+  - La camera è una sola: con le mani accese le immagini arrivano da ARCore (`Listener.image`), senza vista allargata: la mano va tenuta più davanti al petto. Senza ARCore le mani usano la camera di sempre.
+  - Dagli occhiali si accende solo se ARCore e permesso ci sono già (`walkReady`): installazione e permessi si chiedono dal telefono. Prova: `am broadcast -a com.rayneodex.RECORD --ez cammina true`.
+  - SDK fermo alla **1.51.0** apposta: quelli più nuovi vogliono una versione di «Google Play Services per AR» più recente. L'avviso su ARCore e privacy (`arNotice`) dev'essere visibile nell'app: lo
+    chiedono i termini di Google. Non toglierlo da Guida, impostazione e finestra iniziale.
+  - Menu, tastiera e messaggi si aprono attorno agli occhi (`HoloDesk.from`), non al centro della stanza.
+  - Da provare: tracciamento vero al petto, ritardo, calore, mani e ARCore insieme (fotogrammi), vibrazione di partenza, distanze delle zone.
+  - `-Pabi=x86_64` compila per l'emulatore con l'APK di ARCore per emulatori (non scaricato: serve il sì dell'utente).
 - **desk2xr** (GPL-3.0: solo idee, mai codice): barra di tasti Ctrl/Alt/Win bloccabili, disposizioni degli schermi salvate, finestre del PC di casa come schermi. **VertoXR** (chiuso, a
   pagamento): lettore 180/360°, comandi vocali.
 

@@ -36,6 +36,8 @@ class NeckModel(private val scale: () -> Float) : PositionSource {
 /** Sceglie la fonte della posizione e la tiene in limiti sicuri: lo schermo è a 2 m, non ci si deve finire dentro. */
 object EyePosition {
     private const val MAX = 0.9f
+    /** Camminando: poco oltre [BodyWalk.Zone], che trascina gli schermi prima. */
+    private const val MAX_WALK = 2.3f
     private val neck = NeckModel { if (Prefs.neckLevel >= 2) 2f else 1f }
 
     private val natural = NeckModel { 1f }
@@ -59,7 +61,22 @@ object EyePosition {
         else for (k in 0..2) out[k] = neckV[best * 3 + k]
     }
 
+    private val last = FloatArray(3)
+
+    /** Dove stanno gli occhi, nelle misure degli schermi: menu e tastiera si aprono attorno a qui, non attorno al punto di partenza. */
+    fun last(out: FloatArray) = synchronized(last) { last.copyInto(out) }
+
+    /** Fin dove ci si può allontanare camminando, in metri. */
+    fun zone() = if (com.rayneodex.desktop.Cinema.active && com.rayneodex.desktop.Cinema.onGlasses) {
+        if (Prefs.inRoom) BodyWalk.CINEMA_ROOM else BodyWalk.CINEMA
+    } else if (Prefs.inRoom) BodyWalk.ROOM else BodyWalk.DESK
+
     fun compute(head: FloatArray, nowNanos: Long, out: FloatArray) {
+        place(head, nowNanos, out)
+        synchronized(last) { out.copyInto(last) }
+    }
+
+    private fun place(head: FloatArray, nowNanos: Long, out: FloatArray) {
         // con «Segui la testa» lo schermo non è fermo nello spazio: lo spostamento non ha senso
         if (PoseHub.follows) {
             out.fill(0f)
@@ -67,7 +84,14 @@ object EyePosition {
         }
         val room = Prefs.inRoom
         val seated = Prefs.seatLevel > 0 && FaceCamera.following
-        if (seated) {
+        val walking = seated && FaceCamera.walking
+        if (walking) {
+            // facendo dei passi la misura dev'essere quella vera, se no gli schermi scivolerebbero sul pavimento
+            natural.position(head, nowNanos, out)
+            remember(nowNanos, out)
+            val step = seat.get()!!
+            if (FaceCamera.walk.offset(nowNanos, step, out, Prefs.predictionMs / 1000f)) for (i in 0..2) out[i] += step[i]
+        } else if (seated) {
             // il collo risponde subito; la camera, più lenta, aggiunge quello che il collo non spiega
             natural.position(head, nowNanos, out)
             remember(nowNanos, out)
@@ -86,6 +110,7 @@ object EyePosition {
             return
         }
         if (room) for (i in 0..2) out[i] /= com.rayneodex.vr.Toys.UNIT
-        for (i in 0..2) out[i] = if (out[i].isFinite()) out[i].coerceIn(-MAX, MAX) else 0f
+        val max = if (walking) MAX_WALK else MAX
+        for (i in 0..2) out[i] = if (out[i].isFinite()) out[i].coerceIn(-max, max) else 0f
     }
 }

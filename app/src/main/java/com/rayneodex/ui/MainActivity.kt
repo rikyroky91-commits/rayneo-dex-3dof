@@ -63,6 +63,7 @@ import com.rayneodex.desktop.VideoWatch
 import com.rayneodex.desktop.GlassesSize
 import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandInput
+import com.rayneodex.pose.ArCore
 import com.rayneodex.pose.FaceCamera
 import com.rayneodex.shown
 import com.rayneodex.R
@@ -270,10 +271,12 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         if (requestCode == CAMERA_REQUEST) {
             if (!FaceCamera.allowed(this)) {
                 handsWanted = false
+                walkWanted = 0L
                 Prefs.seatLevel = 0
                 Prefs.save()
                 showPage(true)
             } else if (handsWanted) startHands()
+            else if (walkWanted != 0L) startWalk()
             updateFaceCamera()
             return
         }
@@ -292,6 +295,16 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun onResume() {
         super.onResume()
         resumed = true
+        // si torna dalla schermata di Google che installa ARCore
+        val waited = SystemClock.elapsedRealtime() - walkWanted
+        if (walkWanted != 0L && walkAway && FaceCamera.allowed(this)) when (ArCore.install(this, false)) {
+            ArCore.State.READY -> { walkWanted = 0L; if (waited < 300_000) startWalk() }
+            ArCore.State.MISSING -> {}
+            else -> {
+                walkWanted = 0L
+                android.widget.Toast.makeText(this, shown(com.rayneodex.pose.ArBody.NOT_READY), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         updateFaceCamera()
         scheduleTickIfNeeded()
         updatePhonePoseState()
@@ -299,6 +312,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     override fun onPause() {
         super.onPause()
+        walkAway = true
         resumed = false
         FaceCamera.stop()
         ui.removeCallbacks(tick)
@@ -650,7 +664,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         val settling = System.nanoTime() - GlassesImu.startedAt < 60_000_000_000L
         val g = GlassesImu.pose.gyroDeg
         val still = Math.sqrt((g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).toDouble()) < 20.0
-        val lost = settling && still && DesktopSession.screens.size == 1 && // con più schermi si guarda di lato apposta
+        val lost = settling && still && !FaceCamera.walking && DesktopSession.screens.size == 1 && // con più schermi si guarda di lato apposta
              angles != null && GlassesImu.isStreaming() &&
             Math.cos(Math.toRadians(angles[0].toDouble())) * Math.cos(Math.toRadians(angles[1].toDouble())) < 0.82 // > 35°
         lostTicks = if (lost) lostTicks + 1 else 0
@@ -665,10 +679,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun useShizuku() = ShizukuBridge.connectShizuku().also {
         android.widget.Toast.makeText(this, shown(ShizukuBridge.status), android.widget.Toast.LENGTH_LONG).show()
     }
-    override fun air() = openPad(air = true)
-    override fun touch() = openPad(air = false)
+    override fun air() { unwear(); openPad(air = true) }
+    override fun touch() { unwear(); openPad(air = false) }
     /** Touchpad e 6DoF insieme, col telefono in mano e la lettura delle mani spenta. */
     override fun startInHand() {
+        unwear()
         Prefs.phoneInHand = true
         if (Prefs.seatLevel == 0) Prefs.seatLevel = 1
         Prefs.save()
@@ -676,12 +691,110 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         openPad(air = false)
         cameraChanged()
     }
+
+    /** Telefono addosso, con lo schermo bloccato: solo così la camera posteriore dice dove si cammina. */
+    private var worn = false
+    /** Da quando si aspetta il permesso della camera o l'installazione di ARCore; 0 = no. */
+    private var walkWanted = 0L
+    /** La schermata di Google si è aperta davvero: fino ad allora [onResume] non vuol dire che si è tornati. */
+    private var walkAway = false
+
+    /** Camera, 6DoF e telefono in mano com'erano prima di camminare: tolto il telefono dal petto si torna lì, camera spenta compresa. */
+    private var beforeWalk: Triple<Int, Int, Boolean>? = null
+
+    private fun unwear() {
+        worn = false
+        beforeWalk?.let { (spot, seat, inHand) ->
+            beforeWalk = null
+            Prefs.cameraSpot = spot
+            Prefs.seatLevel = seat
+            Prefs.phoneInHand = inHand
+            Prefs.save()
+        }
+        lockPad()
+    }
+
+    private fun lockPad() {
+        if (Prefs.cameraSpot != CameraSpot.BODY) worn = false
+        pad.locked = worn
+        pad.hands = HandInput.enabled
+    }
+
+    override val walkReady get() = FaceCamera.allowed(this) && ArCore.state(this) == ArCore.State.READY
+
+    /** Dal telefono: prima si dice come funziona, e che dentro c'è un pezzo di Google (lo chiedono i termini di ARCore). */
+    override fun walk() {
+        if (ArCore.state(this) == ArCore.State.NO) return noArCore()
+        AlertDialog.Builder(this)
+            .setTitle(tr("6DoF camminando", "Walk-around 6DoF"))
+            .setMessage(
+                tr("Metti il telefono al petto (taschino o laccio al collo) con la camera posteriore libera e in avanti. Guarda dritto e resta fermo finché vibra: da lì puoi camminare e gli schermi restano nella stanza. Il desktop si comanda con le mani, o con mouse e tastiera veri.\n\nGli occhiali coprono una parte della vista: guarda sempre dove metti i piedi.", "Wear the phone on your chest (pocket or lanyard) with the rear camera clear and facing forward. Look straight ahead and stand still until it vibrates: from there you can walk and the screens stay in the room. Control the desktop with your hands, or with a real mouse and keyboard.\n\nThe glasses cover part of your view: always watch where you step.") +
+                    "\n\n" + arNotice(),
+            )
+            .setPositiveButton(tr("Comincia", "Start")) { _, _ -> startWalk() }
+            .setNegativeButton(tr("Annulla", "Cancel"), null)
+            .show()
+    }
+
+    private fun noArCore() = android.widget.Toast.makeText(this, tr("Questo telefono non è fra quelli previsti da ARCore di Google", "Google's ARCore does not support this phone"), android.widget.Toast.LENGTH_LONG).show()
+
+    /** Anche dagli occhiali, dove compare solo se [walkReady]: niente finestre sul telefono. */
+    override fun startWalk() {
+        walkWanted = 0L
+        if (!FaceCamera.allowed(this)) {
+            walkWanted = SystemClock.elapsedRealtime()
+            return askCamera()
+        }
+        if (ArCore.state(this) != ArCore.State.READY) when (ArCore.install(this, true)) {
+            ArCore.State.READY -> {}
+            ArCore.State.MISSING -> {
+                walkWanted = SystemClock.elapsedRealtime()
+                walkAway = false
+                return
+            }
+            else -> return noArCore()
+        }
+        if (beforeWalk == null) beforeWalk = Triple(Prefs.cameraSpot, Prefs.seatLevel, Prefs.phoneInHand)
+        Prefs.phoneInHand = false
+        Prefs.cameraSpot = CameraSpot.BODY
+        if (Prefs.seatLevel == 0) Prefs.seatLevel = 1
+        Prefs.save()
+        openPad(air = false)
+        worn = true
+        FaceCamera.stop()
+        FaceCamera.again()
+        lockPad()
+        if (HandInput.enabled) HandInput.start()
+        updateFaceCamera()
+    }
+
+    /** Il telefono è al suo posto: si parte da qui, con una vibrazione per chi non lo vede. */
+    private fun wornNow() {
+        if (!running || !worn) return
+        val before = GlassesImu.pose.recenters
+        PoseHub.recenter()
+        Log.i(TAG, "telefono indossato: ricentro")
+        val until = SystemClock.elapsedRealtime() + 2_000
+        // il ricentro aspetta che la testa sia ferma: chi sente vibrare si muove, quindi prima dev'essere avvenuto
+        ui.post(object : Runnable {
+            override fun run() {
+                if (!worn) return
+                if (GlassesImu.isStreaming() && GlassesImu.pose.recenters == before && SystemClock.elapsedRealtime() < until) {
+                    ui.postDelayed(this, 50)
+                    return
+                }
+                getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+                    ?.vibrate(android.os.VibrationEffect.createOneShot(180, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+        })
+    }
     private var joypad: JoypadView? = null
 
     override fun joypad() {
         if (joypad != null) return
         if (!padOpen) openPad(air = false)
         stopHands()
+        unwear()
         HoloDesk.close()
         AirMouse.stop() // il telefono si muove giocando
         // toccando una finestra che vuole i tasti il fuoco passerebbe al telefono, e molti giochi si metterebbero in pausa
@@ -750,6 +863,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
 
     override fun cameraChanged() {
+        beforeWalk = beforeWalk?.let { Triple(it.first, Prefs.seatLevel, Prefs.phoneInHand) } // scelto adesso: vale anche dopo
+        FaceCamera.again()
         if (Prefs.seatLevel > 0 && !FaceCamera.allowed(this)) askCamera() else updateFaceCamera()
         if (Prefs.seatLevel > 0) PoseHub.recenter()
     }
@@ -770,8 +885,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         PoseHub.recenter() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
         com.rayneodex.pose.Trace.start(this)
         HandInput.start()
-        pad.locked = Prefs.cameraSpot == CameraSpot.BODY
-        pad.hands = true
+        worn = true // se la camera scelta non è quella addosso, lockPad lo toglie
+        lockPad()
         updateFaceCamera()
     }
 
@@ -797,10 +912,12 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** Cambiata la posizione del telefono: altra camera, e la mira va rifatta. */
     override fun spotChanged() {
-        pad.locked = HandInput.enabled && Prefs.cameraSpot == CameraSpot.BODY
-        pad.hands = HandInput.enabled
+        beforeWalk = null
+        if (HandInput.enabled) worn = true
+        lockPad()
         if (HandInput.enabled) HandInput.start()
         FaceCamera.stop()
+        FaceCamera.again()
         updateFaceCamera()
     }
 
@@ -810,8 +927,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun stopHands() {
         if (!HandInput.enabled) return
         HandInput.stop()
-        pad.locked = false
-        pad.hands = false
+        lockPad()
         updateFaceCamera()
     }
 
@@ -829,8 +945,9 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun updateFaceCamera() {
         val seat = Prefs.seatLevel > 0
         FaceCamera.onBlind = { ui.post { otherCamera() } }
+        FaceCamera.onWorn = { ui.post { wornNow() } }
         FaceCamera.onRetune = { ui.post { FaceCamera.stop(); updateFaceCamera() } }
-        if (running && resumed && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled) else FaceCamera.stop()
+        if (running && resumed && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled, worn) else FaceCamera.stop()
     }
 
     /** I sensori di posa del telefono servono solo per l'anteprima senza occhiali. */
@@ -918,7 +1035,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 else -> shown(PoseHub.sourceName())
             },
         )
-        if (Prefs.seatLevel > 0) sb.line(
+        if (Prefs.seatLevel > 0 && Prefs.cameraSpot == CameraSpot.BODY && !Prefs.phoneInHand) sb.line(
+            if (FaceCamera.walking && FaceCamera.seen > 0.8f) GOOD else WARN, tr("6DoF camminando", "Walk-around 6DoF"),
+            if (running) shown(FaceCamera.status) else tr("Parte col desktop", "Starts with the desktop"),
+        ) else if (Prefs.seatLevel > 0) sb.line(
             if (FaceCamera.running && FaceCamera.seen > 0.8f) GOOD else WARN, if (FaceCamera.inHand) tr("6DoF, telefono in mano", "6DoF, phone in hand") else tr("6DoF da seduti", "Seated 6DoF"),
             if (!FaceCamera.running) (if (running) shown(FaceCamera.status) else tr("Parte col desktop", "Starts with the desktop"))
             else "${shown(FaceCamera.status)}, ${(FaceCamera.seen * 100).toInt()}%, ${(FaceCamera.distance * 100).toInt()} cm",
@@ -1013,6 +1133,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         closeJoypad()
         padOpen = false
         stopHands()
+        unwear()
+        updateFaceCamera()
         HoloDesk.close()
         listenKeys(false)
         ui.removeCallbacks(refocus)
@@ -1658,6 +1780,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 Prefs.colors = intent.getIntExtra("colori", 0).coerceIn(0, Prefs.COLORS_HDR_FULL)
                 return HdrVeil.refresh()
             }
+            if (intent.hasExtra("cammina")) return if (intent.getBooleanExtra("cammina", true)) startWalk() else closePad()
             if (intent.hasExtra("joypad")) return if (intent.getBooleanExtra("joypad", true)) joypad() else closeJoypad()
             val dir = getExternalFilesDir(null) ?: return
             if (intent.hasExtra("mani")) {

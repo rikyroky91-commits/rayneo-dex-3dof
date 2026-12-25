@@ -40,6 +40,12 @@ class GuidePage(private val k: Kit, private val info: () -> String = { "" }, pri
             tr("Due pugni", "Two fists") to tr("Puntatore perso? Guarda dritto e tieni chiuse tutte e due le mani: torna al centro.", "Lost the pointer? Look straight ahead and hold both fists: it returns to the centre."),
             tr("Scrivere", "Typing") to tr("Tocca un campo di testo: la tastiera compare negli occhiali, sotto allo schermo.", "Touch a text field: the keyboard appears in the glasses, below the screen."),
         )),
+        Topic(R.drawable.ic_walk, tr("Muoversi: 6DoF", "Moving around: 6DoF"), listOf(
+            tr("Seduti", "Seated") to tr("Telefono davanti a te o in mano: la camera guarda dov'è il viso. Ti sporgi e gli schermi restano fermi.", "Phone in front of you or in your hand: the camera looks for your face. Lean and the screens stay put."),
+            tr("Camminando", "Walking") to tr("Telefono al petto, camera posteriore libera e in avanti. Da Inizio tocca «6DoF camminando», indossalo, guarda dritto e resta fermo finché vibra. Poi cammina: gli schermi restano nella stanza, e se ti allontani troppo ti vengono dietro.", "Phone on your chest, rear camera clear and facing forward. Tap “Walk-around 6DoF” on Home, wear it, look straight ahead and stand still until it vibrates. Then walk: the screens stay in the room, and if you go too far they come along."),
+            tr("Serve luce", "It needs light") to tr("La camera deve vedere la stanza: al buio, coperta o davanti a una parete vuota gli schermi restano fermi rispetto a te finché non si ritrova.", "The camera must see the room: in the dark, covered or facing a blank wall, the screens stay fixed to you until it finds its place again."),
+            "ARCore" to arNotice(),
+        )),
         Topic(R.drawable.ic_windows, tr("Finestre e schermi", "Windows and screens"), listOf(
             tr("Barra", "Title bar") to tr("Trascinala per spostare; contro un bordo si aggancia a metà o a un quarto.", "Drag it to move; against an edge it snaps to a half or a quarter."),
             tr("Freccia", "Arrow") to tr("Manda la finestra sullo schermo accanto.", "Sends the window to the next screen."),

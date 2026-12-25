@@ -18,6 +18,7 @@ import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandAim
 import com.rayneodex.hands.HandInput
 import com.rayneodex.hands.HoloKeys
+import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.shizuku.ShizukuBridge
 import com.rayneodex.tr
@@ -118,6 +119,9 @@ object HoloDesk {
         private set
     @Volatile var yaw = 0f
         private set
+    /** Dov'erano gli occhi aprendolo: sta davanti a loro anche se ci si è allontanati dal centro (6DoF). */
+    val from = FloatArray(3)
+    private val eye = FloatArray(3)
     @Volatile var x = W / 2f
         private set
     @Volatile var y = H / 2f
@@ -155,6 +159,7 @@ object HoloDesk {
     fun showKeyboard() {
         if (!visible || message != null) return
         yaw = if (flat != null) 0f else PoseHub.angles()?.get(0) ?: 0f
+        EyePosition.last(from)
         layer = HoloKeys.LETTERS
         shift = false
         keys = HoloKeys.layout(layer, shift)
@@ -287,6 +292,7 @@ object HoloDesk {
         val gaze = if (flat != null) null else PoseHub.angles()
         yaw = gaze?.get(0) ?: 0f
         menuTilt = ((gaze?.get(1) ?: 0f) - MENU_DOWN).coerceIn(-32f, 15f)
+        EyePosition.last(from)
         keyboard = false
         page = 0
         appPage = 0
@@ -323,6 +329,7 @@ object HoloDesk {
             keyboard = false
             over = false
             yaw = 0f
+            EyePosition.last(from)
         } else {
             frame = null
             clearPanel()
@@ -354,9 +361,16 @@ object HoloDesk {
         val far = cos(a) * cos(p)
         val z = far * cos(t) + sin(p) * sin(t)
         if (z < 0.2) return false
+        // gli occhi intanto possono essersi spostati: stessi assi, stesso raddrizzamento
+        EyePosition.last(eye)
+        val ex = eye[0] - from[0]; val ey = eye[1] - from[1]; val ez = eye[2] - from[2]
+        val y0 = Math.toRadians(yaw.toDouble())
+        val ahead = ex * sin(y0) - ez * cos(y0)
+        val reach = (DIST - (ahead * cos(t) + ey * sin(t))) / z / DIST
+        if (reach < 0.1) return false
         val half = tan(Math.toRadians(deg / 2.0))
-        val u = sin(a) * cos(p) / z / half
-        val v = (sin(p) * cos(t) - far * sin(t)) / z / (half * height / width)
+        val u = (sin(a) * cos(p) * reach + (ex * cos(y0) + ez * sin(y0)) / DIST) / half
+        val v = ((sin(p) * cos(t) - far * sin(t)) * reach + (ey * cos(t) - ahead * sin(t)) / DIST) / (half * height / width)
         return land(((u + 1) / 2 * width).toFloat(), ((1 - v) / 2 * height).toFloat())
     }
 

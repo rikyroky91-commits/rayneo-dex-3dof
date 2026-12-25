@@ -66,6 +66,7 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 | 🔎 **A 2K desktop** | 2560 × 1440 by default, drawn with a sharper filter. 900p, 1080p and 4K are in Settings. |
 | 🕹️ **The phone as a gamepad** | Hold it sideways: sticks that start where your thumbs land, triggers, buttons, and gyro aiming. Games see a real controller. |
 | 🪑 **Lean in** | Seated 6DoF, now combining the camera with the glasses' motion sensor for less lag: move closer or to the side and the screens stay put. The glasses have no camera, so the phone's finds your face. |
+| 🚶 **Walk around it** | Wear the phone on your chest, rear camera facing out, and take a few steps: the screens stay where they are in the room, and come along if you go too far. Position comes from Google's ARCore, rotation from the glasses. Works together with your hands. **Not yet tried on a real phone.** |
 | 🌌 **A room for your films** | Put a video in full screen and it moves to Cinema by itself, in a dark room lit by the colours of the film. |
 | 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |
 | 🛋️ **Sit in the VR lounge** | Swap the black for a real room: sofa, fireplace, a lake outside, lit by the colours of your screen. The lights come up as it loads. It is also the look of the app itself. |
@@ -80,7 +81,11 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 
 *Pictures drawn by the app's own code, with sample apps.*
 
-**Your camera stays yours.** It is off until you turn on hands or seated 6DoF. Images are processed on the phone, never saved and never sent.
+**Your camera stays yours.** It is off until you turn on hands or 6DoF. The app processes images on the phone, never saves them and never sends them.
+
+Walk-around 6DoF only: this application runs on [Google Play Services for AR](https://play.google.com/store/apps/details?id=com.google.ar.core) (ARCore), which is
+provided by Google and governed by the [Google Privacy Policy](https://policies.google.com/privacy). While that mode is on, ARCore uses the camera and the phone's
+sensors. Never turn it on and ARCore never starts.
 
 ## What you need
 
@@ -89,6 +94,8 @@ and [every feature below says whether it has been tried on real glasses](#what-h
   lack it. The first time, restart the phone once so apps can open in windows. On Xiaomi also turn on *USB debugging (Security settings)*, on OPPO,
   OnePlus and realme *Disable permission monitoring*. This leaves two of Android's developer settings on: `enable_freeform_support` and `force_resizable_activities`.
 - **RayNeo Air 4 Pro** glasses. XREAL Air, Air 2 and Air 2 Pro are experimental and untested. Without them you get a 3D preview on the phone.
+- For walk-around 6DoF, a [phone supported by ARCore](https://developers.google.com/ar/devices) (the S26+ is) and a chest pocket or lanyard. The glasses cover part of your
+  view: watch where you step.
 - **Wi-Fi** the first time and after each reboot, to turn on the app's own service. No other app needed. If you already use
   [Shizuku](https://shizuku.rikka.app/), that works too.
 
@@ -132,7 +139,7 @@ without the new look and the tutorial: uninstall the app before going back to it
 | ⚠️ **Still being judged** | How HDR looks in Cinema, protected streams while fixed in space, slow drift over long sessions, back-tap click, real games, the guided test |
 | 🧪 **In early trials** | Everything under [New in this version](#new-in-this-version): some parts tried briefly on the glasses, others not yet |
 | 💻 **Only on an Android 17 emulator** | The new dashboard, the 2K desktop, real mouse and keyboard shortcuts, the phone as a gamepad (without gyro) |
-| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge, the new hand and 6DoF filters |
+| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge, the new hand and 6DoF filters, walk-around 6DoF (tested only in a simulated walk) |
 
 **Known limits.** The glasses run at 60 Hz from the phone. HDR and protected video cannot appear on the virtual desktop, only in Cinema.
 Netflix and similar cannot be converted to 3D by the app.

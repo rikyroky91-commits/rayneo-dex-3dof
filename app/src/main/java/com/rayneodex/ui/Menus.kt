@@ -36,6 +36,10 @@ interface MenuHost {
     fun reconnect()
     fun startHands()
     fun startInHand()
+    /** 6DoF camminando: [walk] spiega e chiede dal telefono, [startWalk] parte subito e vale anche dagli occhiali. */
+    fun walk() {}
+    fun startWalk() {}
+    val walkReady: Boolean get() = false
     /** Il telefono fa da joypad. */
     fun joypad() {}
     fun spotChanged()
@@ -58,6 +62,9 @@ interface MenuHost {
     fun statusText(): CharSequence
     fun detailsText(): CharSequence
 }
+
+/** Avviso chiesto da Google a chi usa ARCore: dev'essere ben visibile. */
+fun arNotice() = tr("Questa applicazione usa Google Play Services per AR (ARCore), fornito da Google e regolato dalle Norme sulla privacy di Google (policies.google.com/privacy).", "This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the Google Privacy Policy (policies.google.com/privacy).")
 
 /** Tutte le voci dell'app, in un posto solo: pagina Impostazioni e Holo Desk usano le stesse [Prefs]. */
 class Menus(private val host: MenuHost) {
@@ -135,6 +142,7 @@ class Menus(private val host: MenuHost) {
         )),
         Group(R.drawable.ic_head, tr("Movimento della testa", "Head movement"), tr("Sporgersi, avvicinarsi, fluidità", "Leaning, getting closer, smoothness"), listOf(
             Item.Pick(tr("6DoF da seduti", "Seated 6DoF"), tr("Ti sporgi e gli schermi restano dove sono. Usa la camera solo per sapere dov'è il viso: niente viene salvato.", "Lean and the screens stay where they are. Uses the camera only to know where your face is: nothing is saved."), options = seat, get = { Prefs.seatLevel }) { Prefs.seatLevel = it; host.cameraChanged() },
+            Item.Act(tr("6DoF camminando", "Walk-around 6DoF"), tr("Telefono al petto con la camera posteriore in avanti: fai dei passi e gli schermi restano nella stanza. Se ti allontani troppo ti vengono dietro. Scalda e consuma più del 6DoF da seduti. ", "Phone on your chest with the rear camera facing forward: walk and the screens stay in the room. If you go too far they come along. Uses more battery and heat than seated 6DoF. ") + arNotice(), { tr("Comincia", "Start") }) { host.walk() },
             Item.Toggle(tr("Telefono in mano", "Phone in hand"), tr("Per il 6DoF col telefono usato come trackpad o mouse: distingue i movimenti del telefono da quelli della testa. Spento: telefono appoggiato davanti a te. Con le mani accese non vale.", "For 6DoF while the phone is your trackpad or mouse: tells the phone's movements from your head's. Off: phone resting in front of you. Not used while hands are on."), get = { Prefs.phoneInHand }) { Prefs.phoneInHand = it; host.cameraChanged() },
             Item.Pick(tr("Profondità girando la testa", "Depth when turning your head"), tr("Imita lo spostamento degli occhi attorno al collo. Non usa la camera.", "Mimics how your eyes move around your neck. Does not use the camera."), options = neck, get = { Prefs.neckLevel }) { Prefs.neckLevel = it },
             Item.Toggle(tr("Risposta più pronta", "Quicker response"), tr("Disegna ogni immagine all'ultimo momento utile. Spegnila solo se vedi scatti.", "Draws each picture at the last possible moment. Turn off only if you see stutter."), true, { Prefs.lateDraw }) { Prefs.lateDraw = it },
@@ -153,7 +161,7 @@ class Menus(private val host: MenuHost) {
             Item.Live(tr("Scorciatoie da tastiera", "Keyboard shortcuts")) { shortcuts },
         )),
         Group(R.drawable.ic_hand, tr("Mani e camera", "Hands and camera"), tr("Tutto con le mani, senza toccare altro", "Everything with your hands, nothing to touch"), listOf(
-            Item.Pick(tr("Dove sta il telefono", "Where the phone is"), tr("In verticale o in orizzontale se ne accorge da solo. Vale anche per il 6DoF da seduti, che addosso non funziona: serve vedere il viso.", "Upright or sideways, it works that out by itself. Also applies to seated 6DoF, which cannot work on your chest: it needs to see your face."),
+            Item.Pick(tr("Dove sta il telefono", "Where the phone is"), tr("In verticale o in orizzontale se ne accorge da solo. Vale anche per il 6DoF: davanti a te vede quanto ti sporgi, addosso vede dove cammini.", "Upright or sideways, it works that out by itself. Also applies to 6DoF: in front of you it sees how you lean, on your chest it sees where you walk."),
                 options = spots, get = { Prefs.cameraSpot.coerceAtLeast(0) }) { Prefs.cameraSpot = it; host.spotChanged() },
             Item.Act(tr("Usa le mani", "Use your hands"), tr("Le immagini della camera restano sul telefono e non vengono salvate.", "Camera images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
             Item.Pick(tr("Come si mira", "How you aim"), tr("Mano: si muove come un mouse. Testa: guardi una cosa e pizzichi, con la mano comoda in basso purché la camera la veda; per trascinare tieni il pizzico e muovi la mano. Dito: il puntatore va dove punta l'indice, ma va allineato e trema di più.", "Hand: it moves like a mouse. Head: look at something and pinch, with your hand resting low as long as the camera sees it; to drag, keep pinching and move your hand. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more."),
@@ -238,6 +246,7 @@ class Menus(private val host: MenuHost) {
                 Tile(R.drawable.ic_magnet, { tr("Aggancio: ", "Snap: ") + lower(snap[Prefs.snapLevel]) }, { Prefs.snapLevel > 0 }) { save { Prefs.snapLevel = next(Prefs.snapLevel, snap) } },
                 Tile(R.drawable.ic_target, { tr("Mira: ", "Aim: ") + lower(aims[if (!Prefs.handMouse) 2 else if (Prefs.headAim) 1 else 0]) }, { Prefs.headAim }) { save { Prefs.headAim = !Prefs.headAim }; if (!Prefs.handMouse) save { Prefs.handMouse = true } },
                 Tile(R.drawable.ic_hand, { tr("Mostra le mani", "Show hands") }, { Prefs.showHands }) { save { Prefs.showHands = !Prefs.showHands } },
+                Tile(R.drawable.ic_walk, { if (host.walkReady) tr("6DoF camminando", "Walk-around 6DoF") else tr("6DoF camminando: dal telefono", "Walk-around 6DoF: from the phone") }, { FaceCamera.walking }, close = host.walkReady) { if (host.walkReady) host.startWalk() },
                 Tile(R.drawable.ic_camera, { spotNames[Prefs.cameraSpot.coerceAtLeast(0)] }) {
                     // «addosso» si sceglie solo dal telefono: preso per sbaglio qui, le mani non si vedrebbero più
                     save { Prefs.cameraSpot = if (Prefs.cameraSpot > 0) 0 else 1 }
@@ -265,7 +274,7 @@ class Menus(private val host: MenuHost) {
     /** Impostazioni rapide, sempre in vista a destra: nove al massimo. */
     fun quick(): List<Tile> = listOf(
         Tile(R.drawable.ic_hand, { tr("Mani", "Hands") }, { HandInput.enabled }, close = true) { if (HandInput.enabled) HandInput.recalibrate() else host.startHands() },
-        Tile(R.drawable.ic_seated, { if (FaceCamera.following && FaceCamera.seen < 0.2f) tr("Viso?", "Face?") else "6DoF" }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
+        Tile(R.drawable.ic_seated, { if (!FaceCamera.following || FaceCamera.seen > 0.2f) "6DoF" else if (FaceCamera.walking) tr("Stanza?", "Room?") else tr("Viso?", "Face?") }, { Prefs.seatLevel > 0 }) { save { Prefs.seatLevel = next(Prefs.seatLevel, seat) }; host.cameraChanged() },
         Tile(R.drawable.ic_follow, { tr("Mi seguono", "Follow me") }, { Prefs.smoothFollow }) { save { Prefs.smoothFollow = !Prefs.smoothFollow }; PoseHub.recenter() },
         Tile(R.drawable.ic_sofa, { tr("Salotto", "Lounge") }, { Prefs.vrRoom }) { save { Prefs.room(!Prefs.vrRoom) } },
         Tile(R.drawable.ic_colors, { if (Prefs.colors == 0) tr("Colori", "Colours") else colors[Prefs.colors] }, { Prefs.colors > 0 }) { save { Prefs.colors = next(Prefs.colors, colors) }; HdrVeil.refresh() },

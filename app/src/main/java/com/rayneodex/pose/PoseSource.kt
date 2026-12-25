@@ -81,7 +81,7 @@ object PoseHub {
         resetFollow()
         GlassesImu.pose.recenter()
         phone?.recenter()
-        FaceCamera.tracker.recenter()
+        FaceCamera.recenter()
     }
 
     private fun resetFollow() {

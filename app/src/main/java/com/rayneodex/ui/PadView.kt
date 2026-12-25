@@ -61,15 +61,24 @@ class PadView(
             invalidate()
         }
 
-    /** Telefono addosso: la stoffa tocca lo schermo, quindi conta solo il tocco con tre dita per uscire. */
+    /** Telefono addosso: la stoffa tocca lo schermo, quindi contano solo il tocco con tre dita per uscire e due dita ferme per ricentrare. */
     var locked = false
+        set(value) {
+            field = value
+            shownAt = SystemClock.uptimeMillis()
+            invalidate()
+        }
     private var lockedPointers = 0
 
     private fun lockedTouch(e: MotionEvent) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { lockedPointers = 1; downAt = e.eventTime }
             MotionEvent.ACTION_POINTER_DOWN -> lockedPointers = max(lockedPointers, e.pointerCount)
-            MotionEvent.ACTION_UP -> if (lockedPointers == 3 && e.eventTime - downAt < 250) onExit()
+            MotionEvent.ACTION_UP -> {
+                val ms = e.eventTime - downAt
+                if (lockedPointers == 3 && ms < 250) onExit()
+                else if (lockedPointers == 2 && ms in 500..2500) onRecenter()
+            }
         }
     }
 
@@ -197,6 +206,15 @@ class PadView(
                 "",
                 tr("tocco con 3 dita sul telefono = esci", "tap the phone with 3 fingers = exit"),
             )
+            locked -> listOf(
+                tr("Metti il telefono al petto, camera posteriore libera e in avanti.", "Wear the phone on your chest, rear camera clear and facing forward."),
+                tr("Guarda dritto e resta fermo: quando vibra sei al centro.", "Look straight ahead and stand still: when it vibrates you are centred."),
+                tr("Poi fai dei passi: gli schermi restano nella stanza.", "Then walk: the screens stay in the room."),
+                tr("Guarda sempre dove metti i piedi.", "Always watch where you step."),
+                "",
+                tr("2 dita ferme = ricentra", "2 fingers held still = recenter"),
+                tr("tocco con 3 dita sul telefono = esci", "tap the phone with 3 fingers = exit"),
+            )
             airMode -> listOf(
                 if (Prefs.airAlways) tr("Muovi il telefono: il puntatore segue.", "Move the phone: the pointer follows.")
                 else tr("Tieni il pollice sullo schermo e muovi il telefono.", "Keep your thumb on the screen and move the phone."),
@@ -206,7 +224,7 @@ class PadView(
         }
         val lh = 58f
         var y = height / 2f - (lines.size * lh) / 2f
-        canvas.drawText(if (hands) tr("Mani", "Hands") else if (airMode) tr("Mouse aereo", "Air mouse") else "Touchpad", width / 2f, y - 36f, title)
+        canvas.drawText(if (hands) tr("Mani", "Hands") else if (locked) tr("6DoF camminando", "Walk-around 6DoF") else if (airMode) tr("Mouse aereo", "Air mouse") else "Touchpad", width / 2f, y - 36f, title)
         y += 36f
         for (l in lines) {
             text.textSize = 40f

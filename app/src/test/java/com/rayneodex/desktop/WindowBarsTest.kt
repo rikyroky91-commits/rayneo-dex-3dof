@@ -26,7 +26,7 @@ class WindowBarsTest {
     private val windows = ScreenWindows(app)
 
     @After
-    fun comePrima() { Prefs.deskSize = Prefs.SIZE_NORMAL; DesktopSession.prepare() }
+    fun comePrima() { Prefs.deskSize = Prefs.SIZE_2K; DesktopSession.prepare() }
 
     @Test
     fun laBarraSiDisegnaSenzaFinestra() {

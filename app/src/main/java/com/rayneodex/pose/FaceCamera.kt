@@ -36,6 +36,8 @@ import kotlin.math.sin
  * Camera del telefono, frontale o posteriore ([Prefs.cameraSpot]), per il 6DoF da seduti e per le mani. Il viso lo trova la camera stessa (statistiche di
  * Camera2) e l'app riceve solo un rettangolo; le immagini si leggono soltanto con le mani accese ([HandTracker]) o quando la camera
  * non riconosce il viso ([FaceFinder]), sul telefono, senza salvarle né mandarle.
+ *
+ * Col telefono addosso il viso non c'è: la camera guarda la stanza e la posizione la dà ARCore ([ArBody], [walk]).
  */
 object FaceCamera : SensorEventListener {
     private const val TAG = "RayNeoDesk"
@@ -49,6 +51,19 @@ object FaceCamera : SensorEventListener {
         private set
     /** Accesa anche per il 6DoF, non solo per le mani. */
     val following get() = running && forSeat
+
+    /** 6DoF camminando, col telefono addosso. */
+    val walk = BodyWalk()
+    @Volatile private var body: ArBody? = null
+    val walking get() = running && body != null
+    /** Perché ARCore non parte, per chi legge lo stato. */
+    private var arNote = ""
+    /** Partenze fallite di fila: dopo la terza si lascia stare, e le mani usano la camera da sole. */
+    @Volatile private var arFailed = 0
+    private var headYaw: Float? = null
+    private val placed = Worn()
+    /** Il telefono è appena stato indossato: è il momento di ricentrare. Arriva dal thread di ARCore. */
+    @Volatile var onWorn: (() -> Unit)? = null
     @Volatile var status = "spenta"
         private set
     /** Quota di fotogrammi col viso, negli ultimi secondi. */
@@ -120,23 +135,48 @@ object FaceCamera : SensorEventListener {
 
     fun allowed(c: Context) = c.checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
+    /** Chi usa l'app ha cambiato qualcosa: si riprova anche ciò che non andava. */
+    fun again() {
+        arFailed = 0
+        retryAt = 0L
+    }
+
+    private fun arReady(c: Context): Boolean {
+        if (body != null) return true
+        if (arFailed >= 3) return false
+        val s = ArCore.state(c)
+        when (s) {
+            ArCore.State.READY -> return true
+            ArCore.State.MISSING -> arNote = ArBody.NOT_READY
+            ArCore.State.NO -> arNote = "questo telefono non ha ARCore"
+            ArCore.State.UNKNOWN -> arNote = "controllo ARCore"
+        }
+        return false
+    }
+
+    /** [worn] = telefono addosso davvero, con lo schermo bloccato: in mano, come mouse, muoverebbe gli schermi. */
     @SuppressLint("MissingPermission")
     @Synchronized
-    fun start(context: Context, seat: Boolean, withHands: Boolean) {
+    fun start(context: Context, seat: Boolean, withHands: Boolean, worn: Boolean = false) {
         // col telefono in mano lo schermo è verso il viso: sempre la camera davanti
         val held = Prefs.phoneInHand && seat && !withHands
         val where = if (held) CameraSpot.FRONT else Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT)
         if (where != spot) { retryAt = 0L; probing = false }
-        if (running && (withHands != hands || seat != forSeat || where != spot || held != inHand)) stop()
+        val ar = where == CameraSpot.BODY && seat && worn && allowed(context) && arReady(context)
+        if (running && (withHands != hands || seat != forSeat || where != spot || held != inHand || ar != (body != null))) stop()
         inHand = held
         hands = withHands
         forSeat = seat
         spot = where
-        if (spot == CameraSpot.BODY && !withHands) {
-            status = "col telefono addosso il viso non si vede"
+        if (spot == CameraSpot.BODY && !withHands && !ar) {
+            status = if (worn) arNote else "parte quando indossi il telefono"
             return
         }
         if (running || SystemClock.elapsedRealtime() < retryAt || !allowed(context)) return
+        if (ArBody.busy) {
+            status = "apertura"
+            return // la sessione di prima si sta chiudendo: si riprova fra un secondo
+        }
         val cm = context.getSystemService(CameraManager::class.java) ?: return
         val sm = context.getSystemService(SensorManager::class.java) ?: return
         val th = HandlerThread("viso", if (withHands) android.os.Process.THREAD_PRIORITY_DISPLAY else android.os.Process.THREAD_PRIORITY_DEFAULT).apply { start() }
@@ -159,6 +199,7 @@ object FaceCamera : SensorEventListener {
         GlassesImu.pose.motion.on = held || seat
         tracker.inHand = null
         tracker.motion = null
+        if (ar) return walkWith(context.applicationContext, sm, h, withHands)
         try {
             val id = cm.cameraIdList.firstOrNull {
                 cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
@@ -259,6 +300,92 @@ object FaceCamera : SensorEventListener {
             Log.w(TAG, "camera", t)
             fail("camera: ${t.message}")
         }
+    }
+
+    /** La camera la tiene ARCore: da lì arrivano la posizione e, se servono, le immagini per le mani. */
+    private fun walkWith(app: Context, sm: SensorManager, h: Handler, withHands: Boolean) {
+        walk.reset()
+        placed.reset()
+        headYaw = null
+        centred = GlassesImu.pose.recenters
+        logAt = 0L
+        sensors = sm
+        sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { sm.registerListener(this, it, 10_000, h) }
+        status = "apertura"
+        lateinit var mine: ArBody
+        mine = ArBody(app, withHands, h, object : ArBody.Listener {
+            private fun off() = body !== mine
+
+            override fun opened(orientation: Int, focalPx: Float, realtime: Boolean) {
+                if (off()) return
+                this@FaceCamera.orientation = orientation
+                this@FaceCamera.realtime = realtime
+                if (withHands) try {
+                    handNet = HandTracker(app, orientation, false, focalPx, h)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "mani", t)
+                    fail("mani: ${t.message}")
+                }
+            }
+
+            override fun moved(rot: FloatArray, pos: FloatArray, stamp: Long) {
+                if (!off()) walked(rot, pos, toNano(stamp))
+            }
+
+            override fun blind(why: String) {
+                if (off()) return
+                recentred()
+                seen -= seen * 0.03f
+                if (!walk.live(System.nanoTime())) status = why
+            }
+
+            override fun image(img: android.media.Image, stamp: Long) {
+                if (!off()) handNet?.frame(img, toNano(stamp), turn)
+            }
+
+            override fun failed(why: String) {
+                if (off()) return
+                arFailed++
+                arNote = why
+                fail(why)
+                retryAt = SystemClock.elapsedRealtime() + 2_000
+            }
+        })
+        body = mine
+        mine.start()
+    }
+
+    /** Il ricentro degli occhiali arriva fino a 1,5 s dopo averlo chiesto: gli assi della camminata cambiano insieme ai suoi. */
+    private fun recentred() {
+        val n = GlassesImu.pose.recenters
+        if (n != centred) {
+            centred = n
+            walk.recenter(headYaw)
+        }
+        headYaw = PoseHub.angles()?.get(0)
+    }
+
+    private fun walked(rot: FloatArray, pos: FloatArray, t: Long) {
+        val g = GlassesImu.pose
+        val live = GlassesImu.isStreaming() && g.calibrated
+        recentred()
+        arFailed = 0
+        if (placed.settled(rot, pos, t)) onWorn?.invoke()
+        seen += (1 - seen) * 0.03f
+        status = "ti seguo nella stanza"
+        walk.calm = live && g.still
+        EyePosition.neckAt(t, neck)
+        walk.sample(rot, pos, t, neck, if (live) g.motion else null, EyePosition.zone())
+        if (t - logAt > 5_000_000_000L) {
+            logAt = t
+            Log.i(TAG, "6DoF camminando: visto ${(seen * 100).toInt()}%, spostamento cm ${walk.text()}, correzioni ${walk.jumps}, petto %.0f°, ritardo ${(System.nanoTime() - t) / 1_000_000} ms".format(walk.learnedDeg))
+        }
+    }
+
+    /** Senza occhiali che si ricentrino da soli la camminata riparte subito. */
+    fun recenter() {
+        tracker.recenter()
+        if (walking && !(GlassesImu.isStreaming() && GlassesImu.pose.calibrated)) walk.recenter()
     }
 
     private fun open(d: CameraDevice, r: ImageReader, h: Handler, mode: Int, fps: Range<Int>, zoom: Float, focus: Boolean) {
@@ -511,6 +638,8 @@ object FaceCamera : SensorEventListener {
         running = false
         GlassesImu.pose.motion.on = false
         status = "spenta"
+        body?.stop()
+        body = null
         sensors?.unregisterListener(this)
         sensors = null
         try { session?.close() } catch (_: Throwable) {}

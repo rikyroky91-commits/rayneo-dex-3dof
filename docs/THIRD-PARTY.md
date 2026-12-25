@@ -21,6 +21,7 @@ The full texts are in [docs/licenses](licenses). None of these components has be
 | [MediaPipe Tasks](https://github.com/google-ai-edge/mediapipe) 0.10.26 | hand and face tracking | [Apache-2.0](licenses/Apache-2.0-mediapipe.txt), The MediaPipe Authors |
 | MediaPipe Hand Landmarker (model) | hand tracking | [Apache-2.0](licenses/Apache-2.0-mediapipe.txt), Google |
 | MediaPipe BlazeFace short range (model) | finding the face for 6DoF | [Apache-2.0](licenses/Apache-2.0-mediapipe.txt), Google |
+| [ARCore SDK](https://github.com/google-ar/arcore-android-sdk) 1.51.0 | position of the phone in the room, for walk-around 6DoF | [ARCore Additional Terms of Service](https://developers.google.com/ar/develop/terms) and [Google APIs Terms of Service](https://developers.google.com/terms), Copyright Google LLC ([notice](licenses/ARCore-notice.txt)) |
 | [LiteRT](https://github.com/google-ai-edge/LiteRT) 1.4.0, with [TensorFlow](https://github.com/tensorflow/tensorflow) and [FlatBuffers](https://github.com/google/flatbuffers) code | running the depth model | [Apache-2.0](licenses/Apache-2.0-tensorflow-litert.txt), The TensorFlow Authors, Google |
 | [Guava](https://github.com/google/guava), [Flogger](https://github.com/google/flogger), Google Transport API | used by MediaPipe | [Apache-2.0](licenses/Apache-2.0.txt), Google |
 | [Protocol Buffers](https://github.com/protocolbuffers/protobuf) (javalite) | used by MediaPipe | [BSD-3-Clause](licenses/BSD-3-Clause-protobuf.txt), Copyright 2008 Google Inc. |

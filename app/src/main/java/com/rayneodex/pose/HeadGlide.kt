@@ -15,7 +15,7 @@ import kotlin.math.sin
  *
  * Solo conti, niente Android. Assi come [PositionSource], in metri.
  */
-class HeadGlide {
+class HeadGlide(private val depth: Double = DEPTH) {
     /** Per asse: posizione, velocità, errore dell'accelerometro. */
     private val x = Array(3) { DoubleArray(3) }
     private val p = Array(3) { DoubleArray(9) }
@@ -66,7 +66,7 @@ class HeadGlide {
         lastT = t
         for (i in 0..2) {
             val q = p[i]
-            val r = if (i == 2) DEPTH else SIDE
+            val r = if (i == 2) depth else SIDE
             val s = q[0] + r * r
             val g0 = q[0] / s; val g1 = q[3] / s; val g2 = q[6] / s
             val e = at[i] - x[i][0]
@@ -117,13 +117,13 @@ class HeadGlide {
         for (i in 0..2) out[i] += (v[i] * more).toFloat()
     }
 
-    private companion object {
+    companion object {
         const val SIDE = 0.0025
         /** La distanza viene dalla larghezza del viso: più incerta. */
         const val DEPTH = 0.007
-        const val SHAKE = 6e-4
-        const val DRIFT = 4e-4
-        const val REACH = 300_000_000L
+        private const val SHAKE = 6e-4
+        private const val DRIFT = 4e-4
+        private const val REACH = 300_000_000L
     }
 }
 
@@ -152,8 +152,11 @@ class SeatAngle {
     /** Falso se si è visto abbastanza da sapere che i due non vanno d'accordo. */
     val fits get() = !enough || (agree > 0.6f && abs(atan2(im, re)) < 1.4)
 
+    /** Si è visto abbastanza movimento e i due vanno d'accordo. */
+    val known get() = enough && agree > 0.8f
+
     /** Di quanto vanno girati gli assi della camera, in radianti; 0 se non si sa ancora. */
-    val angle get() = if (enough && agree > 0.8f) atan2(im, re).toFloat() else 0f
+    val angle get() = if (known) atan2(im, re).toFloat() else 0f
 
     fun reset() {
         n = 0
@@ -180,17 +183,16 @@ class SeatAngle {
         val i = n++ % SIZE
         at[i] = t; px[i] = x; pz[i] = z
         if (++skip % 3 != 0 || m.spin > 40f) return
-        val b = find(t - SPAN) ?: return
-        val c = find(t - 2 * SPAN) ?: return
+        if (!find(t - SPAN, mid) || !find(t - 2 * SPAN, first)) return
         // differenza seconda delle posizioni = accelerazioni pesate a triangolo: niente velocità né centro da conoscere
-        val cx = px[i] - 2 * px[b] + px[c]
-        val cz = pz[i] - 2 * pz[b] + pz[c]
+        val cx = px[i] - 2 * mid[0] + first[0]
+        val cz = pz[i] - 2 * mid[1] + first[1]
         var mx = 0.0; var mz = 0.0
         val sec = Motion.STEP / 1e9
-        var k = at[c]
+        var k = t - 2 * SPAN
         while (k < t) {
             if (!m.at(k, a)) return
-            val w = (SPAN - abs(k - at[b])) / 1e9
+            val w = (SPAN - abs(k + Motion.STEP / 2 - (t - SPAN))) / 1e9
             if (w > 0) { mx += a[0] * w * sec; mz += a[2] * w * sec }
             k += Motion.STEP
         }
@@ -202,10 +204,25 @@ class SeatAngle {
         cam = cam * keep + cx * cx + cz * cz
     }
 
-    private fun find(t: Long): Int? {
-        var best = -1
-        for (k in 0 until minOf(n, SIZE)) if (best < 0 || abs(at[k] - t) < abs(at[best] - t)) best = k
-        return if (best >= 0 && abs(at[best] - t) < 20_000_000L) best else null
+    private val mid = FloatArray(2)
+    private val first = FloatArray(2)
+
+    /**
+     * Dov'era la testa in [t], fra le due immagini che gli stanno attorno. Con la più vicina si sbagliava fino a 16 ms, che camminando sono
+     * un centimetro sempre dalla stessa parte: l'angolo veniva storto di 5-6°.
+     */
+    private fun find(t: Long, out: FloatArray): Boolean {
+        var a = -1
+        var b = -1
+        for (k in 0 until minOf(n, SIZE)) {
+            if (at[k] <= t && (a < 0 || at[k] > at[a])) a = k
+            if (at[k] >= t && (b < 0 || at[k] < at[b])) b = k
+        }
+        if (a < 0 || b < 0 || at[b] - at[a] > 120_000_000L) return false
+        val f = if (at[b] == at[a]) 0f else (t - at[a]).toFloat() / (at[b] - at[a])
+        out[0] = px[a] + f * (px[b] - px[a])
+        out[1] = pz[a] + f * (pz[b] - pz[a])
+        return true
     }
 
     companion object {

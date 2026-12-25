@@ -63,7 +63,6 @@ looking for your face	suche dein Gesicht
 face found	Gesicht gefunden
 face found (backup detection)	Gesicht gefunden (Ersatzerkennung)
 face not seen: turn the camera towards you	Gesicht nicht sichtbar: Dreh die Kamera zu dir
-with the phone on your chest your face cannot be seen	mit dem Telefon an der Brust ist dein Gesicht nicht sichtbar
 this camera cannot detect faces	diese Kamera erkennt keine Gesichter
 looking for your hands	suche deine Hände
 to be aligned	noch auszurichten
@@ -407,7 +406,6 @@ Only when the pointer does not always follow.	Nur wenn der Zeiger nicht immer fo
 Hands and camera	Hände und Kamera
 Everything with your hands, nothing to touch	Alles mit den Händen, ohne etwas zu berühren
 Where the phone is	Wo das Telefon ist
-Upright or sideways, it works that out by itself. Also applies to seated 6DoF, which cannot work on your chest: it needs to see your face.	Hoch- oder Querformat erkennt es selbst. Gilt auch für 6DoF im Sitzen, das an der Brust nicht geht: Es muss dein Gesicht sehen.
 Use your hands	Hände benutzen
 Camera images stay on the phone and are never saved.	Kamerabilder bleiben auf dem Telefon und werden nie gespeichert.
 Hand pointer speed	Zeigergeschwindigkeit der Hand
@@ -670,3 +668,34 @@ Colours	Farben
 Audio	Audio
 Pause	Pause
 Stop	Stopp
+Moving around: 6DoF	Sich bewegen: 6DoF
+Seated	Im Sitzen
+Phone in front of you or in your hand: the camera looks for your face. Lean and the screens stay put.	Telefon vor dir oder in der Hand: Die Kamera sucht dein Gesicht. Beug dich vor und die Bildschirme bleiben stehen.
+Walking	Beim Gehen
+Phone on your chest, rear camera clear and facing forward. Tap “Walk-around 6DoF” on Home, wear it, look straight ahead and stand still until it vibrates. Then walk: the screens stay in the room, and if you go too far they come along.	Telefon an der Brust, Rückkamera frei und nach vorn. Tippe auf der Startseite auf „6DoF im Gehen“, leg es an, schau geradeaus und steh still, bis es vibriert. Dann geh los: Die Bildschirme bleiben im Raum, und wenn du dich zu weit entfernst, kommen sie mit.
+It needs light	Es braucht Licht
+The camera must see the room: in the dark, covered or facing a blank wall, the screens stay fixed to you until it finds its place again.	Die Kamera muss den Raum sehen: Im Dunkeln, verdeckt oder vor einer leeren Wand bleiben die Bildschirme fest bei dir, bis sie sich wieder zurechtfindet.
+Walk-around 6DoF	6DoF im Gehen
+Phone on your chest: walk and the screens stay in the room	Telefon an der Brust: Geh umher und die Bildschirme bleiben im Raum
+Google's ARCore does not support this phone	Googles ARCore unterstützt dieses Telefon nicht
+Wear the phone on your chest (pocket or lanyard) with the rear camera clear and facing forward. Look straight ahead and stand still until it vibrates: from there you can walk and the screens stay in the room. Control the desktop with your hands, or with a real mouse and keyboard.\n\nThe glasses cover part of your view: always watch where you step.	Trag das Telefon an der Brust (Tasche oder Umhängeband), Rückkamera frei und nach vorn. Schau geradeaus und steh still, bis es vibriert: Ab dann kannst du gehen und die Bildschirme bleiben im Raum. Den Desktop steuerst du mit den Händen oder mit echter Maus und Tastatur.\n\nDie Brille verdeckt einen Teil deiner Sicht: Achte immer darauf, wohin du trittst.
+This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the Google Privacy Policy (policies.google.com/privacy).	Diese App verwendet Google Play-Dienste für AR (ARCore), die von Google bereitgestellt werden und der Datenschutzerklärung von Google unterliegen (policies.google.com/privacy).
+Phone on your chest with the rear camera facing forward: walk and the screens stay in the room. If you go too far they come along. Uses more battery and heat than seated 6DoF. 	Telefon an der Brust, Rückkamera nach vorn: Geh umher und die Bildschirme bleiben im Raum. Entfernst du dich zu weit, kommen sie mit. Braucht mehr Akku und wird wärmer als 6DoF im Sitzen. 
+Upright or sideways, it works that out by itself. Also applies to 6DoF: in front of you it sees how you lean, on your chest it sees where you walk.	Hoch- oder Querformat erkennt es selbst. Gilt auch für 6DoF: Vor dir sieht es, wie du dich beugst, an der Brust, wohin du gehst.
+Walk-around 6DoF: from the phone	6DoF im Gehen: am Telefon
+Room?	Raum?
+Wear the phone on your chest, rear camera clear and facing forward.	Trag das Telefon an der Brust, Rückkamera frei und nach vorn.
+Look straight ahead and stand still: when it vibrates you are centred.	Schau geradeaus und steh still: Wenn es vibriert, bist du zentriert.
+Then walk: the screens stay in the room.	Dann geh los: Die Bildschirme bleiben im Raum.
+Always watch where you step.	Achte immer darauf, wohin du trittst.
+starts once you wear the phone	startet, sobald du das Telefon trägst
+install “Google Play Services for AR” from the phone	installiere „Google Play-Dienste für AR“ am Telefon
+this phone does not support ARCore	dieses Telefon unterstützt ARCore nicht
+checking ARCore	ARCore wird geprüft
+ARCore has stopped	ARCore wurde beendet
+following you around the room	folgt dir durch den Raum
+looking at the room, move a little	sieht sich den Raum an, beweg dich ein wenig
+too dark to tell where you are	zu dunkel, um zu erkennen, wo du bist
+moving too fast for the camera	zu schnelle Bewegung für die Kamera
+the camera is covered or only sees a blank wall	die Kamera ist verdeckt oder sieht nur eine leere Wand
+camera in use by another app	Kamera wird von einer anderen App verwendet

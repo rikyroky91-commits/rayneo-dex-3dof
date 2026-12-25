@@ -340,7 +340,10 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     /** Mano o puntatore fuori dagli schermi, in giro per la stanza: destra, alto (gradi), distanza (metri), 1 = tiene qualcosa. */
     private fun drawRoaming(r: FloatArray) {
         val d = r[2] / Toys.UNIT
-        Matrix.setRotateM(model, 0, -r[0], 0f, 1f, 0f)
+        // direzione e distanza contano dagli occhi
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, eye[0], eye[1], eye[2])
+        Matrix.rotateM(model, 0, -r[0], 0f, 1f, 0f)
         Matrix.rotateM(model, 0, r[1], 1f, 0f, 0f)
         Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
         if (Prefs.showHands) hands.draw(hands.ghosts[0], panelMvp, 0f, if (r[3] > 0f) -0.02f else 0f, -d, 1f, 0f, HAND_SCALE * d / DISTANCE)
@@ -440,7 +443,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
             holoImage = image
         }
-        Matrix.setRotateM(model, 0, -HoloDesk.yaw, 0f, 1f, 0f)
+        Matrix.setIdentityM(model, 0)
+        HoloDesk.from.let { Matrix.translateM(model, 0, it[0], it[1], it[2]) }
+        Matrix.rotateM(model, 0, -HoloDesk.yaw, 0f, 1f, 0f)
         if (frame.tilt != 0f) Matrix.rotateM(model, 0, frame.tilt, 1f, 0f, 0f)
         Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
         val fade = HoloDesk.fade

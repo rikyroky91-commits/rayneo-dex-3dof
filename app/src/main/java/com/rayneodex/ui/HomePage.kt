@@ -31,6 +31,8 @@ class HomePage(private val k: Kit, private val act: Actions) {
         fun touch()
         fun hands()
         fun startInHand()
+        /** 6DoF camminando, col telefono addosso. */
+        fun walk() {}
         fun cinema()
         fun recenter()
         fun menu()
@@ -228,6 +230,8 @@ class HomePage(private val k: Kit, private val act: Actions) {
         controls = k.column().apply {
             addView(k.gap(10))
             addView(k.tile(R.drawable.ic_seated, tr("Touchpad con 6DoF", "Touchpad with 6DoF"), tr("Telefono in mano, senza gesti: ti sporgi e gli schermi restano fermi. La camera guarda solo dov'è il viso", "Phone in hand, no gestures: lean and the screens stay put. The camera only looks for where your face is")) { act.startInHand() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
+            addView(k.gap(8))
+            addView(k.tile(R.drawable.ic_walk, tr("6DoF camminando", "Walk-around 6DoF"), tr("Telefono al petto: fai dei passi e gli schermi restano nella stanza", "Phone on your chest: walk and the screens stay in the room")) { act.walk() }, LinearLayout.LayoutParams(Kit.MATCH, Kit.WRAP))
             addView(k.title(tr("Comandi rapidi", "Quick actions")))
             val actions = k.side(
                 k.button(tr("Ricentra", "Recenter"), Kit.SOFT, 14.5f) { act.recenter() },

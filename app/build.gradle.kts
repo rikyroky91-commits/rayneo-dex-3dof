@@ -55,7 +55,8 @@ android {
         // Cambia a ogni build: serve anche a Shizuku per riavviare il servizio aggiornato.
         versionCode = runNumber
         versionName = "0.1.$runNumber"
-        ndk { abiFilters += "arm64-v8a" }
+        // -Pabi=x86_64 solo per l'emulatore
+        ndk { abiFilters += (findProperty("abi") as String?) ?: "arm64-v8a" }
     }
 
     signingConfigs {
@@ -134,6 +135,8 @@ dependencies {
     implementation("com.google.ai.edge.litert:litert:1.4.0")
     implementation("com.google.ai.edge.litert:litert-gpu:1.4.0")
     implementation("com.google.ai.edge.litert:litert-gpu-api:1.4.0")
+    // 6DoF camminando: posizione del telefono nella stanza (termini di Google, vedi docs/THIRD-PARTY.md)
+    implementation("com.google.ar:core:1.51.0")
     // mani
     implementation("com.google.mediapipe:tasks-vision:0.10.26")
     testImplementation("junit:junit:4.13.2")
