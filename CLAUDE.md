@@ -490,7 +490,7 @@ serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-
 - **Android XR** (studiato il 2026-12-25): finestre e pannelli spaziali di Jetpack XR vogliono un dispositivo con `android.software.xr.api.spatial` (Galaxy XR, XREAL AURA): S26 Plus con
   RayNeo no. Al suo posto **ARCore** sul telefono, qui sotto. OpenXR su telefono: Monado (BSL-1.0), strada lunga.
 - **6DoF camminando con ARCore** (chiesto dall'utente il 2026-12-25; `pose/ArBody`, `BodyWalk`, `MainActivity.startWalk`): telefono al petto, camera posteriore in fuori. ARCore dà la posizione
-  del telefono, la rotazione resta quella degli occhiali. **Provato solo con una camminata simulata nei test e, sull'emulatore, il percorso senza ARCore: mai una sessione vera.**
+  del telefono, la rotazione resta quella degli occhiali. **Provato solo con camminate simulate, nei test e nell'app sull'emulatore: mai una sessione vera di ARCore.**
   - Collo = telefono + leva (21 cm su, 14 indietro); l'angolo tra petto e testa si impara confrontando gli accelerometri degli occhiali con la camera (`SeatAngle`). In simulazione: errore
     medio 5,5 mm, massimo 11; senza accelerometri 12 e 25.
   - **Solo a telefono indossato** (`worn`, schermo bloccato): in mano, come mouse, muoverebbe gli schermi. Il centro si mette da solo quando il telefono sta in piedi e fermo 1,3 s (`Worn`), con una
@@ -503,6 +503,21 @@ serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-
   - Menu, tastiera e messaggi si aprono attorno agli occhi (`HoloDesk.from`), non al centro della stanza.
   - Da provare: tracciamento vero al petto, ritardo, calore, mani e ARCore insieme (fotogrammi), vibrazione di partenza, distanze delle zone.
   - `-Pabi=x86_64` compila per l'emulatore con l'APK di ARCore per emulatori (non scaricato: serve il sì dell'utente).
+- **Problemi previsti senza telefono** (chiesto dall'utente il 2026-12-26: «migliora prevedendo i problemi»; **tutto simulato**):
+  - Al petto, errore medio/massimo in mm, prima → adesso: laccio che dondola tanto 149/238 → 5/10; camera lenta (7 immagini al secondo) 695/1000 → 9/25; mano davanti 1 s ogni 4: 205/567 → 88/290; ritardo 120 ms
+    34/41 → 5/11. Non rimediabile: la mappa di ARCore che scivola (1 cm/s → 18 cm). La leva telefono-collo si impara (`Lever`); se ARCore riparte si riprende da dove si era (`BodyWalk.again`).
+  - ARCore che fallisce tre volte: le mani passano alla camera normale, si riprova dopo 30 s e poi sempre più di rado. A caldo la camera si riapre a 30. Avvisi negli occhiali: `WalkCoach` → `HoloDesk.note`.
+- **Telefono in tasca** (chiesto dall'utente; `pose/PocketWalk`, `PocketSense`, tessera «6DoF in tasca», pagina Schermi): niente camera. Accelerometri degli occhiali, con la velocità azzerata quando la gamba
+  si ferma (passo) o la testa è quieta. In simulazione ~10 cm di errore a spostamento (90%: 20), ~30 dopo una prova intera, massimo 53-96; senza, 80. Non vede chi si sporge da fermo né l'altezza; le mani no. Il
+  modo di camminare simulato l'ha ipotizzato Claude: il numero vero lo dirà il diario.
+- **Puntatore con la testa** (`hands/HeadPointer`, `Prefs.headPointer`, di serie): telefono addosso e mani spente. Volume − = clic, tenuto = trascina; Volume + = destro, tenuto 0,6 s = dashboard. A schermo intero
+  dorme e il primo tasto lo sveglia; un mouse vero comanda per 1 s. **Nel Cinema è spento** e i tasti volume restano volume: col telefono in tasca lì serve un mouse o un anello.
+- **Anelli-mouse** (`shizuku/RingKeys`): si usano come un mouse Bluetooth qualsiasi; i pezzi in più dello stesso anello (superficie a tocco, tasti multimediali) diventano rotella, clic, Indietro, volume. Mai provato un
+  anello vero. Un telecomando col solo tasto Volume + fa clic destro.
+- **Diario** (`pose/WalkLog` → `camminata.csv`, `camminata-prima.csv`): a camminata accesa, solo numeri. Sul PC: `./gradlew testDebugUnitTest --tests '*WalkLogTest*' -Pcamminata=file.csv -i` rifà i conti con lo stesso
+  codice e dice quanto si scosta da ciò che l'app ha mostrato (dev'essere sotto 1 cm; se no nel diario manca qualcosa). `WalkThroughTest` lo controlla.
+- **Camminata finta nell'app**: desktop acceso, poi `am broadcast -a com.rayneodex.RECORD --es passi 0:0:0,9:0:0,12:0:0.8b,16:0:0.8r` (secondi:destra:avanti; `b` = camera coperta, `r` = ARCore riparte); `--ez tasca true`.
+  Ha trovato subito un crash che i test dei soli conti non vedevano (un `%` in una riga di registro, alla prima immagine di ARCore). Nei test l'orologio è finto: `SystemClock.sleep` lo porta avanti, `Thread.sleep` no.
 - **desk2xr** (GPL-3.0: solo idee, mai codice): barra di tasti Ctrl/Alt/Win bloccabili, disposizioni degli schermi salvate, finestre del PC di casa come schermi. **VertoXR** (chiuso, a
   pagamento): lettore 180/360°, comandi vocali.
 

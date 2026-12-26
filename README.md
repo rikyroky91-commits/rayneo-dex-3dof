@@ -66,7 +66,8 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 | 🔎 **A 2K desktop** | 2560 × 1440 by default, drawn with a sharper filter. 900p, 1080p and 4K are in Settings. |
 | 🕹️ **The phone as a gamepad** | Hold it sideways: sticks that start where your thumbs land, triggers, buttons, and gyro aiming. Games see a real controller. |
 | 🪑 **Lean in** | Seated 6DoF, now combining the camera with the glasses' motion sensor for less lag: move closer or to the side and the screens stay put. The glasses have no camera, so the phone's finds your face. |
-| 🚶 **Walk around it** | Wear the phone on your chest, rear camera facing out, and take a few steps: the screens stay where they are in the room, and come along if you go too far. Position comes from Google's ARCore, rotation from the glasses. Works together with your hands. **Not yet tried on a real phone.** |
+| 🚶 **Walk around it** | Wear the phone on your chest, rear camera facing out, and take a few steps: the screens stay where they are in the room, and come along if you go too far. Position comes from Google's ARCore, rotation from the glasses. Works together with your hands. Or keep the phone in your pocket: no camera, it counts your steps from the motion sensors, so it is rougher (it can be off by half a metre). **Neither has been tried on a real phone yet.** |
+| 🧭 **Point with your head** | Phone on you and hands off? The pointer goes where you look. Volume − clicks, held it drags; Volume + is the right click, held it opens the dashboard. Move a mouse or a ring that acts as one and it takes over. |
 | 🌌 **A room for your films** | Put a video in full screen and it moves to Cinema by itself, in a dark room lit by the colours of the film. |
 | 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |
 | 🛋️ **Sit in the VR lounge** | Swap the black for a real room: sofa, fireplace, a lake outside, lit by the colours of your screen. The lights come up as it loads. It is also the look of the app itself. |
@@ -86,6 +87,8 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 Walk-around 6DoF only: this application runs on [Google Play Services for AR](https://play.google.com/store/apps/details?id=com.google.ar.core) (ARCore), which is
 provided by Google and governed by the [Google Privacy Policy](https://policies.google.com/privacy). While that mode is on, ARCore uses the camera and the phone's
 sensors. Never turn it on and ARCore never starts.
+
+While you walk, the app writes the sensor numbers to a file on your phone, to improve the maths later: no images, no place names, nothing is sent. Only the last two walks are kept.
 
 ## What you need
 
@@ -139,7 +142,7 @@ without the new look and the tutorial: uninstall the app before going back to it
 | ⚠️ **Still being judged** | How HDR looks in Cinema, protected streams while fixed in space, slow drift over long sessions, back-tap click, real games, the guided test |
 | 🧪 **In early trials** | Everything under [New in this version](#new-in-this-version): some parts tried briefly on the glasses, others not yet |
 | 💻 **Only on an Android 17 emulator** | The new dashboard, the 2K desktop, real mouse and keyboard shortcuts, the phone as a gamepad (without gyro) |
-| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge, the new hand and 6DoF filters, walk-around 6DoF (tested only in a simulated walk) |
+| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge, the new hand and 6DoF filters, walk-around 6DoF on your chest or in your pocket and pointing with your head (tested only with simulated walks, in the automated tests and on an emulator) |
 
 **Known limits.** The glasses run at 60 Hz from the phone. HDR and protected video cannot appear on the virtual desktop, only in Cinema.
 Netflix and similar cannot be converted to 3D by the app.

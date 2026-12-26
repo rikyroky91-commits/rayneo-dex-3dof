@@ -488,7 +488,7 @@ class DesktopService : IDesktopService.Stub {
         }
         return try {
             val found = PcDevice.parse(exec("getevent -pil 2>/dev/null"))
-                .map { PcDevice(it.path, it.id, it.mouse && mouse, it.keyboard && keyboard) }.filter { it.mouse || it.keyboard }
+                .map { it.only(mouse, keyboard) }.filter { it.mouse || it.keyboard || it.extra }
             var p = pc
             if (p != null && p.same(listener, found)) p.aim(displayId)
             else {

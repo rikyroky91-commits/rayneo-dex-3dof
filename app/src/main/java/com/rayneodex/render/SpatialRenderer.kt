@@ -244,6 +244,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             eye.fill(0f)
         }
         HandInput.onHead()
+        com.rayneodex.hands.HeadPointer.onFrame(head)
         easeCursor(now)
         easeRoam(now)
         if (!stereo) {
@@ -320,12 +321,12 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             }
             drawPanel(p)
             val hand = roam == null
-            if (hand && !HoloDesk.takes && HoloDesk.message == null) for ((i, g) in hands.ghosts.withIndex()) {
+            if (hand && !HoloDesk.takes && !HoloDesk.blocking) for ((i, g) in hands.ghosts.withIndex()) {
                 val at = g.shape?.at
                 if (i == 0 && p.screen === active) drawHand(g, easedX, easedY) else if (i > 0 && at?.screen === p.screen) drawHand(g, at.x, at.y)
             }
-            if (hand && p.screen === active && !Cursor.hidden && !HoloDesk.takes && HoloDesk.message == null) drawCursor(easedX, easedY, grip)
-            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.takes && HoloDesk.message == null) drawCursor(it.x, it.y, if (it.pinched) 1f else 0f) }
+            if (hand && p.screen === active && !Cursor.hidden && !HoloDesk.takes && !HoloDesk.blocking) drawCursor(easedX, easedY, grip)
+            HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.takes && !HoloDesk.blocking) drawCursor(it.x, it.y, if (it.pinched) 1f else 0f) }
         }
         if (scene != null) {
             scene.things(mvp)
@@ -400,7 +401,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uPanelPop, pop)
         GLES30.glUniform1f(uPanelVivid, if (Prefs.colors == Prefs.COLORS_VIVID) 1f else 0f)
         GLES30.glUniform1f(uPanelWide, HdrVeil.wide)
-        GLES30.glUniform1f(uPanelDim, if (frame) 0f else if (HoloDesk.message != null) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.5f else 1f)
+        GLES30.glUniform1f(uPanelDim, if (frame) 0f else if (HoloDesk.blocking) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.5f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, p.depth)

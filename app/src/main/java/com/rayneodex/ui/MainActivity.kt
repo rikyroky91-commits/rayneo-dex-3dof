@@ -65,6 +65,8 @@ import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.HandInput
 import com.rayneodex.pose.ArCore
 import com.rayneodex.pose.FaceCamera
+import com.rayneodex.pose.PocketSense
+import com.rayneodex.pose.WalkCoach.Say
 import com.rayneodex.shown
 import com.rayneodex.R
 import com.rayneodex.tr
@@ -169,7 +171,16 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             ui.removeCallbacks(refocus)
             ui.postDelayed(refocus, REFOCUS_MS)
         }
-        PcControl.onAct = { a -> ui.post { if (cinemaOn && (a == PcAct.FULLSCREEN || a == PcAct.CLOSE)) exitCinema() } }
+        PcControl.onAct = { a ->
+            ui.post {
+                when (a) {
+                    PcAct.LOUDER -> volume(true)
+                    PcAct.QUIETER -> volume(false)
+                    PcAct.PLAY -> if (cinemaOn) Cinema.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) else DesktopSession.key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                    else -> if (cinemaOn && (a == PcAct.FULLSCREEN || a == PcAct.CLOSE)) exitCinema()
+                }
+            }
+        }
         Gamepad.onStray = { ui.post { strayGamepad() } }
         VideoWatch.onVideo = { pkg, task, from -> ui.post { startCinemaFromDesktop(pkg, task, from) } }
         ShizukuBridge.onReady = { ui.post { if (padOpen) listenKeys(true); PcControl.refresh() } }
@@ -630,6 +641,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             val glasses = findGlassesDisplay()
             updatePhonePoseState()
             updateFaceCamera()
+            advise()
             watchCinemaEnd()
             if (GlassesImu.find(usb) == null) permissionAskedFor = null
             else if (!GlassesImu.isRunning()) startImu()
@@ -702,8 +714,16 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** Camera, 6DoF e telefono in mano com'erano prima di camminare: tolto il telefono dal petto si torna lì, camera spenta compresa. */
     private var beforeWalk: Triple<Int, Int, Boolean>? = null
 
+    /** Telefono in tasca: 6DoF coi soli sensori, senza camera. */
+    private var pocket = false
+    private val coach = com.rayneodex.pose.WalkCoach()
+
     private fun unwear() {
         worn = false
+        endPocket()
+        FaceCamera.freshWalk()
+        com.rayneodex.pose.WalkLog.stop()
+        HoloDesk.note(null)
         beforeWalk?.let { (spot, seat, inHand) ->
             beforeWalk = null
             Prefs.cameraSpot = spot
@@ -716,22 +736,67 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     private fun lockPad() {
         if (Prefs.cameraSpot != CameraSpot.BODY) worn = false
-        pad.locked = worn
+        pad.pocket = pocket
+        pad.locked = worn || pocket
+        com.rayneodex.hands.HeadPointer.worn = worn || pocket
         pad.hands = HandInput.enabled
     }
 
-    override val walkReady get() = FaceCamera.allowed(this) && ArCore.state(this) == ArCore.State.READY
+    private fun endPocket() {
+        if (!pocket) return
+        pocket = false
+        PocketSense.stop()
+    }
+
+    /** Anche dagli occhiali: non serve nessun permesso. */
+    override fun startPocket() {
+        stopHands()
+        openPad(air = false)
+        worn = false
+        pocket = true
+        FaceCamera.stop()
+        com.rayneodex.pose.WalkLog.start(this, "in tasca")
+        PocketSense.start(this) { ui.post { wornNow() } }
+        lockPad()
+        updateFaceCamera()
+    }
+
+    /** Cosa fare, scritto negli occhiali: chi ha il telefono addosso non lo vede. */
+    private fun advise() {
+        if (!worn && !pocket) return
+        val say = when {
+            pocket -> if (PocketSense.placed) Say.NOTHING else Say.WAIT
+            Prefs.seatLevel == 0 || !resumed -> Say.NOTHING
+            else -> coach.say(System.nanoTime(), FaceCamera.walking, FaceCamera.walk.live(System.nanoTime()), FaceCamera.walkPlaced)
+        }
+        HoloDesk.note(when (say) {
+            Say.NOTHING -> null
+            Say.WAIT -> if (pocket) tr("Metti il telefono in tasca e resta fermo: quando vibra si parte", "Put the phone in your pocket and stand still: when it vibrates you can go") else null
+            Say.MOVE -> tr("Non riconosco la stanza: camera libera e mezzo passo di lato", "I can't make out the room: keep the camera clear and take half a step sideways")
+            Say.STILL -> tr("Guarda dritto e resta fermo: quando vibra si parte", "Look straight ahead and stand still: when it vibrates you can go")
+            Say.LOST -> tr("La camera ha perso la stanza: per ora gli schermi restano con te", "The camera lost the room: for now the screens stay with you")
+            Say.OFF -> tr("La camera non parte: per ora niente passi", "The camera won't start: no walking for now")
+        })
+    }
+
+    override val walkReady get() = FaceCamera.fake != null || FaceCamera.allowed(this) && ArCore.state(this) == ArCore.State.READY
 
     /** Dal telefono: prima si dice come funziona, e che dentro c'è un pezzo di Google (lo chiedono i termini di ARCore). */
     override fun walk() {
-        if (ArCore.state(this) == ArCore.State.NO) return noArCore()
+        val camera = ArCore.state(this) != ArCore.State.NO
         AlertDialog.Builder(this)
             .setTitle(tr("6DoF camminando", "Walk-around 6DoF"))
             .setMessage(
-                tr("Metti il telefono al petto (taschino o laccio al collo) con la camera posteriore libera e in avanti. Guarda dritto e resta fermo finché vibra: da lì puoi camminare e gli schermi restano nella stanza. Il desktop si comanda con le mani, o con mouse e tastiera veri.\n\nGli occhiali coprono una parte della vista: guarda sempre dove metti i piedi.", "Wear the phone on your chest (pocket or lanyard) with the rear camera clear and facing forward. Look straight ahead and stand still until it vibrates: from there you can walk and the screens stay in the room. Control the desktop with your hands, or with a real mouse and keyboard.\n\nThe glasses cover part of your view: always watch where you step.") +
-                    "\n\n" + arNotice(),
+                (if (camera) tr("Al petto, in un taschino o a un laccio, con la camera posteriore libera e in avanti: è il modo più preciso, e funzionano anche le mani.", "On your chest, in a pocket or on a lanyard, with the rear camera clear and facing forward: the most precise way, and hands work too.") + "\n\n" else "") +
+                    tr("In tasca, senza camera: segue i passi, ma può sbagliare anche di mezzo metro e non vede se ti sporgi. Le mani non funzionano.", "In your pocket, no camera: it follows your steps, but can be off by half a metre and does not see you lean. Hands do not work.") + "\n\n" +
+                    tr("Con le mani spente il puntatore va dove guardi: Volume − clicca, Volume + è il clic destro e tenuto apre il menu. Vanno bene anche mouse e tastiera veri.", "With hands off, the pointer goes where you look: Volume − clicks, Volume + is the right click and, held down, opens the menu. A real mouse and keyboard work too.") + "\n\n" +
+                    tr("Guarda dritto e resta fermo finché vibra, poi cammina. Gli occhiali coprono una parte della vista: guarda sempre dove metti i piedi.", "Look straight ahead and stand still until it vibrates, then walk. The glasses cover part of your view: always watch where you step.") +
+                    if (camera) "\n\n" + arNotice() else "",
             )
-            .setPositiveButton(tr("Comincia", "Start")) { _, _ -> startWalk() }
+            .apply {
+                if (camera) setPositiveButton(tr("Al petto", "On my chest")) { _, _ -> startWalk() }
+                setNeutralButton(tr("In tasca", "In my pocket")) { _, _ -> startPocket() }
+            }
             .setNegativeButton(tr("Annulla", "Cancel"), null)
             .show()
     }
@@ -741,11 +806,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** Anche dagli occhiali, dove compare solo se [walkReady]: niente finestre sul telefono. */
     override fun startWalk() {
         walkWanted = 0L
-        if (!FaceCamera.allowed(this)) {
+        if (FaceCamera.fake == null && !FaceCamera.allowed(this)) {
             walkWanted = SystemClock.elapsedRealtime()
             return askCamera()
         }
-        if (ArCore.state(this) != ArCore.State.READY) when (ArCore.install(this, true)) {
+        if (FaceCamera.fake == null && ArCore.state(this) != ArCore.State.READY) when (ArCore.install(this, true)) {
             ArCore.State.READY -> {}
             ArCore.State.MISSING -> {
                 walkWanted = SystemClock.elapsedRealtime()
@@ -760,9 +825,13 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         if (Prefs.seatLevel == 0) Prefs.seatLevel = 1
         Prefs.save()
         openPad(air = false)
+        endPocket()
         worn = true
         FaceCamera.stop()
         FaceCamera.again()
+        FaceCamera.freshWalk()
+        coach.reset(System.nanoTime())
+        com.rayneodex.pose.WalkLog.start(this, "al petto")
         lockPad()
         if (HandInput.enabled) HandInput.start()
         updateFaceCamera()
@@ -770,7 +839,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** Il telefono è al suo posto: si parte da qui, con una vibrazione per chi non lo vede. */
     private fun wornNow() {
-        if (!running || !worn) return
+        if (!running || !(worn || pocket)) return
         val before = GlassesImu.pose.recenters
         PoseHub.recenter()
         Log.i(TAG, "telefono indossato: ricentro")
@@ -778,7 +847,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         // il ricentro aspetta che la testa sia ferma: chi sente vibrare si muove, quindi prima dev'essere avvenuto
         ui.post(object : Runnable {
             override fun run() {
-                if (!worn) return
+                if (!worn && !pocket) return
                 if (GlassesImu.isStreaming() && GlassesImu.pose.recenters == before && SystemClock.elapsedRealtime() < until) {
                     ui.postDelayed(this, 50)
                     return
@@ -885,6 +954,12 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         PoseHub.recenter() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
         com.rayneodex.pose.Trace.start(this)
         HandInput.start()
+        endPocket()
+        if (!worn && Prefs.cameraSpot == CameraSpot.BODY) {
+            FaceCamera.freshWalk()
+            coach.reset(System.nanoTime())
+            com.rayneodex.pose.WalkLog.start(this, "al petto con le mani")
+        }
         worn = true // se la camera scelta non è quella addosso, lockPad lo toglie
         lockPad()
         updateFaceCamera()
@@ -947,7 +1022,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         FaceCamera.onBlind = { ui.post { otherCamera() } }
         FaceCamera.onWorn = { ui.post { wornNow() } }
         FaceCamera.onRetune = { ui.post { FaceCamera.stop(); updateFaceCamera() } }
-        if (running && resumed && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled, worn) else FaceCamera.stop()
+        if (running && resumed && !pocket && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled, worn) else FaceCamera.stop()
     }
 
     /** I sensori di posa del telefono servono solo per l'anteprima senza occhiali. */
@@ -1430,10 +1505,29 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** In modalità cinema o con la tastiera aperta i tasti volume restano il volume. */
     private fun volumeIsMouse() = padOpen && resumed && !cinemaOn && !imeVisible && joypad == null
 
+    /** Il tasto ha solo svegliato il puntatore. */
+    private var woke = false
+    private var menuHeld = false
+    private val menuHold = Runnable {
+        menuHeld = true
+        if (HoloDesk.modal) HoloDesk.close() else HoloDesk.show()
+        pad.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+    }
+
     private fun volumeButton(up: Boolean, down: Boolean) {
         // il dito sul tasto fa sobbalzare il telefono: cursore fermo un attimo, e non è un colpetto sul retro
         AirMouse.noteInput()
         AirMouse.freeze(120)
+        if (com.rayneodex.hands.HeadPointer.on) {
+            if (down) woke = com.rayneodex.hands.HeadPointer.wake()
+            if (up) {
+                // tenuto = menu: con le mani spente e il telefono in tasca non c'è altro modo di aprirlo
+                ui.removeCallbacks(menuHold)
+                if (down) { menuHeld = false; ui.postDelayed(menuHold, 600); return }
+                if (menuHeld) return
+            }
+            if (woke) return
+        }
         if (!up) {
             if (down) {
                 AirMouse.buttonHeld = true
@@ -1780,6 +1874,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 Prefs.colors = intent.getIntExtra("colori", 0).coerceIn(0, Prefs.COLORS_HDR_FULL)
                 return HdrVeil.refresh()
             }
+            intent.getStringExtra("passi")?.let { text ->
+                FaceCamera.fake = try { com.rayneodex.pose.FakePath(text) } catch (_: RuntimeException) { null }
+                return if (FaceCamera.fake != null) startWalk() else closePad()
+            }
+            if (intent.hasExtra("tasca")) return if (intent.getBooleanExtra("tasca", true)) startPocket() else closePad()
             if (intent.hasExtra("cammina")) return if (intent.getBooleanExtra("cammina", true)) startWalk() else closePad()
             if (intent.hasExtra("joypad")) return if (intent.getBooleanExtra("joypad", true)) joypad() else closeJoypad()
             val dir = getExternalFilesDir(null) ?: return

@@ -122,6 +122,8 @@ object Prefs {
     @Volatile var handMouse = true
     /** Il puntatore va dove guarda la testa e la mano pizzica soltanto (hands/HeadAim); vale solo con [handMouse]. */
     @Volatile var headAim = false
+    /** Col telefono addosso e le mani spente il puntatore va dove si guarda. */
+    @Volatile var headPointer = true
     @Volatile var handGain = 1f
     /** Pizzico tenuto + polso piegato = rotella (hands/WristScroll). */
     @Volatile var wristScroll = true
@@ -209,6 +211,7 @@ object Prefs {
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
         handMouse = p.getBoolean("handMouse", handMouse)
         headAim = p.getBoolean("headAim", headAim)
+        headPointer = p.getBoolean("headPointer", headPointer)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
@@ -271,6 +274,7 @@ object Prefs {
             ?.putInt("seatLevel", seatLevel)
             ?.putBoolean("handMouse", handMouse)
             ?.putBoolean("headAim", headAim)
+            ?.putBoolean("headPointer", headPointer)
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
             ?.putFloat("wristSpeed", wristSpeed)

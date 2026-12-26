@@ -54,14 +54,21 @@ object FaceCamera : SensorEventListener {
 
     /** 6DoF camminando, col telefono addosso. */
     val walk = BodyWalk()
-    @Volatile private var body: ArBody? = null
+    @Volatile private var body: RoomBody? = null
     val walking get() = running && body != null
     /** Perché ARCore non parte, per chi legge lo stato. */
     private var arNote = ""
     /** Partenze fallite di fila: dopo la terza si lascia stare, e le mani usano la camera da sole. */
     @Volatile private var arFailed = 0
+    private var arAgainAt = 0L
     private var headYaw: Float? = null
     private val placed = Worn()
+    /** La prossima partenza è una camminata nuova; se no si riprende quella di prima (mani accese o spente, telefonata, calore). */
+    private var newWalk = true
+    /** Il centro è già stato preso, da quando il telefono è addosso. */
+    val walkPlaced get() = placed.done
+    /** Solo per le prove senza telefono: al posto di ARCore. */
+    @Volatile var fake: FakePath? = null
     /** Il telefono è appena stato indossato: è il momento di ricentrare. Arriva dal thread di ARCore. */
     @Volatile var onWorn: (() -> Unit)? = null
     @Volatile var status = "spenta"
@@ -141,9 +148,14 @@ object FaceCamera : SensorEventListener {
         retryAt = 0L
     }
 
+    /** Il telefono è stato appena indossato o tolto. */
+    @Synchronized
+    fun freshWalk() { newWalk = true }
+
     private fun arReady(c: Context): Boolean {
-        if (body != null) return true
-        if (arFailed >= 3) return false
+        if (body != null || fake != null) return true
+        // tre volte di fila: intanto le mani usano la camera da sole, e più tardi si riprova
+        if (arFailed >= 3 && SystemClock.elapsedRealtime() < arAgainAt) return false
         val s = ArCore.state(c)
         when (s) {
             ArCore.State.READY -> return true
@@ -162,7 +174,7 @@ object FaceCamera : SensorEventListener {
         val held = Prefs.phoneInHand && seat && !withHands
         val where = if (held) CameraSpot.FRONT else Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT)
         if (where != spot) { retryAt = 0L; probing = false }
-        val ar = where == CameraSpot.BODY && seat && worn && allowed(context) && arReady(context)
+        val ar = where == CameraSpot.BODY && seat && worn && (fake != null || allowed(context)) && arReady(context)
         if (running && (withHands != hands || seat != forSeat || where != spot || held != inHand || ar != (body != null))) stop()
         inHand = held
         hands = withHands
@@ -172,7 +184,7 @@ object FaceCamera : SensorEventListener {
             status = if (worn) arNote else "parte quando indossi il telefono"
             return
         }
-        if (running || SystemClock.elapsedRealtime() < retryAt || !allowed(context)) return
+        if (running || SystemClock.elapsedRealtime() < retryAt || (fake == null && !allowed(context))) return
         if (ArBody.busy) {
             status = "apertura"
             return // la sessione di prima si sta chiudendo: si riprova fra un secondo
@@ -304,16 +316,20 @@ object FaceCamera : SensorEventListener {
 
     /** La camera la tiene ARCore: da lì arrivano la posizione e, se servono, le immagini per le mani. */
     private fun walkWith(app: Context, sm: SensorManager, h: Handler, withHands: Boolean) {
-        walk.reset()
-        placed.reset()
-        headYaw = null
-        centred = GlassesImu.pose.recenters
+        WalkLog.event(if (newWalk) "camera" else "camera di nuovo")
+        if (newWalk) {
+            newWalk = false
+            walk.reset()
+            placed.reset()
+            headYaw = null
+            centred = GlassesImu.pose.recenters
+        } else walk.again()
         logAt = 0L
         sensors = sm
         sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { sm.registerListener(this, it, 10_000, h) }
         status = "apertura"
-        lateinit var mine: ArBody
-        mine = ArBody(app, withHands, h, object : ArBody.Listener {
+        lateinit var mine: RoomBody
+        val listen = object : ArBody.Listener {
             private fun off() = body !== mine
 
             override fun opened(orientation: Int, focalPx: Float, realtime: Boolean) {
@@ -336,7 +352,10 @@ object FaceCamera : SensorEventListener {
                 if (off()) return
                 recentred()
                 seen -= seen * 0.03f
-                if (!walk.live(System.nanoTime())) status = why
+                if (!walk.live(System.nanoTime())) {
+                    if (status != why) WalkLog.event(why)
+                    status = why
+                }
             }
 
             override fun image(img: android.media.Image, stamp: Long) {
@@ -346,11 +365,16 @@ object FaceCamera : SensorEventListener {
             override fun failed(why: String) {
                 if (off()) return
                 arFailed++
+                WalkLog.event(why)
+                arAgainAt = SystemClock.elapsedRealtime() + (30_000L shl (arFailed - 3).coerceIn(0, 6)) // ogni prova ferma le mani per un attimo: sempre più di rado
                 arNote = why
                 fail(why)
                 retryAt = SystemClock.elapsedRealtime() + 2_000
             }
-        })
+
+            override fun tooFast() { if (!off()) onRetune?.invoke() }
+        }
+        mine = fake?.let { FakeBody(it, h, listen) { WalkLog.event("camera di nuovo"); walk.again() } } ?: ArBody(app, withHands, h, listen)
         body = mine
         mine.start()
     }
@@ -360,32 +384,44 @@ object FaceCamera : SensorEventListener {
         val n = GlassesImu.pose.recenters
         if (n != centred) {
             centred = n
-            walk.recenter(headYaw)
+            restart(headYaw)
         }
         headYaw = PoseHub.angles()?.get(0)
     }
+
+    /** L'angolo va nel diario: senza, sul PC gli assi verrebbero girati. */
+    private fun restart(yaw: Float?) {
+        WalkLog.event(if (yaw == null) "ricentro" else "ricentro $yaw")
+        walk.recenter(yaw)
+    }
+
+    private val sensed = FloatArray(1)
 
     private fun walked(rot: FloatArray, pos: FloatArray, t: Long) {
         val g = GlassesImu.pose
         val live = GlassesImu.isStreaming() && g.calibrated
         recentred()
         arFailed = 0
-        if (placed.settled(rot, pos, t)) onWorn?.invoke()
+        if (placed.settled(rot, pos, t)) { WalkLog.event("a posto"); onWorn?.invoke() }
+        sensed[0] = if (live) 1f else 0f
+        WalkLog.row('p', t, rot, pos, sensed)
         seen += (1 - seen) * 0.03f
         status = "ti seguo nella stanza"
         walk.calm = live && g.still
         EyePosition.neckAt(t, neck)
-        walk.sample(rot, pos, t, neck, if (live) g.motion else null, EyePosition.zone())
+        val zone = EyePosition.zone()
+        WalkLog.zone(zone)
+        walk.sample(rot, pos, t, neck, if (live) g.motion else null, zone)
         if (t - logAt > 5_000_000_000L) {
             logAt = t
-            Log.i(TAG, "6DoF camminando: visto ${(seen * 100).toInt()}%, spostamento cm ${walk.text()}, correzioni ${walk.jumps}, petto %.0f°, ritardo ${(System.nanoTime() - t) / 1_000_000} ms".format(walk.learnedDeg))
+            Log.i(TAG, "6DoF camminando: visto ${(seen * 100).toInt()}%%, spostamento cm ${walk.text()}, correzioni ${walk.jumps}, petto %.0f°, ritardo ${(System.nanoTime() - t) / 1_000_000} ms".format(walk.learnedDeg))
         }
     }
 
     /** Senza occhiali che si ricentrino da soli la camminata riparte subito. */
     fun recenter() {
         tracker.recenter()
-        if (walking && !(GlassesImu.isStreaming() && GlassesImu.pose.calibrated)) walk.recenter()
+        if (walking && !(GlassesImu.isStreaming() && GlassesImu.pose.calibrated)) restart(null)
     }
 
     private fun open(d: CameraDevice, r: ImageReader, h: Handler, mode: Int, fps: Range<Int>, zoom: Float, focus: Boolean) {

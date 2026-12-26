@@ -68,6 +68,8 @@ class PadView(
             shownAt = SystemClock.uptimeMillis()
             invalidate()
         }
+    /** Addosso, ma in tasca. */
+    var pocket = false
     private var lockedPointers = 0
 
     private fun lockedTouch(e: MotionEvent) {
@@ -203,6 +205,15 @@ class PadView(
                 tr("indice = puntatore · pizzico = tocco", "index finger = pointer · pinch = touch"),
                 tr("V = menu contestuale · tre dita = indietro", "V = context menu · three fingers = back"),
                 tr("pugno fermo = Holo Desk · due pugni = riallinea", "still fist = Holo Desk · two fists = realign"),
+                "",
+                tr("tocco con 3 dita sul telefono = esci", "tap the phone with 3 fingers = exit"),
+            )
+            pocket -> listOf(
+                tr("Metti il telefono in tasca, guarda dritto e resta fermo.", "Put the phone in your pocket, look straight ahead and stand still."),
+                tr("Quando vibra sei al centro: da lì puoi camminare.", "When it vibrates you are centred: from there you can walk."),
+                tr("Il puntatore va dove guardi.", "The pointer goes where you look."),
+                tr("Volume − = clic · Volume + = clic destro, tenuto = menu", "Volume − = click · Volume + = right click, held = menu"),
+                tr("Guarda sempre dove metti i piedi.", "Always watch where you step."),
                 "",
                 tr("tocco con 3 dita sul telefono = esci", "tap the phone with 3 fingers = exit"),
             )

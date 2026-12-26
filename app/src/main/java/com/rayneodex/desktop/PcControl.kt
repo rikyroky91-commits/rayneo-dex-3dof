@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import com.rayneodex.IPcListener
 import com.rayneodex.Prefs
+import com.rayneodex.hands.HeadPointer
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.shizuku.PcAct
 import com.rayneodex.shizuku.PcDevice
@@ -143,6 +144,7 @@ object PcControl {
     private val listener = object : IPcListener.Stub() {
         override fun onMouse(dx: Float, dy: Float, wheel: Float, hWheel: Float) {
             if (dx != 0f || dy != 0f) {
+                HeadPointer.nudge()
                 val g = feel.step(dx, dy, System.nanoTime()) * Prefs.mouseSpeed
                 Cursor.moveBy(dx * g, dy * g)
                 InputSender.hover()
@@ -168,7 +170,9 @@ object PcControl {
                 PcAct.NEARER -> { Prefs.zoomAll(1.15f); Prefs.save() }
                 PcAct.FARTHER -> { Prefs.zoomAll(1 / 1.15f); Prefs.save() }
                 PcAct.RECENTER -> PoseHub.recenter()
+                PcAct.BACK -> Typing.key(KeyEvent.KEYCODE_BACK)
                 PcAct.MENU -> if (HoloDesk.open) HoloDesk.close() else HoloDesk.show()
+                PcAct.LOUDER, PcAct.QUIETER, PcAct.PLAY -> onAct?.invoke(a)
                 else -> if (Cinema.active) onAct?.invoke(a) else DesktopWindows.shortcut(a)
             }
         }

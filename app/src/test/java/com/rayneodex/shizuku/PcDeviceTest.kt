@@ -51,6 +51,22 @@ $events
         assertTrue(PcDevice.parse("").isEmpty())
     }
 
+    /** Un anello-mouse si presenta in più pezzi: vanno presi tutti, ma solo i suoi. */
+    @Test fun aRingMouseComesInPieces() {
+        val touch = "    KEY (0001): BTN_TOUCH\n    ABS (0003): ABS_MT_POSITION_X     : value 0, min 0, max 1080, fuzz 0, flat 0, resolution 0\n                ABS_MT_POSITION_Y     : value 0, min 0, max 2400, fuzz 0, flat 0, resolution 0\n                ABS_MT_TRACKING_ID    : value 0, min 0, max 9, fuzz 0"
+        val media = "    KEY (0001): KEY_VOLUMEDOWN        KEY_VOLUMEUP          KEY_BACK"
+        val ring = PcDevice.parse(block(4, "0005", "Anello", "aa:bb", mouse) + block(5, "0005", "Anello Touchscreen", "aa:bb", touch) + block(6, "0005", "Anello Consumer Control", "aa:bb", media))
+        assertEquals(listOf(false, true, true), ring.map { it.extra })
+        assertEquals(1080, ring[1].wide); assertEquals(2400, ring[1].tall)
+        assertEquals(0, ring[2].wide)
+        assertFalse(ring[1].only(mice = false, keyboards = true).extra)
+        // senza un mouse con lo stesso nome di fabbrica, o se è anche una tastiera, restano ad Android
+        assertTrue(PcDevice.parse(block(6, "0005", "Cuffie", "aa:bb", media)).isEmpty())
+        assertTrue(PcDevice.parse(block(4, "0005", "K", "aa:bb", mouse) + block(5, "0005", "K", "aa:bb", keys) + block(6, "0005", "K", "aa:bb", media)).none { it.extra })
+        val other = block(6, "0005", "Cuffie", "aa:bb", media).replace("c31c", "0001")
+        assertTrue(PcDevice.parse(block(4, "0005", "Mouse", "aa:bb", mouse) + other).none { it.extra })
+    }
+
     @Test fun pointerCaptureOnOldAndNewAndroid() {
         assertFalse(PointerCapture.on("  Pointer Capture Requested: false\n  Current Window with Pointer Capture: None\n"))
         assertTrue(PointerCapture.on("  Pointer Capture Requested: true\n  Current Window with Pointer Capture: abc com.gioco/.Main\n"))

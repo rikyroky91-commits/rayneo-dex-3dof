@@ -18,10 +18,17 @@ class HeadAim {
     private var lastYaw = 0f
     private var lastPitch = 0f
     private var at = 0L
-    private var held = true
+    var held = true
+        private set
+    private var from = false
+    private var fromYaw = 0f
+    private var fromPitch = 0f
 
     /** Comanda la mano, o le dita si stanno chiudendo: il puntatore non segue la testa. */
     fun hold() { held = true }
+
+    /** Se si sta per ripartire: il puntatore è lì. */
+    fun start(yaw: Float, pitch: Float) { from = true; fromYaw = yaw; fromPitch = pitch }
 
     /** Sguardo in [gazeYaw],[gazePitch]; il puntatore si trova in [out] e lì si riscrive. */
     fun follow(gazeYaw: Float, gazePitch: Float, t: Long, out: FloatArray) {
@@ -30,14 +37,15 @@ class HeadAim {
             held = false
             smooth.reset()
             smooth.add(gazeYaw, gazePitch, 0f)
-            offYaw = out[0] - gazeYaw
-            offPitch = out[1] - gazePitch
+            offYaw = (if (from) fromYaw else out[0]) - gazeYaw
+            offPitch = (if (from) fromPitch else out[1]) - gazePitch
         } else {
             smooth.add(gazeYaw, gazePitch, dt)
             val k = exp(-hypot(gazeYaw - lastYaw, gazePitch - lastPitch) / FADE)
             offYaw *= k
             offPitch *= k
         }
+        from = false
         at = t
         lastYaw = gazeYaw
         lastPitch = gazePitch

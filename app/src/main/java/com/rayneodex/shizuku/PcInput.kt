@@ -11,8 +11,12 @@ import java.nio.ByteOrder
 import java.util.concurrent.locks.LockSupport
 
 /** Un mouse o una tastiera collegati al telefono, dall'uscita di `getevent -pil`. */
-class PcDevice(val path: String, val id: HidId, val mouse: Boolean, val keyboard: Boolean) {
-    val key get() = "$path|${id.vendor}|${id.product}|${id.name}|$mouse|$keyboard"
+class PcDevice(val path: String, val id: HidId, val mouse: Boolean, val keyboard: Boolean, val extra: Boolean = false, val wide: Int = 0, val tall: Int = 0) {
+    val key get() = "$path|${id.vendor}|${id.product}|${id.name}|$mouse|$keyboard|$extra"
+    /** Lo stesso, ma solo per quello che serve. */
+    fun only(mice: Boolean, keyboards: Boolean) = PcDevice(path, id, mouse && mice, keyboard && keyboards, extra && mice, wide, tall)
+
+    private fun like(o: PcDevice) = id.bus == o.id.bus && id.vendor == o.id.vendor && id.product == o.id.product
 
     companion object {
         /** Solo USB e Bluetooth: mai i tasti del telefono, mai i dispositivi creati da noi. */
@@ -27,9 +31,17 @@ class PcDevice(val path: String, val id: HidId, val mouse: Boolean, val keyboard
                 val words = block.substringAfter("events:", "").split(Regex("""[\s:,]+""")).toHashSet()
                 val mouse = "REL_X" in words && "REL_Y" in words && ("BTN_MOUSE" in words || "BTN_LEFT" in words)
                 val keyboard = ("KEY_Q" in words && "KEY_M" in words && "KEY_ENTER" in words) || ("KEY_KP1" in words && "KEY_KPENTER" in words)
-                if (mouse || keyboard) out += PcDevice(path, HidId(bus, hex("vendor"), hex("product"), text("name")), mouse, keyboard)
+                fun most(vararg names: String) = names.firstNotNullOfOrNull { Regex("$it\\b.*?\\bmax (\\d+)").find(block)?.groupValues?.get(1)?.toIntOrNull() } ?: 0
+                val touch = "ABS_MT_POSITION_X" in words || ("ABS_X" in words && "BTN_TOUCH" in words)
+                val extra = !mouse && !keyboard && (touch || "KEY_BACK" in words || "KEY_VOLUMEUP" in words)
+                if (mouse || keyboard || extra) out += PcDevice(
+                    path, HidId(bus, hex("vendor"), hex("product"), text("name")), mouse, keyboard, extra,
+                    if (touch) most("ABS_MT_POSITION_X", "ABS_X") else 0, if (touch) most("ABS_MT_POSITION_Y", "ABS_Y") else 0,
+                )
             }
-            return out
+            // gli altri pezzi valgono solo se sono dello stesso anello: cuffie e joypad restano ad Android, e così i tasti
+            // multimediali di chi è anche una tastiera
+            return out.filter { d -> !d.extra || d.id.vendor != 0 && out.any { it.mouse && it.like(d) } && out.none { it.keyboard && it.like(d) } }
         }
 
         const val USB = 3
@@ -74,7 +86,7 @@ internal class PcInput(private val listener: IPcListener, private val devices: L
     init {
         for ((i, d) in devices.withIndex()) try {
             val r = Reader(d, i)
-            if (r.keys == null && !d.mouse) { r.close(); continue }
+            if (r.keys == null && !d.mouse && !d.extra) { r.close(); continue }
             readers += r
             if (d.mouse) mice++
             if (r.keys != null) keyboards++
@@ -116,6 +128,12 @@ internal class PcInput(private val listener: IPcListener, private val devices: L
             private set
         var keys: Shortcuts? = null
             private set
+        private val ring = if (dev.keyboard) null else RingKeys(dev.wide, dev.tall, object : RingKeys.Out {
+            override fun wheel(v: Float, h: Float) { wheel += v; hWheel += h }
+            override fun click() { press(0, true); press(0, false) }
+            override fun act(a: PcAct) = listener.onAct(a.ordinal)
+        })
+        private var told = 0
 
         init {
             isDaemon = true
@@ -198,12 +216,18 @@ internal class PcInput(private val listener: IPcListener, private val devices: L
                 WHEEL -> if (!fine) wheel += value
                 H_WHEEL -> if (!fine) hWheel += value
             } else if (type == EV_KEY && value != REPEAT) {
-                if (code in BTN_FIRST..BTN_LAST) {
-                    flush() // il clic deve cadere dove il puntatore è adesso
-                    val g = game
-                    if (g != null) g.button(code - BTN_FIRST, value == 1) else listener.onButton(code - BTN_FIRST, value == 1)
-                } else keys?.on(code, value == 1)
-            }
+                if (code in BTN_FIRST..BTN_LAST) press(code - BTN_FIRST, value == 1)
+                else if (ring == null) keys?.on(code, value == 1)
+                // la prima volta che arriva un anello sconosciuto si vuole sapere cosa manda
+                else if (!ring.key(code, value == 1) && told < 40) { told++; Log.i("RayNeoDesk", "${dev.id.name}: tasto $code sconosciuto") }
+            } else if (type == EV_ABS) ring?.abs(code, value)
+            else if (type == 0 && code == 0) ring?.sync()
+        }
+
+        private fun press(b: Int, down: Boolean) {
+            flush() // il clic deve cadere dove il puntatore è adesso
+            val g = game
+            if (g != null) g.button(b, down) else listener.onButton(b, down)
         }
     }
 
@@ -211,6 +235,7 @@ internal class PcInput(private val listener: IPcListener, private val devices: L
         private const val EVENT = 24 // struct input_event a 64 bit
         private const val EV_KEY = 1
         private const val EV_REL = 2
+        private const val EV_ABS = 3
         private const val REPEAT = 2
         private const val H_WHEEL = 6
         private const val WHEEL = 8

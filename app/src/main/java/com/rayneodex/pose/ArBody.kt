@@ -53,13 +53,19 @@ object ArCore {
     }
 }
 
+/** Chi sa dov'è il telefono nella stanza: ARCore, o [FakeBody] nelle prove senza telefono. */
+interface RoomBody {
+    fun start()
+    fun stop()
+}
+
 /**
  * Dov'è il telefono nella stanza, secondo ARCore: la camera posteriore e i sensori insieme, quindi in metri e senza deriva. La camera è una
  * sola: con le mani accese le immagini per [com.rayneodex.hands.HandTracker] arrivano da qui.
  *
  * Tutto su un suo thread: `update()` aspetta l'immagine, e chiudere la sessione può richiedere più di un secondo.
  */
-class ArBody(context: Context, private val withImages: Boolean, private val on: Handler, private val listen: Listener) {
+class ArBody(context: Context, private val withImages: Boolean, private val on: Handler, private val listen: Listener) : RoomBody {
     interface Listener {
         /** Prima immagine: giro del sensore, focale in pixel dell'immagine, orario di elapsedRealtime o no. Arriva su [on]. */
         fun opened(orientation: Int, focalPx: Float, realtime: Boolean)
@@ -71,18 +77,22 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
         fun image(img: Image, stamp: Long)
         /** Su [on]. Dopo non arriva più niente. */
         fun failed(why: String)
+        /** Telefono caldo e camera a 60: riaprendola andrà a 30. Una volta sola, dal thread di ARCore. */
+        fun tooFast() {}
     }
 
     private val app = context.applicationContext
     @Volatile private var alive = true
     @Volatile private var pending = false
 
-    fun start() {
-        busy = true
+    override fun start() {
+        owner = this
+        stoppedAt = 0L
         Thread({ run() }, "arcore").start()
     }
 
-    fun stop() {
+    override fun stop() {
+        if (owner === this && alive) stoppedAt = SystemClock.elapsedRealtime()
         alive = false
     }
 
@@ -124,7 +134,7 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
             try { s?.pause() } catch (_: Throwable) {}
             try { s?.close() } catch (_: Throwable) {}
             gl?.close()
-            busy = false
+            if (owner === this) owner = null
         }
     }
 
@@ -158,6 +168,7 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
         val pos = FloatArray(3)
         var last = 0L
         var told = false
+        var cool = c.fpsRange.upper <= 30
         while (alive) {
             val f = s.update()
             val stamp = f.androidCameraTimestamp
@@ -166,6 +177,7 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
                 continue
             }
             last = stamp
+            if (!cool && com.rayneodex.Heat.hot) { cool = true; listen.tooFast() }
             val cam = f.camera
             if (!told) {
                 told = true
@@ -235,9 +247,13 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
         private const val TAG = "RayNeoDesk"
         const val NOT_READY = "installa «Google Play Services per AR» dal telefono"
 
-        /** Una sessione è aperta o si sta ancora chiudendo: la camera non è libera. */
-        @Volatile var busy = false
-            private set
+        @Volatile private var owner: ArBody? = null
+        @Volatile private var stoppedAt = 0L
+        /**
+         * Una sessione è aperta o si sta ancora chiudendo: la camera non è libera. Se la chiusura si pianta non si aspetta per sempre: al
+         * peggio la prossima apertura fallisce e si riprova.
+         */
+        val busy get() = owner != null && (stoppedAt == 0L || SystemClock.elapsedRealtime() - stoppedAt < 15_000)
 
         /** Matrice di ARCore (4x4 a colonne, Y verso l'alto) → [rot] a righe e [pos], con Z verso l'alto come i sensori del telefono. */
         fun toZUp(m: FloatArray, rot: FloatArray, pos: FloatArray) {

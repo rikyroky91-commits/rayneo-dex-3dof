@@ -15,7 +15,7 @@ import kotlin.math.sin
  *
  * Solo conti, niente Android. Assi come [PositionSource], in metri.
  */
-class HeadGlide(private val depth: Double = DEPTH) {
+class HeadGlide(private val depth: Double = DEPTH, private val reach: Long = REACH) {
     /** Per asse: posizione, velocità, errore dell'accelerometro. */
     private val x = Array(3) { DoubleArray(3) }
     private val p = Array(3) { DoubleArray(9) }
@@ -49,6 +49,21 @@ class HeadGlide(private val depth: Double = DEPTH) {
     /** Il centro si è spostato di [by]: gli schermi no. */
     fun shift(i: Int, by: Float) {
         x[i][0] -= by.toDouble()
+    }
+
+    /** Errore dell'accelerometro imparato finora. */
+    fun lean(i: Int) = x[i][2]
+
+    /** Gli assi della camera sono stati girati di [by] radianti: anche la velocità. */
+    fun turn(by: Float) {
+        val c = cos(by.toDouble()); val s = sin(by.toDouble())
+        val vx = x[0][1]
+        x[0][1] = vx * c + x[2][1] * s
+        x[2][1] = x[2][1] * c - vx * s
+    }
+
+    fun place(at: FloatArray) {
+        for (i in 0..2) x[i][0] = at[i].toDouble()
     }
 
     /** Testa vista in [at] all'istante [t]. */
@@ -102,7 +117,7 @@ class HeadGlide(private val depth: Double = DEPTH) {
     fun ahead(now: Long, more: Float, m: Motion, out: FloatArray) {
         for (i in 0..2) { v[i] = x[i][1]; out[i] = 0f }
         var from = lastT
-        val end = minOf(now, lastT + REACH)
+        val end = minOf(now, lastT + reach)
         while (from < end) {
             val step = minOf(Motion.STEP, end - from)
             val dt = step / 1e9
@@ -144,6 +159,8 @@ class SeatAngle {
     private var im = 0.0
     private var head = 0.0
     private var cam = 0.0
+    /** Confronti fatti, i vecchi contano meno. */
+    private var count = 0.0
 
     /** Quanto vanno d'accordo, da 0 a 1. */
     val agree get() = if (head < 1e-9 || cam < 1e-9) 0f else (hypot(re, im) / kotlin.math.sqrt(head * cam)).toFloat()
@@ -158,9 +175,19 @@ class SeatAngle {
     /** Di quanto vanno girati gli assi della camera, in radianti; 0 se non si sa ancora. */
     val angle get() = if (known) atan2(im, re).toFloat() else 0f
 
+    /**
+     * Sotto a questi radianti la differenza può essere solo rumore: 8° al primo passo, 1° dopo una ventina di secondi di movimento; di più se
+     * i due racconti si somigliano poco (telefono che ballonzola).
+     */
+    val doubt: Float get() {
+        val r = agree.toDouble().coerceIn(0.1, 1.0)
+        val noise = 1.5 * kotlin.math.sqrt((1 / (r * r) - 1) / (count / 2 + 0.25))
+        return maxOf(noise, (0.28 / kotlin.math.sqrt(count + 1)).coerceIn(0.015, 0.14)).toFloat()
+    }
+
     fun reset() {
         n = 0
-        re = 0.0; im = 0.0; head = 0.0; cam = 0.0
+        re = 0.0; im = 0.0; head = 0.0; cam = 0.0; count = 0.0
     }
 
     /** Il centro è cambiato: le posizioni di prima non si possono confrontare con quelle di dopo. */
@@ -200,6 +227,7 @@ class SeatAngle {
         val keep = 0.995
         re = re * keep + mx * cx + mz * cz
         im = im * keep + mx * cz - mz * cx
+        count = count * keep + 1
         head = head * keep + mx * mx + mz * mz
         cam = cam * keep + cx * cx + cz * cz
     }

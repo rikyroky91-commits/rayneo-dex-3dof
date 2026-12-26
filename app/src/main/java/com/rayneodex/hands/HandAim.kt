@@ -178,6 +178,24 @@ class HandAim {
             return best
         }
 
+        /** Il contrario di [hit]: verso dove si guarda per vedere quel punto, in gradi. */
+        fun toward(p: Place, u: Float, v: Float, eye: FloatArray, w: Wall, out: FloatArray) {
+            val theta = Math.toRadians(w.panelDeg.toDouble())
+            val width = if (w.curved) D * theta else 2 * D * tan(theta / 2)
+            val turn = (u - 0.5) * theta
+            val x0 = if (w.curved) D * sin(turn) else (u - 0.5) * width
+            val z0 = if (w.curved) -D * cos(turn) else -D.toDouble()
+            val y0 = (0.5 - v) * width / w.aspect
+            val b = if (p.row == 0) 0.0 else Math.toRadians((-p.row * Place.stepY(w.panelDeg, w.curved, w.aspect)).toDouble())
+            val z1 = -y0 * sin(b) + z0 * cos(b)
+            val a = Math.toRadians((p.col * Place.stepX(w.panelDeg)).toDouble())
+            val dx = x0 * cos(a) - z1 * sin(a) - eye[0]
+            val dy = y0 * cos(b) + z0 * sin(b) - eye[1]
+            val dz = x0 * sin(a) + z1 * cos(a) - eye[2]
+            out[0] = Math.toDegrees(atan2(dx, -dz)).toFloat()
+            out[1] = Math.toDegrees(atan2(dy, sqrt(dx * dx + dz * dz))).toFloat()
+        }
+
         /** Inverso della posa di uno schermo nel renderer: prima attorno alla verticale, poi inclinato verso gli occhi. */
         private fun local(p: Place, w: Wall, x: Float, y: Float, z: Float): FloatArray {
             val a = Math.toRadians((p.col * Place.stepX(w.panelDeg)).toDouble())

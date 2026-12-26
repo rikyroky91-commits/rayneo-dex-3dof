@@ -50,6 +50,14 @@ object Cursor {
         idle.used(SystemClock.uptimeMillis())
     }
 
+    /** Portato lì dalla testa: tremolando da ferma non deve farlo ricomparire. */
+    fun glide(screen: DesktopSession.Screen, px: Float, py: Float) {
+        DesktopSession.active = screen
+        x = px.coerceIn(0f, width - 1f)
+        y = py.coerceIn(0f, height - 1f)
+        idle.moved(x, y, SystemClock.uptimeMillis())
+    }
+
     fun moveBy(dx: Float, dy: Float) {
         if (HoloDesk.modal) return HoloDesk.move(dx, dy)
         if (GameLook.move(dx, dy)) return

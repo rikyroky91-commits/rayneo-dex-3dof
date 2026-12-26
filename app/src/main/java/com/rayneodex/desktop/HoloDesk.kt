@@ -40,6 +40,9 @@ object HoloDesk {
     /** Nel Cinema resta basso: sopra al film deve coprire poco. */
     const val H = 440
     private const val HINT_H = 520
+    private const val NOTE_H = 120
+    /** Gradi sotto allo sguardo. */
+    private const val NOTE_DOWN = 8f
     /** Larghezza in gradi: la tastiera è più grande perché i tasti sono piccoli. */
     const val MENU_DEG = 24f
     private const val KEYS_DEG = 34f
@@ -117,6 +120,10 @@ object HoloDesk {
         private set
     @Volatile var message: String? = null
         private set
+    /** Il messaggio è solo un avviso in basso: intanto tutto il resto si usa. */
+    @Volatile private var soft = false
+    private var noteTilt = 0f
+    val blocking get() = message != null && !soft
     @Volatile var yaw = 0f
         private set
     /** Dov'erano gli occhi aprendolo: sta davanti a loro anche se ci si è allontanati dal centro (6DoF). */
@@ -157,6 +164,7 @@ object HoloDesk {
     @Volatile private var shownAt = 0L
 
     fun showKeyboard() {
+        if (soft) hint(null)
         if (!visible || message != null) return
         yaw = if (flat != null) 0f else PoseHub.angles()?.get(0) ?: 0f
         EyePosition.last(from)
@@ -288,6 +296,7 @@ object HoloDesk {
     fun toggle() = if (modal) close() else show()
 
     fun show() {
+        if (soft) hint(null)
         if (!visible || message != null) return
         val gaze = if (flat != null) null else PoseHub.angles()
         yaw = gaze?.get(0) ?: 0f
@@ -321,8 +330,25 @@ object HoloDesk {
 
     internal fun showPage(i: Int) { page = i }
 
+    /** Avviso in basso, dove si sta guardando; null = toglilo. Con un menu aperto o l'allineamento delle mani si aspetta. */
+    fun note(text: String?) {
+        if (text == null) return if (soft) hint(null) else Unit
+        if (!visible || open || blocking) return
+        val gaze = if (flat != null) null else PoseHub.angles()
+        val to = gaze?.get(0) ?: 0f
+        val off = Math.IEEEremainder((to - yaw).toDouble(), 360.0)
+        if (soft && message == text && kotlin.math.abs(off) < 16) return
+        soft = true
+        message = text
+        yaw = to
+        noteTilt = ((gaze?.get(1) ?: 0f) - NOTE_DOWN).coerceIn(-40f, 20f)
+        EyePosition.last(from)
+        redraw()
+    }
+
     /** Messaggio al centro, con un cerchio da puntare; null = toglilo. */
     fun hint(text: String?) {
+        soft = false
         message = text
         if (text != null) {
             open = false
@@ -525,9 +551,9 @@ object HoloDesk {
             }
             return@Runnable schedule()
         }
-        val b = Bitmap.createBitmap(W, if (typing) HoloKeys.H.toInt() else if (m != null) HINT_H else H, Bitmap.Config.ARGB_8888)
-        if (m != null) drawHint(Canvas(b), m) else if (typing) drawKeys(Canvas(b)) else drawMenu(Canvas(b))
-        if (f != null) place(f, b) else show(Frame(b, if (typing) KEYS_TILT else if (m != null) 0f else menuTilt, if (typing) KEYS_DEG else MENU_DEG))
+        val b = Bitmap.createBitmap(W, if (typing) HoloKeys.H.toInt() else if (m != null) (if (soft) NOTE_H else HINT_H) else H, Bitmap.Config.ARGB_8888)
+        if (m != null && soft) drawNote(Canvas(b), m) else if (m != null) drawHint(Canvas(b), m) else if (typing) drawKeys(Canvas(b)) else drawMenu(Canvas(b))
+        if (f != null) place(f, b) else show(Frame(b, if (typing) KEYS_TILT else if (m != null) (if (soft) noteTilt else 0f) else menuTilt, if (typing) KEYS_DEG else MENU_DEG))
         schedule()
     }
 
@@ -582,6 +608,11 @@ object HoloDesk {
     }
 
     /** Solo il cerchio e, sotto, cosa fare e cosa vede la camera: il resto del desktop resta visibile. */
+    fun drawNote(c: Canvas, m: String) {
+        panel(c, 60f, 6f, W - 60f, NOTE_H - 6f)
+        fitted(c, m, W / 2f, NOTE_H / 2f + 13f, W - 200f, text(38f, bold = true, align = Paint.Align.CENTER))
+    }
+
     fun drawHint(c: Canvas, m: String) {
         val cy = HINT_H / 2f // il cerchio sta al centro esatto: è il punto da indicare
         c.drawCircle(W / 2f, cy, 44f, fill(Color.argb(150, 26, 15, 10)))

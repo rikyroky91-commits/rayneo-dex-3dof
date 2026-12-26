@@ -9,6 +9,8 @@ enum class PcAct {
     GO_LEFT, GO_RIGHT, GO_UP, GO_DOWN,
     SWITCH_NEXT, SWITCH_PREV, SWITCH_DONE, SWITCH_CANCEL,
     CLOSE, FULLSCREEN, DESKTOP, RECENTS, FILES, NEARER, FARTHER, RECENTER, MENU,
+    /** Dai tasti in più di un mouse o di un anello. */
+    BACK, LOUDER, QUIETER, PLAY,
 }
 
 /**

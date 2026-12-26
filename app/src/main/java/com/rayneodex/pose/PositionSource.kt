@@ -84,13 +84,18 @@ object EyePosition {
         }
         val room = Prefs.inRoom
         val seated = Prefs.seatLevel > 0 && FaceCamera.following
-        val walking = seated && FaceCamera.walking
+        val pocket = PocketSense.on
+        val walking = pocket || (seated && FaceCamera.walking)
         if (walking) {
             // facendo dei passi la misura dev'essere quella vera, se no gli schermi scivolerebbero sul pavimento
             natural.position(head, nowNanos, out)
             remember(nowNanos, out)
             val step = seat.get()!!
-            if (FaceCamera.walk.offset(nowNanos, step, out, Prefs.predictionMs / 1000f)) for (i in 0..2) out[i] += step[i]
+            val more = Prefs.predictionMs / 1000f
+            if (if (pocket) PocketSense.walk.offset(nowNanos, step, out, more) else FaceCamera.walk.offset(nowNanos, step, out, more)) {
+                WalkLog.shown(nowNanos, step)
+                for (i in 0..2) out[i] += step[i]
+            }
         } else if (seated) {
             // il collo risponde subito; la camera, più lenta, aggiunge quello che il collo non spiega
             natural.position(head, nowNanos, out)

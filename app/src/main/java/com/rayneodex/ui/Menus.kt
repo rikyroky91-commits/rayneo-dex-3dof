@@ -17,6 +17,7 @@ import com.rayneodex.desktop.Place
 import com.rayneodex.hands.HandInput
 import com.rayneodex.render.HdrVeil
 import com.rayneodex.pose.FaceCamera
+import com.rayneodex.pose.PocketSense
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.lower
 import com.rayneodex.R
@@ -39,6 +40,8 @@ interface MenuHost {
     /** 6DoF camminando: [walk] spiega e chiede dal telefono, [startWalk] parte subito e vale anche dagli occhiali. */
     fun walk() {}
     fun startWalk() {}
+    /** Coi soli sensori, telefono in tasca. */
+    fun startPocket() {}
     val walkReady: Boolean get() = false
     /** Il telefono fa da joypad. */
     fun joypad() {}
@@ -142,7 +145,7 @@ class Menus(private val host: MenuHost) {
         )),
         Group(R.drawable.ic_head, tr("Movimento della testa", "Head movement"), tr("Sporgersi, avvicinarsi, fluidità", "Leaning, getting closer, smoothness"), listOf(
             Item.Pick(tr("6DoF da seduti", "Seated 6DoF"), tr("Ti sporgi e gli schermi restano dove sono. Usa la camera solo per sapere dov'è il viso: niente viene salvato.", "Lean and the screens stay where they are. Uses the camera only to know where your face is: nothing is saved."), options = seat, get = { Prefs.seatLevel }) { Prefs.seatLevel = it; host.cameraChanged() },
-            Item.Act(tr("6DoF camminando", "Walk-around 6DoF"), tr("Telefono al petto con la camera posteriore in avanti: fai dei passi e gli schermi restano nella stanza. Se ti allontani troppo ti vengono dietro. Scalda e consuma più del 6DoF da seduti. ", "Phone on your chest with the rear camera facing forward: walk and the screens stay in the room. If you go too far they come along. Uses more battery and heat than seated 6DoF. ") + arNotice(), { tr("Comincia", "Start") }) { host.walk() },
+            Item.Act(tr("6DoF camminando", "Walk-around 6DoF"), tr("Fai dei passi e gli schermi restano nella stanza; se ti allontani troppo ti vengono dietro. Telefono al petto con la camera in avanti, oppure in tasca senza camera, meno preciso. Al petto scalda e consuma di più. ", "Walk and the screens stay in the room; if you go too far they come along. Phone on your chest with the camera facing forward, or in your pocket without it, less precise. On your chest it uses more battery and heat. ") + arNotice(), { tr("Comincia", "Start") }) { host.walk() },
             Item.Toggle(tr("Telefono in mano", "Phone in hand"), tr("Per il 6DoF col telefono usato come trackpad o mouse: distingue i movimenti del telefono da quelli della testa. Spento: telefono appoggiato davanti a te. Con le mani accese non vale.", "For 6DoF while the phone is your trackpad or mouse: tells the phone's movements from your head's. Off: phone resting in front of you. Not used while hands are on."), get = { Prefs.phoneInHand }) { Prefs.phoneInHand = it; host.cameraChanged() },
             Item.Pick(tr("Profondità girando la testa", "Depth when turning your head"), tr("Imita lo spostamento degli occhi attorno al collo. Non usa la camera.", "Mimics how your eyes move around your neck. Does not use the camera."), options = neck, get = { Prefs.neckLevel }) { Prefs.neckLevel = it },
             Item.Toggle(tr("Risposta più pronta", "Quicker response"), tr("Disegna ogni immagine all'ultimo momento utile. Spegnila solo se vedi scatti.", "Draws each picture at the last possible moment. Turn off only if you see stutter."), true, { Prefs.lateDraw }) { Prefs.lateDraw = it },
@@ -153,6 +156,7 @@ class Menus(private val host: MenuHost) {
             Item.Slide(tr("Velocità del touchpad", "Touchpad speed"), "", min = 0.5f, max = 6f, normal = 1.6f, show = { "×%.1f".format(it / 1.6f) }, curve = true, get = { Prefs.touchSensitivity }) { Prefs.touchSensitivity = it },
             Item.Toggle(tr("Il puntatore segue sempre", "Pointer always follows"), tr("Spento: si muove solo col pollice appoggiato.", "Off: it moves only while your thumb is on the screen."), get = { Prefs.airAlways }) { Prefs.airAlways = it },
             Item.Pick(tr("Colpetto sul retro = clic", "Tap on the back = click"), tr("Quanto forte deve essere il colpetto.", "How hard the tap must be."), options = tap, get = { Prefs.backTapLevel }) { Prefs.backTapLevel = it },
+            Item.Toggle(tr("Puntatore con la testa", "Head pointer"), tr("Col telefono addosso o in tasca e le mani spente il puntatore va dove guardi: Volume − clicca, Volume + è il clic destro, tenuto apre il menu. Se muovi un mouse vero comanda lui.", "With the phone on you or in your pocket and hands off, the pointer goes where you look: Volume − clicks, Volume + is the right click, held it opens the menu. If you move a real mouse, the mouse takes over."), get = { Prefs.headPointer }) { Prefs.headPointer = it },
             Item.Toggle(tr("Secondo dito = clic", "Second finger = click"), tr("Solo se il puntatore non segue sempre.", "Only when the pointer does not always follow."), true, { Prefs.secondFingerClick }) { Prefs.secondFingerClick = it },
         )),
         Group(R.drawable.ic_keyboard, tr("Mouse e tastiera veri", "Real mouse and keyboard"), tr("Collegati al telefono, via Bluetooth o USB", "Connected to the phone by Bluetooth or USB"), listOf(
@@ -247,6 +251,7 @@ class Menus(private val host: MenuHost) {
                 Tile(R.drawable.ic_target, { tr("Mira: ", "Aim: ") + lower(aims[if (!Prefs.handMouse) 2 else if (Prefs.headAim) 1 else 0]) }, { Prefs.headAim }) { save { Prefs.headAim = !Prefs.headAim }; if (!Prefs.handMouse) save { Prefs.handMouse = true } },
                 Tile(R.drawable.ic_hand, { tr("Mostra le mani", "Show hands") }, { Prefs.showHands }) { save { Prefs.showHands = !Prefs.showHands } },
                 Tile(R.drawable.ic_walk, { if (host.walkReady) tr("6DoF camminando", "Walk-around 6DoF") else tr("6DoF camminando: dal telefono", "Walk-around 6DoF: from the phone") }, { FaceCamera.walking }, close = host.walkReady) { if (host.walkReady) host.startWalk() },
+                Tile(R.drawable.ic_walk, { tr("6DoF in tasca", "Pocket 6DoF") }, { PocketSense.on }, close = true) { host.startPocket() },
                 Tile(R.drawable.ic_camera, { spotNames[Prefs.cameraSpot.coerceAtLeast(0)] }) {
                     // «addosso» si sceglie solo dal telefono: preso per sbaglio qui, le mani non si vedrebbero più
                     save { Prefs.cameraSpot = if (Prefs.cameraSpot > 0) 0 else 1 }

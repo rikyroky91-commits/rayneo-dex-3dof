@@ -107,6 +107,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         // nel registro della CI serve sapere dove, non solo che cosa
         unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
+        // diario di una camminata vera da ricalcolare: vedi WalkReplay
+        unitTests.all { t -> (findProperty("camminata") as String?)?.let { t.systemProperty("camminata", file(it).absolutePath) } }
     }
 
     buildFeatures {

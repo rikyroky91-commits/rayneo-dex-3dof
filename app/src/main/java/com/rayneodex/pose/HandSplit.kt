@@ -14,6 +14,8 @@ class Motion {
     private var bucket = 0L
     private var count = 0
     private val sum = FloatArray(3)
+    /** Ogni passo completo, per il diario: istante e accelerazione. */
+    @Volatile var each: ((Long, FloatArray) -> Unit)? = null
     /** Spento non costa niente. */
     @Volatile var on = false
     /** Quanto in fretta gira la testa, in gradi al secondo. */
@@ -27,6 +29,7 @@ class Motion {
                 val i = n++ % SIZE
                 at[i] = bucket
                 for (k in 0..2) v[i * 3 + k] = sum[k] / count
+                each?.invoke(bucket * STEP, v.copyOfRange(i * 3, i * 3 + 3))
             }
             bucket = b
             count = 0

@@ -676,11 +676,8 @@ Phone on your chest, rear camera clear and facing forward. Tap “Walk-around 6D
 It needs light	Il faut de la lumière
 The camera must see the room: in the dark, covered or facing a blank wall, the screens stay fixed to you until it finds its place again.	La caméra doit voir la pièce : dans le noir, couverte ou face à un mur vide, les écrans restent fixes par rapport à vous jusqu'à ce qu'elle se repère.
 Walk-around 6DoF	6DoF en marchant
-Phone on your chest: walk and the screens stay in the room	Téléphone sur la poitrine : marchez, les écrans restent dans la pièce
 Google's ARCore does not support this phone	ARCore de Google ne prend pas en charge ce téléphone
-Wear the phone on your chest (pocket or lanyard) with the rear camera clear and facing forward. Look straight ahead and stand still until it vibrates: from there you can walk and the screens stay in the room. Control the desktop with your hands, or with a real mouse and keyboard.\n\nThe glasses cover part of your view: always watch where you step.	Portez le téléphone sur la poitrine (poche ou cordon), caméra arrière dégagée et vers l'avant. Regardez droit devant et restez immobile jusqu'à la vibration : vous pouvez alors marcher, les écrans restent dans la pièce. Le bureau se commande avec les mains, ou avec une vraie souris et un vrai clavier.\n\nLes lunettes cachent une partie de la vue : regardez toujours où vous mettez les pieds.
 This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the Google Privacy Policy (policies.google.com/privacy).	Cette application utilise les services Google Play pour la RA (ARCore), fournis par Google et régis par les Règles de confidentialité de Google (policies.google.com/privacy).
-Phone on your chest with the rear camera facing forward: walk and the screens stay in the room. If you go too far they come along. Uses more battery and heat than seated 6DoF. 	Téléphone sur la poitrine, caméra arrière vers l'avant : marchez, les écrans restent dans la pièce. Si vous allez trop loin, ils vous suivent. Consomme et chauffe plus que le 6DoF assis. 
 Upright or sideways, it works that out by itself. Also applies to 6DoF: in front of you it sees how you lean, on your chest it sees where you walk.	Vertical ou horizontal, il le comprend seul. Vaut aussi pour le 6DoF : devant vous il voit comment vous vous penchez, sur la poitrine il voit où vous marchez.
 Walk-around 6DoF: from the phone	6DoF en marchant : depuis le téléphone
 Room?	Pièce ?
@@ -699,3 +696,29 @@ too dark to tell where you are	trop sombre pour savoir où vous êtes
 moving too fast for the camera	mouvement trop rapide pour la caméra
 the camera is covered or only sees a blank wall	la caméra est couverte ou ne voit qu'un mur vide
 camera in use by another app	caméra utilisée par une autre application
+In your pocket	Dans la poche
+No camera: it follows your steps from the sensors, but can be off by half a metre and does not see you lean. Hands do not work. If things have shifted, stop, look straight ahead and pick Recenter in the menu.	Sans caméra : vos pas sont suivis par les capteurs, mais l'erreur peut atteindre un demi-mètre et se pencher n'est pas détecté. Les mains ne fonctionnent pas. Si quelque chose s'est décalé, arrêtez-vous, regardez droit devant et choisissez Recentrer dans le menu.
+Pointing with your head	Pointer avec la tête
+Phone on you and hands off: the pointer goes where you look. Volume − clicks and, held, drags; Volume + is the right click and, held, opens the menu. In full screen videos the first press only wakes it. If you move a mouse or a ring mouse, that takes over.	Téléphone sur vous et mains désactivées : le pointeur va où vous regardez. Volume − clique et, maintenu, fait glisser ; Volume + est le clic droit et, maintenu, ouvre le menu. Dans les vidéos en plein écran, le premier appui ne fait que le réveiller. Si vous bougez une souris ou une bague-souris, c'est elle qui commande.
+Phone on your chest or in your pocket: walk and the screens stay in the room	Téléphone sur la poitrine ou dans la poche : marchez, les écrans restent dans la pièce
+Put the phone in your pocket and stand still: when it vibrates you can go	Mettez le téléphone dans la poche et restez immobile : quand il vibre, c'est parti
+I can't make out the room: keep the camera clear and take half a step sideways	Je ne reconnais pas la pièce : dégagez la caméra et faites un demi-pas de côté
+Look straight ahead and stand still: when it vibrates you can go	Regardez droit devant et restez immobile : quand il vibre, c'est parti
+The camera lost the room: for now the screens stay with you	La caméra a perdu la pièce : pour l'instant les écrans vous suivent
+The camera won't start: no walking for now	La caméra ne démarre pas : pas de marche pour l'instant
+On your chest, in a pocket or on a lanyard, with the rear camera clear and facing forward: the most precise way, and hands work too.	Sur la poitrine, dans une poche ou au bout d'un cordon, caméra arrière dégagée et vers l'avant : c'est le plus précis, et les mains fonctionnent aussi.
+In your pocket, no camera: it follows your steps, but can be off by half a metre and does not see you lean. Hands do not work.	Dans la poche, sans caméra : vos pas sont suivis, mais l'erreur peut atteindre un demi-mètre et se pencher n'est pas détecté. Les mains ne fonctionnent pas.
+With hands off, the pointer goes where you look: Volume − clicks, Volume + is the right click and, held down, opens the menu. A real mouse and keyboard work too.	Mains désactivées, le pointeur va où vous regardez : Volume − clique, Volume + est le clic droit et, maintenu, ouvre le menu. Une vraie souris et un vrai clavier conviennent aussi.
+Look straight ahead and stand still until it vibrates, then walk. The glasses cover part of your view: always watch where you step.	Regardez droit devant et restez immobile jusqu'à la vibration, puis marchez. Les lunettes cachent une partie de la vue : regardez toujours où vous mettez les pieds.
+On my chest	Sur la poitrine
+In my pocket	Dans la poche
+Walk and the screens stay in the room; if you go too far they come along. Phone on your chest with the camera facing forward, or in your pocket without it, less precise. On your chest it uses more battery and heat. 	Marchez, les écrans restent dans la pièce ; si vous vous éloignez trop, ils viennent avec vous. Téléphone sur la poitrine, caméra vers l'avant, ou dans la poche sans caméra, moins précis. Sur la poitrine, il chauffe et consomme davantage. 
+Head pointer	Pointeur avec la tête
+With the phone on you or in your pocket and hands off, the pointer goes where you look: Volume − clicks, Volume + is the right click, held it opens the menu. If you move a real mouse, the mouse takes over.	Téléphone sur vous ou dans la poche et mains désactivées, le pointeur va où vous regardez : Volume − clique, Volume + est le clic droit et, maintenu, ouvre le menu. Si vous bougez une vraie souris, c'est elle qui commande.
+Pocket 6DoF	6DoF dans la poche
+Put the phone in your pocket, look straight ahead and stand still.	Mettez le téléphone dans la poche, regardez droit devant et restez immobile.
+When it vibrates you are centred: from there you can walk.	Quand il vibre, vous êtes centré : à partir de là, vous pouvez marcher.
+The pointer goes where you look.	Le pointeur va où vous regardez.
+Volume − = click · Volume + = right click, held = menu	Volume − = clic · Volume + = clic droit, maintenu = menu
+Walk log	Journal de marche
+While you walk, the app writes the sensor numbers to a file on your phone, to improve the maths later. No images, no place names, and nothing is sent. Only the last two walks are kept.	Pendant que vous marchez, l'app écrit les valeurs des capteurs dans un fichier sur le téléphone, pour améliorer les calculs plus tard. Aucune image, aucun nom de lieu, et rien n'est envoyé. Seules les deux dernières marches sont conservées.

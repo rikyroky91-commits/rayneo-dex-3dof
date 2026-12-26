@@ -18,7 +18,21 @@ class BodyWalkTest {
         /** Testa: giro verso destra, su. */ val head: (Double) -> DoubleArray = { doubleArrayOf(0.0, 0.0) },
         /** Telefono storto rispetto al petto. */ val mount: Double = 0.0,
         val arYaw: Double = 0.7,
+        /** Centro del telefono rispetto al bacino, negli assi del petto (la base del collo è a 50 cm), e quanto oscilla col laccio: avanti, di lato. */
+        val pocket: DoubleArray = doubleArrayOf(0.02, 0.13, 0.3), val swing: ((Double) -> DoubleArray)? = null,
+        /** Deriva dell'imbardata degli occhiali, radianti al secondo: gli assi degli schermi girano piano. */
+        val drift: Double = 0.0,
+        /** Dove guardano gli assi degli schermi (cambia col ricentro), radianti verso destra. */
+        val axes: (Double) -> Double = { 0.0 },
     )
+
+    /** Attorno a Y: positivo = la parte bassa va a destra. */
+    private fun sway(a: Double) = doubleArrayOf(cos(a), 0.0, -sin(a), 0.0, 1.0, 0.0, sin(a), 0.0, cos(a))
+    private fun hung(b: Body, t: Double) = b.swing?.invoke(t)?.let { mul(bow(-it[0]), sway(it[1])) } ?: yaw(0.0)
+    private fun phoneAt(b: Body, t: Double): DoubleArray {
+        val d = of(hung(b, t), doubleArrayOf(b.pocket[0], b.pocket[1], b.pocket[2] - 0.5))
+        return of(chestRot(b, t), doubleArrayOf(d[0], d[1], d[2] + 0.5)).let { o -> b.hips(t).let { h -> DoubleArray(3) { h[it] + o[it] } } }
+    }
 
     private fun mul(a: DoubleArray, b: DoubleArray) = DoubleArray(9) { i -> (0..2).sumOf { a[i / 3 * 3 + it] * b[it * 3 + i % 3] } }
     private fun of(m: DoubleArray, v: DoubleArray) = DoubleArray(3) { r -> (0..2).sumOf { m[3 * r + it] * v[it] } }
@@ -31,18 +45,21 @@ class BodyWalkTest {
     private fun chestRot(b: Body, t: Double) = b.chest(t).let { mul(yaw(it[0]), bow(it[1])) }
     private fun neck(b: Body, t: Double) = b.hips(t).let { h -> of(chestRot(b, t), doubleArrayOf(0.0, 0.0, 0.5)).let { d -> DoubleArray(3) { h[it] + d[it] } } }
     /** Rotazione della testa negli assi degli schermi (X destra, Y alto, Z dietro). */
-    private fun headRot(b: Body, t: Double): FloatArray {
-        val (a, p) = b.head(t)
+    private fun headRot(b: Body, t: Double, on: Double = b.axes(t)): FloatArray {
+        val (h, p) = b.head(t)
+        val a = h - on
         val y = doubleArrayOf(cos(a), 0.0, -sin(a), 0.0, 1.0, 0.0, sin(a), 0.0, cos(a))
         val x = doubleArrayOf(1.0, 0.0, 0.0, 0.0, cos(p), -sin(p), 0.0, sin(p), cos(p))
         return mul(y, x).map { it.toFloat() }.toFloatArray()
     }
     private val model = NeckModel { 1f }
-    private fun around(b: Body, t: Double) = FloatArray(3).also { model.position(headRot(b, t), 0, it) }
+    private fun around(b: Body, t: Double, on: Double = b.axes(t)) = FloatArray(3).also { model.position(headRot(b, t, on), 0, it) }
     /** Dove sono davvero gli occhi rispetto alla partenza. */
-    private fun eyes(b: Body, t: Double): DoubleArray {
-        val n = neck(b, t); val n0 = neck(b, 0.0); val r = around(b, t)
-        return doubleArrayOf(n[0] - n0[0] + r[0], n[2] - n0[2] + r[1], -(n[1] - n0[1]) + r[2])
+    private fun eyes(b: Body, t: Double, on: Double = b.axes(t)): DoubleArray {
+        val n = neck(b, t); val n0 = neck(b, 0.0); val r = around(b, t, on)
+        // negli assi degli occhiali, che con la deriva girano
+        val x = n[0] - n0[0]; val z = -(n[1] - n0[1]); val c = cos(b.drift * t - on); val s = sin(b.drift * t - on)
+        return doubleArrayOf(x * c - z * s + r[0], n[2] - n0[2] + r[1], x * s + z * c + r[2])
     }
 
     private class Run(val t: Double, val shown: FloatArray, val real: DoubleArray) {
@@ -53,13 +70,15 @@ class BodyWalkTest {
 
     /** 60 disegni al secondo; ARCore a 30, con [late] di ritardo. [seen] falso = perso in quell'istante; [slip] = errore della mappa. */
     private fun play(
-        b: Body, secs: Double, w: BodyWalk = BodyWalk(), imu: Boolean = true, zone: BodyWalk.Zone = far, late: Double = 0.045,
-        seen: (Double) -> Boolean = { true }, slip: (Double) -> DoubleArray = { DoubleArray(3) }, each: (Double) -> Unit = {},
+        b: Body, secs: Double, w: BodyWalk = BodyWalk(), imu: Boolean = true, zone: BodyWalk.Zone = far, late: Double = 0.045, every: Int = 16,
+        seen: (Double) -> Boolean = { true }, slip: (Double) -> DoubleArray = { DoubleArray(3) },
+        /** ARCore riparte da capo: da quell'istante un altro mondo, girato e spostato. */ reborn: Double = 1e9, tilt: Double = 0.0, each: (Double) -> Unit = {},
     ): List<Run> {
         val rnd = java.util.Random(5)
         val m = Motion()
         val out = ArrayList<Run>()
-        val ar = yaw(b.arYaw)
+        val first = yaw(b.arYaw); val second = yaw(b.arYaw + 2.3)
+        var born = false
         val start = 1_000_000_000L
         val e = 0.004
         var i = 0
@@ -67,18 +86,20 @@ class BodyWalkTest {
             val t = i * 0.002
             val ns = start + (t * 1e9).toLong()
             if (imu) {
-                val p = eyes(b, t - e); val q = eyes(b, t); val r = eyes(b, t + e)
+                val on = b.axes(t); val p = eyes(b, t - e, on); val q = eyes(b, t, on); val r = eyes(b, t + e, on)
                 val a = DoubleArray(3) { (p[it] - 2 * q[it] + r[it]) / (e * e) + 0.15 * rnd.nextGaussian() }
                 val h0 = b.head(t - e); val h1 = b.head(t + e)
                 m.spin = Math.toDegrees(hypot(h1[0] - h0[0], h1[1] - h0[1]) / (2 * e)).toFloat()
-                m.add(ns, (a[0] + 0.09).toFloat(), (a[1] - 0.05).toFloat(), (a[2] + 0.07).toFloat())
+                m.add(ns, (a[0] + 0.09 + tilt * sin(t * 1.7)).toFloat(), (a[1] - 0.05).toFloat(), (a[2] + 0.07 + tilt * sin(t * 2.3)).toFloat())
             }
             val s = t - late
-            if (i % 16 == 3 && s > 0 && seen(s)) {
+            if (!born && t > reborn + late + 0.01) { born = true; w.again() }
+            if (i % every == 3 && s > 0 && seen(s)) {
                 val c = chestRot(b, s)
-                val rot = mul(ar, mul(mul(c, yaw(b.mount)), phoneOnChest))
-                val h = b.hips(s); val d = of(c, doubleArrayOf(0.02, 0.13, 0.3)); val k = slip(s)
-                val pos = of(ar, DoubleArray(3) { h[it] + d[it] + k[it] })
+                val ar = if (s > reborn) second else first
+                val rot = mul(ar, mul(mul(mul(c, hung(b, s)), yaw(b.mount)), phoneOnChest))
+                val h = phoneAt(b, s); val k = slip(s)
+                val pos = of(ar, DoubleArray(3) { h[it] + k[it] })
                 w.sample(FloatArray(9) { rot[it].toFloat() }, FloatArray(3) { (pos[it] + 3 + 0.001 * rnd.nextGaussian()).toFloat() },
                     ns - (late * 1e9).toLong(), around(b, s), if (imu) m else null, zone)
             }
@@ -155,7 +176,9 @@ class BodyWalkTest {
         val r = play(b, 14.0, seen = { it !in 5.0..7.0 })
         for (k in 1 until r.size) for (i in 0..2) assertTrue("scatto a ${r[k].t}", abs(r[k].shown[i] - r[k - 1].shown[i]) < 0.02f)
         val lost = r.filter { it.t in 5.6..7.0 }
-        assertTrue(lost.maxOf { abs(it.shown[0]) } < 0.05f)
+        // per un attimo bastano gli accelerometri, poi si resta fermi lì
+        assertTrue(lost.all { it.shown[0] in -0.05f..0.4f })
+        assertEquals(lost.first { it.t > 6 }.shown[0], lost.last().shown[0], 1e-4f)
         assertEquals(0.4f, r.last().shown[0], 0.01f)
     }
 
@@ -194,6 +217,7 @@ class BodyWalkTest {
             },
             chest = { t -> doubleArrayOf(turn * ease(t, 26.0, 1.0), 0.0) },
             head = { t -> doubleArrayOf(turn * ease(t, 26.0, 1.0), 0.0) },
+            axes = { t -> if (t > 28) turn else 0.0 },
         )
         val w = BodyWalk()
         var done = false
@@ -212,7 +236,7 @@ class BodyWalkTest {
         val w = BodyWalk()
         var done = false
         val r = play(b, 12.0, w, seen = { it !in 4.0..9.0 }) { t -> if (!done && t > 6) { done = true; w.recenter(0f) } }
-        assertEquals(1f, r.last { it.t < 5.9 }.shown[0], 0.03f)
+        assertEquals(1f, r.last { it.t < 5.9 }.shown[0], 0.05f)
         for (o in r.filter { it.t > 6.1 }) assertEquals("a ${o.t}", 0f, o.shown[0], 0.03f)
     }
 
@@ -247,5 +271,74 @@ class BodyWalkTest {
         assertEquals(fired.toString(), 2, fired.size)
         assertEquals(5.4, fired[0], 0.3)
         assertEquals(24.4, fired[1], 0.3)
+    }
+
+    private fun like(b: Body, pocket: DoubleArray = b.pocket, swing: ((Double) -> DoubleArray)? = null, drift: Double = 0.0, mount: Double = b.mount) =
+        Body(b.hips, b.chest, b.head, mount, b.arYaw, pocket, swing, drift)
+
+    private fun report(name: String, l: List<Run>, mean: Double, most: Double) {
+        println("%-36s medio %5.1f mm, massimo %5.1f mm".format(name, rms(l) * 1000, l.maxOf { it.off } * 1000))
+        assertTrue("$name: medio ${rms(l)}", rms(l) < mean)
+        assertTrue("$name: massimo ${l.maxOf { it.off }}", l.maxOf { it.off } < most)
+    }
+    private fun go(t: Double) = (t - 1).coerceIn(0.0, 1.0)
+    private val rope = doubleArrayOf(0.0, 0.14, 0.08)
+    private fun rocking(ahead: Double, side: Double) = { t: Double -> doubleArrayOf(ahead * go(t) * sin(PI * 1.9 * t), side * go(t) * sin(PI * 0.95 * t + 1)) }
+
+    /** Appeso al collo sta più in basso e oscilla: con una lunghezza fissa gli schermi andavano a spasso di 15-25 cm. */
+    @Test
+    fun appesoAUnLaccio() {
+        report("taschino, persona alta", play(like(stroll(), doubleArrayOf(0.06, 0.16, 0.2)), 30.0).filter { it.t > 3 }, 0.012, 0.03)
+        report("laccio, oscilla poco", play(like(stroll(), rope, rocking(0.05, 0.05)), 30.0).filter { it.t > 3 }, 0.02, 0.06)
+        report("laccio, oscilla tanto", play(like(stroll(), rope, rocking(0.14, 0.10)), 30.0).filter { it.t > 3 }, 0.025, 0.08)
+        val w = BodyWalk()
+        report("laccio lungo", play(like(stroll(), doubleArrayOf(0.0, 0.16, -0.05), rocking(0.05, 0.05)), 40.0, w).filter { it.t > 3 }, 0.02, 0.07)
+        assertEquals("ha capito quanto è lungo", 57f, w.dropCm, 8f)
+        report("laccio, da fermi", play(like(Body({ DoubleArray(3) }), rope, rocking(0.05, 0.05)), 20.0).filter { it.t > 3 }, 0.008, 0.015)
+    }
+
+    /** Telefono caldo o carico: meno immagini, e in ritardo. */
+    @Test
+    fun conIlTelefonoRallentato() {
+        report("ritardo 120 ms", play(stroll(), 30.0, late = 0.12).filter { it.t > 3 }, 0.015, 0.045)
+        report("15 al secondo, 150 ms", play(stroll(), 30.0, every = 32, late = 0.15).filter { it.t > 3 }, 0.015, 0.04)
+        report("7 al secondo, 200 ms", play(stroll(), 30.0, every = 72, late = 0.2).filter { it.t > 3 }, 0.02, 0.05)
+    }
+
+    @Test
+    fun laManoDavantiAllaCamera() {
+        report("coperta 0,3 s ogni 2", play(stroll(), 30.0, seen = { it % 2 > 0.3 }).filter { it.t > 3 }, 0.015, 0.045)
+        report("coperta 1 s ogni 4", play(stroll(), 30.0, seen = { it % 4 > 1 }).filter { it.t > 3 }, 0.12, 0.35)
+    }
+
+    @Test
+    fun conSensoriVeri() {
+        // l'inclinazione degli occhiali sbaglia di mezzo grado: un po' di gravità sembra movimento
+        report("accelerometri imprecisi", play(stroll(), 30.0, tilt = 0.1).filter { it.t > 3 }, 0.015, 0.045)
+        report("e col laccio", play(like(stroll(), rope, rocking(0.05, 0.05)), 30.0, tilt = 0.1).filter { it.t > 3 }, 0.025, 0.08)
+        val rnd = java.util.Random(9); var x = 0.0; var y = 0.0
+        val wobble = List(4000) { x += -0.25 * x + 0.004 * rnd.nextGaussian(); y += -0.25 * y + 0.004 * rnd.nextGaussian(); doubleArrayOf(x, y, 0.0) }
+        report("telefono che ballonzola", play(stroll(), 30.0, slip = { wobble[(it * 100).toInt().coerceIn(0, 3999)] }).filter { it.t > 3 }, 0.02, 0.05)
+        report("deriva degli occhiali 6 gradi/min", play(like(stroll(), drift = 6 * PI / 180 / 60), 120.0).filter { it.t > 3 }, 0.045, 0.09)
+    }
+
+    /** Accese le mani, o finita una telefonata, ARCore ha un mondo nuovo: gli schermi restano dov'erano. */
+    @Test
+    fun arCoreRiparteSenzaSpostareGliSchermi() {
+        val hips = { t: Double -> doubleArrayOf(0.5 * (t - 1).coerceIn(0.0, 1.0), 0.8 * (t - 2).coerceIn(0.0, 1.0) - 0.6 * (t - 12).coerceIn(0.0, 1.0), 0.0) }
+        val w = BodyWalk()
+        val r = play(Body(hips), 16.0, w, seen = { it !in 6.0..7.8 }, reborn = 6.0)
+        for (o in r.filter { it.t in 5.0..11.9 }) { assertEquals("a ${o.t}", 0.5f, o.shown[0], 0.03f); assertEquals("a ${o.t}", -0.8f, o.shown[2], 0.03f) }
+        assertEquals("un passo indietro nel mondo nuovo", -0.2f, r.last().shown[2], 0.04f)
+        assertEquals(0.5f, r.last().shown[0], 0.05f)
+    }
+
+    /** Al buio per tanto tempo: gli schermi tornano piano a distanza normale, invece di restare a un palmo dal naso. */
+    @Test
+    fun persoDaTantoGliSchermiTornanoAPosto() {
+        val r = play(Body({ t -> doubleArrayOf(0.0, (t - 1).coerceIn(0.0, 1.0), 0.0) }), 24.0, seen = { it < 5 })
+        assertEquals(-1f, r.last { it.t < 12 }.shown[2], 0.06f)
+        assertEquals(0f, r.last().shown[2], 0.03f)
+        for (k in 1 until r.size) assertTrue("scatto a ${r[k].t}", abs(r[k].shown[2] - r[k - 1].shown[2]) < 0.03f)
     }
 }

@@ -3,6 +3,7 @@ package com.rayneodex.pose
 import com.rayneodex.hands.CameraSpot
 import com.rayneodex.hands.PhoneTurn
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -16,8 +17,11 @@ import kotlin.math.sqrt
  * schermi restano fermi nella stanza anche facendo dei passi, cosa che la camera davanti al viso non può sapere.
  *
  * - La camera arriva con qualche decina di ms di ritardo: l'ultimo tratto lo mettono l'accelerometro degli occhiali ([HeadGlide]) e la velocità.
- * - Da che parte guarda il petto non è esattamente da che parte guarda la testa: si impara camminando ([SeatAngle]), senza spostare niente.
- * - Se ARCore si perde (buio, mano davanti) gli schermi restano dov'erano, e quando si ritrova ci si torna piano.
+ * - Da che parte guarda il petto non è esattamente da che parte guarda la testa: si impara camminando ([SeatAngle]).
+ * - Quanto il telefono sta sotto al collo pure ([Lever]): appeso a un laccio oscilla, e senza saperlo gli schermi oscillerebbero con lui.
+ * - Quello che si impara cambia i conti dall'inizio, non da lì in poi (se no gli errori si sommerebbero); sullo schermo arriva piano.
+ * - Se ARCore si perde (buio, mano davanti) gli schermi restano dov'erano, e quando si ritrova ci si torna piano. Se deve ripartire da capo
+ *   ([again]) riprende da dove si era; se non torna, dopo un po' gli schermi si rimettono alla distanza di sempre.
  * - Allontanandosi troppo gli schermi vengono dietro ([Zone]): non ci si finisce dentro e non si lasciano nell'altra stanza.
  *
  * Solo conti, niente Android. In uscita gli assi di [PositionSource] (X destra, Y alto, Z dietro), in metri.
@@ -28,28 +32,35 @@ class BodyWalk {
 
     private var has = false
     private var want = true
+    private var reborn = false
     private var lastT = 0L
     private var zeroUntil = 0L
     private var zero = false
 
-    /** Dal telefono alla base del collo, negli assi del telefono. */
-    private val lever = FloatArray(3)
+    private val lever = Lever()
     /** Avanti degli schermi nel mondo di ARCore. */
     private var heading = floatArrayOf(0f, 1f)
-    /** Nel mondo di ARCore il collo in [from] vale [base] negli assi degli schermi. */
-    private val from = FloatArray(3)
+    /** Da che parte guarda il telefono rispetto agli schermi, radianti verso destra. */
+    private var chest = 0f
+    /** Il telefono al momento del ricentro: lì il collo vale [base] negli assi degli schermi. */
+    private val pos0 = FloatArray(3)
+    private val rot0 = FloatArray(9)
     private val base = FloatArray(3)
-    private val world = FloatArray(3)
+    private val pos1 = FloatArray(3)
+    private val rot1 = FloatArray(9)
 
     private val at = FloatArray(3)
+    private val old = FloatArray(3)
     private val vel = FloatArray(3)
     private val still = FloatArray(3)
+    /** Differenze da recuperare piano: [fade] dopo che ARCore si era perso, [slide] per quello che si è imparato. */
     private val fade = FloatArray(3)
+    private val slide = FloatArray(3)
     private val shown = FloatArray(3)
     private var lastOut = 0L
     private var dead = 0f
 
-    private val glide = HeadGlide(HeadGlide.SIDE)
+    private val glide = HeadGlide(HeadGlide.SIDE, LIVE_NS)
     private val angle = SeatAngle()
     private var motion: Motion? = null
     private val whole = FloatArray(3)
@@ -65,13 +76,21 @@ class BodyWalk {
         private set
     @Volatile var learnedDeg = 0f
         private set
+    /** Quanto sta sotto al collo il telefono, in cm, secondo quello che si è imparato. */
+    val dropCm get() = lever.length * 100
 
     @Synchronized
     fun reset() {
-        has = false; want = true; lastT = 0L; lastOut = 0L; zeroUntil = 0L; zero = false
-        base.fill(0f); at.fill(0f); vel.fill(0f); still.fill(0f); fade.fill(0f); shown.fill(0f)
-        glide.reset(); angle.reset()
+        has = false; want = true; reborn = false; lastT = 0L; lastOut = 0L; zeroUntil = 0L; zero = false
+        base.fill(0f); at.fill(0f); vel.fill(0f); still.fill(0f); fade.fill(0f); slide.fill(0f); shown.fill(0f)
+        glide.reset(); angle.reset(); lever.reset()
         jumps = 0; learnedDeg = 0f
+    }
+
+    /** ARCore riparte da capo, con un mondo tutto nuovo (mani accese o spente, telefonata, errore): si riprende da dove si era. */
+    @Synchronized
+    fun again() {
+        if (has) reborn = true
     }
 
     /**
@@ -80,7 +99,7 @@ class BodyWalk {
      */
     @Synchronized
     fun recenter(yaw: Float? = null) {
-        if (has && yaw != null && angle.known) {
+        if (has && yaw != null && angle.known && !reborn) {
             heading = spin(heading, Math.toRadians(yaw.toDouble()).toFloat())
             angle.cut()
         } else {
@@ -88,7 +107,7 @@ class BodyWalk {
             angle.reset()
         }
         zero = true
-        base.fill(0f); fade.fill(0f); still.fill(0f); vel.fill(0f); shown.fill(0f)
+        base.fill(0f); fade.fill(0f); slide.fill(0f); still.fill(0f); vel.fill(0f); shown.fill(0f)
         glide.reset()
     }
 
@@ -99,64 +118,64 @@ class BodyWalk {
     @Synchronized
     fun sample(rot: FloatArray, pos: FloatArray, t: Long, neck: FloatArray, m: Motion?, zone: Zone) {
         if (lastT != 0L && t <= lastT) return
-        val again = lastT == 0L || t - lastT > LOST_NS
-        val dt = if (lastT == 0L) 0.033f else ((t - lastT) / 1e9f).coerceIn(0.004f, 0.2f)
+        val again = lastT == 0L || t - lastT > GAP_NS
+        val dt = if (lastT == 0L) 0.033f else ((t - lastT) / 1e9f).coerceIn(0.004f, 0.25f)
         lastT = t
         motion = m
+        pos.copyInto(pos1)
+        rot.copyInto(rot1)
         if (zero) {
             // le prime immagini sono ancora di prima del ricentro
             zero = false
             zeroUntil = t + SETTLE_NS
         }
-        val fresh = !has || want || t < zeroUntil
-        if (fresh) {
-            if (!has || want) {
-                heading = PhoneTurn.forward(rot, CameraSpot.BODY) ?: return
-                want = false
-            }
-            // la base del collo sta sopra al telefono e un po' indietro; da qui in poi si muove col petto
-            val x = -heading[0] * BACK; val y = -heading[1] * BACK
-            for (c in 0..2) lever[c] = rot[c] * x + rot[3 + c] * y + rot[6 + c] * UP
-        }
-        for (r in 0..2) world[r] = pos[r] + rot[3 * r] * lever[0] + rot[3 * r + 1] * lever[1] + rot[3 * r + 2] * lever[2]
-        if (fresh) {
-            has = true
-            world.copyInto(from)
-            base.fill(0f); at.fill(0f); vel.fill(0f); still.fill(0f); fade.fill(0f)
-            glide.reset(); angle.cut()
+        val ahead = PhoneTurn.forward(rot, CameraSpot.BODY)
+        if (reborn && !want) {
+            // mondo nuovo: il petto guarda ancora dalla parte di prima, e ci si trova dove si vedeva
+            heading = spin(ahead ?: return, -chest)
+            reborn = false
+            start()
+            shown.copyInto(base); shown.copyInto(at); shown.copyInto(still)
+            angle.reset()
             return
         }
-        val x0 = at[0]; val y0 = at[1]; val z0 = at[2]
-        axes()
-        val off = sqrt(sq(at[0] - x0 - vel[0] * dt) + sq(at[1] - y0 - vel[1] * dt) + sq(at[2] - z0 - vel[2] * dt))
-        if (again || off > JUMP) {
+        if (!has || want || t < zeroUntil) {
+            if (!has || want) {
+                heading = ahead ?: return
+                want = false
+                reborn = false
+            }
+            lever.guess(rot, heading)
+            has = true
+            start()
+            return
+        }
+        if (ahead != null) chest = atan2(ahead[0] * heading[1] - ahead[1] * heading[0], ahead[0] * heading[0] + ahead[1] * heading[1])
+        at.copyInto(old)
+        place(at)
+        val off = sqrt(sq(at[0] - old[0] - vel[0] * dt) + sq(at[1] - old[1] - vel[1] * dt) + sq(at[2] - old[2] - vel[2] * dt))
+        if (again || off > JUMP + 1.5f * dt * dt) {
             jumps++
             // la mappa si è corretta, o ci si era persi: la differenza si recupera piano, se è tanta si riparte da dove si è
-            fade[0] = (if (again) shown[0] else x0 + fade[0]) - at[0]
-            fade[1] = (if (again) shown[1] else y0 + fade[1]) - at[1]
-            fade[2] = (if (again) shown[2] else z0 + fade[2]) - at[2]
+            for (i in 0..2) fade[i] = (if (again) shown[i] - slide[i] else old[i] + fade[i]) - at[i]
             if (sqrt(sq(fade[0]) + sq(fade[1]) + sq(fade[2])) > LOST_M) {
                 for (i in 0..2) { base[i] += fade[i]; at[i] += fade[i] }
                 fade.fill(0f)
             }
             at.copyInto(still)
             vel.fill(0f)
-            glide.reset(); angle.cut()
+            glide.reset(); angle.cut(); lever.cut()
         } else {
             val k = (dt / 0.08f).coerceAtMost(1f)
-            vel[0] += k * ((at[0] - x0) / dt - vel[0])
-            vel[1] += k * ((at[1] - y0) / dt - vel[1])
-            vel[2] += k * ((at[2] - z0) / dt - vel[2])
+            for (i in 0..2) vel[i] += k * ((at[i] - old[i]) / dt - vel[i])
         }
         for (i in 0..2) whole[i] = at[i] + neck[i]
         neck.copyInto(neckSeen)
+        if (m != null) learn(t, m, neck)
         at.copyInto(out3)
-        if (m != null) {
-            learn(t, m)
-            if (angle.fits) {
-                if (glide.ready) glide.seen(whole, t, m) else glide.start(whole, t)
-                for (i in 0..2) out3[i] = glide.pos(i) - neck[i]
-            } else glide.reset()
+        if (m != null && angle.fits) {
+            if (glide.ready) glide.seen(whole, t, m) else glide.start(whole, t)
+            for (i in 0..2) out3[i] = glide.pos(i) - neck[i]
         } else glide.reset()
         // da fermi le misure tremano di un paio di mm; in movimento niente soglia
         val slow = sqrt(sq(vel[0]) + sq(vel[1]) + sq(vel[2])) < 0.06f
@@ -168,28 +187,55 @@ class BodyWalk {
         leash(zone)
     }
 
-    /** [world] → [at]. */
-    private fun axes() {
-        val x = world[0] - from[0]; val y = world[1] - from[1]
-        at[0] = x * heading[1] - y * heading[0] + base[0]
-        at[1] = world[2] - from[2] + base[1]
-        at[2] = -(x * heading[0] + y * heading[1]) + base[2]
+    private fun start() {
+        pos1.copyInto(pos0); rot1.copyInto(rot0)
+        base.fill(0f); at.fill(0f); vel.fill(0f); still.fill(0f); fade.fill(0f); slide.fill(0f)
+        glide.reset(); angle.cut(); lever.cut()
     }
 
-    /** Testa e petto raccontano gli stessi passi: se le direzioni non tornano si girano gli assi, attorno a dove ci si trova. */
-    private fun learn(t: Long, m: Motion) {
+    /** Il collo adesso, negli assi degli schermi: tutto dal punto di partenza, con quello che si sa ora. */
+    private fun place(out: FloatArray) {
+        val l = lever.at
+        fun d(r: Int) = pos1[r] - pos0[r] + (rot1[3 * r] - rot0[3 * r]) * l[0] + (rot1[3 * r + 1] - rot0[3 * r + 1]) * l[1] + (rot1[3 * r + 2] - rot0[3 * r + 2]) * l[2]
+        val x = d(0); val y = d(1)
+        out[0] = x * heading[1] - y * heading[0] + base[0]
+        out[1] = d(2) + base[1]
+        out[2] = -(x * heading[0] + y * heading[1]) + base[2]
+    }
+
+    /** Testa e petto raccontano gli stessi passi: dove non tornano si corregge la direzione, poi quanto il telefono sta sotto al collo. */
+    private fun learn(t: Long, m: Motion, neck: FloatArray) {
         angle.seen(whole[0], whole[2], t, m)
         val by = angle.angle
-        if (abs(by) < TURN_FROM) return
-        world.copyInto(from)
-        at.copyInto(base)
-        heading = spin(heading, by)
-        learnedDeg += Math.toDegrees(by.toDouble()).toFloat()
+        val turned = abs(by) >= angle.doubt
+        if (turned) {
+            heading = spin(heading, by)
+            learnedDeg += Math.toDegrees(by.toDouble()).toFloat()
+            turn(base, by); turn(vel, by)
+            glide.turn(by)
+            angle.turned(by)
+            lever.cut()
+        } else if (!lever.seen(rot1, pos1, t, neck, heading, m, glide)) return
+        at.copyInto(old)
+        place(at)
+        for (i in 0..2) {
+            val d = at[i] - old[i]
+            slide[i] -= d
+            whole[i] += d
+            if (!turned) { still[i] += d; glide.shift(i, -d) }
+        }
+        if (turned) {
+            // girando gli assi cambia tutto insieme: si riparte dalla posizione nuova
+            for (i in 0..2) still[i] += at[i] - old[i]
+            glide.place(whole)
+        }
+    }
+
+    private fun turn(v: FloatArray, by: Float) {
         val c = cos(by); val s = sin(by)
-        val x = vel[0]
-        vel[0] = x * c + vel[2] * s
-        vel[2] = vel[2] * c - x * s
-        angle.turned(by)
+        val x = v[0]
+        v[0] = x * c + v[2] * s
+        v[2] = v[2] * c - x * s
     }
 
     private fun leash(z: Zone) {
@@ -216,7 +262,7 @@ class BodyWalk {
         val dt = if (lastOut == 0L) 0f else ((now - lastOut) / 1e9f).coerceIn(0f, 0.1f)
         lastOut = now
         if (!has) return false
-        if (now - lastT < LOST_NS) {
+        if (now - lastT < LIVE_NS && !reborn) {
             val m = motion
             val ahead = ((now - lastT) / 1e9f).coerceIn(0f, 0.15f) + more + SMOOTH
             // girando in fretta la testa il sensore, che non sta in mezzo agli occhi, sente soprattutto il giro: allora basta la velocità
@@ -229,15 +275,16 @@ class BodyWalk {
                 val plain = vel[i] * ahead
                 val go = if (calm) 0f else plain + (if (able) leadK * (lead[i] - (neck[i] - neckSeen[i]) - plain) else 0f)
                 fade[i] *= exp(-dt / FADE_S)
-                shown[i] += k * (still[i] + fade[i] + go.coerceIn(-MAX_LEAD, MAX_LEAD) - shown[i])
+                slide[i] *= exp(-dt / SLIDE_S)
+                shown[i] += k * (still[i] + fade[i] + slide[i] + go.coerceIn(-MAX_LEAD, MAX_LEAD) - shown[i])
             }
-        }
+        } else if (now - lastT > AWAY_NS) for (i in 0..2) shown[i] *= exp(-dt / HOME_S)
         shown.copyInto(out)
         return true
     }
 
     /** ARCore sa dov'è il telefono. */
-    fun live(now: Long) = has && now - lastT < LOST_NS
+    fun live(now: Long) = has && !reborn && now - lastT < LIVE_NS
 
     /** Spostamento in cm, per il registro. */
     @Synchronized
@@ -258,20 +305,143 @@ class BodyWalk {
         /** Il video del Cinema non ha prospettiva: da troppo di lato si vedrebbe sbagliato. */
         val CINEMA = Zone(0.9f, 1.5f, 0.35f)
         val CINEMA_ROOM = Zone(1.4f, 1.3f, 0.5f)
+        /** Nel diario c'è il posto in questo elenco: aggiungere solo in fondo. */
+        val ZONES = listOf(DESK, ROOM, CINEMA, CINEMA_ROOM)
 
-        private const val UP = 0.21f
-        private const val BACK = 0.14f
-        private const val LOST_NS = 200_000_000L
+        /** Tra un'immagine e l'altra, oltre ci si era persi. Col telefono caldo ne arrivano anche solo 7 al secondo. */
+        private const val GAP_NS = 480_000_000L
+        /** Dall'ultima immagine ad adesso, ritardo compreso: una mano che passa davanti alla camera la coprono gli accelerometri. */
+        private const val LIVE_NS = 600_000_000L
         private const val SETTLE_NS = 200_000_000L
         /** Metri tra un'immagine e l'altra oltre a quelli attesi: non è un passo, è la mappa che si corregge. */
         private const val JUMP = 0.07f
         private const val LOST_M = 1f
         private const val FADE_S = 0.8f
+        private const val SLIDE_S = 2.5f
+        /** Perso da tanto: gli schermi tornano piano alla distanza di sempre. */
+        private const val AWAY_NS = 8_000_000_000L
+        private const val HOME_S = 1.5f
         private const val DEAD = 0.002f
         private const val DEAD_CALM = 0.008f
         private const val SMOOTH = 0.02f
-        private const val MAX_LEAD = 0.35f
-        private const val TURN_FROM = 0.05f // 3°
+        private const val MAX_LEAD = 0.6f
+    }
+}
+
+/**
+ * Dal telefono alla base del collo, negli assi del telefono. In un taschino sono una ventina di centimetri, con un laccio anche cinquanta, e il
+ * telefono oscilla attorno al collo: sbagliando la lunghezza, a ogni oscillazione gli schermi si spostano. Si impara (Kalman) da
+ * quello che gli occhiali sentono: la testa non ha oscillato, quindi ciò che resta è rotazione per lunghezza.
+ */
+internal class Lever {
+    val at = FloatArray(3)
+    private val p = DoubleArray(9)
+    private var known = false
+
+    private val ts = LongArray(SIZE)
+    private val rs = Array(SIZE) { FloatArray(9) }
+    private val ps = Array(SIZE) { FloatArray(6) } // telefono, e quello che spiega la rotazione della testa
+    private var n = 0
+    private var skip = 0
+    private val a = FloatArray(3)
+    private val mid = FloatArray(15)
+    private val first = FloatArray(15)
+    private val h = DoubleArray(3)
+    private val k = DoubleArray(3)
+
+    val length get() = sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2])
+
+    fun reset() { known = false; n = 0 }
+
+    fun cut() { n = 0 }
+
+    /** Finché non si è imparato niente: 21 cm sopra e 14 dietro, con molta incertezza in su e poca di lato. */
+    fun guess(rot: FloatArray, heading: FloatArray) {
+        if (known) return
+        val axes = arrayOf(floatArrayOf(0f, 0f, 1f), floatArrayOf(-heading[0], -heading[1], 0f), floatArrayOf(heading[1], -heading[0], 0f))
+        val far = floatArrayOf(UP, BACK, 0f)
+        at.fill(0f)
+        p.fill(0.0)
+        for ((i, w) in axes.withIndex()) {
+            val v = FloatArray(3) { c -> rot[c] * w[0] + rot[3 + c] * w[1] + rot[6 + c] * w[2] }
+            for (c in 0..2) {
+                at[c] += v[c] * far[i]
+                for (d in 0..2) p[3 * c + d] += (v[c] * v[d]).toDouble() * WIDE[i] * WIDE[i]
+            }
+        }
+    }
+
+    /** Vero se la lunghezza è cambiata. */
+    fun seen(rot: FloatArray, pos: FloatArray, t: Long, neck: FloatArray, heading: FloatArray, m: Motion, glide: HeadGlide): Boolean {
+        if (n > 0 && t - ts[(n - 1) % SIZE] !in 1..120_000_000L) n = 0
+        val i = n++ % SIZE
+        ts[i] = t
+        rot.copyInto(rs[i])
+        pos.copyInto(ps[i])
+        neck.copyInto(ps[i], 3)
+        if (++skip % 3 != 0 || m.spin > 40f || !glide.ready) return false
+        if (!find(t - SPAN, mid) || !find(t - 2 * SPAN, first)) return false
+        val s = DoubleArray(3)
+        val sec = Motion.STEP / 1e9
+        var at0 = t - 2 * SPAN
+        while (at0 < t) {
+            if (!m.at(at0, a)) return false
+            val w = (SPAN - abs(at0 + Motion.STEP / 2 - (t - SPAN))) / 1e9
+            if (w > 0) for (c in 0..2) s[c] += (a[c] - glide.lean(c)) * w * sec
+            at0 += Motion.STEP
+        }
+        // quanto si è mosso il collo secondo gli occhiali, nel mondo di ARCore
+        for (c in 0..2) s[c] -= (ps[i][3 + c] - 2 * mid[12 + c] + first[12 + c]).toDouble()
+        val world = doubleArrayOf(s[0] * heading[1] - s[2] * heading[0], -s[0] * heading[0] - s[2] * heading[1], s[1])
+        var swing = 0.0
+        for (r in 0..2) {
+            for (c in 0..2) {
+                h[c] = (rot[3 * r + c] - 2 * mid[3 * r + c] + first[3 * r + c]).toDouble()
+                swing += h[c] * h[c]
+            }
+            val y = world[r] - (pos[r] - 2 * mid[9 + r] + first[9 + r])
+            update(y)
+        }
+        known = true
+        for (c in 0..2) p[4 * c] += WANDER
+        return swing > 1e-5
+    }
+
+    private fun update(y: Double) {
+        for (r in 0..2) k[r] = p[3 * r] * h[0] + p[3 * r + 1] * h[1] + p[3 * r + 2] * h[2]
+        val s = h[0] * k[0] + h[1] * k[1] + h[2] * k[2] + NOISE * NOISE
+        val e = (y - h[0] * at[0] - h[1] * at[1] - h[2] * at[2]).coerceIn(-3 * sqrt(s), 3 * sqrt(s))
+        for (r in 0..2) at[r] += (k[r] * e / s).toFloat()
+        val q = k.copyOf()
+        for (r in 0..2) for (c in 0..2) p[3 * r + c] -= q[r] * q[c] / s
+        val l = length
+        if (l > LONGEST) for (r in 0..2) at[r] *= LONGEST / l
+    }
+
+    private fun find(t: Long, out: FloatArray): Boolean {
+        var a = -1
+        var b = -1
+        for (k in 0 until min(n, SIZE)) {
+            if (ts[k] <= t && (a < 0 || ts[k] > ts[a])) a = k
+            if (ts[k] >= t && (b < 0 || ts[k] < ts[b])) b = k
+        }
+        if (a < 0 || b < 0 || ts[b] - ts[a] > 120_000_000L) return false
+        val f = if (ts[b] == ts[a]) 0f else (t - ts[a]).toFloat() / (ts[b] - ts[a])
+        for (c in 0..8) out[c] = rs[a][c] + f * (rs[b][c] - rs[a][c])
+        for (c in 0..5) out[9 + c] = ps[a][c] + f * (ps[b][c] - ps[a][c])
+        return true
+    }
+
+    private companion object {
+        const val SIZE = 40
+        const val SPAN = 200_000_000L
+        const val UP = 0.21f
+        const val BACK = 0.14f
+        val WIDE = doubleArrayOf(0.15, 0.06, 0.04)
+        /** Metri: quanto possono non tornare i due racconti anche con la lunghezza giusta. */
+        const val NOISE = 0.012
+        const val WANDER = 2e-7
+        const val LONGEST = 0.75f
     }
 }
 
@@ -281,25 +451,36 @@ class BodyWalk {
  */
 class Worn {
     private var armed = true
+    /** Anche storto, ma una volta sola e aspettando di più. */
+    private var loose = true
     private var since = 0L
     private var first = 0L
     private val at = FloatArray(3)
 
-    fun reset() { armed = true; since = 0L; first = 0L }
+    /** Il centro è stato preso almeno una volta. */
+    @Volatile var done = false
+        private set
 
-    /** Vero una volta sola, appena è a posto. */
+    fun reset() { armed = true; loose = true; done = false; since = 0L; first = 0L }
+
+    /** Vero appena è a posto: di solito una volta sola. */
     fun settled(rot: FloatArray, pos: FloatArray, t: Long): Boolean {
         if (first == 0L) first = t
         val lying = abs(rot[8])
         if (lying > 0.6f && t - first < 60_000_000_000L) armed = true
         val moved = hypot(hypot(pos[0] - at[0], pos[1] - at[1]), pos[2] - at[2]) > 0.05f
-        if (!armed || lying > 0.45f || moved || since == 0L) {
+        if (moved || since == 0L || lying > 0.8f) {
             pos.copyInto(at)
             since = t
             return false
         }
-        if (t - since < 1_300_000_000L) return false
-        armed = false
+        val straight = armed && lying <= 0.45f && t - since >= 1_300_000_000L
+        // su certi petti il telefono sta inclinato di 30-50 gradi: se resta fermo così a lungo, va bene lo stesso
+        val tilted = armed && loose && lying > 0.45f && t - since >= 5_000_000_000L
+        if (!straight && !tilted) return false
+        if (straight) armed = false
+        loose = false
+        done = true
         return true
     }
 }
