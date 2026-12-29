@@ -48,6 +48,7 @@ class HeadPose : PoseSource {
 
     private val calib = StillCalibration()
     private val worn = WornBias()
+    private val check = BiasCheck()
     private val hold = StillHold()
     /** Testa ferma: non si muove niente, nemmeno lo spostamento del 6DoF. */
     val still get() = hold.on
@@ -94,6 +95,7 @@ class HeadPose : PoseSource {
             snapshot = null
             calib.reset()
             worn.reset()
+            check.reset()
             hold.reset()
             ahead.reset()
             biasReady = false
@@ -126,9 +128,10 @@ class HeadPose : PoseSource {
             val k = if (biasReady && d < 0.01f) 0.3f else 1f
             for (i in 0..2) bias[i] += k * (b[i] - bias[i])
             biasReady = true
+            if (d > 0.01f) check.reset()
         }
 
-        if (dt > 0.1f) filter.settle() // persi dei movimenti: l'inclinazione si riprende dalla gravità
+        if (dt > 0.1f) { filter.settle(); check.settle() } // persi dei movimenti: l'inclinazione si riprende dalla gravità
         val wx = gx - bias[0]
         val wy = gy - bias[1]
         val wz = gz - bias[2]
@@ -142,11 +145,13 @@ class HeadPose : PoseSource {
             }
         }
         if (dt <= 0f || dt > 0.1f) return
-        worn.add(wx, wy, wz, ax, ay, az, t, filter.tiltError, filter.tiltValid, filter.kp)?.let { c ->
+        worn.add(wx, wy, wz, ax, ay, az, t, filter.tiltError, filter.tiltValid, filter.kp, check.gap(bias))?.let { c ->
+            val before = bias.copyOf()
             for (i in 0..2) bias[i] += c.error[i]
             // Un errore grande l'aveva assorbito l'inclinazione; per i ritocchi lenti basta la correzione normale.
             if (c.seenSec > 0f) {
                 jumps++
+                check.jumped(before)
                 filter.settle()
                 // Lo schermo è già scivolato di lato mentre lo si misurava: quel pezzo si restituisce.
                 val sec = minOf(c.seenSec, (t - centeredT) / 1e9f)
@@ -154,6 +159,14 @@ class HeadPose : PoseSource {
             }
         }
         filter.update(wx, wy, wz, ax, ay, az, dt)
+        val used = bias.copyOf()
+        val wrong = check.add(gx, gy, gz, ax, ay, az, dt, t, filter, bias)
+        if (wrong > 0f) {
+            jumps++
+            worn.forget()
+            android.util.Log.i("RayNeoDesk", "errore del giroscopio tornato com'era: corretto dopo %.1f s".format(wrong))
+            filter.turnBack(FloatArray(3) { bias[it] - used[it] }, minOf(wrong, (t - centeredT) / 1e9f))
+        }
         val back = hold.add(
             Math.toDegrees(filter.aroundUp(wx, wy, wz).toDouble()).toFloat(),
             Math.toDegrees(sqrt(wx * wx + wy * wy + wz * wz).toDouble()).toFloat(), dt,

@@ -51,6 +51,9 @@ class WornBias {
         learnedDeg = 0f
     }
 
+    /** Il bias è cambiato da fuori: quello misurato finora non vale più. */
+    fun forget() { clear(); first = null }
+
     private fun clear() {
         blocks.clear(); steady.clear(); pulled.clear(); quiet.clear()
         current = null
@@ -64,6 +67,7 @@ class WornBias {
     fun add(
         wx: Float, wy: Float, wz: Float, ax: Float, ay: Float, az: Float, t: Long,
         tilt: FloatArray? = null, tiltValid: Boolean = false, kp: Float = 0f,
+        expected: FloatArray? = null,
     ): Correction? {
         val b = current ?: Block(t).also { current = it }
         b.n++
@@ -82,6 +86,8 @@ class WornBias {
         val big = if (count % 2 == 0) big(kp) else null
         if (big != null) {
             clear()
+            // già visto: è tornato com'era prima dell'ultimo salto ([BiasCheck]), una prova basta
+            if (expected != null && normDeg(expected) > MIN_ERROR_DEG && normDeg(FloatArray(3) { big.error[it] - expected[it] }) < 0.5) { first = null; return big }
             return sure(big, t)
         }
         return if (count % SECOND == 0) small() else null

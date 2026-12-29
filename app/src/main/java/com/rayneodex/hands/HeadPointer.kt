@@ -9,6 +9,7 @@ import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.GameLook
 import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.desktop.Place
 import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
 import kotlin.math.abs
@@ -49,7 +50,11 @@ object HeadPointer {
     fun onFrame(head: FloatArray) {
         val now = SystemClock.uptimeMillis()
         val menu = HoloDesk.modal
-        if (!(on || HandInput.headAlone) || Cinema.active || GameLook.active || now < othersUntil || (!menu && asleep(now))) return aim.hold()
+        val cinema = Cinema.active
+        // Nel Cinema solo per un po' dopo aver abbassato la mano: guardando un film il puntatore e i comandi del lettore non devono restare lì.
+        // Il menu lì sta attaccato alla testa, che quindi non può indicare niente.
+        if (cinema && (!HandInput.lately(CINEMA_NS) || HandInput.headLocked)) return aim.hold()
+        if (!((on && !cinema) || HandInput.headAlone) || GameLook.active || now < othersUntil || (!menu && !cinema && asleep(now))) return aim.hold()
         val gaze = PoseHub.angles() ?: return aim.hold()
         if (menu != inMenu) { inMenu = menu; aim.hold() }
         if (menu) {
@@ -61,19 +66,19 @@ object HeadPointer {
             return
         }
         EyePosition.last(eye)
-        val wall = HandAim.Wall(
+        val wall = if (cinema && Cinema.onGlasses) HandInput.cinemaWall() else HandAim.Wall(
             DesktopSession.screens.filter { it.displayId >= 0 }.map { it.place }.ifEmpty { return },
             Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT,
         )
         if (aim.held) {
-            HandAim.toward(DesktopSession.active.place, Cursor.x / (Cursor.width - 1), Cursor.y / (Cursor.height - 1), eye, wall, spot)
+            HandAim.toward(if (cinema) Place.CENTER else DesktopSession.active.place, Cursor.x / (Cursor.width - 1), Cursor.y / (Cursor.height - 1), eye, wall, spot)
             // rimasto fuori vista: meglio ritrovarselo davanti
             if (hypot(spot[0] - gaze[0], spot[1] - gaze[1]) > FAR) aim.start(gaze[0], gaze[1]) else aim.start(spot[0], spot[1])
         }
         aim.follow(gaze[0], gaze[1], System.nanoTime(), spot)
         HandInput.rest(spot[0], spot[1])
         val hit = HandAim.hit(spot[0], spot[1], eye, wall) ?: return
-        val screen = DesktopSession.screens.firstOrNull { it.place == hit.place } ?: return
+        val screen = (if (cinema) DesktopSession.screens[0] else DesktopSession.screens.firstOrNull { it.place == hit.place }) ?: return
         val x = hit.u * (Cursor.width - 1)
         val y = hit.v * (Cursor.height - 1)
         if (screen === DesktopSession.active && abs(x - Cursor.x) < 0.5f && abs(y - Cursor.y) < 0.5f) return
@@ -82,4 +87,5 @@ object HeadPointer {
     }
 
     private const val FAR = 14f
+    private const val CINEMA_NS = 4_000_000_000L
 }

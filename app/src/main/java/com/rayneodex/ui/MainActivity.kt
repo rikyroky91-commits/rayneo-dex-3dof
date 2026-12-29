@@ -679,8 +679,12 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         val lost = settling && still && !FaceCamera.walking && DesktopSession.screens.size == 1 && // con più schermi si guarda di lato apposta
              angles != null && GlassesImu.isStreaming() &&
             Math.cos(Math.toRadians(angles[0].toDouble())) * Math.cos(Math.toRadians(angles[1].toDouble())) < 0.82 // > 35°
-        lostTicks = if (lost) lostTicks + 1 else 0
-        if (lostTicks >= 2) {
+        // Nel Cinema lo schermo è uno solo: fuori vista e a testa quasi ferma vuol dire perso, e lì ricentrare a mano è difficile. Nella
+        // stanza ci si guarda anche attorno: si aspetta di più
+        val film = cinemaOn && Cinema.onGlasses && CinemaSpatial.active && still && !FaceCamera.walking && angles != null && GlassesImu.isStreaming() &&
+            Math.cos(Math.toRadians(angles[0].toDouble())) * Math.cos(Math.toRadians(angles[1].toDouble())) < 0.82
+        lostTicks = if (lost || film) lostTicks + 1 else 0
+        if (lostTicks >= if (!film) 2 else if (Prefs.inRoom) 8 else 4) {
             lostTicks = 0
             Log.i(TAG, "schermo fuori vista: ricentro")
             PoseHub.recenter()

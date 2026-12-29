@@ -64,6 +64,10 @@ object HandInput {
             shapeWas = points
         }
         var snap: SnapTargets.Box? = null
+        /** Puntava qualcosa che gira con la testa, e dove si guardava allora. */
+        var locked = false
+        var gazeYaw = 0f
+        var gazePitch = 0f
         /** Quando le dita hanno cominciato a chiudersi, e quando hanno chiuso. */
         var closingAt = 0L
         var pinchedAt = 0L
@@ -299,7 +303,7 @@ object HandInput {
      * Dal thread del disegno: se le mani stanno lavorando si salta il giro, senza aspettare.
      */
     fun onHead() {
-        if (!enabled || !headLed || busy || calibrating || drill != null || glued()) return
+        if (!enabled || !headLed || busy || calibrating || drill != null || headLocked) return
         synchronized(this) {
             val t = System.nanoTime()
             val o = hands.values.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L } ?: return
@@ -321,7 +325,16 @@ object HandInput {
         o.head.shift(o.mouse.yaw - o.spot[0], o.mouse.pitch - o.spot[1])
     }
 
-    /** Video del Cinema fisso davanti agli occhi: la testa non può indicare niente. */
+    /** Quello che si sta puntando gira con la testa (video fisso, o il menu nel Cinema): la testa non può indicarlo, fa tutto la mano. */
+    val headLocked get() = glued() || (HoloDesk.inCinema && HoloDesk.open)
+
+    /** Una mano si è vista negli ultimi [ns]. */
+    fun lately(ns: Long) = enabled && System.nanoTime() - seenAt < ns
+
+    /** Il video del Cinema, come una parete con uno schermo solo. */
+    fun cinemaWall() = HandAim.Wall(listOf(Place.CENTER), Prefs.cinemaDeg, false, Cursor.width / Cursor.height)
+
+    /** Video del Cinema fisso davanti agli occhi. */
     private fun glued() = Cinema.active && Cinema.onGlasses && !CinemaSpatial.active
 
     private fun read(list: List<HandTracker.Hand>, focal: Float, turn: Int, front: Boolean, t: Long) {
@@ -574,9 +587,17 @@ object HandInput {
         aimed++
         if (pressed) pinches++
         val lead = hands.values.takeWhile { it !== o }.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L }
-        val head = headLed && lead == null && !glued()
+        val locked = headLocked
+        val head = headLed && lead == null && !locked
         val kx = knuckles(h, 0) / focal
         val ky = knuckles(h, 1) / focal
+        if (locked) {
+            // il puntatore va con la testa, come quello che indica: girandosi non scappa dal menu
+            val g = PoseHub.angles() ?: CENTER
+            if (o.locked && m.placed) m.put(m.yaw + g[0] - o.gazeYaw, m.pitch + g[1] - o.gazePitch)
+            o.gazeYaw = g[0]; o.gazePitch = g[1]
+        }
+        o.locked = locked
         val fromYaw = m.yaw
         val fromPitch = m.pitch
         m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state == WristScroll.State.ON, o.touch.down && !o.touch.moved)
@@ -678,14 +699,15 @@ object HandInput {
         val screens = DesktopSession.screens
         val fixed = o.screen?.takeIf { o.touch.down }
         val wall = when {
-            cinema -> HandAim.Wall(listOf(Place.CENTER), Prefs.cinemaDeg, false, Cursor.width / Cursor.height)
+            cinema -> cinemaWall()
             else -> HandAim.Wall(
                 if (fixed != null) listOf(fixed.place) else screens.filter { it.displayId >= 0 }.map { it.place },
                 Prefs.panelDeg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT,
             )
         }
         val room = Prefs.inRoom && toys != null
-        val reach = if (o.touch.down) 3f else if (room) 0.03f else 0.12f
+        // nel Cinema, guardando oltre il video, il puntatore resta sul suo bordo: sparire del tutto faceva credere di averlo perso
+        val reach = if (o.touch.down) 3f else if (room) 0.03f else if (cinema && !pressed) 1f else 0.12f
         val hit = if (!glued) HandAim.hit(yaw, pitch, rest, wall, reach)
             else if (HandAim.onView(yaw, pitch, head, Prefs.hfovDeg, Cursor.width / Cursor.height, reach, ang)) HandAim.Hit(Place.CENTER, ang[0], ang[1])
             else null
@@ -750,7 +772,7 @@ object HandInput {
                 if (o.screen !== screen) o.touch.release()
                 o.screen = screen
                 // mira assistita; con le dita che si chiudono il bersaglio è già scelto
-                if (!o.pose.closing) o.snap = if (cinema) null else SnapTargets.at(screen.displayId, x, y, o.snap, o.going)
+                if (!o.pose.closing) o.snap = SnapTargets.at(if (cinema) Cinema.displayId else screen.displayId, x, y, o.snap, o.going)
                 val s = o.snap
                 if (!o.pose.closing) {
                     o.touch.hover(s?.x(x, Prefs.snapLevel) ?: x, s?.y(y, Prefs.snapLevel) ?: y, t)
@@ -774,7 +796,7 @@ object HandInput {
                     recalibrate()
                 } else if (!calibrating) HoloDesk.toggle()
             HandPose.Sign.THREE -> if (!calibrating) back()
-            HandPose.Sign.V -> if (!calibrating && !HoloDesk.modal && o.screen != null) {
+            HandPose.Sign.V -> if (!calibrating && !HoloDesk.modal && !Cinema.active && o.screen != null) { // sul video non serve, e una mano rilassata le somiglia: 4 in un minuto
                 // clic destro dove si mirava
                 Cursor.place(o.screen!!, o.target[0], o.target[1])
                 InputSender.hover()
@@ -935,9 +957,17 @@ object HandInput {
         if (!headLed) {
             trail.push(a.at, a.touch.x - a.pullX, a.touch.y - a.pullY, a.touch.moved || !(a.pose.closing || a.pose.pinched), a.pullX, a.pullY)
         }
-        if (held().isEmpty()) InputSender.hover()
+        if (held().isNotEmpty()) return
+        // nel lettore ogni movimento tiene accesi i comandi: il tremito no
+        val now = System.nanoTime()
+        if (Cinema.active && now - hoverAt < 1_000_000_000L && kotlin.math.hypot(Cursor.x - hoverX, Cursor.y - hoverY) < 3f) return
+        hoverAt = now; hoverX = Cursor.x; hoverY = Cursor.y
+        InputSender.hover()
     }
 
+    private var hoverAt = 0L
+    private var hoverX = 0f
+    private var hoverY = 0f
     private val CENTER = FloatArray(2)
     /** Quanto conta la mano quando il puntatore lo porta la testa. */
     private const val FINE = 0.5f

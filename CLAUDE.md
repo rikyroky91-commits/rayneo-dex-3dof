@@ -431,6 +431,11 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
     massimo di 4 gradi e per niente se corre (`HeadAim.nudge`). Pizzicando la mano fa 3-5 cm: clic scartati («spostata»), persi perché usciva dall'immagine (63% delle letture col palmo al bordo, mano a
     21-25 cm) o presi per trascinamenti. Ora il crollo netto nell'immagine basta (`HandPose.contact`), chi esce pizzicando clicca, e l'avviso «Mano al bordo» compare anche da seduti (prima solo a telefono
     addosso). Ripassare un diario: `./gradlew testReleaseUnitTest --tests '*HandDiaryTest*' -Pdiario=file.csv -i`.
+  - **Prova della 0.1.153** («ingestibile», «l'immagine ha cominciato a driftare», nel Cinema «mancava il cursore»; corretto, **solo test**). (1) L'errore del giroscopio è saltato a 2,5 °/s, `WornBias` l'ha
+    corretto, ma dopo ~20 s **è sparito da solo e la correzione è rimasta**: 2,4 °/s di deriva, da 0 a -114°. `pose/BiasCheck` tiene un secondo filtro col valore di prima e la gravità dice quale sbaglia, anche a testa in
+    movimento: in simulazione ~5 s, 0 falsi su 200. Non vede un errore tutto attorno alla verticale. Registro: «errore del giroscopio tornato com'era». (2) Nel Cinema `HandInput.onHead` e `HeadPointer.onFrame` non li chiamava
+    nessuno (li chiama solo `SpatialRenderer`): ora `CinemaSpatial.frame`; senza mano il puntatore resta 4 s, poi dorme. (3) Il menu del Cinema è attaccato alla testa, ma la mano era limitata a 4° dallo sguardo: i pulsanti ai lati
+    erano irraggiungibili (`headLocked` = fa tutto la mano). (4) Nel Cinema: mira assistita accesa, V spenta, ricentro da solo se il video è fuori vista da 4 s (8 nel salotto).
 - **Unito a `main` il 2026-12-29** su richiesta dell'utente: il ramo `salotto-veloce` (dalla 0.1.128). Nel README cosa è provato e cosa no; versione precedente indicata: v0.1.128.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della

@@ -80,8 +80,9 @@ object SnapTargets {
         try {
             while (thread === me) {
                 val t0 = System.nanoTime()
-                val display = DesktopSession.activeId
-                if (HandInput.inView() && display >= 0 && !Cinema.active) {
+                val cinema = Cinema.active && Cinema.onGlasses
+                val display = if (cinema) Cinema.displayId else DesktopSession.activeId
+                if (HandInput.inView() && display >= 0 && (cinema || !Cinema.active)) {
                     val a = try {
                         ShizukuBridge.service?.clickTargets(display)
                     } catch (t: Throwable) {
@@ -92,7 +93,7 @@ object SnapTargets {
                         null
                     }
                     if (a != null) {
-                        val k = DesktopSession.scale
+                        val k = if (cinema) 1f else DesktopSession.scale
                         val list = (0 until a.size / 4).map { Box(a[it * 4] / k, a[it * 4 + 1] / k, a[it * 4 + 2] / k, a[it * 4 + 3] / k) }
                         boxes = boxes + (display to list)
                         status = "${list.size} in ${(System.nanoTime() - t0) / 1_000_000} ms"

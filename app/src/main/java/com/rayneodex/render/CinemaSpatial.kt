@@ -108,7 +108,18 @@ object CinemaSpatial {
      * Un fotogramma della stanza, dal suo thread: scrive la posa in [headOut] e [eyeOut] (in unità della scena) e prepara il video, da
      * mandare con [send] quando la stanza è disegnata. [present] = quando si vedrà, 0 = non si sa.
      */
-    fun frame(present: Long, headOut: FloatArray, eyeOut: FloatArray) = synchronized(now) {
+    fun frame(present: Long, headOut: FloatArray, eyeOut: FloatArray) {
+        place(present, headOut, eyeOut)
+        aim(headOut)
+    }
+
+    /** La mira con la testa, a ogni fotogramma come sul desktop: qui non la chiamava nessuno e il puntatore non c'era (2026-12-29). */
+    private fun aim(head: FloatArray) {
+        com.rayneodex.hands.HandInput.onHead()
+        com.rayneodex.hands.HeadPointer.onFrame(head)
+    }
+
+    private fun place(present: Long, headOut: FloatArray, eyeOut: FloatArray) = synchronized(now) {
         drivenAt = System.nanoTime()
         pose(if (present != 0L) present - SpatialRenderer.MEASURED_AHEAD_NS else drivenAt - LESS_AHEAD_NS)
         head.copyInto(headOut)
@@ -129,6 +140,7 @@ object CinemaSpatial {
                 pose(t - LESS_AHEAD_NS)
                 move()
             }
+            aim(head)
         }
     }
 
