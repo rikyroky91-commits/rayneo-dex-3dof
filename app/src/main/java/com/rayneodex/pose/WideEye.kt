@@ -205,7 +205,11 @@ internal class WideEye private constructor(
         @SuppressLint("PrivateApi", "NewApi")
         @JvmStatic
         fun main(args: Array<String>) {
-            if (args.firstOrNull() == "misura") return LensCheck.run()
+            if (args.firstOrNull() == "misura") {
+                // il 2026-12-29 un S26 Plus si è riavviato appena partita questa misura
+                if (args.getOrNull(1) != "riavvio-accettato") return println("può riavviare il telefono: serve il sì di chi lo usa")
+                return LensCheck.run()
+            }
             try {
                 org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("")
                 @Suppress("DEPRECATION")

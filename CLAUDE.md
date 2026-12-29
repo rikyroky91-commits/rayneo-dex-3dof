@@ -412,6 +412,9 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   l'obiettivo normale, col telefono in verticale, vede ±0,55 per lato e la mano destra sta a 0,45-0,66. Le dita fuori dall'immagine la rete le inventa, e nessun filtro rimedia. Ora `pose/WideEye`: ARCore con
   `SharedCamera` e, insieme, il grandangolo (camera fisica 2, ±0,92 x ±1,23) per le mani. Google non lo garantisce: se il telefono rifiuta o non arrivano immagini si torna all'obiettivo normale e si legge «Porta la mano più
   al centro» (`HandInput.cutOff`). Domanda al telefono senza installare né accendere la camera: `CLASSPATH=<apk> app_process / com.rayneodex.pose.WideEye`. **Prima di toccare i filtri: `al bordo N` nel registro.**
+  **Non è bastato** (v0.1.145, «non va ancora bene»): misurato confrontando le due immagini, con lo zoom a 1 **Samsung ritaglia il grandangolo alla vista dell'obiettivo normale** (scala 0,99), anche chiedendo ritaglio e zoom solo a lui.
+  Quindi la vista non è più larga e la focale usata è sbagliata (distanza della mano ~40% più corta). Tentativo con lo zoom a 0,6, uscite vincolate a due obiettivi fisici e sensore grezzo: **il telefono si è riavviato** appena partita la
+  misura (`LensCheck`), prima di dare risultati. Non rilanciarla senza il sì dell'utente. Da provare: telefono **in orizzontale** al petto; se va, togliere il grandangolo.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
   0.1.140. `Glide` resta per la sagoma della mano.

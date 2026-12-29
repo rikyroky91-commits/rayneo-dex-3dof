@@ -24,7 +24,8 @@ import kotlin.math.sqrt
 /**
  * Quanto è larga davvero l'immagine del grandangolo quando la camera lavora anche con l'obiettivo normale: alcuni telefoni la ritagliano alla vista
  * dell'altro. Si confrontano le due immagini della stessa scena, rimpicciolite, cercando la scala a cui combaciano. Le immagini restano in memoria.
- * `CLASSPATH=<apk> app_process / com.rayneodex.pose.WideEye misura`, come shell, con la camera libera.
+ * `CLASSPATH=<apk> app_process / com.rayneodex.pose.WideEye misura riavvio-accettato`, come shell, con la camera libera.
+ * **Può riavviare il telefono**: è successo il 2026-12-29 su un S26 Plus, non si sa con quale combinazione. Mai senza chiederlo.
  */
 internal object LensCheck {
     /** Immagine in grigi [w]x[h]. */
