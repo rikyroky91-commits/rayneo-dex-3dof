@@ -355,6 +355,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         GLES30.glUniform1f(u("uBright"), 3f - light)
         GLES30.glUniform1f(u("uTime"), (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f)
         GLES30.glUniform1f(u("uWide"), wide)
+        GLES30.glUniform2f(u("uTone"), com.rayneodex.Prefs.colorSat * 0.2f, com.rayneodex.Prefs.colorWarm * 0.08f)
         toys?.shadows(things, near)
         GLES30.glUniform4fv(u("uThing"), 6, things, 0)
         GLES30.glUniform4fv(u("uNear"), 1, near, 0)

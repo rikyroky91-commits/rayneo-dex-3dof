@@ -19,7 +19,7 @@ import java.util.concurrent.locks.LockSupport
 
 /**
  * Una mano vera, registrata con la prova dei pizzichi, in tutta la catena dell'app e in tempo reale, mentre una testa finta guarda un'icona:
- * `-Ppizzichi=prova-pizzichi.csv -i`. Dice quanti pizzichi chiesti sono diventati clic, dove sono caduti e quanti sono partiti da soli.
+ * `-Ppizzichi=prova-pizzichi.csv -i` (con MIRA=testa nell'ambiente mira la testa, se no la mano). Dice quanti pizzichi chiesti sono diventati clic, dove sono caduti e quanti sono partiti da soli.
  */
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -40,7 +40,7 @@ class RealHandTest {
             Row(p[0].toLong(), HandTracker.Hand(p[1], FloatArray(63) { p[5 + it].toFloat() }, px, p[110] == "1", cut), p[111], p[112].toLong())
         }.filter { it.phase != "RAISE" }
 
-        Prefs.headAim = true; Prefs.handMouse = true; Prefs.snapLevel = SnapTargets.MEDIUM; Prefs.room(false); Prefs.curved = true
+        Prefs.headAim = true; Prefs.handFirst = System.getenv("MIRA") != "testa"; Prefs.handMouse = true; Prefs.snapLevel = SnapTargets.MEDIUM; Prefs.room(false); Prefs.curved = true
         Prefs.cameraSpot = CameraSpot.BODY
         val screen = DesktopSession.screens[0]
         set(screen, "displayId", 5)

@@ -35,6 +35,21 @@ object HandInput {
         val wrist = WristScroll()
         val head = HeadAim()
         val spot = FloatArray(2)
+        /** Mira la mano: strada letta ma non ancora disegnata, fino a [dueAt]; si consuma a ogni fotogramma, così fra due immagini non ci sono scatti. */
+        var dueYaw = 0f
+        var duePitch = 0f
+        var dueAt = 0L
+        var paidAt = 0L
+        /** Spostamento sotto la soglia del tremito. */
+        var restYaw = 0f
+        var restPitch = 0f
+        /** Puntatore prima di chiudere le dita: dopo un clic torna lì. */
+        var pinching = false
+        var dragged = false
+        var homeYaw = 0f
+        var homePitch = 0f
+        /** Riaprendo le dita la mano torna indietro: fino ad allora non conta. */
+        var openingUntil = 0L
         /** Gradi al secondo di ciò che sta portando il puntatore: la testa o la mano. */
         var going = 0f
         /** Scatti di rotella al secondo chiesti dal polso. */
@@ -313,6 +328,9 @@ object HandInput {
     /** La testa porta il puntatore e la mano lo ritocca. Solo se la testa la dicono gli occhiali: senza, si saprebbe solo dove guarda il telefono. */
     val headLed get() = Prefs.headAim && Prefs.handMouse && (GlassesImu.isStreaming() || PoseHub.tour != null)
 
+    /** Il puntatore lo porta la mano, la testa aiuta ([HeadAim.assist]). */
+    val handFirst get() = headLed && Prefs.handFirst
+
     /** Nessuna mano in vista: intanto il puntatore lo porta [HeadPointer], e la mano lo ritrova dove si guarda. */
     val headAlone get() = enabled && headLed && !calibrating && drill == null && System.nanoTime() - seenAt > 350_000_000L
 
@@ -343,6 +361,17 @@ object HandInput {
     private fun byHead(o: One, t: Long) {
         val gaze = PoseHub.angles() ?: return
         o.spot[0] = o.mouse.yaw; o.spot[1] = o.mouse.pitch
+        if (handFirst) {
+            // la strada della mano, distribuita fino alla prossima immagine
+            val k = if (t >= o.dueAt) 1f else ((t - o.paidAt).toFloat() / (o.dueAt - o.paidAt)).coerceIn(0f, 1f)
+            o.paidAt = t
+            o.spot[0] += o.dueYaw * k; o.spot[1] += o.duePitch * k
+            o.dueYaw -= o.dueYaw * k; o.duePitch -= o.duePitch * k
+            o.head.assist(gaze[0], gaze[1], t, o.spot)
+            o.going = maxOf(o.mouse.speed, o.head.speed)
+            o.mouse.put(o.spot[0], o.spot[1])
+            return keepInView(o.mouse)
+        }
         o.head.follow(gaze[0], gaze[1], t, o.spot, home = true)
         o.going = o.head.speed
         o.mouse.put(o.spot[0], o.spot[1])
@@ -626,6 +655,7 @@ object HandInput {
         o.locked = locked
         val fromYaw = m.yaw
         val fromPitch = m.pitch
+        val fresh = !m.placed
         m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state == WristScroll.State.ON, o.touch.down && !o.touch.moved)
         o.going = m.speed
         val gaze = PoseHub.angles() ?: CENTER
@@ -646,7 +676,8 @@ object HandInput {
             val inView = abs(lastYaw - gaze[0]) < h2 && abs(lastPitch - gaze[1]) < v2
             if (inView) m.put(lastYaw, lastPitch) else m.put(gaze[0], gaze[1])
         }
-        if (head) {
+        if (head && handFirst) byHand(o, fresh, pressed, fromYaw, fromPitch, t)
+        else if (head) {
             if (o.touch.down || o.pose.closing || pressed) o.head.hold(o.touch.moved) else {
                 // la strada lunga la fa la testa: alla mano restano i ritocchi, a metà velocità
                 if (!o.head.held) o.head.nudge((m.yaw - fromYaw) * FINE, (m.pitch - fromPitch) * FINE, m.speed)
@@ -666,6 +697,42 @@ object HandInput {
         // un gesto si fa a mano ferma: se si sta spostando il puntatore la segue (restava fermo un quarto di secondo e poi saltava)
         if (o.pose.waving && !o.touch.down && m.speed < 6f) return
         land(o, m.yaw, m.pitch, pressed, t)
+    }
+
+    /**
+     * Mira la mano e la testa aiuta. Dal movimento appena letto ([HandMouse] l'ha già messo nel puntatore) si toglie il tremito, il resto si disegna
+     * fotogramma per fotogramma in [byHead]. A dita chiuse decide solo la mano; dopo un clic il puntatore torna dov'era prima di chiuderle.
+     */
+    private fun byHand(o: One, fresh: Boolean, pressed: Boolean, fromYaw: Float, fromPitch: Float, t: Long) {
+        val m = o.mouse
+        val now = System.nanoTime()
+        if (o.touch.down || o.pose.closing || pressed) {
+            if (!o.pinching) { o.pinching = true; o.dragged = false; o.homeYaw = fromYaw; o.homePitch = fromPitch }
+            if (o.touch.moved) o.dragged = true
+            o.dueYaw = 0f; o.duePitch = 0f; o.restYaw = 0f; o.restPitch = 0f
+            return o.head.hold()
+        }
+        if (fresh) { o.dueYaw = 0f; o.duePitch = 0f }
+        else if (o.pinching) {
+            o.pinching = false
+            if (!o.dragged) { m.put(o.homeYaw, o.homePitch); o.openingUntil = t + OPENING_NS }
+        } else {
+            val dx = m.yaw - fromYaw
+            val dy = m.pitch - fromPitch
+            m.put(fromYaw, fromPitch)
+            if (t >= o.openingUntil) {
+                o.restYaw += dx; o.restPitch += dy
+                val far = kotlin.math.hypot(o.restYaw, o.restPitch)
+                if (far > TREMOR) {
+                    val k = (far - TREMOR) / far
+                    o.dueYaw += o.restYaw * k; o.duePitch += o.restPitch * k
+                    o.restYaw -= o.restYaw * k; o.restPitch -= o.restPitch * k
+                }
+                o.paidAt = now
+                o.dueAt = now + (gapS * 1e9f).toLong().coerceIn(10_000_000L, 60_000_000L)
+            }
+        }
+        byHead(o, now)
     }
 
     private class Grip(val a: One, val b: One, val size: Stretch)
@@ -1013,6 +1080,9 @@ object HandInput {
     private val CENTER = FloatArray(2)
     /** Quanto conta la mano quando il puntatore lo porta la testa. */
     private const val FINE = 0.5f
+    /** Gradi: a mano ferma le letture ballano di 1,5-3,4 mm, cioè fino a 0,7 gradi da un capo all'altro. Restano fuori senza filtri, quindi senza ritardo. */
+    private const val TREMOR = 0.35f
+    private const val OPENING_NS = 160_000_000L
 
     /** Mano appena comparsa: niente clic. A 0,6 s ne partivano da soli alzandola, quasi tutti entro 1,3 s (2026-12-22). */
     private const val SETTLE_NS = 1_300_000_000L

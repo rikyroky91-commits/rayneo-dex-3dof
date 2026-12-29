@@ -727,7 +727,6 @@ Your hand is at the edge of the picture: move it a little away from the phone an
 Head and hand	Kopf und Hand
 Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Dreh den Kopf zu dem, was du willst: der Zeiger folgt. Mit der Hand justierst du fein; er rastet an Symbolen ein
 With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Trägst du das Handy am Körper, schaut die Kamera nur auf deine Hände; um auch deinen Schritten zu folgen, nutze „6DoF im Gehen“. Die Bilder bleiben auf dem Handy und werden nie gespeichert.
-Head and hand: your head brings the pointer close, your hand fine-tunes it, pinches and drags. Without glasses connected, the hand does it all. Hand: it moves like a mouse. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Kopf und Hand: der Kopf bringt den Zeiger in die Nähe, die Hand justiert fein, kneift und zieht. Ohne verbundene Brille macht die Hand alles. Hand: bewegt sich wie eine Maus. Finger: der Zeiger geht dorthin, wohin der Zeigefinger zeigt, muss aber ausgerichtet werden und zittert mehr.
 Pinch test	Kneif-Test
 A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop.	Anderthalb Minuten mit Sprachansagen, auch ohne Brille: sagt dir, wann du kneifen sollst, und zählt, wie viele erkannt werden. Währenddessen wird auf dem Desktop nichts angeklickt.
 Last pinch test	Letzter Kneif-Test
@@ -741,3 +740,16 @@ Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Erkannt: %d v
 I can't see your hand any more: put it back in front of you.	Ich sehe deine Hand nicht mehr: halt sie wieder vor dich.
 Look at what you want and pinch	Schau an, was du willst, und tippe Daumen und Zeigefinger zusammen
 Another app is using the camera: close it to use your hands	Eine andere App benutzt die Kamera: Schließ sie, um die Hände zu benutzen
+Hand and head	Hand und Kopf
+Hand and head: you aim with your hand, and when you turn your head the pointer comes closer to where you look. Head and hand: your head carries it, your hand fine-tunes. Hand: the hand does it all, like a mouse. Finger: it goes where your index finger points, but it needs aligning and shakes more. The first two need the glasses connected.	Hand und Kopf: Du zielst mit der Hand, und wenn du den Kopf drehst, kommt der Zeiger von selbst dorthin, wo du hinschaust. Kopf und Hand: Der Kopf bewegt ihn, die Hand korrigiert. Hand: Sie macht alles, wie eine Maus. Finger: Er geht dorthin, wo dein Zeigefinger hinzeigt, muss aber ausgerichtet werden und zittert mehr. Für die ersten beiden muss die Brille verbunden sein.
+Turn your head: the pointer comes closer to where you look, then you aim with your hand	Dreh den Kopf: Der Zeiger kommt von selbst dorthin, wo du hinschaust, dann zielst du mit der Hand
+Saturation	Sättigung
+If colours look too strong in the glasses, go lower. Applies to the desktop and lounge, not to films in Cinema.	Wenn die Farben in der Brille zu kräftig wirken, geh tiefer. Gilt für Desktop und Wohnzimmer, nicht für Filme im Kino.
+Tint	Farbton
+If white looks yellow or red choose a cooler tint, if it looks blue a warmer one.	Wirkt Weiß gelblich oder rötlich, wähle einen kühleren Farbton, wirkt es bläulich, einen wärmeren.
+Very cool	Sehr kühl
+Cool	Kühl
+Very warm	Sehr warm
+Saturation: 	Sättigung: 
+Tint: 	Farbton: 
+Warmer	Wärmer

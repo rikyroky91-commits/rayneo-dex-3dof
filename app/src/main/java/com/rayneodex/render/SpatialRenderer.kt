@@ -43,6 +43,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uPanelDim = -1
     private var uPanelVivid = -1
     private var uPanelWide = -1
+    private var uPanelTone = -1
     private var capture: DepthCapture? = null
     private var engine: DepthEngine? = null
     private var estimatedAt = 0L
@@ -153,6 +154,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelSoft = GLES30.glGetUniformLocation(panelProgram, "uSoft")
         uPanelVivid = GLES30.glGetUniformLocation(panelProgram, "uVivid")
         uPanelWide = GLES30.glGetUniformLocation(panelProgram, "uWide")
+        uPanelTone = GLES30.glGetUniformLocation(panelProgram, "uTone")
         room?.stop()
         room = null
         meter = null
@@ -424,6 +426,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uPanelSoft, if (soft) 1f else 0f)
         GLES30.glUniform1f(uPanelVivid, if (Prefs.colors == Prefs.COLORS_VIVID) 1f else 0f)
         GLES30.glUniform1f(uPanelWide, HdrVeil.wide)
+        GLES30.glUniform2f(uPanelTone, Prefs.colorSat * 0.2f, Prefs.colorWarm * 0.08f)
         GLES30.glUniform1f(uPanelDim, if (frame) 0f else if (HoloDesk.blocking) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.5f else 1f)
         if (pop != 0f) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
@@ -699,6 +702,7 @@ uniform float uSoft; // 1 = profondità dolce, sul desktop
 uniform float uDim; // dietro all'Holo Desk gli schermi si abbassano
 uniform float uVivid;
 uniform float uWide;
+uniform vec2 uTone; // ritocco a occhio: saturazione, tinta calda
 in vec2 vUv;
 out vec4 fragColor;
 
@@ -737,7 +741,15 @@ vec2 source(vec2 p) {
 const mat3 WIDE = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0114, 0.8956);
 
 // colori vivaci: più contrasto a metà scala e più saturazione dove ce n'è poca; grigi, bianco e nero restano tali
+vec3 tone(vec3 c) {
+    if (uTone == vec2(0.0)) return c;
+    float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    vec3 w = vec3(1.0 + uTone.y, 1.0, 1.0 - uTone.y);
+    return clamp(mix(vec3(grey), c, 1.0 + uTone.x), 0.0, 1.0) * w / max(w.r, w.b);
+}
+
 vec4 tint(vec4 c) {
+    c.rgb = tone(c.rgb);
     if (uWide > 0.0) {
         vec3 wide = pow(WIDE * pow(clamp(c.rgb, 0.0, 1.0), vec3(2.2)), vec3(1.0 / 2.2));
         return vec4(uDim * mix(c.rgb, wide, uWide), uDim * c.a);

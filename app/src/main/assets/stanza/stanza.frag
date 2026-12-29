@@ -22,6 +22,7 @@ uniform float uBright;         // quanta luce fa lo schermo
 uniform float uObject;
 uniform float uTime;
 uniform float uWide;
+uniform vec2 uTone;            // ritocco a occhio: saturazione, tinta calda
 uniform float uGlow;           // oggetto indicato o preso
 in vec3 vPos;
 in vec3 vNormal;
@@ -206,6 +207,10 @@ void main() {
     col = film(col * 1.15);
     if (uWide > 0.0) col = mix(col, WIDE * col, uWide);
     col = pow(col, vec3(1.0 / 2.2));
+    if (uTone != vec2(0.0)) {
+        vec3 w = vec3(1.0 + uTone.y, 1.0, 1.0 - uTone.y);
+        col = clamp(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.0 + uTone.x), 0.0, 1.0) * w / max(w.r, w.b);
+    }
     // un filo di grana: senza, nelle sfumature si vedono le bande
     fragColor = vec4(col + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
 }

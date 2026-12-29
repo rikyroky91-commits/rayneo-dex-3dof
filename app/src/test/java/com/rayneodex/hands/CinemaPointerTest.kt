@@ -32,7 +32,7 @@ class CinemaPointerTest {
         set(Cinema, "displayId", 9); set(Cinema, "onGlasses", true); set(CinemaSpatial, "active", true)
         Cursor.setArea(1920, 1080); HandInput.rest(0f, 0f)
         HandInput.javaClass.getDeclaredField("hands").run { isAccessible = true; (get(HandInput) as MutableMap<*, *>).clear() } // come fa start()
-        Prefs.cinemaDeg = 33f; Prefs.headAim = true; Prefs.handMouse = true; Prefs.ambient = 0
+        Prefs.cinemaDeg = 33f; Prefs.headAim = true; Prefs.handFirst = false; Prefs.handMouse = true; Prefs.ambient = 0
         set(HandInput, "enabled", true); set(HandInput, "calibrating", false)
         FaceCamera.javaClass.getDeclaredField("latest").run { isAccessible = true; set(FaceCamera, floatArrayOf(1f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)) }
     }

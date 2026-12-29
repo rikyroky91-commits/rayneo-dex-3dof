@@ -270,7 +270,11 @@ object GlassesImu {
                 val before = clock.status
                 val at = if (xreal) clock.stamp(sample.micros, now) else if (bb.limit() >= 44) clock.stamp(bb.getInt(40).toLong(), now) else now
                 if (clock.status !== before) Log.i(TAG, "orologio occhiali: ${clock.status} ${clock.reason}")
+                val drifts = pose.drifts
+                val back = pose.returnedS
                 pose.onSample(ax, ay, az, gx, gy, gz, at)
+                if (pose.drifts != drifts) Log.i(TAG, "deriva attorno alla verticale: %.1f gradi al secondo, corretta".format(pose.driftDeg))
+                if (pose.returnedS != back) Log.i(TAG, "errore del giroscopio tornato com'era: corretto dopo %.1f s".format(pose.returnedS))
                 recordSample(ax, ay, az, gx, gy, gz, now, bb)
                 probe?.invoke(ax, ay, az, gx, gy, gz, now)
                 if (!xreal) temperature = bb.getFloat(28)

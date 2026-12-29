@@ -43,6 +43,8 @@ class HeadAim {
     /** Se si sta per ripartire: il puntatore è lì. */
     fun start(yaw: Float, pitch: Float) { from = true; fromYaw = yaw; fromPitch = pitch }
 
+    private var rawYaw = 0f
+    private var rawPitch = 0f
     private var slackX = 0f
     private var slackY = 0f
 
@@ -76,6 +78,34 @@ class HeadAim {
 
     /** Spostato di forza, per esempio dal bordo della vista. */
     fun shift(yaw: Float, pitch: Float) { offYaw += yaw; offPitch += pitch }
+
+    /**
+     * Il contrario di [follow]: mira la mano, la testa aiuta (chiesto dall'utente, 2026-12-29). A testa quasi ferma [out] resta dov'è nello spazio: respiro
+     * e deriva non lo toccano. Quando ci si gira davvero le va dietro, e intanto si avvicina a dove si guarda: la strada lunga non tocca alla mano.
+     */
+    fun assist(gazeYaw: Float, gazePitch: Float, t: Long, out: FloatArray) {
+        val dt = (t - at) / 1e9f
+        at = t
+        // nessuna testa gira così in fretta: è un ricentro
+        val jumped = dt > 0f && hypot(gazeYaw - rawYaw, gazePitch - rawPitch) / dt > 500f
+        rawYaw = gazeYaw
+        rawPitch = gazePitch
+        if (held || jumped || dt !in 0f..0.3f) {
+            held = false
+            smooth.reset()
+            smooth.add(gazeYaw, gazePitch, 0f)
+        } else {
+            smooth.add(gazeYaw, gazePitch, dt)
+            val part = ((smooth.speed - QUIET) / (TURNING - QUIET)).coerceIn(0f, 1f)
+            val dx = (smooth.x - lastYaw) * part
+            val dy = (smooth.y - lastPitch) * part
+            val k = exp(-hypot(dx, dy) / GATHER)
+            out[0] = smooth.x + (out[0] + dx - smooth.x) * k
+            out[1] = smooth.y + (out[1] + dy - smooth.y) * k
+        }
+        lastYaw = smooth.x
+        lastPitch = smooth.y
+    }
 
     /** Gradi al secondo della testa. */
     val speed get() = smooth.speed
@@ -117,6 +147,8 @@ class HeadAim {
     private companion object {
         /** Girando la testa di tanti gradi lo scarto scende a un terzo. */
         const val FADE = 8f
+        /** Lo stesso quando mira la mano: più lento, perché il puntatore l'ha messo lei. */
+        const val GATHER = 12f
         /** Circa 6 mm di mano. Provato sui diari veri: a 0,4 il tremito passava ancora, oltre 0,8 il ritocco parte tardi. */
         const val SLACK = 0.6f
         /** Gradi dallo sguardo. Era 4: a testa ferma su un'icona, la mano vera teneva acceso il pulsante giusto solo nell'8% del tempo (2026-12-29); ora 84%. */

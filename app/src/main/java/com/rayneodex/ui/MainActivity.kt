@@ -655,7 +655,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             val p = GlassesImu.pose
             if (a != null && GlassesImu.isStreaming()) PoseLog.add(
                 (listOf((SystemClock.elapsedRealtime() / 1000).toFloat()) + a.toList() + p.biasDeg() + p.learnedDeg + GlassesImu.rateHz.toFloat())
-                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters},${p.jumps}",
+                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters},${p.jumps},${p.drifts}",
             )
             GlassesAudio.poll(this@MainActivity, glasses != null)
             Temps.poll(this@MainActivity)

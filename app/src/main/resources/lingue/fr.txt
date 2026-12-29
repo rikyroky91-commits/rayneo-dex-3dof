@@ -727,7 +727,6 @@ Your hand is at the edge of the picture: move it a little away from the phone an
 Head and hand	Tête et main
 Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Tournez la tête vers ce que vous voulez : le pointeur suit. Ajustez avec la main ; il s'accroche aux icônes
 With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Avec le téléphone sur vous, la caméra ne regarde que vos mains ; pour suivre aussi vos pas, utilisez « 6DoF en marchant ». Les images restent sur le téléphone et ne sont jamais enregistrées.
-Head and hand: your head brings the pointer close, your hand fine-tunes it, pinches and drags. Without glasses connected, the hand does it all. Hand: it moves like a mouse. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Tête et main : la tête amène le pointeur tout près, la main l'ajuste, pince et fait glisser. Sans lunettes connectées, la main fait tout. Main : elle bouge comme une souris. Doigt : le pointeur va où pointe l'index, mais il faut l'aligner et il tremble plus.
 Pinch test	Test des pincements
 A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop.	Une minute et demie à la voix, même sans lunettes : il dit quand pincer et compte combien il en détecte. Pendant ce temps, rien n'est cliqué sur le bureau.
 Last pinch test	Dernier test des pincements
@@ -741,3 +740,16 @@ Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Pincements d�
 I can't see your hand any more: put it back in front of you.	Je ne vois plus votre main : remettez-la devant vous.
 Look at what you want and pinch	Regardez ce que vous voulez et pincez
 Another app is using the camera: close it to use your hands	Une autre application utilise la caméra : fermez-la pour utiliser les mains
+Hand and head	Main et tête
+Hand and head: you aim with your hand, and when you turn your head the pointer comes closer to where you look. Head and hand: your head carries it, your hand fine-tunes. Hand: the hand does it all, like a mouse. Finger: it goes where your index finger points, but it needs aligning and shakes more. The first two need the glasses connected.	Main et tête : vous visez avec la main et, quand vous tournez la tête, le pointeur se rapproche tout seul de ce que vous regardez. Tête et main : la tête le porte, la main l'ajuste. Main : elle fait tout, comme une souris. Doigt : il va là où pointe l'index, mais il faut l'aligner et il tremble davantage. Les deux premiers demandent les lunettes connectées.
+Turn your head: the pointer comes closer to where you look, then you aim with your hand	Tournez la tête : le pointeur se rapproche tout seul de ce que vous regardez, puis visez avec la main
+Saturation	Saturation
+If colours look too strong in the glasses, go lower. Applies to the desktop and lounge, not to films in Cinema.	Si les couleurs sont trop fortes dans les lunettes, baissez. Vaut pour le bureau et le salon, pas pour les films du Cinéma.
+Tint	Teinte
+If white looks yellow or red choose a cooler tint, if it looks blue a warmer one.	Si le blanc tire vers le jaune ou le rouge, choisissez une teinte plus froide ; s'il tire vers le bleu, une plus chaude.
+Very cool	Très froide
+Cool	Froide
+Very warm	Très chaude
+Saturation: 	Saturation : 
+Tint: 	Teinte : 
+Warmer	Plus chaude

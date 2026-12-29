@@ -50,6 +50,18 @@ class HeadPose : PoseSource {
     private val worn = WornBias()
     private val check = BiasCheck()
     private val hold = StillHold()
+    private val drift = YawDrift()
+    /** Gradi già scivolati da restituire all'imbardata, piano. */
+    private var owed = 0f
+    /** Dopo quanti secondi si è capito che un salto era rientrato, l'ultima volta. */
+    @Volatile var returnedS = 0f
+        private set
+    /** Derive attorno alla verticale corrette dall'avvio. */
+    @Volatile var drifts = 0
+        private set
+    /** L'ultima, in gradi al secondo. */
+    @Volatile var driftDeg = 0f
+        private set
     /** Testa ferma: non si muove niente, nemmeno lo spostamento del 6DoF. */
     val still get() = hold.on
     private val filter = OrientationFilter()
@@ -97,6 +109,8 @@ class HeadPose : PoseSource {
             worn.reset()
             check.reset()
             hold.reset()
+            drift.reset()
+            owed = 0f
             ahead.reset()
             biasReady = false
             bias = FloatArray(3)
@@ -131,7 +145,7 @@ class HeadPose : PoseSource {
             if (d > 0.01f) check.reset()
         }
 
-        if (dt > 0.1f) { filter.settle(); check.settle() } // persi dei movimenti: l'inclinazione si riprende dalla gravità
+        if (dt > 0.1f) { filter.settle(); check.settle(); drift.reset() } // persi dei movimenti: l'inclinazione si riprende dalla gravità
         val wx = gx - bias[0]
         val wy = gy - bias[1]
         val wz = gz - bias[2]
@@ -164,11 +178,13 @@ class HeadPose : PoseSource {
         if (wrong > 0f) {
             jumps++
             worn.forget()
-            android.util.Log.i("RayNeoDesk", "errore del giroscopio tornato com'era: corretto dopo %.1f s".format(wrong))
+            returnedS = wrong
             filter.turnBack(FloatArray(3) { bias[it] - used[it] }, minOf(wrong, (t - centeredT) / 1e9f))
         }
+        val around = Math.toDegrees(filter.aroundUp(wx, wy, wz).toDouble()).toFloat()
+        stopDrift(around, wx, wy, wz, dt, t)
         val back = hold.add(
-            Math.toDegrees(filter.aroundUp(wx, wy, wz).toDouble()).toFloat(),
+            around,
             Math.toDegrees(sqrt(wx * wx + wy * wy + wz * wz).toDouble()).toFloat(), dt,
         )
         if (back != 0f) filter.turn(Math.toRadians(back.toDouble()).toFloat())
@@ -181,6 +197,7 @@ class HeadPose : PoseSource {
             recenterRequested = false
             recenterSince = 0L
             recenters++
+            owed = 0f
             centeredT = t
             // Chi ricentra guarda dritto davanti: la verticale di adesso vale come "su" del montaggio
             // (gli occhiali possono essere partiti appoggiati sul tavolo, inclinati).
@@ -206,6 +223,24 @@ class HeadPose : PoseSource {
             val h = mount
             motion.add(t, h[0] * bx + h[1] * by + h[2] * bz, h[3] * bx + h[4] * by + h[5] * bz, h[6] * bx + h[7] * by + h[8] * bz)
         }
+    }
+
+    /** Rotazione regolare solo attorno alla verticale: è il giroscopio, vedi [YawDrift]. */
+    private fun stopDrift(around: Float, wx: Float, wy: Float, wz: Float, dt: Float, t: Long) {
+        filter.q.toMatrix(mr)
+        val deg = Math.toDegrees(1.0).toFloat()
+        val e = drift.add(around, wx * deg - around * mr[6], wy * deg - around * mr[7], wz * deg - around * mr[8], dt)
+        if (e != 0f) {
+            for (i in 0..2) bias[i] += e / deg * mr[6 + i]
+            owed -= e * minOf(YawDrift.SEEN_S, (t - centeredT) / 1e9f)
+            drifts++
+            hold.reset()
+            driftDeg = e
+        }
+        if (owed == 0f) return
+        val step = if (kotlin.math.abs(owed) < 0.02f) owed else owed * (dt / 0.8f)
+        owed -= step
+        filter.turn(step / deg)
     }
 
     /**

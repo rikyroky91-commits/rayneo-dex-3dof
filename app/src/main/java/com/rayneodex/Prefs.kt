@@ -86,6 +86,9 @@ object Prefs {
     @Volatile var lateDraw = true
     /** Colori del desktop: normali, vivaci (ritocco nello shader) o col collegamento in HDR (render/HdrVeil). */
     @Volatile var colors = 0
+    /** Ritocco a occhio dei colori, sopra a [colors]: quello che gli occhiali ne fanno il telefono non lo sa. 0 = com'è, passi da -2 a 2 (saturazione, tinta calda). */
+    @Volatile var colorSat = 0
+    @Volatile var colorWarm = 0
     /** Un video a schermo intero sul desktop passa da solo nel Cinema. */
     @Volatile var autoCinema = true
     /** I giochi nel Cinema vedono uno schermo da 2560x1440 (i servizi in streaming scelgono la qualità da lì), ridotto agli occhiali. */
@@ -123,6 +126,8 @@ object Prefs {
     /** La testa porta il puntatore, la mano lo ritocca e pizzica (hands/HeadAim); vale solo con [handMouse] e con gli occhiali collegati. Dal 2026-12-29 è il modo
      * di serie, anche per chi aggiorna: per questo la chiave salvata è nuova. */
     @Volatile var headAim = true
+    /** Con [headAim]: mira la mano e la testa aiuta, invece del contrario. Chiesto dall'utente il 2026-12-29, di serie anche per chi aggiorna. */
+    @Volatile var handFirst = true
     /** Col telefono addosso e le mani spente il puntatore va dove si guarda. */
     @Volatile var headPointer = true
     @Volatile var handGain = 1f
@@ -203,6 +208,8 @@ object Prefs {
         neckLevel = p.getInt("neckLevel", neckLevel)
         lateDraw = p.getBoolean("lateDraw", lateDraw)
         colors = p.getInt("colors", colors).coerceIn(0, COLORS_HDR_FULL)
+        colorSat = p.getInt("colorSat", colorSat).coerceIn(-2, 2)
+        colorWarm = p.getInt("colorWarm", colorWarm).coerceIn(-2, 2)
         autoCinema = p.getBoolean("autoCinema", autoCinema)
         game1440 = p.getBoolean("game1440", game1440)
         glassesDpi = p.getInt("glassesDpi", glassesDpi)
@@ -214,6 +221,7 @@ object Prefs {
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
         handMouse = p.getBoolean("handMouse", handMouse)
         headAim = p.getBoolean("headHand", headAim)
+        handFirst = p.getBoolean("handFirst", handFirst)
         headPointer = p.getBoolean("headPointer", headPointer)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
@@ -267,6 +275,8 @@ object Prefs {
             ?.putInt("neckLevel", neckLevel)
             ?.putBoolean("lateDraw", lateDraw)
             ?.putInt("colors", colors)
+            ?.putInt("colorSat", colorSat)
+            ?.putInt("colorWarm", colorWarm)
             ?.putBoolean("autoCinema", autoCinema)
             ?.putInt("glassesDpi", glassesDpi)
             ?.putBoolean("game1440", game1440)
@@ -278,6 +288,7 @@ object Prefs {
             ?.putInt("seatLevel", seatLevel)
             ?.putBoolean("handMouse", handMouse)
             ?.putBoolean("headHand", headAim)
+            ?.putBoolean("handFirst", handFirst)
             ?.putBoolean("headPointer", headPointer)
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
