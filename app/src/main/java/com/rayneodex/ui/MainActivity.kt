@@ -287,7 +287,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 Prefs.save()
                 showPage(true)
             } else if (handsWanted) startHands()
-            else if (walkWanted != 0L) startWalk()
+            else if (walkWanted != 0L) startWalk(walkHands)
             updateFaceCamera()
             return
         }
@@ -309,7 +309,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         // si torna dalla schermata di Google che installa ARCore
         val waited = SystemClock.elapsedRealtime() - walkWanted
         if (walkWanted != 0L && walkAway && FaceCamera.allowed(this)) when (ArCore.install(this, false)) {
-            ArCore.State.READY -> { walkWanted = 0L; if (waited < 300_000) startWalk() }
+            ArCore.State.READY -> { walkWanted = 0L; if (waited < 300_000) startWalk(walkHands) }
             ArCore.State.MISSING -> {}
             else -> {
                 walkWanted = 0L
@@ -708,6 +708,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private var worn = false
     /** Da quando si aspetta il permesso della camera o l'installazione di ARCore; 0 = no. */
     private var walkWanted = 0L
+    /** Con le mani: si ricorda mentre si aspettano il permesso o ARCore. */
+    private var walkHands = false
     /** La schermata di Google si è aperta davvero: fino ad allora [onResume] non vuol dire che si è tornati. */
     private var walkAway = false
 
@@ -794,17 +796,31 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                     if (camera) "\n\n" + arNotice() else "",
             )
             .apply {
-                if (camera) setPositiveButton(tr("Al petto", "On my chest")) { _, _ -> startWalk() }
+                if (camera) setPositiveButton(tr("Al petto", "On my chest")) { _, _ -> chooseWalkControl() }
                 setNeutralButton(tr("In tasca", "In my pocket")) { _, _ -> startPocket() }
             }
             .setNegativeButton(tr("Annulla", "Cancel"), null)
             .show()
     }
 
+    /** Prima «Al petto» prometteva le mani ma non le accendeva: chi camminava non se le trovava (2026-12-29). */
+    private fun chooseWalkControl() {
+        AlertDialog.Builder(this)
+            .setTitle(tr("Come vuoi comandarlo?", "How do you want to control it?"))
+            .setItems(arrayOf(
+                tr("Con le mani\n(le tieni davanti al petto e pizzichi)", "With your hands\n(hold them in front of your chest and pinch)"),
+                tr("Con la testa\n(il puntatore va dove guardi, Volume − clicca)", "With your head\n(the pointer goes where you look, Volume − clicks)"),
+            )) { _, i -> startWalk(i == 0) }
+            .show()
+    }
+
     private fun noArCore() = android.widget.Toast.makeText(this, tr("Questo telefono non è fra quelli previsti da ARCore di Google", "Google's ARCore does not support this phone"), android.widget.Toast.LENGTH_LONG).show()
 
     /** Anche dagli occhiali, dove compare solo se [walkReady]: niente finestre sul telefono. */
-    override fun startWalk() {
+    override fun startWalk() = startWalk(HandInput.enabled)
+
+    private fun startWalk(hands: Boolean) {
+        walkHands = hands
         walkWanted = 0L
         if (FaceCamera.fake == null && !FaceCamera.allowed(this)) {
             walkWanted = SystemClock.elapsedRealtime()
@@ -832,8 +848,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         FaceCamera.freshWalk()
         coach.reset(System.nanoTime())
         com.rayneodex.pose.WalkLog.start(this, "al petto")
+        if (hands) {
+            com.rayneodex.pose.Trace.start(this)
+            HandInput.start()
+        }
         lockPad()
-        if (HandInput.enabled) HandInput.start()
         updateFaceCamera()
     }
 
@@ -1883,7 +1902,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 return if (FaceCamera.fake != null) startWalk() else closePad()
             }
             if (intent.hasExtra("tasca")) return if (intent.getBooleanExtra("tasca", true)) startPocket() else closePad()
-            if (intent.hasExtra("cammina")) return if (intent.getBooleanExtra("cammina", true)) startWalk() else closePad()
+            if (intent.hasExtra("cammina")) return if (intent.getBooleanExtra("cammina", true)) startWalk(intent.getBooleanExtra("conlemani", HandInput.enabled)) else closePad()
             if (intent.hasExtra("joypad")) return if (intent.getBooleanExtra("joypad", true)) joypad() else closeJoypad()
             val dir = getExternalFilesDir(null) ?: return
             if (intent.hasExtra("mani")) {

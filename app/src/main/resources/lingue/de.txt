@@ -722,3 +722,5 @@ The pointer goes where you look.	Der Zeiger geht dorthin, wohin du schaust.
 Volume − = click · Volume + = right click, held = menu	Lautstärke − = Klick · Lautstärke + = Rechtsklick, gehalten = Menü
 Walk log	Geh-Protokoll
 While you walk, the app writes the sensor numbers to a file on your phone, to improve the maths later. No images, no place names, and nothing is sent. Only the last two walks are kept.	Beim Gehen schreibt die App die Sensorwerte in eine Datei auf dem Handy, um die Berechnungen später zu verbessern. Keine Bilder, keine Ortsnamen, und nichts wird gesendet. Nur die letzten zwei Wege bleiben erhalten.
+With your hands\n(hold them in front of your chest and pinch)	Mit den Händen\n(vor der Brust halten und Finger zusammendrücken)
+With your head\n(the pointer goes where you look, Volume − clicks)	Mit dem Kopf\n(der Zeiger folgt dem Blick, Lautstärke − klickt)

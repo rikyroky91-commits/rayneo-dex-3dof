@@ -722,3 +722,5 @@ The pointer goes where you look.	O ponteiro vai para onde você olha.
 Volume − = click · Volume + = right click, held = menu	Volume − = clique · Volume + = clique direito, segurado = menu
 Walk log	Registro da caminhada
 While you walk, the app writes the sensor numbers to a file on your phone, to improve the maths later. No images, no place names, and nothing is sent. Only the last two walks are kept.	Enquanto você caminha, o app grava os números dos sensores em um arquivo no celular, para melhorar os cálculos depois. Sem imagens nem nomes de lugares, e nada é enviado. Só as duas últimas caminhadas são guardadas.
+With your hands\n(hold them in front of your chest and pinch)	Com as mãos\n(na frente do peito, fazendo pinça)
+With your head\n(the pointer goes where you look, Volume − clicks)	Com a cabeça\n(o ponteiro vai para onde você olha, Volume − clica)

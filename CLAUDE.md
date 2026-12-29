@@ -529,6 +529,9 @@ serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-
   - Al petto, errore medio/massimo in mm, prima → adesso: laccio che dondola tanto 149/238 → 5/10; camera lenta (7 immagini al secondo) 695/1000 → 9/25; mano davanti 1 s ogni 4: 205/567 → 88/290; ritardo 120 ms
     34/41 → 5/11. Non rimediabile: la mappa di ARCore che scivola (1 cm/s → 18 cm). La leva telefono-collo si impara (`Lever`); se ARCore riparte si riprende da dove si era (`BodyWalk.again`).
   - ARCore che fallisce tre volte: le mani passano alla camera normale, si riprova dopo 30 s e poi sempre più di rado. A caldo la camera si riapre a 30. Avvisi negli occhiali: `WalkCoach` → `HoloDesk.note`.
+- **Prima sessione vera di ARCore** (2026-12-29, v0.1.136, telefono nel taschino, senza occhiali): stanza vista al 99%, spostamento seguito, ritardo 63-77 ms, ricentro da fermo riuscito 2 volte su 2. «Non riconosce
+  le mani»: «Al petto» le prometteva ma non le accendeva (serviva prima «Mani»). Ora chiede «Con le mani / Con la testa» (`chooseWalkControl`). Le mani insieme ad ARCore (640x480 a 30) non sono ancora mai state viste
+  dal vivo. Via adb: `RECORD --ez cammina true --ez conlemani true`.
 - **Telefono in tasca** (chiesto dall'utente; `pose/PocketWalk`, `PocketSense`, tessera «6DoF in tasca», pagina Schermi): niente camera. Accelerometri degli occhiali, con la velocità azzerata quando la gamba
   si ferma (passo) o la testa è quieta. In simulazione ~10 cm di errore a spostamento (90%: 20), ~30 dopo una prova intera, massimo 53-96; senza, 80. Non vede chi si sporge da fermo né l'altezza; le mani no. Il
   modo di camminare simulato l'ha ipotizzato Claude: il numero vero lo dirà il diario.
