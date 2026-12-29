@@ -180,16 +180,28 @@ object HoloDesk {
         keys = HoloKeys.layout(layer, shift)
         hover = -1
         over = false
+        entered = false
+        typed = 0
         keyboard = true
         x = W / 2f; y = height / 2f
         open = true
         redraw()
     }
 
-    /** Android ha chiuso la sua tastiera. Se lo fa perché sono arrivati dei tasti, questa resta. */
+    /**
+     * Android ha chiuso la sua tastiera. Se lo fa perché sono arrivati dei tasti, questa resta; dopo Invio invece il campo non c'è più: nella prova del
+     * 2026-12-29 è rimasta davanti allo schermo per un minuto dopo la ricerca, e i pizzichi premevano tasti a vuoto.
+     */
     fun hideKeyboard() {
-        if (keyboard && SystemClock.uptimeMillis() - pressedAt > 1500) close()
+        if (!keyboard || (!entered && SystemClock.uptimeMillis() - pressedAt <= 1500)) return
+        Log.i("RayNeoDesk", "tastiera: chiusa ${if (entered) "dopo Invio" else "con quella del telefono"}, $typed tasti")
+        close()
     }
+
+    /** L'ultimo tasto era Invio. */
+    private var entered = false
+    /** Quanti tasti, per il registro: mai quali. */
+    private var typed = 0
 
     /** Chiusa col suo ✕: va chiusa anche quella del telefono, altrimenti ritoccando il campo non torna. */
     @Volatile var onHide: () -> Unit = {}
@@ -204,6 +216,8 @@ object HoloDesk {
 
     private fun press(i: Int) {
         val k = keys.getOrNull(i)?.key ?: return
+        entered = k.kind == HoloKeys.Kind.ENTER
+        typed++
         when (k.kind) {
             HoloKeys.Kind.TEXT -> {
                 Typing.text(k.label)

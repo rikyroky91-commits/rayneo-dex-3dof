@@ -253,7 +253,7 @@ class HandPose {
                 if (gathered && !dragging && t - pinchedAt > 600_000_000L) cancelled = true
             }
             // mai chiuse davvero e non si riaprono: la mano si è solo rilassata
-            else if (pinchBase < 0f && tight >= DIP && t - pinchedAt > 400_000_000L) cancel()
+            else if (tight >= (if (pinchBase < 0f) DIP else LIMP) && t - pinchedAt > 400_000_000L) cancel()
             closing = false
             return
         }
@@ -447,6 +447,8 @@ class HandPose {
         const val LOOSE = 0.68f
         /** Basta questo se un attimo prima erano ben aperte: la camera spesso non le vede toccarsi. */
         const val DIP = 0.42f
+        /** Tenute chiuse davvero le dita arrivano a 0,07-0,23; nelle due prese false delle prove del 2026-12-29 (mano rilassata) si fermavano a 0,32 e 0,36, e una è durata 5,7 s. */
+        const val LIMP = 0.30f
         /** Punte lontane già nell'immagine. */
         const val APART = 0.45f
         /** Punte che si toccano senza dubbi. */

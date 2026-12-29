@@ -187,6 +187,7 @@ object HandInput {
             grip = null
             aim.reset()
             enabled = true
+            tipUntil = 0L
             calibrating = true
             status = "cerco le mani"
             guide = tr("Accendo la camera…", "Starting the camera…")
@@ -238,7 +239,8 @@ object HandInput {
         if (!calibrating || !headLed) return
         calibrating = false
         HoloDesk.hint(null)
-        tipUntil = System.nanoTime() + 10_000_000_000L
+        // una volta sola: cambiando camera per cercare chi c'è ricominciava ogni 9 secondi e non spariva mai
+        if (tipUntil == 0L) tipUntil = System.nanoTime() + 10_000_000_000L
     }
 
     private fun hint() = HoloDesk.hint(

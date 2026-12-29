@@ -280,6 +280,22 @@ class HandsTest {
         run(50, true).let { (_, menus) -> assertEquals("sta scorrendo: niente menu", 0, menus) }
     }
 
+    /** Prova del 2026-12-29: mano rilassata con le punte vicine nell'immagine ma mai chiuse (0,36). La presa è durata 5,7 secondi. */
+    @Test
+    fun laManoRilassataNonRestaChiusa() {
+        fun held(gap: Float, tips: Float): HandPose {
+            val h = HandPose()
+            var t = 0L
+            fun see(w: FloatArray, tips: Float, n: Int) = repeat(n) { t += 33_000_000L; h.update(w, t, tips = tips) }
+            see(hand(.055f), .055f, 20)
+            see(hand(gap), tips, 4); assertTrue(h.pinched)
+            see(hand(gap), tips, 20)
+            return h
+        }
+        held(.036f, .025f).let { assertFalse(it.pinched); assertTrue("non è un clic", it.cancelled) }
+        assertTrue("chiusa davvero: si trascina", held(.02f, .01f).pinched)
+    }
+
     @Test
     fun daDitaSpalancateBastaUnaChiusuraNetta() {
         val h = HandPose()

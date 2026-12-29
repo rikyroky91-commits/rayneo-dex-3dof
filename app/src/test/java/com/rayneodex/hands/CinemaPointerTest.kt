@@ -111,6 +111,44 @@ class CinemaPointerTest {
         assertTrue("dopo due secondi e mezzo", leavesPinching(2500))
     }
 
+    /** Dopo Invio il campo sparisce e Android chiude la sua tastiera: anche la nostra, subito. Dopo una lettera invece resta. */
+    @Test
+    fun dopoInvioLaTastieraSiChiude() {
+        HoloDesk.leaveCinema(); HoloDesk.visible = true
+        fun press(kind: HoloKeys.Kind) {
+            val k = HoloKeys.layout(HoloKeys.LETTERS, false).first { it.key.kind == kind }
+            HoloDesk.move(-5000f, -5000f); HoloDesk.move((k.l + k.r) / 2, (k.t + k.b) / 2)
+            HoloDesk.click()
+        }
+        HoloDesk.showKeyboard()
+        press(HoloKeys.Kind.TEXT); HoloDesk.hideKeyboard(); assertTrue("dopo una lettera", HoloDesk.keyboard && HoloDesk.open)
+        press(HoloKeys.Kind.ENTER); HoloDesk.hideKeyboard(); assertTrue("dopo Invio", !HoloDesk.open)
+        HoloDesk.visible = false
+    }
+
+    @Test
+    fun laCameraRicominciaDa60() {
+        fun get(n: String) = FaceCamera.javaClass.getDeclaredField(n).run { isAccessible = true; get(FaceCamera) }
+        val seen = get("faceAt60") as IntArray
+        // riaprendo per il ritmo, ciò che si è scoperto resta
+        set(FaceCamera, "running", true); set(FaceCamera, "probing", true); set(FaceCamera, "retuning", true); seen[0] = -1
+        FaceCamera.stop(); assertEquals(true, get("probing")); assertEquals(-1, seen[0])
+        // spenta davvero: si dimentica
+        set(FaceCamera, "running", true)
+        FaceCamera.stop(); assertEquals(false, get("probing")); assertEquals(0, seen[0])
+    }
+
+    /** Cambiando camera per cercare chi c'è, il suggerimento ricominciava ogni volta. */
+    @Test
+    fun ilSuggerimentoNonRicomincia() {
+        set(HandInput, "tipUntil", 0L); set(HandInput, "calibrating", true)
+        look(0f, 0f); frames(3)
+        val first = HandInput.javaClass.getDeclaredField("tipUntil").run { isAccessible = true; getLong(HandInput) }
+        assertTrue(first > 0L)
+        HandInput.recalibrate(); frames(3)
+        assertEquals(first, HandInput.javaClass.getDeclaredField("tipUntil").run { isAccessible = true; getLong(HandInput) })
+    }
+
     @Test
     fun laTastieraSiApreSottoALoSguardo() {
         // mezza vista in verticale 11,7 gradi, mezza tastiera 6,4: si vede quasi tutta, ovunque si guardi

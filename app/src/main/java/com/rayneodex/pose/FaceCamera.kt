@@ -91,6 +91,8 @@ object FaceCamera : SensorEventListener {
     private var fast = false
     /** Riaperta a 30 per vedere se il viso c'era. */
     private var probing = false
+    /** Si sta riaprendo la camera con un altro ritmo: ciò che si è scoperto finora vale ancora. */
+    @Volatile private var retuning = false
     private var openedAt = 0L
     /** Va riaperta con un altro ritmo. Arriva dal thread della camera. */
     @Volatile var onRetune: (() -> Unit)? = null
@@ -499,6 +501,7 @@ object FaceCamera : SensorEventListener {
         } else return false
         Log.i(TAG, "camera: riapro a ${if (probing) 30 else 60} (visi a 60: ${faceAt60[i]})")
         openedAt = Long.MAX_VALUE // una volta sola
+        retuning = true
         onRetune?.invoke()
         return true
     }
@@ -698,6 +701,13 @@ object FaceCamera : SensorEventListener {
     fun stop() {
         if (!running) return
         running = false
+        // Chi riparte ricomincia da 60. Accesa a stanza vuota restava a 30, e chi arrivava dopo faceva credere che a 60 i visi non si trovassero:
+        // mani lette la metà delle volte fino alla chiusura dell'app (2026-12-29)
+        if (!retuning) {
+            probing = false
+            for (i in faceAt60.indices) if (faceAt60[i] < 0) faceAt60[i] = 0
+        }
+        retuning = false
         GlassesImu.pose.motion.on = false
         status = "spenta"
         body?.stop()
