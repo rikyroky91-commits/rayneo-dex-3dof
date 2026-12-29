@@ -725,3 +725,4 @@ While you walk, the app writes the sensor numbers to a file on your phone, to im
 Hands while walking	Mãos ao caminhar
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Com o 6DoF caminhando no peito, as mãos ligam sozinhas. Desligado: o ponteiro vai para onde você olha e Volume − clica.
 Lower your hand a little: the camera loses it at the top	Abaixe um pouco a mão: a câmera a perde em cima
+Move your hand towards the middle: the camera only sees half of it	Leve a mão mais para o centro: a câmera só vê metade dela

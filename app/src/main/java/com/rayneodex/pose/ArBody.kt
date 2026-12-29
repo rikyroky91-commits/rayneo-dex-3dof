@@ -63,6 +63,9 @@ interface RoomBody {
  * Dov'è il telefono nella stanza, secondo ARCore: la camera posteriore e i sensori insieme, quindi in metri e senza deriva. La camera è una
  * sola: con le mani accese le immagini per [com.rayneodex.hands.HandTracker] arrivano da qui.
  *
+ * ARCore usa l'obiettivo normale, e al petto la mano ci sta solo a metà: nella prova del 2026-12-29 era intera nel 6% delle immagini, e le dita fuori
+ * dall'immagine la rete le inventa. Quindi, se il telefono lo permette, le mani si guardano col grandangolo nello stesso momento ([WideEye]).
+ *
  * Tutto su un suo thread: `update()` aspetta l'immagine, e chiudere la sessione può richiedere più di un secondo.
  */
 class ArBody(context: Context, private val withImages: Boolean, private val on: Handler, private val listen: Listener) : RoomBody {
@@ -100,25 +103,36 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
         var gl: OffScreen? = null
         var s: Session? = null
+        var eye: WideEye? = null
         try {
             gl = OffScreen()
+            if (withImages && !noWide) {
+                val both = try { WideEye.open(app, on, ::configure) } catch (t: Throwable) { Log.w(TAG, "grandangolo", t); null }
+                if (both != null) {
+                    eye = both
+                    s = both.session
+                    s.setCameraTextureName(gl.texture)
+                    val ok = alive && try { both.start { alive }; watch(s, s.cameraConfig, both) } catch (t: Throwable) { Log.w(TAG, "grandangolo", t); false }
+                    if (!alive || ok) return
+                    // andava e si è fermato: si riapre tutto da capo, di nuovo col grandangolo
+                    check(both.seenAt == 0L) { "il grandangolo si è fermato" }
+                    both.close()
+                    eye = null
+                    s.close()
+                    s = null
+                }
+                // non si riprova a ogni apertura: ogni tentativo ferma le mani per qualche secondo
+                noWide = true
+                Log.w(TAG, "ARCore: niente grandangolo insieme, le mani si guardano con l'obiettivo normale")
+            }
             s = Session(app)
             val c = pick(s)
             s.cameraConfig = c
-            s.configure(Config(s).apply {
-                updateMode = Config.UpdateMode.BLOCKING
-                // serve solo la posizione: tutto il resto costa calore
-                planeFindingMode = Config.PlaneFindingMode.DISABLED
-                lightEstimationMode = Config.LightEstimationMode.DISABLED
-                depthMode = Config.DepthMode.DISABLED
-                instantPlacementMode = Config.InstantPlacementMode.DISABLED
-                // fuoco fisso = posizione più precisa; le mani però stanno a 40 cm
-                focusMode = if (withImages) Config.FocusMode.AUTO else Config.FocusMode.FIXED
-            })
+            configure(s, withImages)
             s.setCameraTextureName(gl.texture)
             resume(s)
             Log.i(TAG, "ARCore: camera ${c.cameraId}, ${c.imageSize}, ${c.fpsRange}")
-            watch(s, c)
+            watch(s, c, null)
         } catch (t: Throwable) {
             Log.w(TAG, "ARCore", t)
             val why = when (t) {
@@ -132,11 +146,24 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
             var n = 0
             while (pending && n++ < 100) SystemClock.sleep(10)
             try { s?.pause() } catch (_: Throwable) {}
+            eye?.close()
             try { s?.close() } catch (_: Throwable) {}
             gl?.close()
             if (owner === this) owner = null
         }
     }
+
+    /** [near] = le mani si guardano con questo obiettivo. */
+    private fun configure(s: Session, near: Boolean) = s.configure(Config(s).apply {
+        updateMode = Config.UpdateMode.BLOCKING
+        // serve solo la posizione: tutto il resto costa calore
+        planeFindingMode = Config.PlaneFindingMode.DISABLED
+        lightEstimationMode = Config.LightEstimationMode.DISABLED
+        depthMode = Config.DepthMode.DISABLED
+        instantPlacementMode = Config.InstantPlacementMode.DISABLED
+        // fuoco fisso = posizione più precisa; le mani però stanno a 40 cm
+        focusMode = if (near) Config.FocusMode.AUTO else Config.FocusMode.FIXED
+    })
 
     /** La camera di prima può metterci un attimo a chiudersi. */
     private fun resume(s: Session) {
@@ -162,7 +189,9 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
         ) ?: s.cameraConfig
     }
 
-    private fun watch(s: Session, c: CameraConfig) {
+    /** Falso = il grandangolo [eye] non dà (più) immagini: si ricomincia con l'obiettivo normale. */
+    private fun watch(s: Session, c: CameraConfig, eye: WideEye?): Boolean {
+        val began = SystemClock.elapsedRealtime()
         val m = FloatArray(16)
         val rot = FloatArray(9)
         val pos = FloatArray(3)
@@ -170,6 +199,7 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
         var told = false
         var cool = c.fpsRange.upper <= 30
         while (alive) {
+            if (eye != null && SystemClock.elapsedRealtime() - maxOf(began, eye.seenAt) > 4_000) return false
             val f = s.update()
             val stamp = f.androidCameraTimestamp
             if (stamp == 0L || stamp == last) {
@@ -179,13 +209,13 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
             last = stamp
             if (!cool && com.rayneodex.Heat.hot) { cool = true; listen.tooFast() }
             val cam = f.camera
-            if (!told) {
+            if (!told && (eye == null || eye.seenAt != 0L)) {
                 told = true
                 val ch = app.getSystemService(CameraManager::class.java).getCameraCharacteristics(c.cameraId)
                 val turn = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
                 val real = ch.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
-                val focal = cam.imageIntrinsics.focalLength[0]
-                on.post { if (alive) listen.opened(turn, focal, real) }
+                val focal = eye?.focal ?: cam.imageIntrinsics.focalLength[0]
+                on.post { if (alive) { listen.opened(turn, focal, real); eye?.ready = { img -> if (alive) listen.image(img, img.timestamp) } } }
             }
             if (cam.trackingState == TrackingState.TRACKING) {
                 f.androidSensorPose.toMatrix(m, 0)
@@ -198,7 +228,7 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
                 TrackingFailureReason.CAMERA_UNAVAILABLE -> "camera presa da un'altra app"
                 else -> "guardo la stanza, muoviti un po'"
             })
-            if (withImages && !pending) {
+            if (withImages && eye == null && !pending) {
                 val img = try { f.acquireCameraImage() } catch (_: Exception) { null } ?: continue
                 pending = true
                 val sent = on.post {
@@ -207,6 +237,7 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
                 if (!sent) { img.close(); pending = false }
             }
         }
+        return true
     }
 
     /** ARCore vuole un contesto OpenGL per dare l'immagine: uno minuscolo, che non disegna niente. */
@@ -246,6 +277,9 @@ class ArBody(context: Context, private val withImages: Boolean, private val on: 
     companion object {
         private const val TAG = "RayNeoDesk"
         const val NOT_READY = "installa «Google Play Services per AR» dal telefono"
+
+        /** Questo telefono non dà il grandangolo insieme ad ARCore (fino al prossimo avvio dell'app). */
+        @Volatile private var noWide = false
 
         @Volatile private var owner: ArBody? = null
         @Volatile private var stoppedAt = 0L

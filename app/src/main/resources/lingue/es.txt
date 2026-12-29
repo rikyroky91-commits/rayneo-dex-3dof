@@ -725,3 +725,4 @@ While you walk, the app writes the sensor numbers to a file on your phone, to im
 Hands while walking	Manos al caminar
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Con el 6DoF caminando en el pecho, las manos se activan solas. Apagado: el puntero va donde miras y Volumen − hace clic.
 Lower your hand a little: the camera loses it at the top	Baja un poco la mano: la cámara la pierde por arriba
+Move your hand towards the middle: the camera only sees half of it	Acerca la mano al centro: la cámara solo ve la mitad

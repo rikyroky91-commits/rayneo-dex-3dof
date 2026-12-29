@@ -408,6 +408,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   salti dell'aggancio, gesto «V» che fermava il puntatore. Ora: media di due letture di fila (`HandMouse`, sagoma), datata a metà (`One.at`); filtro da 4 Hz; velocità su 0,1 s; anticipo 15%; aggancio che entra
   piano (`HandFlow` ox, oy) e mai sopra i 20 gradi/s. Ripassando le due prove con tutta la catena: velocità sbagliata dal 136% al 29% e dal 101% al 27%, ritardo da ~100 a ~140 ms. Nel registro ora
   «disegno … al secondo con … ritardi». **Prima di toccare filtri: guardare le letture grezze, non solo simulazioni.**
+- **Mezza mano** (2026-12-29, v0.1.143: «ancora inusabile»): il disegno andava a 60 pieni e i filtri reggevano, ma **al petto con ARCore la mano era intera solo nel 6% delle immagini** (20% e 53% nelle due prove prima):
+  l'obiettivo normale, col telefono in verticale, vede ±0,55 per lato e la mano destra sta a 0,45-0,66. Le dita fuori dall'immagine la rete le inventa, e nessun filtro rimedia. Ora `pose/WideEye`: ARCore con
+  `SharedCamera` e, insieme, il grandangolo (camera fisica 2, ±0,92 x ±1,23) per le mani. Google non lo garantisce: se il telefono rifiuta o non arrivano immagini si torna all'obiettivo normale e si legge «Porta la mano più
+  al centro» (`HandInput.cutOff`). Domanda al telefono senza installare né accendere la camera: `CLASSPATH=<apk> app_process / com.rayneodex.pose.WideEye`. **Prima di toccare i filtri: `al bordo N` nel registro.**
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
   0.1.140. `Glide` resta per la sagoma della mano.

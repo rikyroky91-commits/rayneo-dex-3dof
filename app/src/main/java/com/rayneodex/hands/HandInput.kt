@@ -315,6 +315,7 @@ object HandInput {
             if (t - frameAt in 1..200_000_000L) gapS += ((t - frameAt) / 1e9f - gapS) * 0.1f
             frameAt = t
             if (list.any { it.edge }) edge++
+            if (list.isNotEmpty()) half(list.all { it.edge })
             if (list.isEmpty()) advise(tr("Non vedo la mano: alzala fra te e il telefono", "I can't see your hand: raise it between you and the phone")) else withHand++
             if (list.isNotEmpty()) covers = list.map { h ->
                 val b = floatArrayOf(9f, -9f, 9f, -9f)
@@ -832,6 +833,16 @@ object HandInput {
     private var highUntil = 0L
     /** La mano continua a uscire dall'alto dell'immagine: 14 volte su 16 nella prova del 2026-12-29. */
     val high get() = enabled && System.nanoTime() < highUntil
+
+    private var cut = 0
+    private var cutUntil = 0L
+    /** Per due secondi la camera ha visto solo mezza mano: le dita fuori dall'immagine sono inventate, e il puntatore con loro (2026-12-29). */
+    val cutOff get() = enabled && System.nanoTime() < cutUntil
+
+    private fun half(is1: Boolean) {
+        cut = (cut + if (is1) 1 else -2).coerceIn(0, 60)
+        if (cut >= 56) cutUntil = System.nanoTime() + 3_000_000_000L
+    }
 
     private fun tooHigh(t: Long) {
         if (highAt != 0L && t - highAt < 15_000_000_000L) highUntil = System.nanoTime() + 5_000_000_000L
