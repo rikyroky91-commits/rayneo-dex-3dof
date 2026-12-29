@@ -16,7 +16,8 @@ import kotlin.math.hypot
 
 /**
  * Telefono addosso o in tasca e mani spente: il puntatore va dove si guarda e i tasti volume cliccano, senza tirare fuori niente. Un mouse
- * vero, anche un anello, ha la precedenza: finché si muove comanda lui, poi la testa riprende da lì ([HeadAim]).
+ * vero, anche un anello, ha la precedenza: finché si muove comanda lui, poi la testa riprende da lì ([HeadAim]). Con le mani accese lo fa
+ * finché nessuna mano è in vista ([HandInput.headAlone]).
  */
 object HeadPointer {
     /** Il telefono è addosso: lo dice la schermata principale. */
@@ -48,13 +49,14 @@ object HeadPointer {
     fun onFrame(head: FloatArray) {
         val now = SystemClock.uptimeMillis()
         val menu = HoloDesk.modal
-        if (!on || Cinema.active || GameLook.active || now < othersUntil || (!menu && asleep(now))) return aim.hold()
+        if (!(on || HandInput.headAlone) || Cinema.active || GameLook.active || now < othersUntil || (!menu && asleep(now))) return aim.hold()
         val gaze = PoseHub.angles() ?: return aim.hold()
         if (menu != inMenu) { inMenu = menu; aim.hold() }
         if (menu) {
             // il menu si apre davanti agli occhi: il puntatore è il centro della vista
             aim.start(gaze[0], gaze[1])
             aim.follow(gaze[0], gaze[1], System.nanoTime(), spot)
+            HandInput.rest(spot[0], spot[1])
             HoloDesk.point(spot[0], spot[1], head)
             return
         }
@@ -69,6 +71,7 @@ object HeadPointer {
             if (hypot(spot[0] - gaze[0], spot[1] - gaze[1]) > FAR) aim.start(gaze[0], gaze[1]) else aim.start(spot[0], spot[1])
         }
         aim.follow(gaze[0], gaze[1], System.nanoTime(), spot)
+        HandInput.rest(spot[0], spot[1])
         val hit = HandAim.hit(spot[0], spot[1], eye, wall) ?: return
         val screen = DesktopSession.screens.firstOrNull { it.place == hit.place } ?: return
         val x = hit.u * (Cursor.width - 1)

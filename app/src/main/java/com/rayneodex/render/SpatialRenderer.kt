@@ -531,13 +531,15 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun easeCursor(now: Long) {
         val dt = (now - easedAt) / 1e9f
         easedAt = now
-        val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f))
+        // portato dalla testa si muove già a ogni fotogramma: si ammorbidisce solo l'arrivo sulle icone
+        val led = HandInput.headLed
+        val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / (if (led && !HandInput.grabbing) 0.02f else HandInput.gapS.coerceIn(0.012f, 0.05f)))
         easedOn = DesktopSession.active
         grip += ((if (HandInput.enabled) HandInput.strength else 0f) - grip) * (if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / 0.03f) else 1f)
         hands.ease(now, dt)
         if (HandInput.enabled) HandInput.drew()
         // con la mira a mano si passa per le letture vere, all'ora in cui sono state scattate
-        if (k < 1f && !Prefs.headAim && HandInput.trail.at(now, smooth)) { easedX = smooth[0]; easedY = smooth[1]; return }
+        if (k < 1f && !led && HandInput.trail.at(now, smooth)) { easedX = smooth[0]; easedY = smooth[1]; return }
         easedX += k * (Cursor.x - easedX)
         easedY += k * (Cursor.y - easedY)
     }

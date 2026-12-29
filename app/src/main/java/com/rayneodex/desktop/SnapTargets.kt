@@ -19,11 +19,15 @@ object SnapTargets {
         /** Dove si ferma il puntatore: al centro, ma lungo una riga larga si può scorrere. */
         fun x(px: Float, level: Int = STRONG) = along(px, l, r, level)
         fun y(py: Float, level: Int = STRONG) = along(py, t, b, level)
-        /** Leggero: verso il centro il puntatore è attirato, verso il bordo segue sempre più la mano, così uscendo non c'è uno strappo. */
+        /** Medio: dentro al riquadro il puntatore si muove ancora, a metà velocità. Morbido: verso il centro il puntatore è attirato, verso il bordo segue sempre più la mano, così uscendo non c'è uno strappo. */
         private fun along(p: Float, from: Float, to: Float, level: Int): Float {
             val mid = (from + to) / 2
-            if (to - from <= SMALL && level >= STRONG) return mid
             val small = to - from <= SMALL
+            if (small && level == STRONG) return mid
+            if (level != SOFT) {
+                val edge = minOf(12f, (to - from) / 4)
+                return (if (small) mid + (p - mid) * 0.5f else p).coerceIn(from + edge, to - edge)
+            }
             val edge = minOf(if (small) 6f else 12f, (to - from) / 4)
             val u = (abs(p - mid) / ((to - from) / 2)).coerceAtMost(1f)
             return (if (small) mid + (p - mid) * (PULL + (1 - PULL) * u * u) else p).coerceIn(from + edge, to - edge)
@@ -33,12 +37,15 @@ object SnapTargets {
     }
 
     private const val SMALL = 220f
-    const val LIGHT = 1
+    /** Di serie. È l'aggancio di prima del 2026-12-29, rimesso su richiesta dell'utente insieme alla mira con la testa. */
+    const val MEDIUM = 1
     const val STRONG = 2
-    // quanto lontano dal bordo aggancia e quanto trattiene: spento, leggero, forte (il forte tirava via dal punto voluto)
-    private val NEAR = floatArrayOf(-1f, 14f, 50f)
-    private val HELD = floatArrayOf(-1f, 20f, 70f)
-    private val KEEP = floatArrayOf(0f, 8f, 45f)
+    /** Quello provato il 2026-12-29: trattiene poco, e mai in movimento. */
+    const val SOFT = 3
+    // quanto lontano dal bordo aggancia e quanto trattiene: spento, medio, forte (il forte tirava via dal punto voluto), morbido
+    private val NEAR = floatArrayOf(-1f, 14f, 50f, 14f)
+    private val HELD = floatArrayOf(-1f, 26f, 70f, 20f)
+    private val KEEP = floatArrayOf(0f, 18f, 45f, 8f)
     private const val PULL = 0.6f
     // gradi al secondo della mano: sotto trattiene, sopra lascia andare (chi si sposta davvero va a 15-40)
     private const val STILL = 8f
@@ -104,12 +111,12 @@ object SnapTargets {
         }
     }
 
-    /** Il bersaglio per un puntatore in [x],[y]; [held] = quello a cui è già agganciato, che si lascia meno volentieri, ma solo a mano quasi
-     *  ferma: [speed] = gradi al secondo. «Più facile da sganciarsi» (l'utente, 2026-12-29). */
+    /** Il bersaglio per un puntatore in [x],[y]; [held] = quello a cui è già agganciato, che si lascia meno volentieri; col
+     *  [SOFT] solo a mano quasi ferma: [speed] = gradi al secondo. */
     fun pick(list: List<Box>, x: Float, y: Float, held: Box?, level: Int = STRONG, speed: Float = 0f): Box? {
         // in viaggio non si aggancia niente: attraversando le icone il puntatore veniva tirato da una all'altra
-        if (level < STRONG && speed > GOING) return null
-        val hold = ((GOING - speed) / (GOING - STILL)).coerceIn(0f, 1f)
+        if (level == SOFT && speed > GOING) return null
+        val hold = if (level == SOFT) ((GOING - speed) / (GOING - STILL)).coerceIn(0f, 1f) else 1f
         var best: Box? = null
         var bestScore = Float.MAX_VALUE
         for (b in list) {

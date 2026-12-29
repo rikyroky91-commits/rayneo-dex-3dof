@@ -83,17 +83,23 @@ class HandMouseTest {
         assertSame(b, SnapTargets.pick(all, 205f, 130f, a))
         assertNull(SnapTargets.pick(all, 600f, 500f, a))
         assertEquals(130f, a.x(90f), 0f)
-        // leggero: aggancia solo da vicino e dentro all'icona ci si muove ancora
-        assertNull(SnapTargets.pick(all, 80f, 130f, null, SnapTargets.LIGHT))
-        assertSame(a, SnapTargets.pick(all, 92f, 130f, null, SnapTargets.LIGHT))
-        assertSame(b, SnapTargets.pick(all, 185f, 130f, a, SnapTargets.LIGHT))
-        assertEquals(145.6f, a.x(150f, SnapTargets.LIGHT), .1f); assertEquals(106f, a.x(60f, SnapTargets.LIGHT), 0f)
+        // medio, di serie: dentro all'icona ci si muove a metà velocità, e l'icona trattiene anche se la mano si sposta
+        assertNull(SnapTargets.pick(all, 80f, 130f, null, SnapTargets.MEDIUM))
+        assertSame(a, SnapTargets.pick(all, 92f, 130f, null, SnapTargets.MEDIUM))
+        assertEquals(140f, a.x(150f, SnapTargets.MEDIUM), 0f); assertEquals(112f, a.x(60f, SnapTargets.MEDIUM), 0f)
+        assertSame(a, SnapTargets.pick(listOf(a), 184f, 130f, a, SnapTargets.MEDIUM, 25f))
+        assertNull(SnapTargets.pick(listOf(a), 188f, 130f, a, SnapTargets.MEDIUM))
+        // morbido: aggancia solo da vicino e lascia andare presto
+        assertNull(SnapTargets.pick(all, 80f, 130f, null, SnapTargets.SOFT))
+        assertSame(a, SnapTargets.pick(all, 92f, 130f, null, SnapTargets.SOFT))
+        assertSame(b, SnapTargets.pick(all, 185f, 130f, a, SnapTargets.SOFT))
+        assertEquals(145.6f, a.x(150f, SnapTargets.SOFT), .1f); assertEquals(106f, a.x(60f, SnapTargets.SOFT), 0f)
         // verso il bordo segue la mano: né strappi né punti morti
-        var last = a.x(100f, SnapTargets.LIGHT)
-        for (p in 101..154) { val now = a.x(p.toFloat(), SnapTargets.LIGHT); assertTrue("$p", now - last in 0f..2f); last = now }
+        var last = a.x(100f, SnapTargets.SOFT)
+        for (p in 101..154) { val now = a.x(p.toFloat(), SnapTargets.SOFT); assertTrue("$p", now - last in 0f..2f); last = now }
         // mano ferma: l'icona trattiene; se si sposta davvero lascia andare
-        assertSame(a, SnapTargets.pick(listOf(a), 178f, 130f, a, SnapTargets.LIGHT))
-        assertNull(SnapTargets.pick(listOf(a), 178f, 130f, a, SnapTargets.LIGHT, 25f))
+        assertSame(a, SnapTargets.pick(listOf(a), 178f, 130f, a, SnapTargets.SOFT))
+        assertNull(SnapTargets.pick(listOf(a), 178f, 130f, a, SnapTargets.SOFT, 25f))
         // una riga larga aggancia solo in verticale
         val row = Box(0f, 300f, 900f, 360f)
         assertEquals(500f, row.x(500f), 0f); assertEquals(330f, row.y(310f), 0f)

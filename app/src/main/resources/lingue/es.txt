@@ -407,7 +407,6 @@ Hands and camera	Manos y cámara
 Everything with your hands, nothing to touch	Todo con las manos, sin tocar nada
 Where the phone is	Dónde está el teléfono
 Use your hands	Usar las manos
-Camera images stay on the phone and are never saved.	Las imágenes de la cámara se quedan en el teléfono y nunca se guardan.
 Hand pointer speed	Velocidad del puntero con la mano
 Higher: smaller hand movements are enough.	Más alta: basta mover menos la mano.
 Snap to icons	Ajuste a los iconos
@@ -638,8 +637,6 @@ The higher it is, the sharper the text.	Cuanto más alta, más nítidos los text
 But the DeX taskbar and icons get smaller: Samsung draws them in fixed pixels.	Pero la barra y los iconos de DeX se hacen más pequeños: Samsung los dibuja en píxeles fijos.
 Size of the content of apps. At 75% more of it fits.	Tamaño del contenido de las apps. Al 75% cabe más.
 How you aim	Cómo apuntas
-Hand: it moves like a mouse. Head: look at something and pinch, with your hand resting low as long as the camera sees it; to drag, keep pinching and move your hand. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Mano: se mueve como un ratón. Cabeza: miras algo y pellizcas, con la mano cómoda abajo mientras la cámara la vea; para arrastrar, mantén el pellizco y mueve la mano. Dedo: el puntero va donde señala el índice, pero hay que alinearlo y tiembla más.
-Head	Cabeza
 Finger	Dedo
 Aim: 	Apuntar: 
 Games	Juegos
@@ -726,3 +723,17 @@ Hands while walking	Manos al caminar
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Con el 6DoF caminando en el pecho, las manos se activan solas. Apagado: el puntero va donde miras y Volumen − hace clic.
 Lower your hand a little: the camera loses it at the top	Baja un poco la mano: la cámara la pierde por arriba
 Move your hand towards the middle: the camera only sees half of it	Acerca la mano al centro: la cámara solo ve la mitad
+Head and hand	Cabeza y mano
+Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Gira la cabeza hacia lo que quieras: el puntero te sigue. Ajústalo con la mano; se engancha a los iconos
+With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Con el teléfono encima, la cámara solo mira tus manos; para seguir también tus pasos usa «6DoF caminando». Las imágenes se quedan en el teléfono y no se guardan nunca.
+Head and hand: your head brings the pointer close, your hand fine-tunes it, pinches and drags. Without glasses connected, the hand does it all. Hand: it moves like a mouse. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Cabeza y mano: la cabeza acerca el puntero, la mano lo ajusta, pellizca y arrastra. Sin gafas conectadas, lo hace todo la mano. Mano: se mueve como un ratón. Dedo: el puntero va donde apunta el índice, pero hay que alinearlo y tiembla más.
+Pinch test	Prueba de pellizcos
+A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop.	Minuto y medio con voz, incluso sin gafas: te dice cuándo pellizcar y cuenta cuántos detecta. Mientras tanto no se hace clic en nada del escritorio.
+Last pinch test	Última prueba de pellizcos
+Pinch test. Put the phone in its place and raise one hand in front of you, fingers relaxed.	Prueba de pellizcos. Pon el teléfono en su sitio y levanta una mano delante de ti, con los dedos relajados.
+At every beep, pinch once and open again right away.	Con cada pitido, pellizca una vez y vuelve a abrir enseguida.
+Now move your hand as if you were moving the pointer, without pinching.	Ahora mueve la mano como si movieras el puntero, sin pellizcar.
+At the high beep, pinch and keep it closed. At the low beep, open.	Con el pitido agudo, pellizca y mantén cerrado. Con el grave, abre.
+Not done yet	Aún sin hacer
+I never saw your hand.	No he visto tu mano en ningún momento.
+Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Pellizcos detectados: %d de %d. De más: %d. Mantenidos hasta el final: %d de %d.

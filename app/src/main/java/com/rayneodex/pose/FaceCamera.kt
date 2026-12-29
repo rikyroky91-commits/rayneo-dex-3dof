@@ -211,6 +211,8 @@ object FaceCamera : SensorEventListener {
         GlassesImu.pose.motion.on = held || seat
         tracker.inHand = null
         tracker.motion = null
+        onChest = !ar && spot == CameraSpot.BODY && withHands
+        if (onChest && newWalk) { newWalk = false; placed.reset() }
         if (ar) return walkWith(context.applicationContext, sm, h, withHands)
         try {
             val id = cm.cameraIdList.firstOrNull {
@@ -643,7 +645,18 @@ object FaceCamera : SensorEventListener {
         rotN++
         turn = PhoneTurn.quarter(rot[i], front, turn)
         latest = rot[i].copyOf()
+        // senza ARCore nessuno dice quando il telefono è arrivato al petto: basta che stia in piedi e non si giri. «Mani» si preme guardando in basso,
+        // e il centro preso in quel momento era storto
+        if (onChest) {
+            val m = rot[i]
+            facing[0] = m[2]; facing[1] = m[5]; facing[2] = m[8]
+            if (placed.settled(m, facing, rotT[i])) onWorn?.invoke()
+        }
     }
+
+    /** Telefono addosso, camera solo per le mani. */
+    @Volatile private var onChest = false
+    private val facing = FloatArray(3)
 
     /** Orario della camera → System.nanoTime. */
     private fun toNano(stamp: Long) = if (realtime) stamp - (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) else stamp

@@ -407,7 +407,6 @@ Hands and camera	Hände und Kamera
 Everything with your hands, nothing to touch	Alles mit den Händen, ohne etwas zu berühren
 Where the phone is	Wo das Telefon ist
 Use your hands	Hände benutzen
-Camera images stay on the phone and are never saved.	Kamerabilder bleiben auf dem Telefon und werden nie gespeichert.
 Hand pointer speed	Zeigergeschwindigkeit der Hand
 Higher: smaller hand movements are enough.	Höher: Kleinere Handbewegungen genügen.
 Snap to icons	An Symbolen einrasten
@@ -638,8 +637,6 @@ The higher it is, the sharper the text.	Je höher sie ist, desto schärfer der T
 But the DeX taskbar and icons get smaller: Samsung draws them in fixed pixels.	Leiste und Symbole von DeX werden dann aber kleiner: Samsung zeichnet sie in festen Pixeln.
 Size of the content of apps. At 75% more of it fits.	Größe des Inhalts der Apps. Bei 75 % passt mehr hinein.
 How you aim	Zielen
-Hand: it moves like a mouse. Head: look at something and pinch, with your hand resting low as long as the camera sees it; to drag, keep pinching and move your hand. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Hand: Sie bewegt sich wie eine Maus. Kopf: Du schaust etwas an und tippst Daumen und Zeigefinger zusammen, die Hand liegt bequem unten, solange die Kamera sie sieht; zum Ziehen die Finger geschlossen halten und die Hand bewegen. Finger: Der Zeiger geht dorthin, wohin der Zeigefinger zeigt, muss aber ausgerichtet werden und zittert mehr.
-Head	Kopf
 Finger	Finger
 Aim: 	Zielen: 
 Games	Spiele
@@ -726,3 +723,17 @@ Hands while walking	Hände beim Gehen
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Mit 6DoF beim Gehen an der Brust schalten sich die Hände von selbst ein. Aus: Der Zeiger folgt deinem Blick und Lautstärke − klickt.
 Lower your hand a little: the camera loses it at the top	Hand etwas tiefer halten: Die Kamera verliert sie oben
 Move your hand towards the middle: the camera only sees half of it	Bewege die Hand mehr zur Mitte: Die Kamera sieht nur die Hälfte
+Head and hand	Kopf und Hand
+Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Dreh den Kopf zu dem, was du willst: der Zeiger folgt. Mit der Hand justierst du fein; er rastet an Symbolen ein
+With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Trägst du das Handy am Körper, schaut die Kamera nur auf deine Hände; um auch deinen Schritten zu folgen, nutze „6DoF im Gehen“. Die Bilder bleiben auf dem Handy und werden nie gespeichert.
+Head and hand: your head brings the pointer close, your hand fine-tunes it, pinches and drags. Without glasses connected, the hand does it all. Hand: it moves like a mouse. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Kopf und Hand: der Kopf bringt den Zeiger in die Nähe, die Hand justiert fein, kneift und zieht. Ohne verbundene Brille macht die Hand alles. Hand: bewegt sich wie eine Maus. Finger: der Zeiger geht dorthin, wohin der Zeigefinger zeigt, muss aber ausgerichtet werden und zittert mehr.
+Pinch test	Kneif-Test
+A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop.	Anderthalb Minuten mit Sprachansagen, auch ohne Brille: sagt dir, wann du kneifen sollst, und zählt, wie viele erkannt werden. Währenddessen wird auf dem Desktop nichts angeklickt.
+Last pinch test	Letzter Kneif-Test
+Pinch test. Put the phone in its place and raise one hand in front of you, fingers relaxed.	Kneif-Test. Bring das Handy an seinen Platz und heb eine Hand vor dich, die Finger entspannt.
+At every beep, pinch once and open again right away.	Bei jedem Ton einmal kneifen und sofort wieder öffnen.
+Now move your hand as if you were moving the pointer, without pinching.	Beweg jetzt die Hand, als würdest du den Zeiger bewegen, ohne zu kneifen.
+At the high beep, pinch and keep it closed. At the low beep, open.	Beim hohen Ton kneifen und geschlossen halten. Beim tiefen Ton öffnen.
+Not done yet	Noch nicht gemacht
+I never saw your hand.	Ich habe deine Hand nie gesehen.
+Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Erkannt: %d von %d. Ungewollt: %d. Bis zum Ende gehalten: %d von %d.

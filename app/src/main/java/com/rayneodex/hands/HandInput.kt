@@ -17,6 +17,7 @@ import com.rayneodex.pose.FaceCamera
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.render.CinemaSpatial
 import com.rayneodex.tr
+import com.rayneodex.usb.GlassesImu
 import com.rayneodex.vr.Toys
 import kotlin.math.abs
 
@@ -34,6 +35,8 @@ object HandInput {
         val wrist = WristScroll()
         val head = HeadAim()
         val spot = FloatArray(2)
+        /** Gradi al secondo di ciò che sta portando il puntatore: la testa o la mano. */
+        var going = 0f
         /** Scatti di rotella al secondo chiesti dal polso. */
         var flow = 0f
         /** Dito appoggiato, stimato fra un'immagine e l'altra ([pump]), e l'ultima posizione mandata. */
@@ -167,8 +170,8 @@ object HandInput {
     private val tip = FloatArray(3)
     private val ang = FloatArray(2)
     private val rest = FloatArray(3)
-    private var lastYaw = 0f
-    private var lastPitch = 0f
+    @Volatile private var lastYaw = 0f
+    @Volatile private var lastPitch = 0f
     private val head = FloatArray(9)
     private var contactDisplay = -1
     private var contactDown = 0L
@@ -279,16 +282,28 @@ object HandInput {
 
     @Volatile private var busy = false
 
+    /** La testa porta il puntatore e la mano lo ritocca. Solo se la testa la dicono gli occhiali: senza, si saprebbe solo dove guarda il telefono. */
+    val headLed get() = Prefs.headAim && Prefs.handMouse && (GlassesImu.isStreaming() || PoseHub.tour != null)
+
+    /** Nessuna mano in vista: intanto il puntatore lo porta [HeadPointer], e la mano lo ritrova dove si guarda. */
+    val headAlone get() = enabled && headLed && !calibrating && drill == null && System.nanoTime() - seenAt > 350_000_000L
+
+    /** [HeadPointer] ha lasciato qui il puntatore. */
+    fun rest(yaw: Float, pitch: Float) { lastYaw = yaw; lastPitch = pitch }
+
+    /** Prova guidata in corso ([PinchDrill]): i pizzichi vanno a lei, al desktop non arriva niente. */
+    @Volatile var drill: PinchDrill? = null
+
     /**
      * Mira con la testa ([HeadAim]): a ogni fotogramma, non solo a ogni immagine della camera, se no girandosi il puntatore va a scatti.
      * Dal thread del disegno: se le mani stanno lavorando si salta il giro, senza aspettare.
      */
     fun onHead() {
-        if (!enabled || !Prefs.headAim || busy || calibrating || glued()) return
+        if (!enabled || !headLed || busy || calibrating || drill != null || glued()) return
         synchronized(this) {
             val t = System.nanoTime()
             val o = hands.values.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L } ?: return
-            if (o.touch.down || o.pose.closing || o.pose.waving || !o.pose.pointing || toys?.holds(o.key) == true) return
+            if (o.touch.down || o.pose.closing || o.pose.waving || toys?.holds(o.key) == true) return
             byHead(o, t)
             lastYaw = o.mouse.yaw; lastPitch = o.mouse.pitch
             land(o, o.mouse.yaw, o.mouse.pitch, false, t)
@@ -300,8 +315,10 @@ object HandInput {
         val gaze = PoseHub.angles() ?: return
         o.spot[0] = o.mouse.yaw; o.spot[1] = o.mouse.pitch
         o.head.follow(gaze[0], gaze[1], t, o.spot)
+        o.going = o.head.speed
         o.mouse.put(o.spot[0], o.spot[1])
         keepInView(o.mouse)
+        o.head.shift(o.mouse.yaw - o.spot[0], o.mouse.pitch - o.spot[1])
     }
 
     /** Video del Cinema fisso davanti agli occhi: la testa non può indicare niente. */
@@ -409,6 +426,15 @@ object HandInput {
                     Log.i("RayNeoDesk", "mani: scorre col polso")
                     lift(o)
                 }
+            }
+        }
+        drill?.let { d ->
+            if (!Prefs.handMouse || !calibrating) {
+                // la mano si segue lo stesso: un pizzico vale solo se non si sta spostando in fretta, come sul desktop
+                if (z in 0.08f..1.2f) o.mouse.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), knuckles(h, 0) / focal, knuckles(h, 1) / focal, z, turn, front, t, 1f, true)
+                if (hands.values.firstOrNull() === o) d.hand(t, (o.pose.pinched && !was) || o.pose.flick, o.pose.pinched, h.edge)
+                o.pose.missed = null
+                return
             }
         }
         if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
@@ -539,10 +565,13 @@ object HandInput {
         aimed++
         if (pressed) pinches++
         val lead = hands.values.takeWhile { it !== o }.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L }
-        val head = Prefs.headAim && lead == null && !glued()
+        val head = headLed && lead == null && !glued()
         val kx = knuckles(h, 0) / focal
         val ky = knuckles(h, 1) / focal
-        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state == WristScroll.State.ON || (head && !o.touch.down), o.touch.down && !o.touch.moved)
+        val fromYaw = m.yaw
+        val fromPitch = m.pitch
+        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state == WristScroll.State.ON, o.touch.down && !o.touch.moved)
+        o.going = m.speed
         val gaze = PoseHub.angles() ?: CENTER
         if (calibrating) {
             advise(tr("Mano vista", "Hand found"))
@@ -561,7 +590,13 @@ object HandInput {
             val inView = abs(lastYaw - gaze[0]) < h2 && abs(lastPitch - gaze[1]) < v2
             if (inView) m.put(lastYaw, lastPitch) else m.put(gaze[0], gaze[1])
         }
-        if (head) { if (o.touch.down || o.pose.closing || pressed) o.head.hold() else byHead(o, System.nanoTime()) }
+        if (head) {
+            if (o.touch.down || o.pose.closing || pressed) o.head.hold() else {
+                // la strada lunga la fa la testa: alla mano restano i ritocchi, a metà velocità
+                if (!o.head.held) o.head.nudge((m.yaw - fromYaw) * FINE, (m.pitch - fromPitch) * FINE)
+                byHead(o, System.nanoTime())
+            }
+        }
         // non esce mai dalla vista: al bordo si ferma, come un mouse
         m.put(m.yaw.coerceIn(gaze[0] - h2, gaze[0] + h2), m.pitch.coerceIn(gaze[1] - v2, gaze[1] + v2))
         if (lead == null) { lastYaw = m.yaw; lastPitch = m.pitch }
@@ -704,7 +739,7 @@ object HandInput {
                 if (o.screen !== screen) o.touch.release()
                 o.screen = screen
                 // mira assistita; con le dita che si chiudono il bersaglio è già scelto
-                if (!o.pose.closing) o.snap = if (cinema) null else SnapTargets.at(screen.displayId, x, y, o.snap, o.mouse.speed)
+                if (!o.pose.closing) o.snap = if (cinema) null else SnapTargets.at(screen.displayId, x, y, o.snap, o.going)
                 val s = o.snap
                 if (!o.pose.closing) {
                     o.touch.hover(s?.x(x, Prefs.snapLevel) ?: x, s?.y(y, Prefs.snapLevel) ?: y, t)
@@ -881,13 +916,15 @@ object HandInput {
         Cursor.place(a.screen!!, a.touch.x, a.touch.y)
         if (trailOn !== a.screen) { trailOn = a.screen; trail.reset() }
         // mirando con la testa il puntatore si muove a ogni lettura dei sensori: è già fluido
-        if (!Prefs.headAim) {
+        if (!headLed) {
             trail.push(a.at, a.touch.x - a.pullX, a.touch.y - a.pullY, a.touch.moved || !(a.pose.closing || a.pose.pinched), a.pullX, a.pullY)
         }
         if (held().isEmpty()) InputSender.hover()
     }
 
     private val CENTER = FloatArray(2)
+    /** Quanto conta la mano quando il puntatore lo porta la testa. */
+    private const val FINE = 0.5f
 
     /** Mano appena comparsa: niente clic. A 0,6 s ne partivano da soli alzandola, quasi tutti entro 1,3 s (2026-12-22). */
     private const val SETTLE_NS = 1_300_000_000L

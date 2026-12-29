@@ -706,6 +706,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** Telefono addosso, con lo schermo bloccato: solo così la camera posteriore dice dove si cammina. */
     private var worn = false
+    /** Si vogliono seguire anche i passi. Li dà ARCore, che però tiene la camera a vista stretta e taglia la mano a metà: «Mani» da sole ne fanno a meno. */
+    private var steps = false
+    /** 6DoF con la camera, adesso. */
+    private val seat get() = Prefs.seatLevel > 0 && (steps || !HandInput.enabled || Prefs.cameraSpot != CameraSpot.BODY)
     /** Da quando si aspetta il permesso della camera o l'installazione di ARCore; 0 = no. */
     private var walkWanted = 0L
     /** La schermata di Google si è aperta davvero: fino ad allora [onResume] non vuol dire che si è tornati. */
@@ -720,6 +724,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     private fun unwear() {
         worn = false
+        steps = false
         endPocket()
         FaceCamera.freshWalk()
         com.rayneodex.pose.WalkLog.stop()
@@ -735,7 +740,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
 
     private fun lockPad() {
-        if (Prefs.cameraSpot != CameraSpot.BODY) worn = false
+        if (Prefs.cameraSpot != CameraSpot.BODY) { worn = false; steps = false }
         pad.pocket = pocket
         pad.locked = worn || pocket
         com.rayneodex.hands.HeadPointer.worn = worn || pocket
@@ -753,6 +758,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         stopHands()
         openPad(air = false)
         worn = false
+        steps = false
         pocket = true
         FaceCamera.stop()
         com.rayneodex.pose.WalkLog.start(this, "in tasca")
@@ -763,10 +769,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** Cosa fare, scritto negli occhiali: chi ha il telefono addosso non lo vede. */
     private fun advise() {
-        if (!worn && !pocket) return
+        if ((!worn && !pocket) || drill != null) return
         val say = when {
             pocket -> if (PocketSense.placed) Say.NOTHING else Say.WAIT
-            Prefs.seatLevel == 0 || !resumed -> Say.NOTHING
+            !seat || !resumed -> Say.NOTHING
             else -> coach.say(System.nanoTime(), FaceCamera.walking, FaceCamera.walk.live(System.nanoTime()), FaceCamera.walkPlaced)
         }
         HoloDesk.note(when (say) {
@@ -828,6 +834,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         openPad(air = false)
         endPocket()
         worn = true
+        steps = true
         FaceCamera.stop()
         FaceCamera.again()
         FaceCamera.freshWalk()
@@ -938,6 +945,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     override fun cameraChanged() {
         beforeWalk = beforeWalk?.let { Triple(it.first, Prefs.seatLevel, Prefs.phoneInHand) } // scelto adesso: vale anche dopo
+        if (worn) steps = Prefs.seatLevel > 0 // acceso apposta con le mani già in uso
         FaceCamera.again()
         if (Prefs.seatLevel > 0 && !FaceCamera.allowed(this)) askCamera() else updateFaceCamera()
         if (Prefs.seatLevel > 0) PoseHub.recenter()
@@ -962,12 +970,25 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         endPocket()
         if (!worn && Prefs.cameraSpot == CameraSpot.BODY) {
             FaceCamera.freshWalk()
-            coach.reset(System.nanoTime())
-            com.rayneodex.pose.WalkLog.start(this, "al petto con le mani")
+            steps = false
         }
         worn = true // se la camera scelta non è quella addosso, lockPad lo toglie
         lockPad()
         updateFaceCamera()
+    }
+
+    private var drill: DrillCoach? = null
+
+    /** Prova guidata a voce: vanno bene anche gli occhiali scollegati, basta il desktop acceso. */
+    override fun pinchDrill() {
+        if (!running) {
+            android.widget.Toast.makeText(this, tr("Prima avvia il desktop", "Start the desktop first"), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!HandInput.enabled) startHands()
+        // manca il permesso della camera, o non si sa dove sta il telefono: lo si è appena chiesto
+        if (!HandInput.enabled || drill != null) return
+        drill = DrillCoach(this) { drill = null }
     }
 
     /** La camera scelta non vede nessuno: si prova l'altra. */
@@ -1005,6 +1026,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun cinema3dof(on: Boolean) = setCinema3dof(on)
 
     private fun stopHands() {
+        drill?.stop()
         if (!HandInput.enabled) return
         HandInput.stop()
         lockPad()
@@ -1023,7 +1045,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** La camera è accesa solo col desktop attivo, l'app davanti e l'opzione scelta. */
     private fun updateFaceCamera() {
-        val seat = Prefs.seatLevel > 0
+        val seat = this.seat
         FaceCamera.onBlind = { ui.post { otherCamera() } }
         FaceCamera.onWorn = { ui.post { wornNow() } }
         FaceCamera.onRetune = { ui.post { FaceCamera.stop(); updateFaceCamera() } }
@@ -1115,10 +1137,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 else -> shown(PoseHub.sourceName())
             },
         )
-        if (Prefs.seatLevel > 0 && Prefs.cameraSpot == CameraSpot.BODY && !Prefs.phoneInHand) sb.line(
+        if (seat && Prefs.cameraSpot == CameraSpot.BODY && !Prefs.phoneInHand) sb.line(
             if (FaceCamera.walking && FaceCamera.seen > 0.8f) GOOD else WARN, tr("6DoF camminando", "Walk-around 6DoF"),
             if (running) shown(FaceCamera.status) else tr("Parte col desktop", "Starts with the desktop"),
-        ) else if (Prefs.seatLevel > 0) sb.line(
+        ) else if (seat) sb.line(
             if (FaceCamera.running && FaceCamera.seen > 0.8f) GOOD else WARN, if (FaceCamera.inHand) tr("6DoF, telefono in mano", "6DoF, phone in hand") else tr("6DoF da seduti", "Seated 6DoF"),
             if (!FaceCamera.running) (if (running) shown(FaceCamera.status) else tr("Parte col desktop", "Starts with the desktop"))
             else "${shown(FaceCamera.status)}, ${(FaceCamera.seen * 100).toInt()}%, ${(FaceCamera.distance * 100).toInt()} cm",
@@ -1889,6 +1911,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             }
             if (intent.hasExtra("tasca")) return if (intent.getBooleanExtra("tasca", true)) startPocket() else closePad()
             if (intent.hasExtra("cammina")) return if (intent.getBooleanExtra("cammina", true)) startWalk() else closePad()
+            if (intent.hasExtra("pizzichi")) return pinchDrill()
             if (intent.hasExtra("joypad")) return if (intent.getBooleanExtra("joypad", true)) joypad() else closeJoypad()
             val dir = getExternalFilesDir(null) ?: return
             if (intent.hasExtra("mani")) {

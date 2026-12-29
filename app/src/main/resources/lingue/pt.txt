@@ -407,7 +407,6 @@ Hands and camera	Mãos e câmera
 Everything with your hands, nothing to touch	Tudo com as mãos, sem tocar em nada
 Where the phone is	Onde está o telefone
 Use your hands	Usar as mãos
-Camera images stay on the phone and are never saved.	As imagens da câmera ficam no telefone e nunca são salvas.
 Hand pointer speed	Velocidade do ponteiro com a mão
 Higher: smaller hand movements are enough.	Mais alta: bastam movimentos menores da mão.
 Snap to icons	Grudar nos ícones
@@ -638,8 +637,6 @@ The higher it is, the sharper the text.	Quanto mais alta, mais nítidos os texto
 But the DeX taskbar and icons get smaller: Samsung draws them in fixed pixels.	Mas a barra e os ícones do DeX ficam menores: a Samsung os desenha em pixels fixos.
 Size of the content of apps. At 75% more of it fits.	Tamanho do conteúdo dos apps. Com 75% cabe mais.
 How you aim	Como mirar
-Hand: it moves like a mouse. Head: look at something and pinch, with your hand resting low as long as the camera sees it; to drag, keep pinching and move your hand. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Mão: ela se move como um mouse. Cabeça: olhe para algo e pince, com a mão confortável embaixo enquanto a câmera a vir; para arrastar, mantenha a pinça e mova a mão. Dedo: o ponteiro vai para onde o indicador aponta, mas precisa ser alinhado e treme mais.
-Head	Cabeça
 Finger	Dedo
 Aim: 	Mira: 
 Games	Jogos
@@ -726,3 +723,17 @@ Hands while walking	Mãos ao caminhar
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Com o 6DoF caminhando no peito, as mãos ligam sozinhas. Desligado: o ponteiro vai para onde você olha e Volume − clica.
 Lower your hand a little: the camera loses it at the top	Abaixe um pouco a mão: a câmera a perde em cima
 Move your hand towards the middle: the camera only sees half of it	Leve a mão mais para o centro: a câmera só vê metade dela
+Head and hand	Cabeça e mão
+Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Vire a cabeça para o que você quer: o ponteiro segue. Ajuste com a mão; ele gruda nos ícones
+With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Com o celular no corpo, a câmera só olha suas mãos; para seguir também seus passos, use “6DoF andando”. As imagens ficam no celular e nunca são salvas.
+Head and hand: your head brings the pointer close, your hand fine-tunes it, pinches and drags. Without glasses connected, the hand does it all. Hand: it moves like a mouse. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Cabeça e mão: a cabeça leva o ponteiro para perto, a mão ajusta, belisca e arrasta. Sem óculos conectados, a mão faz tudo. Mão: move-se como um mouse. Dedo: o ponteiro vai para onde o indicador aponta, mas precisa ser alinhado e treme mais.
+Pinch test	Teste de pinças
+A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop.	Um minuto e meio por voz, mesmo sem óculos: diz quando fazer a pinça e conta quantas detecta. Enquanto isso, nada é clicado na área de trabalho.
+Last pinch test	Último teste de pinças
+Pinch test. Put the phone in its place and raise one hand in front of you, fingers relaxed.	Teste de pinças. Coloque o celular no lugar e levante uma mão à sua frente, com os dedos relaxados.
+At every beep, pinch once and open again right away.	A cada bipe, faça uma pinça e abra logo em seguida.
+Now move your hand as if you were moving the pointer, without pinching.	Agora mova a mão como se movesse o ponteiro, sem fazer a pinça.
+At the high beep, pinch and keep it closed. At the low beep, open.	No bipe agudo, faça a pinça e mantenha fechada. No bipe grave, abra.
+Not done yet	Ainda não feito
+I never saw your hand.	Não vi sua mão em nenhum momento.
+Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Pinças detectadas: %d de %d. A mais: %d. Mantidas até o fim: %d de %d.

@@ -24,6 +24,9 @@ class HandLead(private val slow: Float = 0.5f, private val quick: Float = 0.35f,
     var y = 0f
         private set
 
+    /** Quanto va veloce, in unità al secondo. */
+    val speed get() = if (ready) hypot(vx, vy) else 0f
+
     fun reset() { ready = false }
 
     /** Misura nuova, in gradi, [dt] secondi dopo l'altra: il risultato sta in [x] e [y]. */

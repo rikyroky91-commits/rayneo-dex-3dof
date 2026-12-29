@@ -37,6 +37,8 @@ interface MenuHost {
     fun reconnect()
     fun startHands()
     fun startInHand()
+    /** Prova dei pizzichi, a voce ([com.rayneodex.hands.PinchDrill]). */
+    fun pinchDrill() {}
     /** 6DoF camminando: [walk] spiega e chiede dal telefono, [startWalk] parte subito e vale anche dagli occhiali. */
     fun walk() {}
     fun startWalk() {}
@@ -73,14 +75,17 @@ fun arNotice() = tr("Questa applicazione usa Google Play Services per AR (ARCore
 class Menus(private val host: MenuHost) {
     private val size = listOf("900p", "1080p", "2K", "4K")
     private val colors = listOf(tr("Normali", "Normal"), tr("Vivaci", "Vivid"), "HDR", tr("HDR forte", "Strong HDR"))
-    private val snap = listOf(tr("Spento", "Off"), tr("Leggero", "Light"), tr("Forte", "Strong"))
+    /** Nell'ordine di [Prefs.snapLevel], che non è quello di forza: nelle Impostazioni si usa [snapOrder]. */
+    private val snap = listOf(tr("Spento", "Off"), tr("Medio", "Medium"), tr("Forte", "Strong"), tr("Morbido", "Soft"))
+    private val snapOrder = listOf(0, 3, 1, 2)
     private val room = listOf(tr("Spento", "Off"), tr("Luce", "Glow"), tr("Sala", "Theatre"), tr("Stelle", "Stars"), tr("Salotto VR", "VR lounge"))
     private val lights = listOf(tr("Spente", "Off"), tr("Soffuse", "Dim"), tr("Accese", "On"))
     private val depth = listOf(tr("Spento", "Off"), tr("Morbido", "Soft"), tr("Naturale", "Natural"), tr("Forte", "Strong"))
     private val seat = listOf(tr("Spento", "Off"), tr("Naturale", "Natural"), tr("Ampio", "Wide"))
     private val spots = listOf(tr("Davanti a me, frontale", "Facing me, front camera"), tr("Davanti a me, posteriore", "Facing me, rear camera"), tr("Addosso, posteriore", "On my chest, rear camera"))
     private val spotNames = listOf(tr("Camera: frontale", "Camera: front"), tr("Camera: posteriore", "Camera: rear"), tr("Camera: addosso", "Camera: on chest"))
-    private val aims = listOf(tr("Mano", "Hand"), tr("Testa", "Head"), tr("Dito", "Finger"))
+    private val aims = listOf(tr("Mano", "Hand"), tr("Testa e mano", "Head and hand"), tr("Dito", "Finger"))
+    private val byHead = tr("Gira la testa verso quello che vuoi: il puntatore ti segue. Con la mano lo ritocchi, e si aggancia alle icone", "Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons")
     private val gestures = listOf(
         tr("Muovi la mano: il puntatore si sposta come con un mouse e si aggancia alle icone", "Move your hand: the pointer moves like with a mouse and snaps to icons"),
         tr("Pugno: il puntatore resta fermo mentre riporti la mano al centro", "Fist: the pointer stays put while you bring your hand back"),
@@ -91,7 +96,7 @@ class Menus(private val host: MenuHost) {
         tr("Pugno fermo per poco più di un secondo: Holo Desk", "Still fist for just over a second: Holo Desk"),
         tr("Due pugni fermi: riallinea la mira", "Two still fists: realign the aim"),
         tr("Tocchi un campo di testo: compare la tastiera", "Touch a text field: the keyboard appears"),
-    ).joinToString("\n") { "• $it" }
+    )
     private val shortcuts = listOf(
         tr("Win + frecce: aggancia la finestra a metà o a un quarto dello schermo, ingrandisce, riduce", "Win + arrows: snap the window to half or a quarter of the screen, maximise, minimise"),
         tr("Win + Maiusc + frecce: sposta la finestra sullo schermo accanto", "Win + Shift + arrows: move the window to the next screen"),
@@ -167,16 +172,18 @@ class Menus(private val host: MenuHost) {
         Group(R.drawable.ic_hand, tr("Mani e camera", "Hands and camera"), tr("Tutto con le mani, senza toccare altro", "Everything with your hands, nothing to touch"), listOf(
             Item.Pick(tr("Dove sta il telefono", "Where the phone is"), tr("In verticale o in orizzontale se ne accorge da solo. Vale anche per il 6DoF: davanti a te vede quanto ti sporgi, addosso vede dove cammini.", "Upright or sideways, it works that out by itself. Also applies to 6DoF: in front of you it sees how you lean, on your chest it sees where you walk."),
                 options = spots, get = { Prefs.cameraSpot.coerceAtLeast(0) }) { Prefs.cameraSpot = it; host.spotChanged() },
-            Item.Act(tr("Usa le mani", "Use your hands"), tr("Le immagini della camera restano sul telefono e non vengono salvate.", "Camera images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
+            Item.Act(tr("Usa le mani", "Use your hands"), tr("Col telefono addosso la camera guarda solo le mani; per seguire anche i passi usa «6DoF camminando». Le immagini restano sul telefono e non vengono salvate.", "With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
             Item.Toggle(tr("Mani mentre cammini", "Hands while walking"), tr("Con «6DoF camminando» al petto le mani si accendono da sole. Spento: il puntatore va dove guardi e si clicca con Volume −.", "With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks."), get = { Prefs.walkHands }) { Prefs.walkHands = it },
-            Item.Pick(tr("Come si mira", "How you aim"), tr("Mano: si muove come un mouse. Testa: guardi una cosa e pizzichi, con la mano comoda in basso purché la camera la veda; per trascinare tieni il pizzico e muovi la mano. Dito: il puntatore va dove punta l'indice, ma va allineato e trema di più.", "Hand: it moves like a mouse. Head: look at something and pinch, with your hand resting low as long as the camera sees it; to drag, keep pinching and move your hand. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more."),
+            Item.Pick(tr("Come si mira", "How you aim"), tr("Testa e mano: la testa porta il puntatore vicino, la mano lo ritocca, pizzica e trascina. Senza occhiali collegati fa tutto la mano. Mano: si muove come un mouse. Dito: il puntatore va dove punta l'indice, ma va allineato e trema di più.", "Head and hand: your head brings the pointer close, your hand fine-tunes it, pinches and drags. Without glasses connected, the hand does it all. Hand: it moves like a mouse. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more."),
                 options = aims, get = { if (!Prefs.handMouse) 2 else if (Prefs.headAim) 1 else 0 }) { Prefs.headAim = it == 1; val mouse = it != 2; if (Prefs.handMouse != mouse) { Prefs.handMouse = mouse; host.spotChanged() } },
             Item.Slide(tr("Velocità del puntatore con la mano", "Hand pointer speed"), tr("Più alta: basta muovere meno la mano.", "Higher: smaller hand movements are enough."), min = 0.4f, max = 2.5f, normal = 1f, show = { "×%.1f".format(it) }, curve = true, get = { Prefs.handGain }) { Prefs.handGain = it },
-            Item.Pick(tr("Aggancio alle icone", "Snap to icons"), tr("Quanto il puntatore si attacca a icone e pulsanti vicini. Forte trema meno, ma ti sposta di più.", "How much the pointer sticks to nearby icons and buttons. Strong shakes less but pulls you more."), options = snap, get = { Prefs.snapLevel }) { Prefs.snapLevel = it },
+            Item.Pick(tr("Aggancio alle icone", "Snap to icons"), tr("Quanto il puntatore si attacca a icone e pulsanti vicini. Forte trema meno, ma ti sposta di più.", "How much the pointer sticks to nearby icons and buttons. Strong shakes less but pulls you more."), options = snapOrder.map { snap[it] }, get = { snapOrder.indexOf(Prefs.snapLevel) }) { Prefs.snapLevel = snapOrder[it] },
             Item.Toggle(tr("Mostra le mani", "Show your hands"), tr("Disegna negli occhiali la sagoma della mano attorno al puntatore: vedi le dita chiudersi. Nel Cinema non compare.", "Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema."), get = { Prefs.showHands }) { Prefs.showHands = it },
             Item.Toggle(tr("Scorri piegando il polso", "Scroll by bending your wrist"), tr("Tieni chiusi pollice e indice e piega la mano in su o in giù: la pagina scorre finché resti piegato. Per trascinare muovi tutta la mano.", "Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand."), get = { Prefs.wristScroll }) { Prefs.wristScroll = it },
             Item.Slide(tr("Velocità dello scorrimento col polso", "Wrist scroll speed"), tr("Più alta: basta piegare meno.", "Higher: a smaller bend is enough."), min = 0.4f, max = 2.5f, normal = 1f, show = { "×%.1f".format(it) }, curve = true, get = { Prefs.wristSpeed }) { Prefs.wristSpeed = it },
-            Item.Live(tr("I gesti", "The gestures")) { gestures },
+            Item.Act(tr("Prova dei pizzichi", "Pinch test"), tr("Un minuto e mezzo a voce, anche senza occhiali: ti dice quando pizzicare e conta quanti ne prende. Intanto sul desktop non si clicca niente.", "A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop."), { tr("Comincia", "Start") }) { host.pinchDrill() },
+            Item.Live(tr("Ultima prova dei pizzichi", "Last pinch test")) { DrillCoach.words(DrillCoach.last) },
+            Item.Live(tr("I gesti", "The gestures")) { (if (Prefs.handMouse && Prefs.headAim) listOf(byHead) + gestures.drop(2) else gestures).joinToString("\n") { "• $it" } },
             Item.Act(tr("Allinea", "Align"), tr("Se la mira è spostata: punta il cerchio e pizzica. Con gli occhiali addosso basta aprire tutte e due le mani.", "If the aim is off: point at the circle and pinch. With the glasses on, just open both hands."), { tr("Allinea di nuovo", "Align again") }) { HandInput.recalibrate() },
         )),
         Group(R.drawable.ic_sound, tr("Audio", "Sound"), tr("Da dove esce il suono", "Where the sound comes from"), listOf(
@@ -248,7 +255,7 @@ class Menus(private val host: MenuHost) {
                 Tile(arrows.getValue(p), { HomePage.place(p) }, { host.hasScreen(p) }) { host.toggleScreen(p) }
             } + listOf(
                 Tile(R.drawable.ic_curved, { if (Prefs.curved) tr("Curvi", "Curved") else tr("Piatti", "Flat") }, { Prefs.curved }) { save { Prefs.curved = !Prefs.curved } },
-                Tile(R.drawable.ic_magnet, { tr("Aggancio: ", "Snap: ") + lower(snap[Prefs.snapLevel]) }, { Prefs.snapLevel > 0 }) { save { Prefs.snapLevel = next(Prefs.snapLevel, snap) } },
+                Tile(R.drawable.ic_magnet, { tr("Aggancio: ", "Snap: ") + lower(snap[Prefs.snapLevel]) }, { Prefs.snapLevel > 0 }) { save { Prefs.snapLevel = snapOrder[next(snapOrder.indexOf(Prefs.snapLevel), snap)] } },
                 Tile(R.drawable.ic_target, { tr("Mira: ", "Aim: ") + lower(aims[if (!Prefs.handMouse) 2 else if (Prefs.headAim) 1 else 0]) }, { Prefs.headAim }) { save { Prefs.headAim = !Prefs.headAim }; if (!Prefs.handMouse) save { Prefs.handMouse = true } },
                 Tile(R.drawable.ic_hand, { tr("Mostra le mani", "Show hands") }, { Prefs.showHands }) { save { Prefs.showHands = !Prefs.showHands } },
                 Tile(R.drawable.ic_walk, { if (host.walkReady) tr("6DoF camminando", "Walk-around 6DoF") else tr("6DoF camminando: dal telefono", "Walk-around 6DoF: from the phone") }, { FaceCamera.walking }, close = host.walkReady) { if (host.walkReady) host.startWalk() },

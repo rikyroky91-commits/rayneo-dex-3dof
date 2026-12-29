@@ -407,7 +407,6 @@ Hands and camera	Mains et caméra
 Everything with your hands, nothing to touch	Tout avec les mains, sans rien toucher
 Where the phone is	Où est le téléphone
 Use your hands	Utiliser les mains
-Camera images stay on the phone and are never saved.	Les images de la caméra restent sur le téléphone et ne sont jamais enregistrées.
 Hand pointer speed	Vitesse du pointeur à la main
 Higher: smaller hand movements are enough.	Plus élevée : de plus petits gestes suffisent.
 Snap to icons	Accrochage aux icônes
@@ -638,8 +637,6 @@ The higher it is, the sharper the text.	Plus elle est élevée, plus les textes 
 But the DeX taskbar and icons get smaller: Samsung draws them in fixed pixels.	Mais la barre et les icônes de DeX rétrécissent : Samsung les dessine en pixels fixes.
 Size of the content of apps. At 75% more of it fits.	Taille du contenu des apps. À 75 %, il en tient davantage.
 How you aim	Comment viser
-Hand: it moves like a mouse. Head: look at something and pinch, with your hand resting low as long as the camera sees it; to drag, keep pinching and move your hand. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Main : elle bouge comme une souris. Tête : regardez un élément et pincez, la main posée en bas tant que la caméra la voit ; pour faire glisser, gardez le pincement et bougez la main. Doigt : le pointeur va là où pointe l'index, mais il faut l'aligner et il tremble davantage.
-Head	Tête
 Finger	Doigt
 Aim: 	Viser : 
 Games	Jeux
@@ -726,3 +723,17 @@ Hands while walking	Mains en marchant
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Avec le 6DoF en marchant sur la poitrine, les mains s'activent toutes seules. Désactivé : le pointeur va où vous regardez et Volume − clique.
 Lower your hand a little: the camera loses it at the top	Baissez un peu la main : la caméra la perd en haut
 Move your hand towards the middle: the camera only sees half of it	Rapproche ta main du centre : la caméra n'en voit que la moitié
+Head and hand	Tête et main
+Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Tournez la tête vers ce que vous voulez : le pointeur suit. Ajustez avec la main ; il s'accroche aux icônes
+With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Avec le téléphone sur vous, la caméra ne regarde que vos mains ; pour suivre aussi vos pas, utilisez « 6DoF en marchant ». Les images restent sur le téléphone et ne sont jamais enregistrées.
+Head and hand: your head brings the pointer close, your hand fine-tunes it, pinches and drags. Without glasses connected, the hand does it all. Hand: it moves like a mouse. Finger: the pointer goes where your index finger points, but it needs aligning and shakes more.	Tête et main : la tête amène le pointeur tout près, la main l'ajuste, pince et fait glisser. Sans lunettes connectées, la main fait tout. Main : elle bouge comme une souris. Doigt : le pointeur va où pointe l'index, mais il faut l'aligner et il tremble plus.
+Pinch test	Test des pincements
+A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop.	Une minute et demie à la voix, même sans lunettes : il dit quand pincer et compte combien il en détecte. Pendant ce temps, rien n'est cliqué sur le bureau.
+Last pinch test	Dernier test des pincements
+Pinch test. Put the phone in its place and raise one hand in front of you, fingers relaxed.	Test des pincements. Mettez le téléphone à sa place et levez une main devant vous, les doigts détendus.
+At every beep, pinch once and open again right away.	À chaque bip, pincez une fois et rouvrez aussitôt.
+Now move your hand as if you were moving the pointer, without pinching.	Maintenant, bougez la main comme pour déplacer le pointeur, sans pincer.
+At the high beep, pinch and keep it closed. At the low beep, open.	Au bip aigu, pincez et restez fermé. Au bip grave, ouvrez.
+Not done yet	Pas encore fait
+I never saw your hand.	Je n'ai jamais vu votre main.
+Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Pincements détectés : %d sur %d. En trop : %d. Tenus jusqu'au bout : %d sur %d.

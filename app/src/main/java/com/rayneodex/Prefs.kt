@@ -120,15 +120,16 @@ object Prefs {
     @Volatile var phoneInHand = false
     /** Le mani muovono il puntatore come un mouse; spento = va dove punta il dito (serve l'allineamento). */
     @Volatile var handMouse = true
-    /** Il puntatore va dove guarda la testa e la mano pizzica soltanto (hands/HeadAim); vale solo con [handMouse]. */
-    @Volatile var headAim = false
+    /** La testa porta il puntatore, la mano lo ritocca e pizzica (hands/HeadAim); vale solo con [handMouse] e con gli occhiali collegati. Dal 2026-12-29 è il modo
+     * di serie, anche per chi aggiorna: per questo la chiave salvata è nuova. */
+    @Volatile var headAim = true
     /** Col telefono addosso e le mani spente il puntatore va dove si guarda. */
     @Volatile var headPointer = true
     @Volatile var handGain = 1f
     /** Pizzico tenuto + polso piegato = rotella (hands/WristScroll). */
     @Volatile var wristScroll = true
     @Volatile var wristSpeed = 1f
-    /** Mira assistita (desktop/SnapTargets): 0 = spenta, 1 = leggera, 2 = forte. */
+    /** Mira assistita (desktop/SnapTargets): 0 = spenta, 1 = media, 2 = forte, 3 = morbida. */
     @Volatile var snapLevel = 1
     /** Con «6DoF camminando» al petto si accendono anche le mani. */
     @Volatile var walkHands = true
@@ -212,12 +213,12 @@ object Prefs {
         cinemaDeg = p.getFloat("cinemaDeg", cinemaDeg)
         seatLevel = p.getInt("seatLevel", seatLevel).coerceIn(0, 2)
         handMouse = p.getBoolean("handMouse", handMouse)
-        headAim = p.getBoolean("headAim", headAim)
+        headAim = p.getBoolean("headHand", headAim)
         headPointer = p.getBoolean("headPointer", headPointer)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
-        snapLevel = p.getInt("snapLevel", snapLevel).coerceIn(0, 2)
+        snapLevel = p.getInt("snapLevel", snapLevel).coerceIn(0, 3)
         walkHands = p.getBoolean("walkHands", walkHands)
         showHands = p.getBoolean("showHands", showHands)
         phoneInHand = p.getBoolean("phoneInHand", phoneInHand)
@@ -276,7 +277,7 @@ object Prefs {
             ?.putFloat("cinemaDeg", cinemaDeg)
             ?.putInt("seatLevel", seatLevel)
             ?.putBoolean("handMouse", handMouse)
-            ?.putBoolean("headAim", headAim)
+            ?.putBoolean("headHand", headAim)
             ?.putBoolean("headPointer", headPointer)
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)

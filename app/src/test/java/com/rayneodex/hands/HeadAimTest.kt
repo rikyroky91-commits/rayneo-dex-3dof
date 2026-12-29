@@ -39,6 +39,33 @@ class HeadAimTest {
         assertEquals(20f, p[0], 0.01f); assertEquals(5f, p[1], 0.01f)
     }
 
+    /** La testa porta vicino, la mano ritocca: il suo tremito resta fuori, lo spostamento voluto no. */
+    @Test
+    fun laManoRitoccaSenzaPortareIlTremito() {
+        val r = Random(3)
+        val h = HeadAim(); val p = floatArrayOf(0f, 0f)
+        var t = 1L
+        for (i in 0..60) { t += frame; h.follow(i * 0.2f, 0f, t, p) }
+        repeat(60) { t += frame; h.follow(12f, 0f, t, p) }
+        val at = p[0]
+        // letture che ballano di 3 mm attorno a un punto: 0,1 gradi ogni millimetro
+        var wasX = 0f; var wasY = 0f; var far = 0f
+        repeat(300) {
+            val x = (r.nextFloat() - 0.5f) * 0.6f; val y = (r.nextFloat() - 0.5f) * 0.6f
+            h.nudge(x - wasX, y - wasY); wasX = x; wasY = y
+            t += frame; h.follow(12f, 0f, t, p)
+            far = maxOf(far, hypot(p[0] - at, p[1]))
+        }
+        assertTrue("trema di $far", far < 0.15f)
+        // tre gradi voluti arrivano quasi tutti, anche a testa ferma
+        repeat(30) { h.nudge(0.1f, 0f); t += frame; h.follow(12f, 0f, t, p) }
+        assertEquals(3f, p[0] - at, 0.9f)
+        // e girando di nuovo la testa torna a comandare lei
+        for (i in 0..150) { t += frame; h.follow(12f + i * 0.2f, 0f, t, p) }
+        repeat(30) { t += frame; h.follow(42f, 0f, t, p) }
+        assertEquals(42f, p[0], 0.5f)
+    }
+
     /** Movimenti da un punto all'altro con soste, visti con 1 mm di errore: gradi al secondo da fermo, errore in movimento. */
     private fun run(filter: (Float, Float, Float) -> FloatArray): FloatArray {
         val r = Random(7)
