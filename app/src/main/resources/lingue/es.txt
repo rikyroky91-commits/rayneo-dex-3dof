@@ -739,3 +739,4 @@ Not done yet	Aún sin hacer
 I never saw your hand.	No he visto tu mano en ningún momento.
 Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Pellizcos detectados: %d de %d. De más: %d. Mantenidos hasta el final: %d de %d.
 I can't see your hand any more: put it back in front of you.	Ya no veo tu mano: vuelve a ponerla delante de ti.
+Look at what you want and pinch	Mira lo que quieras y pellizca

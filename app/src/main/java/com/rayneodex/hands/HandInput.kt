@@ -217,8 +217,28 @@ object HandInput {
     /** Rifà l'allineamento: serve se il telefono si è mosso. */
     fun recalibrate() {
         if (!enabled) return
-        synchronized(this) { calibrating = true }
+        val gaze = if (headLed) PoseHub.angles() else null
+        synchronized(this) {
+            calibrating = true
+            // mira la testa: «Allinea» riporta il puntatore dove si guarda
+            if (gaze != null && !busy) { hands.clear(); lastYaw = gaze[0]; lastPitch = gaze[1] }
+        }
         hint()
+    }
+
+    @Volatile private var tipUntil = 0L
+    /** Appena partiti: due parole su come si fa, senza coprire niente, finché non si vede una mano. */
+    val starting get() = headAlone && System.nanoTime() < tipUntil
+
+    /**
+     * Mira la testa: non c'è niente da allineare, si parte subito. Prima il desktop restava coperto e il puntatore fermo finché la camera non trovava
+     * una mano (visto dal vivo il 2026-12-29, e nella prova dell'utente il primo clic era arrivato dopo 24 secondi).
+     */
+    private fun ready() {
+        if (!calibrating || !headLed) return
+        calibrating = false
+        HoloDesk.hint(null)
+        tipUntil = System.nanoTime() + 10_000_000_000L
     }
 
     private fun hint() = HoloDesk.hint(
@@ -305,6 +325,7 @@ object HandInput {
      * Dal thread del disegno: se le mani stanno lavorando si salta il giro, senza aspettare.
      */
     fun onHead() {
+        if (enabled) ready()
         if (!enabled || !headLed || busy || calibrating || drill != null || headLocked) return
         synchronized(this) {
             val t = System.nanoTime()

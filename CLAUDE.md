@@ -444,6 +444,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
     Chiudendo le dita la mano si sposta, e dopo ogni clic si ripartiva da lì: 1 pizzico su 12 sull'icona guardata, pulsante giusto acceso l'8% del tempo. Ora `HeadAim.hold(dragged)` riparte da un altro punto solo
     dopo un vero trascinamento, il ritocco è al massimo 1,2° (era 4) e rientra in ~1 s: 10 su 12, 84%. Restano un pizzico preso per trascinamento e uno perso. **Una registrazione sola, telefono al petto, la stessa usata
     per tarare; mai con gli occhiali.** Prima di toccare la mira: ripassare questo test.
+  - **Prova dal vivo della 0.1.156 via adb** (occhiali collegati ma non indossati, testa finta, nessuna mano): desktop con 5 schermi e salotto a 60 al secondo, Cinema con YouTube e ritorno ok, nessun crash, 0° di
+    deriva da fermi. Difetto trovato: accese le mani, tutto restava coperto da «Alza una mano» e il puntatore fermo finché la camera non ne vedeva una. Ora, se mira la testa, si parte subito (`HandInput.ready`,
+    `starting` = avviso di 10 s senza coprire). **Provato solo nei test.** Con le mani accese il telefono è un touchpad nero: i tocchi via adb diventano clic sul desktop, uscire prima con `input -d 0 keyevent 4`.
+  - Dopo un riavvio del telefono l'app può chiedere di riassociare: da adb basta avviare Shizuku (`<cartella apk>/lib/arm64/libshizuku.so`) e riaprire l'app.
 - **Unito a `main` il 2026-12-29** su richiesta dell'utente: il ramo `salotto-veloce` (dalla 0.1.128). Nel README cosa è provato e cosa no; versione precedente indicata: v0.1.128.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della

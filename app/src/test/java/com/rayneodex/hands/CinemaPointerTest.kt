@@ -76,6 +76,16 @@ class CinemaPointerTest {
         assertEquals(was, Cursor.x, .01f)
     }
 
+    /** Accese le mani, prima ancora di alzarne una, il puntatore va già dove si guarda. */
+    @Test
+    fun laTestaPortaIlPuntatoreDaSubito() {
+        set(HandInput, "calibrating", true)
+        set(HandInput, "seenAt", System.nanoTime() - 500_000_000L)
+        look(0f, 0f); frames(10)
+        look(10f, 0f); frames(60)
+        assertEquals(.797f * 1919, Cursor.x, 45f)
+    }
+
     @Test
     fun ancheConLaManoInVista() {
         look(0f, 0f); frames(80, hand = true)
