@@ -190,6 +190,7 @@ class AmbientRoom(private val width: Int, private val height: Int, private val h
     /** La stanza 3D: il video, sopra, sta esattamente dove qui c'è lo schermo. */
     private fun lounge() {
         val scene = RoomScene(Prefs.app!!)
+        val boost = FrameBoost(Prefs.app!!, hz)
         try {
             val head = FloatArray(9); val eye = FloatArray(3)
             val view = FloatArray(16); val proj = FloatArray(16); val mvp = FloatArray(16)
@@ -199,6 +200,7 @@ class AmbientRoom(private val width: Int, private val height: Int, private val h
             var last = System.nanoTime()
             while (running) {
                 CinemaSpatial.frame(pacer.begin(), head, eye)
+                boost.begin()
                 val now = System.nanoTime()
                 val k = 1f - exp(-(now - last) / 0.09e9).toFloat()
                 last = now
@@ -229,9 +231,10 @@ class AmbientRoom(private val width: Int, private val height: Int, private val h
                     GLES30.glClearColor(0f, 0f, 0f, 1f)
                     GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                 }
+                boost.end(true)
                 if (!together()) break
             }
-        } finally { scene.stop() }
+        } finally { scene.stop(); boost.close() }
     }
 
     private fun black() {
