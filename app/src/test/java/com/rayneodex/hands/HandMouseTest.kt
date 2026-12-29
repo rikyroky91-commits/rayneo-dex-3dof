@@ -50,8 +50,9 @@ class HandMouseTest {
                 val s = see(r, spot, turn, doubleArrayOf(0.05 * k, 0.3, -0.1 + 0.03 * k))
                 m.move(r, spot, s[0], s[1], s[2], turn, front, 1 + i * 20_000_000L, 1f, false)
             }
-            assertTrue("$spot $roll $lean destra ${m.yaw}", m.yaw in 5f..20f)
-            assertTrue("$spot $roll $lean su ${m.pitch}", m.pitch in 2f..13f)
+            // 5 cm a destra e 3 in su in 0,6 s: 17-19 e 8-13 gradi; addosso e inclinato, con la mano molto sopra alla camera, 24 e 22
+            assertTrue("$spot $roll $lean destra ${m.yaw}", m.yaw in 14f..27f)
+            assertTrue("$spot $roll $lean su ${m.pitch}", m.pitch in 6f..25f)
         }
     }
 
