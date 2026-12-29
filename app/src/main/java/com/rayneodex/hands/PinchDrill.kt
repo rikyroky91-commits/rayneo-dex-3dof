@@ -15,19 +15,21 @@ class PinchDrill(private val cues: Cues, private val random: Random = Random()) 
         fun say(p: Phase)
         /** Suono: alto = pizzica, basso = riapri. */
         fun beep(high: Boolean)
+        /** La mano non si vede più da un po': la prova aspetta. */
+        fun lost()
         fun over(r: Result)
     }
 
     enum class Phase { RAISE, TAP, MOVE, HOLD, DONE }
 
-    /** [extra] = pizzichi presi quando non ne era stato chiesto nessuno; [dropped] = prese perse prima del suono di riapertura; [cut] = letture con la mano al bordo. */
+    /** [extra] = pizzichi presi quando non ne era stato chiesto nessuno; [dropped] = prese perse prima del suono di riapertura; [cut] = letture con le dita fuori dall'immagine; [waits] = volte in cui la prova ha dovuto aspettare la mano. */
     class Result(
         val seen: Boolean, val taps: Int, val hit: Int, val extra: Int, val moving: Int, val holds: Int, val held: Int, val dropped: Int, val stuck: Int,
-        val delayMs: Int, val lostPct: Int, val cutPct: Int,
+        val delayMs: Int, val lostPct: Int, val cutPct: Int, val waits: Int,
     ) {
         fun text() = if (!seen) "mano mai vista" else String.format(
-            Locale.US, "pizzichi presi %d su %d, di troppo %d (di cui %d muovendo la mano), prese tenute %d su %d (perse %d, non riaperte %d), ritardo %d ms, mano persa %d%%, al bordo %d%%",
-            hit, taps, extra + moving, moving, held, holds, dropped, stuck, delayMs, lostPct, cutPct,
+            Locale.US, "pizzichi presi %d su %d, di troppo %d (di cui %d muovendo la mano), prese tenute %d su %d (perse %d, non riaperte %d), ritardo %d ms, mano persa %d%%, dita fuori %d%%, attese %d",
+            hit, taps, extra + moving, moving, held, holds, dropped, stuck, delayMs, lostPct, cutPct, waits,
         )
     }
 
@@ -56,6 +58,10 @@ class PinchDrill(private val cues: Cues, private val random: Random = Random()) 
     private var held = 0
     private var dropped = 0
     private var stuck = 0
+    private var askedTaps = 0
+    private var askedHolds = 0
+    private var waits = 0
+    private var goneAt = 0L
     private val delays = ArrayList<Long>()
 
     /** Fase e millisecondi dall'ultimo suono, da scrivere accanto a ogni lettura registrata. */
@@ -112,6 +118,15 @@ class PinchDrill(private val cues: Cues, private val random: Random = Random()) 
         if (talking) { if (t - talkAt > 15_000_000_000L) spoken(t); return }
         val here = last != 0L && t - last < 250_000_000L
         if (phase != Phase.RAISE) { ranNs += dt; if (!here) lostNs += dt }
+        // senza mano non si chiede niente: nella prima prova quattro suoni su cinque erano andati a vuoto così, e sembravano pizzichi persi
+        if (phase == Phase.TAP || phase == Phase.HOLD) {
+            if (here) goneAt = 0L else {
+                if (goneAt == 0L) goneAt = t
+                if (t - goneAt > 2_000_000_000L && waited != goneAt) { waited = goneAt; waits++; cues.lost() }
+                if (t - goneAt > 40_000_000_000L) return enter(Phase.DONE, t)
+                if (release == 0L && (phase == Phase.TAP || cue == 0L)) next = maxOf(next, t + 900_000_000L)
+            }
+        }
         when (phase) {
             Phase.RAISE -> {
                 if (!here) next = t + 1_500_000_000L
@@ -137,9 +152,11 @@ class PinchDrill(private val cues: Cues, private val random: Random = Random()) 
     }
 
     private var seen = true
+    private var waited = 0L
 
     private fun ask(t: Long, afterMs: Int) {
         done++
+        if (phase == Phase.TAP) askedTaps++ else askedHolds++
         cue = t
         answered = false
         next = t + afterMs * 1_000_000L
@@ -149,9 +166,9 @@ class PinchDrill(private val cues: Cues, private val random: Random = Random()) 
     private fun result(): Result {
         delays.sort()
         return Result(
-            seen, TAPS, hit, extra, moving, HOLDS, held, dropped, stuck,
+            seen, askedTaps, hit, extra, moving, askedHolds, held, dropped, stuck,
             if (delays.isEmpty()) 0 else (delays[delays.size / 2] / 1_000_000).toInt(),
-            if (ranNs == 0L) 0 else (lostNs * 100 / ranNs).toInt(), if (reads == 0) 0 else cuts * 100 / reads,
+            if (ranNs == 0L) 0 else (lostNs * 100 / ranNs).toInt(), if (reads == 0) 0 else cuts * 100 / reads, waits,
         )
     }
 

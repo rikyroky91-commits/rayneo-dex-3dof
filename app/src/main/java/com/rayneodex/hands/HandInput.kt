@@ -43,7 +43,7 @@ object HandInput {
         val finger = HandFlow(CALM_PX)
         var outX = 0f
         var outY = 0f
-        /** Tocca il bordo dell'immagine: sta per uscire. */
+        /** Le dita toccano il bordo dell'immagine: sta per uscire. Il solo polso no, al petto ci sta quasi sempre. */
         var edge = false
         /** Trascina una finestra per la barra: il polso non c'entra. */
         var onBar = false
@@ -332,7 +332,7 @@ object HandInput {
             if (t - frameAt in 1..200_000_000L) gapS += ((t - frameAt) / 1e9f - gapS) * 0.1f
             frameAt = t
             if (list.any { it.edge }) edge++
-            if (list.isNotEmpty()) half(list.all { it.edge })
+            if (list.isNotEmpty()) half(list.all { it.cut })
             if (list.isEmpty()) advise(tr("Non vedo la mano: alzala fra te e il telefono", "I can't see your hand: raise it between you and the phone")) else withHand++
             if (list.isNotEmpty()) covers = list.map { h ->
                 val b = floatArrayOf(9f, -9f, 9f, -9f)
@@ -387,13 +387,14 @@ object HandInput {
         if (now - logAt < 3_000_000_000L) return
         val secs = (now - logAt) / 1e9f
         Log.i(
-            "RayNeoDesk", "mani: %.0f immagini/s (camera %.0f) da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d, al bordo %d, disegno %.0f al secondo con %d ritardi"
+            "RayNeoDesk", "mani: %.0f immagini/s (camera %.0f) da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d, al bordo %d, fantasmi %d, disegno %.0f al secondo con %d ritardi"
                 .format(frames / secs, HandTracker.fed / secs, HandTracker.costMs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches, tightest,
-                    if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot, edge, drawn / secs, slow),
+                    if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot, edge, HandTracker.faked, drawn / secs, slow),
         )
         logAt = now
         tightest = 9f
         HandTracker.fed = 0
+        HandTracker.faked = 0
         drawn = 0; slow = 0
         edge = 0
         frames = 0; withHand = 0; badDepth = 0; folded = 0; aimed = 0; pinches = 0; missed = 0
@@ -412,7 +413,7 @@ object HandInput {
         o.pose.update(h.world, t, o.x * z, o.y * z, settled && (!Prefs.handMouse || o.mouse.speed < 38f),
             kotlin.math.hypot(h.px[8] - h.px[16], h.px[9] - h.px[17]) * z / focal, settled && (!Prefs.handMouse || o.mouse.speed < 90f))
         if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
-        o.edge = h.edge
+        o.edge = h.cut
         record?.add(h, o.pose, t)
         val facing = Prefs.cameraSpot != CameraSpot.BODY
         o.seen(seen(h.world, facing), t, before)
@@ -432,8 +433,8 @@ object HandInput {
             if (!Prefs.handMouse || !calibrating) {
                 // la mano si segue lo stesso: un pizzico vale solo se non si sta spostando in fretta, come sul desktop
                 if (z in 0.08f..1.2f) o.mouse.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), knuckles(h, 0) / focal, knuckles(h, 1) / focal, z, turn, front, t, 1f, true)
-                if (hands.values.firstOrNull() === o) d.hand(t, (o.pose.pinched && !was) || o.pose.flick, o.pose.pinched, h.edge)
-                o.pose.missed = null
+                if (hands.values.firstOrNull() === o) d.hand(t, (o.pose.pinched && !was) || o.pose.flick, o.pose.pinched, h.cut)
+                o.pose.missed?.let { Log.i("RayNeoDesk", "mani: pizzico scartato, $it"); o.pose.missed = null }
                 return
             }
         }

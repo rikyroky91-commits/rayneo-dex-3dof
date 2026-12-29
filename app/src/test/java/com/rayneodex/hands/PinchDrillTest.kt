@@ -12,12 +12,13 @@ class PinchDrillTest {
     private val ms = 1_000_000L
 
     /** [tap] = dopo quanti ms dal suono pizzica (null = quel suono lo perde), dato il numero del suono; [keep] = quanto tiene la presa; [stray] = pizzichi non chiesti muovendo la mano. */
-    private fun run(tap: (Int) -> Long?, keep: (Int) -> Long, stray: Int = 0, hand: Boolean = true): PinchDrill.Result {
+    private fun run(tap: (Int) -> Long?, keep: (Int) -> Long, stray: Int = 0, hand: Boolean = true, away: (Phase, Int) -> Boolean = { _, _ -> false }): PinchDrill.Result {
         var now = 1_000_000_000L
         var out: PinchDrill.Result? = null
         var said = 0L
         var n = 0
         var from = 0L; var to = 0L
+        var lostAt = 0L
         lateinit var d: PinchDrill
         d = PinchDrill(object : PinchDrill.Cues {
             override fun say(p: Phase) { said = now; n = 0; from = 0L; to = 0L }
@@ -26,6 +27,7 @@ class PinchDrillTest {
                 val i = n++
                 tap(i)?.let { from = now + it * ms; to = from + (if (d.phase == Phase.HOLD) keep(i) else 150L) * ms }
             }
+            override fun lost() { lostAt = now }
             override fun over(r: PinchDrill.Result) { out = r }
         }, Random(5))
         d.start(now)
@@ -36,7 +38,7 @@ class PinchDrillTest {
             now += 15 * ms
             if (said != 0L && now - said > 3_000 * ms) { said = 0L; d.spoken(now); if (d.phase == Phase.MOVE) moved = stray }
             d.tick(now)
-            if (i % 2 == 0 && hand) {
+            if (i % 2 == 0 && hand && !(away(d.phase, n) && lostAt == 0L)) {
                 if (moved > 0 && d.phase == Phase.MOVE && now > to + 1_000 * ms) { moved--; from = now; to = now + 150 * ms }
                 val down = from != 0L && now in from..to
                 d.hand(now, down && !was, down, false)
@@ -71,6 +73,16 @@ class PinchDrillTest {
         val r = run({ 1_700 }, { 300 })
         assertEquals(0, r.hit)
         assertEquals(PinchDrill.TAPS + PinchDrill.HOLDS, r.extra)
+    }
+
+    /** Mano abbassata dopo la prima presa: si aspetta e si avvisa, e i suoni ripartono solo quando torna. */
+    @Test
+    fun seLaManoSparisceSiAspetta() {
+        val r = run({ 500 }, { 2_100 }, away = { p, n -> p == Phase.HOLD && n == 2 })
+        assertEquals(1, r.waits)
+        assertEquals(PinchDrill.HOLDS, r.holds)
+        assertTrue("${r.held}", r.held >= PinchDrill.HOLDS - 1)
+        assertEquals(PinchDrill.TAPS, r.hit)
     }
 
     @Test

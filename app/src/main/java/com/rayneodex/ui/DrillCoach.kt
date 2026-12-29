@@ -83,6 +83,12 @@ class DrillCoach(context: Context, private val onDone: () -> Unit) : PinchDrill.
         if (!said) ui.postDelayed({ ended(id) }, 5_000)
     }
 
+    override fun lost() {
+        val text = tr("Non vedo più la mano: rimettila davanti a te.", "I can't see your hand any more: put it back in front of you.")
+        HoloDesk.note(text)
+        speak(text, "attesa")
+    }
+
     override fun beep(high: Boolean) {
         HoloDesk.note(null)
         tone?.startTone(if (high) ToneGenerator.TONE_DTMF_D else ToneGenerator.TONE_DTMF_1, 140)

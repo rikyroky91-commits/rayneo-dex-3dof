@@ -30,6 +30,9 @@ internal class HandTracker(private val context: Context, private val orientation
         @Volatile var sent = 0L
         @Volatile var extra = 0
         var lastMs = 0L
+        /** Sta seguendo una mano fantasma: con un'immagine nera la lascia e torna a cercare. */
+        @Volatile var flush = false
+        @Volatile var blank = false
         val busy get() = sent != 0L && System.nanoTime() - sent < 500_000_000L
         val net: HandLandmarker = create(this)
     }
@@ -37,7 +40,8 @@ internal class HandTracker(private val context: Context, private val orientation
     private var ready = false
     @Volatile private var closed = false
     /** Una mano: punti in metri (x, y, z) e in pixel dal centro dell'immagine raddrizzata (x a destra, y in giù). */
-    class Hand(val label: String, val world: FloatArray, val px: FloatArray, /** Tocca il bordo dell'immagine: sta per uscire. */ val edge: Boolean = false)
+    class Hand(val label: String, val world: FloatArray, val px: FloatArray, /** Tocca il bordo dell'immagine: sta per uscire. */ val edge: Boolean = false,
+        /** Pollice, indice o medio al bordo o fuori: da lì in poi sono inventati. Il polso fuori invece non dà fastidio. */ val cut: Boolean = false)
 
     private var pixels = IntArray(0)
     private var planes = Array(3) { ByteArray(0) }
@@ -48,6 +52,7 @@ internal class HandTracker(private val context: Context, private val orientation
     @Volatile private var bothAt = 0L
     private var lookedAt = 0L
     private var lastOut = 0L
+    private val ghosts = GhostHands()
     private var usedT = 0L
 
     // sempre sul processore: sulla scheda grafica dell'S26 Plus la preparazione resta ferma oltre 15 secondi (2026-12-22)
@@ -115,6 +120,8 @@ internal class HandTracker(private val context: Context, private val orientation
         lane.lastMs = ms
         lane.extra = s.extra
         lane.sent = now
+        lane.blank = lane.flush
+        if (lane.flush) { lane.flush = false; s.bitmap?.eraseColor(android.graphics.Color.BLACK) }
         lane.net.detectAsync(BitmapImageBuilder(s.bitmap ?: return).build(), ms)
     }
 
@@ -122,8 +129,18 @@ internal class HandTracker(private val context: Context, private val orientation
     private fun found(lane: Lane, r: HandLandmarkerResult, w: Int, h: Int) {
         val turned = lane.extra
         val now = System.nanoTime()
+        if (lane.blank) {
+            lane.blank = false
+            lane.sent = 0L
+            if (!closed) on.post { send() }
+            return
+        }
+        val points = r.landmarks()
+        val pixels = points.map { p -> if (p.size != 21) FloatArray(42) else FloatArray(42) { if (it % 2 == 0) (p[it / 2].x() - 0.5f) * w else (p[it / 2].y() - 0.5f) * h } }
+        val real = ghosts.real(pixels, now)
+        if (real.any { !it }) { lane.flush = true; faked++ }
         if (lane.hands == 2) {
-            if (r.landmarks().size > 1) { both = true; bothAt = now } else if (now - bothAt > 400_000_000L) both = false
+            if (real.count { it } > 1) { both = true; bothAt = now } else if (now - bothAt > 400_000_000L) both = false
         }
         val tookNs = now - lane.sent
         lane.sent = 0L
@@ -133,24 +150,25 @@ internal class HandTracker(private val context: Context, private val orientation
         costMs = if (costMs == 0f) tookNs / 1e6f else costMs + (tookNs / 1e6f - costMs) * 0.1f
         // era solo un'occhiata per la seconda mano, e non c'è: la prima la segue già l'altra rete, senza buchi
         if (lane.hands == 2 && !both && now - HandInput.seenAt < 300_000_000L) return
+        // solo un fantasma: come se questa immagine non ci fosse
+        if (points.isNotEmpty() && real.none { it }) return
         // due reti insieme: un risultato più vecchio di quello già mostrato non serve
         if (r.timestampMs() <= lastOut) return
         lastOut = r.timestampMs()
         val out = ArrayList<Hand>(2)
-        val points = r.landmarks()
         val world = r.worldLandmarks()
         val names = r.handedness()
         for (i in points.indices) {
-            if (points[i].size != 21 || world.size <= i || world[i].size != 21) continue
+            if (!real[i] || points[i].size != 21 || world.size <= i || world[i].size != 21) continue
             val wm = FloatArray(63)
-            val px = FloatArray(42)
+            val px = pixels[i]
             for (k in 0 until 21) {
                 wm[k * 3] = world[i][k].x(); wm[k * 3 + 1] = world[i][k].y(); wm[k * 3 + 2] = world[i][k].z()
-                px[k * 2] = (points[i][k].x() - 0.5f) * w; px[k * 2 + 1] = (points[i][k].y() - 0.5f) * h
             }
             var name = names.getOrNull(i)?.firstOrNull()?.categoryName() ?: "mano"
             if (out.any { it.label == name }) name += " 2"
-            out += Hand(name, wm, px, px.indices.any { kotlin.math.abs(px[it]) > (if (it % 2 == 0) w else h) * 0.485f })
+            out += Hand(name, wm, px, px.indices.any { kotlin.math.abs(px[it]) > (if (it % 2 == 0) w else h) * 0.485f },
+                FINGERS.any { kotlin.math.abs(px[it * 2]) > w * 0.485f || kotlin.math.abs(px[it * 2 + 1]) > h * 0.485f })
         }
         HandInput.onHands(out, focalPx, turned, front, r.timestampMs() * 1_000_000)
     }
@@ -167,5 +185,8 @@ internal class HandTracker(private val context: Context, private val orientation
             private set
         /** Immagini arrivate dalla camera, per il registro. */
         @Volatile var fed = 0
+        /** Mani fantasma scartate, per il registro. */
+        @Volatile var faked = 0
+        private val FINGERS = intArrayOf(3, 4, 6, 7, 8, 12)
     }
 }

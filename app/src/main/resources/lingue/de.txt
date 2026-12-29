@@ -737,3 +737,4 @@ At the high beep, pinch and keep it closed. At the low beep, open.	Beim hohen To
 Not done yet	Noch nicht gemacht
 I never saw your hand.	Ich habe deine Hand nie gesehen.
 Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Erkannt: %d von %d. Ungewollt: %d. Bis zum Ende gehalten: %d von %d.
+I can't see your hand any more: put it back in front of you.	Ich sehe deine Hand nicht mehr: halt sie wieder vor dich.
