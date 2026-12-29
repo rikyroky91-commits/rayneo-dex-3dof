@@ -57,6 +57,48 @@ class DepthMap(private val size: Int) {
 
     companion object {
         private const val BINS = 256
+        /** Il piano dello schermo: chi sta qui non si sposta. Lo stesso numero è nello shader. */
+        const val PLANE = 0.55f
+        /** Pendenza massima della profondità dolce, per larghezza dello schermo. */
+        const val SLOPE = 1.6f
+        private const val REACH = 0.11f
+
+        /**
+         * Profondità dolce per il desktop, da [sharp] (0..255). La rete prende lo sfondo per una scena vera, e con i suoi bordi netti un pezzo di sfondo passava davanti alle
+         * icone e le tagliava (2026-12-29). Qui i bordi si allargano e la pendenza ha un tetto: nessun punto può scavalcare quello accanto.
+         */
+        fun soften(sharp: ByteArray, size: Int, aspect: Float = 16f / 9f): ByteArray {
+            val a = FloatArray(size * size) { (sharp[it].toInt() and 255) / 255f }
+            val b = FloatArray(size * size)
+            val r = maxOf(1, (REACH * size).toInt())
+            repeat(3) { // tre medie di fila sono quasi una campana
+                smooth(a, b, size, r, 1, size); smooth(b, a, size, r, size, 1)
+            }
+            var steep = 0f
+            for (y in 0 until size) for (x in 0 until size) {
+                val v = a[y * size + x]
+                if (x > 0) steep = maxOf(steep, abs(v - a[y * size + x - 1]) * size)
+                // in verticale le righe di testo si inclinano: conta di più, perché lo schermo è più largo che alto
+                if (y > 0) steep = maxOf(steep, abs(v - a[(y - 1) * size + x]) * size * aspect)
+            }
+            val k = if (steep > SLOPE) SLOPE / steep else 1f
+            return ByteArray(size * size) { ((PLANE + (a[it] - PLANE) * k).coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte() }
+        }
+
+        /** Media mobile lungo una direzione: [step] fra un punto e il seguente, [line] fra una riga e l'altra. Oltre il bordo si ripete l'ultimo punto. */
+        private fun smooth(from: FloatArray, to: FloatArray, size: Int, r: Int, step: Int, line: Int) {
+            val w = 1f / (2 * r + 1)
+            for (l in 0 until size) {
+                val o = l * line
+                fun at(i: Int) = from[o + i.coerceIn(0, size - 1) * step]
+                var sum = 0f
+                for (i in -r..r) sum += at(i)
+                for (i in 0 until size) {
+                    to[o + i * step] = sum * w
+                    sum += at(i + r + 1) - at(i - r)
+                }
+            }
+        }
         /** Ampiezza tipica: foto e film 850-1300, una pagina di testo ~400. */
         const val MIN_RANGE = 800f
 

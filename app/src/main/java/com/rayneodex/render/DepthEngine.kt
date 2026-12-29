@@ -17,7 +17,7 @@ import java.nio.channels.FileChannel
  * Il renderer consegna un'immagine alla volta e riprende la mappa quando è pronta: il 3DoF non aspetta mai.
  */
 internal class DepthEngine(context: Context) {
-    class Result(val key: Any, val map: ByteArray)
+    class Result(val key: Any, val map: ByteArray, val soft: ByteArray)
 
     private class Job(val key: Any, val rgba: ByteArray)
 
@@ -116,7 +116,7 @@ internal class DepthEngine(context: Context) {
                 }
                 if (ok) {
                     wrong = 0
-                    result = Result(j.key, out)
+                    result = Result(j.key, out, DepthMap.soften(out, SIZE))
                     val ms = (System.nanoTime() - t0) / 1e6f
                     costMs = if (costMs == 0f) ms else costMs + (ms - costMs) * 0.1f
                     lastMs = costMs

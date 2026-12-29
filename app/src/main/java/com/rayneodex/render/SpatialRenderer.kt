@@ -39,6 +39,7 @@ import kotlin.math.tan
 class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uPanelDepth = -1
     private var uPanelPop = -1
+    private var uPanelSoft = -1
     private var uPanelDim = -1
     private var uPanelVivid = -1
     private var uPanelWide = -1
@@ -103,6 +104,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val crop = FloatArray(4)
     private var uPanelCrop = -1
     private var pop = 0f
+    /** Sul desktop la profondità è dolce: vedi [DepthMap.soften]. */
+    private var soft = true
     private var uCursorGrab = -1
     private var room: RoomScene? = null
     private var meter: FrameMeter? = null
@@ -144,6 +147,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelDepth = GLES30.glGetUniformLocation(panelProgram, "uDepth")
         uPanelDim = GLES30.glGetUniformLocation(panelProgram, "uDim")
         uPanelPop = GLES30.glGetUniformLocation(panelProgram, "uPop")
+        uPanelSoft = GLES30.glGetUniformLocation(panelProgram, "uSoft")
         uPanelVivid = GLES30.glGetUniformLocation(panelProgram, "uVivid")
         uPanelWide = GLES30.glGetUniformLocation(panelProgram, "uWide")
         room?.stop()
@@ -286,7 +290,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
         val e = engine ?: DepthEngine(context).also { engine = it }
         val c = capture ?: DepthCapture().also { capture = it }
-        e.take()?.let { r -> list.firstOrNull { it === r.key }?.let { it.depth = DepthCapture.upload(it.depth, r.map) } }
+        e.take()?.let { r -> list.firstOrNull { it === r.key }?.let { it.depth = DepthCapture.upload(it.depth, r.map, r.soft) } }
         c.poll()?.let { (key, px) -> e.submit(key, px) }
         val now = System.nanoTime()
         if (e.busy || c.pending || now - estimatedAt < e.intervalNs()) return
@@ -320,6 +324,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // un video 3D ha due immagini in una: ogni occhio vede la sua (senza 3D negli occhiali, solo la sinistra)
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
+            soft = !alone
             drawPanel(p)
             if (scene != null) {
                 // la cornice: lo stesso schermo, nero, appena più grande e più indietro; si calcola solo il bordo che sporge
@@ -412,6 +417,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1i(uPanelTexture, 0)
         GLES30.glUniform1i(uPanelDepth, 1)
         GLES30.glUniform1f(uPanelPop, pop)
+        GLES30.glUniform1f(uPanelSoft, if (soft) 1f else 0f)
         GLES30.glUniform1f(uPanelVivid, if (Prefs.colors == Prefs.COLORS_VIVID) 1f else 0f)
         GLES30.glUniform1f(uPanelWide, HdrVeil.wide)
         GLES30.glUniform1f(uPanelDim, if (frame) 0f else if (HoloDesk.blocking) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.5f else 1f)
@@ -640,6 +646,7 @@ uniform mat4 uTex;
 uniform vec4 uCrop;
 uniform highp sampler2D uDepth;
 uniform float uPop;
+uniform float uSoft; // 1 = profondità dolce, sul desktop
 uniform float uDim; // dietro all'Holo Desk gli schermi si abbassano
 uniform float uVivid;
 uniform float uWide;
@@ -649,8 +656,10 @@ out vec4 fragColor;
 // 3D dal 2D: di quanto si sposta il punto p per questo occhio. Il piano dello schermo passa a 0.55: il più della scena
 // sta appena dietro, come da una finestra, e solo il primo piano viene avanti. Ai lati si annulla, per non bucare il bordo.
 float pop(vec2 p) {
-    float side = smoothstep(0.0, 0.04, p.x) * smoothstep(1.0, 0.96, p.x);
-    return (texture(uDepth, vec2(p.x, 1.0 - p.y)).r - 0.55) * abs(uPop) * 2.0 * side;
+    float edge = mix(0.04, 0.2, uSoft);
+    float side = smoothstep(0.0, edge, p.x) * (1.0 - smoothstep(1.0 - edge, 1.0, p.x));
+    vec2 d = texture(uDepth, vec2(p.x, 1.0 - p.y)).rg;
+    return (mix(d.r, d.g, uSoft) - 0.55) * abs(uPop) * 2.0 * side;
 }
 
 // il punto dell'immagine che cade in p: si cerca dal più vicino al più lontano, così il primo piano copre lo sfondo

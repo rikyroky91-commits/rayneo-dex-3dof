@@ -71,15 +71,18 @@ internal class DepthCapture {
     companion object {
         private const val S = DepthEngine.SIZE
 
-        /** Texture della mappa per uno schermo; 0..255 in un solo canale, prima riga = alto. */
-        fun upload(texture: Int, map: ByteArray): Int {
+        /** Texture della mappa per uno schermo; 0..255, prima riga = alto. Rosso = netta (video e giochi), verde = dolce (desktop). */
+        fun upload(texture: Int, sharp: ByteArray, soft: ByteArray): Int {
+            val both = ByteBuffer.allocateDirect(S * S * 2)
+            for (i in 0 until S * S) both.put(sharp[i]).put(soft[i])
+            both.position(0)
             var t = texture
             if (t == 0) {
                 val id = IntArray(1)
                 GLES30.glGenTextures(1, id, 0)
                 t = id[0]
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t)
-                GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_R8, S, S)
+                GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RG8, S, S)
                 GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
                 GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
                 GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
@@ -87,7 +90,7 @@ internal class DepthCapture {
             }
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t)
             GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, S, S, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, ByteBuffer.wrap(map))
+            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, S, S, GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, both)
             GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
             return t
         }
