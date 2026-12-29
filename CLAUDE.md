@@ -392,6 +392,13 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Aggancio più morbido** (chiesto dall'utente il 2026-12-29: «devo spostare tanto la mano», «più facile da disagganciarsi»): si sommavano puntatore lento nei movimenti piccoli, metà velocità dentro
   all'icona e 26 px di presa oltre il bordo. Ora si arriva prima (`HandMouse`), verso il bordo il puntatore segue la mano e la presa svanisce se la mano si muove (`SnapTargets.pick`, `speed`). In simulazione: icona
   accanto con 1,0 cm invece di 1,7, quarta con 3,6 invece di 5,6, da fermo stabile. A dita chiuse (`touching`) resta la velocità di prima: pizzicando la mano si sposta, e un clic diventerebbe un trascinamento.
+- **Clic decisi dall'immagine** (2026-12-29, v0.1.140 provata al petto: «clicca quando non clicca e non clicca quando clicco»). Dal diario: nei pizzichi veri la distanza fra le punte nell'immagine (`flat`) crolla
+  (0,43 → 0,07), in quelli partiti da soli no (0,29 → 0,25), mentre quella nello spazio (`gap`) scende in tutti e due. Ora `HandPose.contact` vuole un crollo sotto al 55% del solito (`usual`, ultimi 0,9 s); se è
+  netto vale anche con la mano in movimento; il clic parte appena le punte si separano nell'immagine (~0,2 s prima); dita rilassate a 0,42 riarmano. Ripassata la prova: via i 5 sospetti, recuperati 3-4
+  persi (quali fossero voluti è dedotto dai numeri, non detto dall'utente). I casi veri sono in `HandsTest`. Senza immagine (`tips` < 0) o con le punte già una davanti all'altra resta la logica di prima.
+- **Movimento a scatti** («come se mancassero frame»): la mano era vista nel 100% delle immagini, ma sono 28 al secondo (ARCore offre solo 30) e il disegno inseguiva a strappi. `Glide` disegna fra due letture vere,
+  all'ora dello scatto: in simulazione scatti da 4,7 a 2,0 px per fotogramma, stesso ritardo. Vale per puntatore e sagoma; non per la freccia nel Cinema. Anche Quest di serie legge a 30 e Apple da 30 è passata a 90
+  stimando le posizioni. Il diario ora scrive ogni immagine, con in più medio, posizione della mano e velocità.
 - **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non
   piaceva («bruttissime»): dita affusolate su curve continue, palmo arrotondato, contorno sottile, polso che sfuma. Azzurra = pizzico, verde = scorre,
   arancio = gesto in corso. Nel Cinema non c'è (lì il disegno OpenGL non si vede).

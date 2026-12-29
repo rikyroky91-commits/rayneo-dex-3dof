@@ -69,7 +69,13 @@ object HandInput {
 
     /** Una mano da disegnare ([Prefs.showHands]): 21 punti in metri, x a destra e y in su, con le punte di pollice e indice attorno a zero. */
     class Shape(val key: String, val points: FloatArray, val pinched: Boolean, val scrolling: Boolean, val hold: Float,
-                /** Dove, se non è quella del puntatore. */ val at: Mark?)
+                /** Dove, se non è quella del puntatore. */ val at: Mark?,
+                /** Ora dello scatto e ora di arrivo. */ val t: Long, val born: Long)
+
+    /** Dove passa il puntatore, da disegnare fluido fra una lettura e l'altra. */
+    val trail = Glide(2)
+    private val spotNow = FloatArray(2)
+    private var trailOn: Any? = null
 
     /** La prima è quella del puntatore. */
     @Volatile var shapes: List<Shape> = emptyList()
@@ -132,7 +138,6 @@ object HandInput {
     private val rest = FloatArray(3)
     private var lastYaw = 0f
     private var lastPitch = 0f
-    private var rows = 0
     private val head = FloatArray(9)
     private var contactDisplay = -1
     private var contactDown = 0L
@@ -345,8 +350,9 @@ object HandInput {
         val was = o.pose.pinched
         val z = HandAim.depth(h.world, h.px, focal)
         // alzando la mano, o spostandola in fretta, non si clicca
-        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > (if (o.pose.calm) CALM_NS else SETTLE_NS) && (!Prefs.handMouse || o.mouse.speed < 38f),
-            kotlin.math.hypot(h.px[8] - h.px[16], h.px[9] - h.px[17]) * z / focal)
+        val settled = t - o.since > (if (o.pose.calm) CALM_NS else SETTLE_NS)
+        o.pose.update(h.world, t, o.x * z, o.y * z, settled && (!Prefs.handMouse || o.mouse.speed < 38f),
+            kotlin.math.hypot(h.px[8] - h.px[16], h.px[9] - h.px[17]) * z / focal, settled && (!Prefs.handMouse || o.mouse.speed < 90f))
         if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         record?.add(h, o.pose, t)
         val facing = Prefs.cameraSpot != CameraSpot.BODY
@@ -516,10 +522,10 @@ object HandInput {
         if (lead == null) { lastYaw = m.yaw; lastPitch = m.pitch }
         ang[0] = m.yaw; ang[1] = m.pitch
         o.pose.missed?.let { Log.i("RayNeoDesk", "mani: pizzico scartato, $it"); o.pose.missed = null }
-        if (rows++ % 2 == 0 || pressed) com.rayneodex.pose.Trace.add(
-            "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d,%.2f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
+        com.rayneodex.pose.Trace.add(
+            "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d,%.2f,%.2f,%.3f,%.3f,%.0f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
                 if (o.pose.closing) 1 else 0, if (o.pose.pinched) 1 else 0, o.pose.sign, o.pose.hold, z, m.yaw, m.pitch, o.touch.x, o.touch.y,
-                if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0, o.pose.flat),
+                if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0, o.pose.flat, o.pose.middle, o.x * z, o.y * z, m.speed),
         )
         if (o.pose.waving && !o.touch.down) return
         land(o, m.yaw, m.pitch, pressed, t)
@@ -746,10 +752,13 @@ object HandInput {
         strength = if (grabbing) 1f else a?.pose?.strength ?: 0f
         val lead = a ?: hands.values.firstOrNull()
         shapes = if (calibrating) emptyList() else listOfNotNull(lead?.let { it to null }, b?.let { it to second }).map { (o, at) ->
-            Shape(o.key, o.shape, o.pose.pinched, o.wrist.state == WristScroll.State.ON, if (o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at)
+            Shape(o.key, o.shape, o.pose.pinched, o.wrist.state == WristScroll.State.ON, if (o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at, o.t, System.nanoTime())
         }
         if (a == null || HoloDesk.over || calibrating) return
         Cursor.place(a.screen!!, a.touch.x, a.touch.y)
+        if (trailOn !== a.screen) { trailOn = a.screen; trail.reset() }
+        // mirando con la testa il puntatore si muove a ogni lettura dei sensori: è già fluido
+        if (!Prefs.headAim) { spotNow[0] = a.touch.x; spotNow[1] = a.touch.y; trail.push(a.t, System.nanoTime(), spotNow) }
         if (held().isEmpty()) InputSender.hover()
     }
 

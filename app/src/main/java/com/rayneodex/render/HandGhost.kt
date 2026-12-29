@@ -18,6 +18,7 @@ internal class HandGhost {
         var key = ""
         var shape: HandInput.Shape? = null
         val p = FloatArray(42)
+        val glide = com.rayneodex.hands.Glide(42)
         var alpha = 0f
         var pinch = 0f
     }
@@ -34,18 +35,19 @@ internal class HandGhost {
     private var uAlpha = -1
     private val buffer: FloatBuffer = ByteBuffer.allocateDirect(4 * 5 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
-    /** Una volta per fotogramma: fra un'immagine della camera e l'altra le dita scorrono. [k] = quanto avvicinarsi. */
-    fun ease(dt: Float, k: Float) {
+    /** Una volta per fotogramma: fra un'immagine della camera e l'altra le dita scorrono. */
+    fun ease(now: Long, dt: Float) {
         val list = if (Prefs.showHands && HandInput.enabled && System.nanoTime() - HandInput.seenAt < 300_000_000L) HandInput.shapes else emptyList()
         for ((i, g) in ghosts.withIndex()) {
             val s = list.getOrNull(i)
             val fade = if (dt in 0f..0.2f) dt / 0.15f else 1f
             g.alpha = (g.alpha + if (s != null) fade else -fade).coerceIn(0f, 1f)
             if (s == null) continue
-            val near = if (g.key == s.key && g.shape != null) k else 1f
+            if (g.key != s.key) g.glide.reset()
             g.key = s.key
             g.shape = s
-            for (j in 0 until 42) g.p[j] += near * (s.points[j] - g.p[j])
+            g.glide.push(s.t, s.born, s.points)
+            if (!g.glide.at(now, g.p)) s.points.copyInto(g.p)
             g.pinch += ((if (s.pinched) 1f else 0f) - g.pinch) * (1f - exp(-dt.coerceIn(0f, 0.2f) / 0.05f))
         }
     }

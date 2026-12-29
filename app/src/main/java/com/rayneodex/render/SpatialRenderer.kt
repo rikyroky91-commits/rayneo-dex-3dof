@@ -522,6 +522,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var easedX = 0f
     private var easedY = 0f
     private var easedAt = 0L
+    private val smooth = FloatArray(2)
     /** Il cerchio si stringe con le dita e diventa blu quando il pizzico vale. */
     private var grip = 0f
     private var easedOn: Any? = null
@@ -533,7 +534,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f))
         easedOn = DesktopSession.active
         grip += ((if (HandInput.enabled) HandInput.strength else 0f) - grip) * (if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / 0.03f) else 1f)
-        hands.ease(dt, if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / HandInput.gapS.coerceIn(0.012f, 0.05f)) else 1f)
+        hands.ease(now, dt)
+        // con la mira a mano si passa per le letture vere, all'ora in cui sono state scattate
+        if (k < 1f && !Prefs.headAim && HandInput.trail.at(now, smooth)) { easedX = smooth[0]; easedY = smooth[1]; return }
         easedX += k * (Cursor.x - easedX)
         easedY += k * (Cursor.y - easedY)
     }

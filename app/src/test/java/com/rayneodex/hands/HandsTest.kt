@@ -149,6 +149,41 @@ class HandsTest {
         assertEquals(0f, after(.08f, .07f, 3).strength, 0f)
     }
 
+    /** Letture vere del 2026-12-29, telefono nel taschino: ms, apertura nello spazio | nell'immagine (una riga ogni due immagini). */
+    private fun replay(rows: String, steady: Boolean = true): Int {
+        val list = rows.trim().split(Regex("\\s+")).map { r -> val (t, g, f) = r.split(':', '|'); Triple(t.toLong(), g.toFloat(), f.toFloat()) }
+        val h = HandPose()
+        var n = 0
+        var was = false
+        fun see(t: Long, g: Float, f: Float) {
+            h.update(hand(g * .09f, fingers = false), (t + 2_000) * 1_000_000L, steady = steady, tips = f * .09f, settled = true)
+            if ((h.pinched && !was) || h.flick) n++
+            was = h.pinched
+        }
+        for (i in 20 downTo 1) see(list[0].first - i * 33, list[0].second, list[0].third)
+        for ((i, r) in list.withIndex()) {
+            see(r.first, r.second, r.third)
+            if (i < list.lastIndex) see((r.first + list[i + 1].first) / 2, r.second, r.third)
+        }
+        return n
+    }
+
+    @Test
+    fun pizzichiVeriDellaProva() {
+        assertEquals("mano rilassata", 1, replay("-500:0.49|0.44 -400:0.49|0.43 -334:0.50|0.42 -267:0.51|0.43 -200:0.51|0.44 -134:0.49|0.44 -67:0.47|0.37 0:0.36|0.21 100:0.25|0.07 166:0.21|0.06 233:0.21|0.09 300:0.27|0.20 366:0.35|0.26 433:0.36|0.28 500:0.38|0.30 600:0.38|0.33 666:0.42|0.34"))
+        assertEquals("dita già vicine", 1, replay("-500:0.44|0.23 -400:0.44|0.23 -333:0.45|0.22 -267:0.45|0.22 -200:0.42|0.21 -133:0.42|0.21 -67:0.44|0.21 0:0.40|0.19 100:0.37|0.09 167:0.24|0.07 233:0.24|0.07 300:0.23|0.06 400:0.20|0.06 467:0.22|0.05"))
+        val moving = "-467:0.61|0.64 -401:0.61|0.64 -334:0.61|0.62 -267:0.67|0.60 -201:0.71|0.65 -134:0.45|0.45 0:0.20|0.11 100:0.32|0.30 166:0.92|0.86 233:1.03|0.97 300:1.06|1.03 366:1.09|1.02 433:1.05|0.98"
+        assertEquals("perso perché la mano si spostava di 3,7 cm", 1, replay(moving, steady = false))
+        assertEquals("due di fila, senza riaprire del tutto le dita", 2, replay("-434:0.45|0.38 -367:0.45|0.38 -301:0.45|0.38 -234:0.45|0.37 -167:0.44|0.37 -67:0.43|0.37 0:0.39|0.31 66:0.33|0.19 100:0.31|0.11 133:0.29|0.10 200:0.21|0.09 266:0.30|0.14 333:0.37|0.26 433:0.42|0.33 500:0.44|0.37 566:0.44|0.39 633:0.44|0.39 700:0.44|0.41 766:0.43|0.40 833:0.42|0.40 900:0.36|0.31 966:0.21|0.16 1033:0.21|0.05 1100:0.22|0.05"))
+    }
+
+    @Test
+    fun clicPartitiDaSoliNellaProva() {
+        assertEquals(0, replay("-66:0.44|0.28 0:0.38|0.27 100:0.39|0.28 234:0.33|0.29 267:0.33|0.29 301:0.35|0.29 367:0.35|0.28 434:0.35|0.27 501:0.40|0.25 567:0.47|0.27 634:0.50|0.27"))
+        assertEquals(0, replay("-467:0.49|0.24 -400:0.52|0.24 -333:0.54|0.24 -233:0.52|0.24 -167:0.49|0.24 -100:0.42|0.25 0:0.34|0.25 67:0.33|0.28 100:0.33|0.32 467:0.52|0.34 534:0.46|0.33 600:0.56|0.29"))
+        assertEquals("la mano si rilassa piano", 0, replay("-500:0.59|0.37 -434:0.53|0.37 -367:0.48|0.35 -300:0.50|0.33 -234:0.50|0.30 -134:0.46|0.30 -67:0.44|0.30 0:0.39|0.29 67:0.34|0.27 133:0.28|0.23 200:0.26|0.23 267:0.24|0.25 367:0.24|0.23 433:0.26|0.23 500:0.26|0.22 567:0.24|0.22 633:0.26|0.24 700:0.27|0.26"))
+    }
+
     /** Pizzicando in fretta si raccoglie tutta la mano: vale se si riapre subito e resta ferma (letto il 2026-12-22). */
     @Test
     fun ilPizzicoConLaManoRaccoltaVale() {

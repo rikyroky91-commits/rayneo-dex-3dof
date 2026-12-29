@@ -95,6 +95,22 @@ class HandPose {
     var begun = false
         private set
 
+    // le punte viste nell'immagine nell'ultimo secondo, a dita non chiuse: il pizzico è un crollo rispetto a queste
+    private val flatT = LongArray(64)
+    private val flatV = FloatArray(64)
+    private var flats = 0
+    private val sorted = FloatArray(64)
+    private var base = -1f
+    private var baseAt = 0L
+    private var rawFlat = -1f
+    private var rawBefore = -1f
+    private var pinchBase = -1f
+    private var tightFlat = 0f
+    private var dipBase = -1f
+    private var dipFlat = 0f
+    /** Il medio, in lunghezze della mano: per il diario. */
+    var middle = 0f
+        private set
     private val lastFlat = FloatArray(3)
     /** Distanza fra le punte com'è nell'immagine, in lunghezze della mano: quella vera non può essere più piccola. Negativa = non si sa. */
     var flat = -1f
@@ -104,14 +120,19 @@ class HandPose {
     val strength get() = if (pinched) 1f else ((0.5f - gap) / 0.2f).coerceIn(0f, 0.9f)
 
     /** [steady] falso = mano in volo o appena alzata: non comincia nessun pizzico. [tips] = distanza fra le punte nell'immagine, in metri.
+     * [settled] = in vista da un po', anche se si sta spostando: le punte che si toccano senza dubbi valgono lo stesso.
      * [x],[y] = dove sta la mano, in metri: un gesto vale solo tenendola ferma, così spostando il puntatore non ne partono. */
-    fun update(w: FloatArray, t: Long, x: Float = 0f, y: Float = 0f, steady: Boolean = true, tips: Float = -1f) {
+    fun update(w: FloatArray, t: Long, x: Float = 0f, y: Float = 0f, steady: Boolean = true, tips: Float = -1f, settled: Boolean = steady) {
         begun = false
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
         flick = false
         lastFlat[seen % 3] = tips / hand
         flat = if (seen < 2) tips / hand else middle(lastFlat)
-        pinch(dist(w, 4, 8) / hand, t, steady)
+        rawBefore = rawFlat
+        rawFlat = if (tips < 0f) -1f else tips / hand
+        middle = dist(w, 0, 12) / hand
+        usual(t)
+        pinch(dist(w, 4, 8) / hand, t, steady, settled)
         // chiudendo il pugno pollice e indice si toccano: non è un clic. Chi trascina può invece stringere le altre dita
         val fist = fist(w, if (pinched) 1.2f else 1.1f) && !(pinched && t - pinchedAt > 300_000_000L)
         if (fist) {
@@ -126,7 +147,7 @@ class HandPose {
             openSince = 0L
             shut = 0
             dipAt = 0L
-        } else dip(t, x, y, dist(w, 0, 12) / hand, steady)
+        } else dip(t, x, y, middle, steady)
         val index = extended(w, 6, 8)
         // per puntare basta che non sia chiuso nel pugno: verso la camera, o mentre va al pollice, sembra più corto
         pointing = pinched || index || dist(w, 0, 8) > dist(w, 0, 6)
@@ -171,11 +192,30 @@ class HandPose {
         }
     }
 
+    /** Quanto sono lontane di solito le punte nell'immagine: ultimi 0,9 s, senza l'attimo appena passato. */
+    private fun usual(t: Long) {
+        if (rawFlat < 0f) { base = -1f; return }
+        var n = 0
+        for (i in 0 until minOf(flats, 64)) if (t - flatT[i] in 60_000_000L..900_000_000L) sorted[n++] = flatV[i]
+        if (n >= 4) {
+            sorted.sort(0, n)
+            base = sorted[(n * 7 / 10).coerceAtMost(n - 1)]
+            baseAt = t
+        } else if (t - baseAt > 3_000_000_000L) base = -1f
+        if (!pinched) { flatT[flats % 64] = t; flatV[flats % 64] = flat; flats++ }
+    }
+
+    /** L'immagine basta a decidere: si sa com'erano le dita, e non erano già una davanti all'altra. */
+    private val seesTips get() = base > 0.16f
+
     /**
      * Tarato su una prova vera (2026-12-22): con la mano rilassata l'apertura sta a 0,45-0,55 e un pizzico scende a 0,15-0,38,
      * con letture sbagliate in mezzo. Quindi: valore di mezzo fra tre, due letture di fila, partenza da dita aperte.
+     *
+     * Dal 2026-12-29 decide soprattutto l'immagine ([contact]): nella prova di quel giorno i pizzichi veri la facevano crollare (0,43 → 0,07), quelli
+     * partiti da soli no (0,29 → 0,25), mentre la distanza nello spazio scendeva in tutti e due i casi.
      */
-    private fun pinch(raw: Float, t: Long, steady: Boolean) {
+    private fun pinch(raw: Float, t: Long, steady: Boolean, settled: Boolean) {
         last[seen++ % 3] = raw
         gap = if (seen < 3) raw else middle(last)
         pastT[past % 32] = t; pastGap[past % 32] = gap; past++
@@ -188,14 +228,19 @@ class HandPose {
         }
         if (pinched) {
             tight = minOf(tight, gap)
-            opened = if (gap > (tight + 0.16f).coerceIn(0.44f, 0.55f)) opened + 1 else 0
+            if (flat >= 0f) tightFlat = minOf(tightFlat, flat)
+            // il clic parte riaprendo: vedendolo nell'immagine parte 0,2 s prima. Tenendo chiuso a lungo si trascina, e lì si molla meno volentieri
+            val long = t - pinchedAt > 600_000_000L
+            val apart = pinchBase > 0f && flat > tightFlat + (if (long) 0.6f else 0.4f) * (pinchBase - tightFlat) && gap > tight + (if (long) 0.12f else 0.06f)
+            opened = if (apart || gap > (tight + 0.16f).coerceIn(0.44f, 0.55f)) opened + 1 else 0
             if (opened >= 2) { pinched = false; openSince = 0L }
             // mai chiuse davvero e non si riaprono: la mano si è solo rilassata
-            else if (tight >= DIP && t - pinchedAt > 400_000_000L) cancel()
+            else if (pinchBase < 0f && tight >= DIP && t - pinchedAt > 400_000_000L) cancel()
             closing = false
             return
         }
-        if (gap > (tight + 0.2f).coerceIn(0.46f, 0.6f)) {
+        // chi tiene le dita rilassate non torna mai a 0,46: dopo il primo clic gli altri si perdevano
+        if (gap > (tight + 0.2f).coerceIn(0.46f, 0.6f) || (flat > tightFlat + 0.12f && gap > tight + 0.1f)) {
             if (openSince == 0L) openSince = t
             if (t - openSince >= 100_000_000L) armed = true
         } else openSince = 0L
@@ -204,7 +249,13 @@ class HandPose {
         val low = flat < APART && (gap < CLOSE || (peak > 0.62f && gap < (peak * 0.42f).coerceIn(DIP, 0.52f)))
         // chiuse nettamente per tutte e due le misure: non serve aspettare un'altra immagine
         val sure = gap < TOUCH && flat in 0f..TOUCH
-        if (!low) shut = 0 else if (armed && steady && (++shut >= 2 || sure)) {
+        val go = if (seesTips) contact(raw, steady, settled) else {
+            if (!low) shut = 0
+            low && armed && steady && (++shut >= 2 || sure)
+        }
+        if (go) {
+            pinchBase = if (seesTips) base else -1f
+            tightFlat = flat
             pinched = true
             pinchedAt = t
             cancelled = false
@@ -213,9 +264,24 @@ class HandPose {
             shut = 0
             opened = 0
         }
-        val near = !pinched && armed && (low || (gap < 0.7f && before - gap > 0.12f) || (gap < 0.5f && peak > 0.62f))
+        val near = !pinched && armed && if (seesTips) gap < 0.7f && flat < base * 0.72f
+            else low || (gap < 0.7f && before - gap > 0.12f) || (gap < 0.5f && peak > 0.62f)
         if (!near) closingAt = 0L else if (closingAt == 0L) closingAt = t
-        closing = near && t - closingAt < 400_000_000L
+        closing = near && t - closingAt < if (seesTips) 250_000_000L else 400_000_000L
+    }
+
+    /** Le punte si toccano: nell'immagine sono crollate rispetto a com'erano, e la distanza nello spazio non dice il contrario. */
+    private fun contact(raw: Float, steady: Boolean, settled: Boolean): Boolean {
+        if (!armed) { shut = 0; return false }
+        if (gap < 0.45f && flat < base * 0.55f && flat < 0.36f) {
+            shut++
+            // nettissime: valgono subito, e anche con la mano in movimento (se ne perdevano due su tre)
+            if (flat < 0.16f || flat < base * 0.4f) return settled
+            return steady && shut >= 2
+        }
+        shut = 0
+        // colpetto visto toccarsi in una sola immagine, con quella prima già in discesa
+        return steady && raw < CLOSE && rawFlat < base * 0.35f && rawBefore < base * 0.75f
     }
 
     /**
@@ -241,26 +307,31 @@ class HandPose {
             dipMid = open
             dipBend = 0f; dipMove = 0f
             dipX = x; dipY = y
+            dipBase = if (seesTips) base else -1f
+            dipFlat = rawFlat
             return
         }
         dipLow = minOf(dipLow, gap)
+        dipFlat = minOf(dipFlat, rawFlat)
         dipBend = maxOf(dipBend, kotlin.math.abs(mid - dipMid))
         dipMove = maxOf(dipMove, kotlin.math.hypot(x - dipX, y - dipY))
         val moved = dipMove > 0.035f
         if (moved || t - dipAt > 550_000_000L || dipBend > 0.45f) {
-            if (dipLow < dipFrom * LOOSE) missed = "%s %.2f>%.2f medio %.2f mano %.1f cm".format(java.util.Locale.US,
-                if (moved) "spostata" else if (dipBend > 0.45f) "medio piegato" else "lento", dipFrom, dipLow, dipBend, dipMove * 100)
+            if (dipLow < dipFrom * LOOSE) missed = "%s %.2f>%.2f medio %.2f mano %.1f cm, immagine %.2f>%.2f".format(java.util.Locale.US,
+                if (moved) "spostata" else if (dipBend > 0.45f) "medio piegato" else "lento", dipFrom, dipLow, dipBend, dipMove * 100, dipBase, dipFlat)
             dipAt = 0L
             restUntil = t + 300_000_000L
         } else if (gap > dipLow + 0.6f * (dipFrom - dipLow)) {
             // più un indizio è debole, più gli altri devono essere netti. Con limiti uguali per tutti (2 cm, medio 0,3) se ne perdevano
             // 26 in 8 minuti, molti con le dita chiuse a metà e la mano spostata di 2,0-2,4 cm (2026-12-22)
             val sure = when {
+                // l'immagine dice che non si sono mai avvicinate davvero
+                dipBase > 0f && (dipFlat > dipBase * 0.5f || dipFlat > 0.36f) -> false
                 dipBend > 0.3f -> dipLow < dipFrom * 0.5f && dipMove < 0.01f
                 dipMove > 0.02f -> dipLow < dipFrom * 0.6f && dipBend < 0.2f
                 else -> dipLow < dipFrom * 0.6f || (dipLow < dipFrom * LOOSE && dipMove < 0.01f && dipBend < 0.2f)
             }
-            if (dipLow < 0.6f && !sure && dipLow < dipFrom * LOOSE) missed = "incerto %.2f>%.2f medio %.2f mano %.1f cm".format(java.util.Locale.US, dipFrom, dipLow, dipBend, dipMove * 100)
+            if (dipLow < 0.6f && !sure && dipLow < dipFrom * LOOSE) missed = "incerto %.2f>%.2f medio %.2f mano %.1f cm, immagine %.2f>%.2f".format(java.util.Locale.US, dipFrom, dipLow, dipBend, dipMove * 100, dipBase, dipFlat)
             if (dipLow < 0.65f && sure && t - dipAt >= 40_000_000L) {
                 flick = true
                 flickFrom = dipAt
