@@ -12,13 +12,15 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
     var slop = slop
     /** Per tanto così, appena chiuse le dita, la mano si assesta: conta solo uno spostamento netto ([WIDE]). Dopo, la soglia può essere piccola. */
     var settleNs = 0L
+    /** Appena chiuse le dita, quanto deve spostarsi per essere subito un trascinamento. */
+    var wide = WIDE
     private var downAt = 0L
     private var nearX = 0f
     private var nearY = 0f
     private var near = false
-    private val ht = LongArray(48)
-    private val hx = FloatArray(48)
-    private val hy = FloatArray(48)
+    private val ht = LongArray(96)
+    private val hx = FloatArray(96)
+    private val hy = FloatArray(96)
     private var n = 0
     private var startX = 0f
     private var startY = 0f
@@ -36,9 +38,11 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
 
     /** Mano che punta, dita aperte. */
     fun hover(px: Float, py: Float, t: Long) {
+        x = px; y = py
+        // mirando con la testa arriva anche a ogni fotogramma: la memoria deve bastare per mezzo secondo
+        if (n > 0 && t - ht[(n - 1) % ht.size] in 0 until 6_000_000L) return
         val i = n++ % ht.size
         ht[i] = t; hx[i] = px; hy[i] = py
-        x = px; y = py
     }
 
     /** Dove si mirava un attimo prima di [t]: cominciando un gesto la punta si sposta. */
@@ -88,7 +92,7 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
     fun drag(px: Float, py: Float, t: Long = Long.MAX_VALUE): Boolean {
         if (!moved && settleNs > 0L) {
             if (t - downAt < settleNs) {
-                if (hypot(px - fromX, py - fromY) < WIDE) { nearX = px; nearY = py; near = true; return false }
+                if (hypot(px - fromX, py - fromY) < wide) { nearX = px; nearY = py; near = true; return false }
             } else if (near) { fromX = nearX; fromY = nearY; near = false }
         }
         val dx = px - fromX
@@ -110,7 +114,7 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
         n = 0
     }
 
-    private companion object {
+    companion object {
         const val WIDE = 130f
     }
 }

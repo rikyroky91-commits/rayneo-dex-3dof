@@ -332,7 +332,7 @@ object HandInput {
             if (t - frameAt in 1..200_000_000L) gapS += ((t - frameAt) / 1e9f - gapS) * 0.1f
             frameAt = t
             if (list.any { it.edge }) edge++
-            if (list.isNotEmpty()) half(list.all { it.cut })
+            if (list.isNotEmpty()) { half(list.all { it.cut }); rim = (rim + if (list.all { it.low }) 1 else -2).coerceIn(0, 60); if (rim >= 50) rimUntil = System.nanoTime() + 3_000_000_000L }
             if (list.isEmpty()) advise(tr("Non vedo la mano: alzala fra te e il telefono", "I can't see your hand: raise it between you and the phone")) else withHand++
             if (list.isNotEmpty()) covers = list.map { h ->
                 val b = floatArrayOf(9f, -9f, 9f, -9f)
@@ -355,7 +355,15 @@ object HandInput {
                 else if (o.wrist.state == WristScroll.State.ON) { coast = o.flow; release(o); pump() }
             }
             for (o in hands.values.toList()) if (t - o.t > if (o.touch.down) 450_000_000L else 300_000_000L) {
-                if (o.touch.down) release(o)
+                if (o.touch.down) {
+                    // dita appena chiuse, e la mano è uscita dall'immagine prima di riaprirsi: era un clic
+                    val screen = o.screen
+                    if (screen != null && o.contact < 0 && o.pose.pinched && !o.touch.moved && o.wrist.state != WristScroll.State.ON && o.t - o.pinchedAt < 600_000_000L) {
+                        Log.i("RayNeoDesk", "mani: uscita pizzicando")
+                        tap(o, screen)
+                    }
+                    release(o)
+                }
                 toys?.release(o.key, t, false)
                 hands.remove(o.key)
                 if (o.y < -0.4f) tooHigh(t)
@@ -594,7 +602,7 @@ object HandInput {
         if (head) {
             if (o.touch.down || o.pose.closing || pressed) o.head.hold() else {
                 // la strada lunga la fa la testa: alla mano restano i ritocchi, a metà velocità
-                if (!o.head.held) o.head.nudge((m.yaw - fromYaw) * FINE, (m.pitch - fromPitch) * FINE)
+                if (!o.head.held) o.head.nudge((m.yaw - fromYaw) * FINE, (m.pitch - fromPitch) * FINE, m.speed)
                 byHead(o, System.nanoTime())
             }
         }
@@ -695,7 +703,9 @@ object HandInput {
             pressed -> {
                 if (o.screen !== screen) o.touch.release()
                 o.screen = screen
-                o.touch.settleNs = 100_000_000L
+                o.touch.settleNs = if (headLed) 150_000_000L else 100_000_000L
+                // pizzicando la mano fa anche 4 cm: mirando con la testa il puntatore era fermo, e di colpo diventava un trascinamento (dopo 84 ms, 2026-12-29)
+                o.touch.wide = if (headLed) Float.MAX_VALUE else PinchTouch.WIDE
                 o.touch.pressAt(x, y, o.closingAt, t)
                 o.onBar = !cinema && com.rayneodex.desktop.DesktopWindows.onBar(screen.displayId, o.touch.x, o.touch.y)
                 // chiudendo le dita la mano si sposta: su un'icona o un pulsante quasi sempre si vuole cliccare, e i nostri
@@ -874,6 +884,11 @@ object HandInput {
     private var cutUntil = 0L
     /** Per due secondi la camera ha visto solo mezza mano: le dita fuori dall'immagine sono inventate, e il puntatore con loro (2026-12-29). */
     val cutOff get() = enabled && System.nanoTime() < cutUntil
+
+    private var rim = 0
+    private var rimUntil = 0L
+    /** Il palmo sta da un po' sul bordo dell'immagine: pizzicando la mano scende di 3-5 cm ed esce (63% delle letture nella prova da seduti del 2026-12-29). */
+    val onRim get() = enabled && System.nanoTime() < rimUntil
 
     private fun half(is1: Boolean) {
         cut = (cut + if (is1) 1 else -2).coerceIn(0, 60)

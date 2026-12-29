@@ -769,15 +769,17 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** Cosa fare, scritto negli occhiali: chi ha il telefono addosso non lo vede. */
     private fun advise() {
-        if ((!worn && !pocket) || drill != null) return
+        val seated = HandInput.enabled && !worn && !pocket
+        if ((!worn && !pocket && !seated) || drill != null) return
         val say = when {
             pocket -> if (PocketSense.placed) Say.NOTHING else Say.WAIT
-            !seat || !resumed -> Say.NOTHING
+            seated || !seat || !resumed -> Say.NOTHING
             else -> coach.say(System.nanoTime(), FaceCamera.walking, FaceCamera.walk.live(System.nanoTime()), FaceCamera.walkPlaced)
         }
         HoloDesk.note(when (say) {
             Say.NOTHING -> if (HandInput.high) tr("Abbassa un po' la mano: la camera la perde in alto", "Lower your hand a little: the camera loses it at the top")
-                else if (HandInput.cutOff) tr("Porta la mano più al centro: la camera ne vede solo metà", "Move your hand towards the middle: the camera only sees half of it") else null
+                else if (HandInput.cutOff) tr("Porta la mano più al centro: la camera ne vede solo metà", "Move your hand towards the middle: the camera only sees half of it")
+                else if (seated && HandInput.onRim) tr("Mano al bordo dell'immagine: allontanala un po' dal telefono e portala al centro", "Your hand is at the edge of the picture: move it a little away from the phone and towards the middle") else null
             Say.WAIT -> if (pocket) tr("Metti il telefono in tasca e resta fermo: quando vibra si parte", "Put the phone in your pocket and stand still: when it vibrates you can go") else null
             Say.MOVE -> tr("Non riconosco la stanza: camera libera e mezzo passo di lato", "I can't make out the room: keep the camera clear and take half a step sideways")
             Say.STILL -> tr("Guarda dritto e resta fermo: quando vibra si parte", "Look straight ahead and stand still: when it vibrates you can go")

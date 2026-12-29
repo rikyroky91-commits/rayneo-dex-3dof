@@ -723,6 +723,7 @@ Hands while walking	Mains en marchant
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Avec le 6DoF en marchant sur la poitrine, les mains s'activent toutes seules. Désactivé : le pointeur va où vous regardez et Volume − clique.
 Lower your hand a little: the camera loses it at the top	Baissez un peu la main : la caméra la perd en haut
 Move your hand towards the middle: the camera only sees half of it	Rapproche ta main du centre : la caméra n'en voit que la moitié
+Your hand is at the edge of the picture: move it a little away from the phone and towards the middle	Ta main est au bord de l'image : éloigne-la un peu du téléphone et ramène-la au centre
 Head and hand	Tête et main
 Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Tournez la tête vers ce que vous voulez : le pointeur suit. Ajustez avec la main ; il s'accroche aux icônes
 With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Avec le téléphone sur vous, la caméra ne regarde que vos mains ; pour suivre aussi vos pas, utilisez « 6DoF en marchant ». Les images restent sur le téléphone et ne sont jamais enregistrées.

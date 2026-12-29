@@ -109,6 +109,8 @@ android {
         unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
         // diario di una camminata vera da ricalcolare: vedi WalkReplay
         unitTests.all { t -> (findProperty("camminata") as String?)?.let { t.systemProperty("camminata", file(it).absolutePath) } }
+        // diario delle mani da ripassare: vedi HandDiaryTest
+        unitTests.all { t -> (findProperty("diario") as String?)?.let { t.systemProperty("diario", file(it).absolutePath) } }
     }
 
     buildFeatures {

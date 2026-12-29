@@ -292,7 +292,9 @@ class HandPose {
     /** Le punte si toccano: nell'immagine sono crollate rispetto a com'erano, e la distanza nello spazio non dice il contrario. */
     private fun contact(raw: Float, steady: Boolean, settled: Boolean): Boolean {
         if (!armed) { shut = 0; return false }
-        if (gap < 0.45f && flat < base * 0.55f && flat < 0.36f) {
+        // da dita ben aperte l'immagine crolla da sola: vicino alla camera la distanza nello spazio si fermava a 0,48 e il pizzico si perdeva (1,23 → 0,21, 2026-12-29)
+        val crash = base > 0.8f && flat < base * 0.4f
+        if ((gap < 0.45f || (crash && gap < 0.56f)) && flat < base * 0.55f && (flat < 0.36f || crash)) {
             shut++
             // nettissime: valgono subito, e anche con la mano in movimento (se ne perdevano due su tre)
             if (flat < 0.16f || flat < base * 0.4f) return settled

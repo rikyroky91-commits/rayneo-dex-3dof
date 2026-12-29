@@ -41,7 +41,8 @@ internal class HandTracker(private val context: Context, private val orientation
     @Volatile private var closed = false
     /** Una mano: punti in metri (x, y, z) e in pixel dal centro dell'immagine raddrizzata (x a destra, y in giù). */
     class Hand(val label: String, val world: FloatArray, val px: FloatArray, /** Tocca il bordo dell'immagine: sta per uscire. */ val edge: Boolean = false,
-        /** Pollice, indice o medio al bordo o fuori: da lì in poi sono inventati. Il polso fuori invece non dà fastidio. */ val cut: Boolean = false)
+        /** Pollice, indice o medio al bordo o fuori: da lì in poi sono inventati. Il polso fuori invece non dà fastidio. */ val cut: Boolean = false,
+        /** Il palmo è sul bordo: per ora si vede, ma basta un pizzico per farla uscire. */ val low: Boolean = false)
 
     private var pixels = IntArray(0)
     private var planes = Array(3) { ByteArray(0) }
@@ -168,7 +169,8 @@ internal class HandTracker(private val context: Context, private val orientation
             var name = names.getOrNull(i)?.firstOrNull()?.categoryName() ?: "mano"
             if (out.any { it.label == name }) name += " 2"
             out += Hand(name, wm, px, px.indices.any { kotlin.math.abs(px[it]) > (if (it % 2 == 0) w else h) * 0.485f },
-                FINGERS.any { kotlin.math.abs(px[it * 2]) > w * 0.485f || kotlin.math.abs(px[it * 2 + 1]) > h * 0.485f })
+                FINGERS.any { kotlin.math.abs(px[it * 2]) > w * 0.485f || kotlin.math.abs(px[it * 2 + 1]) > h * 0.485f },
+                kotlin.math.abs(KNUCKLES.map { px[it * 2] }.average()) > w * 0.44 || kotlin.math.abs(KNUCKLES.map { px[it * 2 + 1] }.average()) > h * 0.44)
         }
         HandInput.onHands(out, focalPx, turned, front, r.timestampMs() * 1_000_000)
     }
@@ -187,6 +189,7 @@ internal class HandTracker(private val context: Context, private val orientation
         @Volatile var fed = 0
         /** Mani fantasma scartate, per il registro. */
         @Volatile var faked = 0
+        private val KNUCKLES = intArrayOf(5, 9, 13, 17)
         private val FINGERS = intArrayOf(3, 4, 6, 7, 8, 12)
     }
 }

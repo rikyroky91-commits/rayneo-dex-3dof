@@ -36,14 +36,28 @@ class HeadAim {
     /**
      * La mano si è spostata di tanti gradi. I primi [SLACK] non contano, in qualunque verso: le letture della mano ballano di 1,5-3,4 mm anche a mano
      * ferma, e così il tremito resta fuori senza filtri, cioè senza ritardo.
+     *
+     * [speed] = gradi al secondo della mano: chi la alza o la porta altrove non sta ritoccando. Nella prova del 2026-12-29, seduti e a testa ferma, così
+     * il puntatore attraversava tutta la vista (da -17 a +8 gradi). Per lo stesso motivo la mano non lo allontana più di [REACH] da dove si guarda.
      */
-    fun nudge(yaw: Float, pitch: Float) {
+    fun nudge(yaw: Float, pitch: Float, speed: Float = 0f) {
+        val part = ((FAST - speed) / (FAST - CAREFUL)).coerceIn(0f, 1f)
+        if (part == 0f) { slackX = 0f; slackY = 0f; return }
+        touch(yaw * part, pitch * part)
+    }
+
+    private fun touch(yaw: Float, pitch: Float) {
         slackX += yaw
         slackY += pitch
         val far = hypot(slackX, slackY)
         if (far <= SLACK) return
         val k = (far - SLACK) / far
+        val before = hypot(offYaw, offPitch)
         shift(slackX * k, slackY * k)
+        // chi era già più lontano (lasciato lì da un trascinamento) può solo riavvicinarsi
+        val most = maxOf(REACH, before)
+        val now = hypot(offYaw, offPitch)
+        if (now > most) { offYaw *= most / now; offPitch *= most / now }
         slackX -= slackX * k
         slackY -= slackY * k
     }
@@ -83,5 +97,10 @@ class HeadAim {
         const val FADE = 8f
         /** Circa 6 mm di mano. Provato sui diari veri: a 0,4 il tremito passava ancora, oltre 0,8 il ritocco parte tardi. */
         const val SLACK = 0.6f
+        /** Gradi dallo sguardo: gli schermi ne sono larghi circa 25. */
+        const val REACH = 4f
+        /** Gradi al secondo della mano: fino a qui è un ritocco (circa 9 cm al secondo), oltre [FAST] (20) si sta solo spostando. */
+        const val CAREFUL = 20f
+        const val FAST = 45f
     }
 }
