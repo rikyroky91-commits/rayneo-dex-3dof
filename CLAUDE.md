@@ -399,6 +399,13 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
 - **Movimento a scatti** («come se mancassero frame»): la mano era vista nel 100% delle immagini, ma sono 28 al secondo (ARCore offre solo 30) e il disegno inseguiva a strappi. `Glide` disegna fra due letture vere,
   all'ora dello scatto: in simulazione scatti da 4,7 a 2,0 px per fotogramma, stesso ritardo. Vale per puntatore e sagoma; non per la freccia nel Cinema. Anche Quest di serie legge a 30 e Apple da 30 è passata a 90
   stimando le posizioni. Il diario ora scrive ogni immagine, con in più medio, posizione della mano e velocità.
+- **Scorrere con le mani** (2026-12-29, v0.1.141 provata al petto: «ho provato a scorrere più volte con molti errori»). Dal diario, 9 pizzichi: (1) **la mano usciva dal bordo alto dell'immagine** 14 volte su 16 (`y/z` oltre
+  -0,5), a ogni colpo: ora il dito si alza mentre corre e la pagina continua da sola, e dopo due uscite si legge «Abbassa un po' la mano»; (2) `WristScroll` teneva tutto fermo fino a 0,6 s per capire: ora la pagina segue subito
+  le dita, e il polso prende il comando solo se resta piegato 0,15 s; (3) soglia 45/60 px invece di 80/130, contata dopo 100 ms di assestamento (`PinchTouch.settleNs`), e trascinando la velocità è quella del puntatore;
+  (4) raccogliendo la mano il pizzico si annullava come pugno: se nell'immagine le punte si erano toccate, resta; il menu parte lo stesso se il pugno è fermo.
+- **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
+  prima arrivavano alle app solo 28 volte al secondo. Si anticipa a metà: intero passa oltre. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
+  0.1.140. Con `HandFlow`, stesse letture: scatti -25% e errore -7% rispetto alla 0.1.140. `Glide` resta per la sagoma della mano.
 - **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non
   piaceva («bruttissime»): dita affusolate su curve continue, palmo arrotondato, contorno sottile, polso che sfuma. Azzurra = pizzico, verde = scorre,
   arancio = gesto in corso. Nel Cinema non c'è (lì il disegno OpenGL non si vede).

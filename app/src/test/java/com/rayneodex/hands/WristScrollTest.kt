@@ -60,6 +60,21 @@ class WristScrollTest {
     }
 
     @Test
+    fun cominciaSoloSePiegatoETenuto() {
+        val s = WristScroll()
+        val (w, px) = hand(45.0)
+        s.begin(w, px, focal, far, true)
+        // un colpo di polso e via: ci pensa il trascinamento
+        for (i in 1..12) { val (b, q) = hand(45.0 - if (i <= 6) i * 5 else (12 - i) * 5); assertEquals(0f, s.update(b, q, 0.033f, 1f), 0f) }
+        assertEquals(WristScroll.State.NONE, s.state)
+        // sta spostando una finestra
+        for (i in 1..30) { val (b, q) = hand(20.0); assertEquals(0f, s.update(b, q, 0.033f, 1f, false), 0f) }
+        assertEquals(WristScroll.State.NONE, s.state)
+        for (i in 1..30) { val (b, q) = hand(20.0); s.update(b, q, 0.033f, 1f) }
+        assertEquals(WristScroll.State.ON, s.state)
+    }
+
+    @Test
     fun tornandoDrittoSiFerma() {
         val s = WristScroll()
         play(s, 45.0, 15.0)

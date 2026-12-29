@@ -122,6 +122,26 @@ class HandMouseTest {
     }
 
     @Test
+    fun siScorreConPocoEIlClicRestaUnClic() {
+        fun start() = PinchTouch().also { it.settleNs = 100_000_000L; it.hover(500f, 500f, 0); it.slop = 45f; it.pressAt(500f, 500f, 200_000_000L, 200_000_000L) }
+        fun at(ms: Int) = 200_000_000L + ms * 1_000_000L
+        // chiudendo le dita la mano si sposta di 100 px, poi trema: è un clic
+        val click = start()
+        for (ms in 33..100 step 33) assertFalse(click.drag(500f + ms, 500f, at(ms)))
+        for (ms in 133..400 step 33) assertFalse(click.drag(600f + ms % 25, 480f, at(ms)))
+        assertFalse(click.moved)
+        // subito in su: parte entro un decimo di secondo dalla fine dell'assestamento
+        val scroll = start()
+        var from = 0
+        for (ms in 33..400 step 33) { scroll.drag(500f, 500f - ms * .6f, at(ms)); if (from == 0 && scroll.moved) from = ms }
+        assertTrue("$from ms", from in 100..200)
+        assertTrue(scroll.vertical)
+        // colpo deciso: non si aspetta
+        val quick = start()
+        quick.drag(500f, 420f, at(33)); quick.drag(500f, 330f, at(66)); assertTrue(quick.moved)
+    }
+
+    @Test
     fun ilToccoAgganciatoResta() {
         val p = PinchTouch(slop = 24f)
         p.hover(130f, 130f, 0)

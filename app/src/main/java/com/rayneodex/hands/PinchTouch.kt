@@ -10,6 +10,12 @@ import kotlin.math.hypot
 class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
     /** Di quanto ci si deve spostare perché diventi un trascinamento. */
     var slop = slop
+    /** Per tanto così, appena chiuse le dita, la mano si assesta: conta solo uno spostamento netto ([WIDE]). Dopo, la soglia può essere piccola. */
+    var settleNs = 0L
+    private var downAt = 0L
+    private var nearX = 0f
+    private var nearY = 0f
+    private var near = false
     private val ht = LongArray(48)
     private val hx = FloatArray(48)
     private val hy = FloatArray(48)
@@ -60,8 +66,10 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
         down = true
     }
 
-    /** Si tocca dove si mirava un attimo prima di [t] (dita che cominciano a chiudersi), qualunque cosa faccia la mano; [px],[py] = puntatore vero. */
-    fun pressAt(px: Float, py: Float, t: Long) {
+    /** Si tocca dove si mirava un attimo prima di [t] (dita che cominciano a chiudersi), qualunque cosa faccia la mano; [px],[py] = puntatore vero, [now] = adesso. */
+    fun pressAt(px: Float, py: Float, t: Long, now: Long = t) {
+        downAt = now
+        near = false
         val i = before(t)
         startX = if (n == 0) px else if (i < 0) x else hx[i]
         startY = if (n == 0) py else if (i < 0) y else hy[i]
@@ -71,8 +79,18 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
         down = true
     }
 
+    /** Trascinamento in su o in giù. */
+    val vertical get() = moved && kotlin.math.abs(y - startY) > 1.5f * kotlin.math.abs(x - startX)
+    /** Quanta strada ha fatto il dito. */
+    val travel get() = if (moved) hypot(x - startX, y - startY) else 0f
+
     /** Vero se il dito si è spostato davvero. */
-    fun drag(px: Float, py: Float): Boolean {
+    fun drag(px: Float, py: Float, t: Long = Long.MAX_VALUE): Boolean {
+        if (!moved && settleNs > 0L) {
+            if (t - downAt < settleNs) {
+                if (hypot(px - fromX, py - fromY) < WIDE) { nearX = px; nearY = py; near = true; return false }
+            } else if (near) { fromX = nearX; fromY = nearY; near = false }
+        }
         val dx = px - fromX
         val dy = py - fromY
         if (!moved) {
@@ -90,5 +108,9 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
     fun release() {
         down = false
         n = 0
+    }
+
+    private companion object {
+        const val WIDE = 130f
     }
 }

@@ -724,3 +724,4 @@ Walk log	Geh-Protokoll
 While you walk, the app writes the sensor numbers to a file on your phone, to improve the maths later. No images, no place names, and nothing is sent. Only the last two walks are kept.	Beim Gehen schreibt die App die Sensorwerte in eine Datei auf dem Handy, um die Berechnungen später zu verbessern. Keine Bilder, keine Ortsnamen, und nichts wird gesendet. Nur die letzten zwei Wege bleiben erhalten.
 Hands while walking	Hände beim Gehen
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Mit 6DoF beim Gehen an der Brust schalten sich die Hände von selbst ein. Aus: Der Zeiger folgt deinem Blick und Lautstärke − klickt.
+Lower your hand a little: the camera loses it at the top	Hand etwas tiefer halten: Die Kamera verliert sie oben

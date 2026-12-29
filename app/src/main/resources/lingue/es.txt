@@ -724,3 +724,4 @@ Walk log	Registro de la caminata
 While you walk, the app writes the sensor numbers to a file on your phone, to improve the maths later. No images, no place names, and nothing is sent. Only the last two walks are kept.	Mientras caminas, la app escribe los números de los sensores en un archivo del teléfono, para mejorar los cálculos más adelante. Sin imágenes ni nombres de lugares, y no se envía nada. Solo se conservan las dos últimas caminatas.
 Hands while walking	Manos al caminar
 With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Con el 6DoF caminando en el pecho, las manos se activan solas. Apagado: el puntero va donde miras y Volumen − hace clic.
+Lower your hand a little: the camera loses it at the top	Baja un poco la mano: la cámara la pierde por arriba

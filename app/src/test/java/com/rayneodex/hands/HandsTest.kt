@@ -259,6 +259,27 @@ class HandsTest {
         see(hand(.07f), 15); see(hand(.015f), 20); see(hand(.015f, fingers = false, index = false), 5); assertTrue(h.pinched); assertFalse(h.cancelled)
     }
 
+    /** Prova del 2026-12-29: raccogliendo la mano mentre scorreva, il pizzico si annullava e la pagina si fermava. */
+    @Test
+    fun raccogliendoLaManoIlPizzicoResta() {
+        fun run(shut: Int, dragging: Boolean): Pair<HandPose, Int> {
+            val h = HandPose()
+            var t = 0L
+            var menus = 0
+            fun see(w: FloatArray, tips: Float, n: Int) = repeat(n) { t += 33_000_000L; h.update(w, t, tips = tips); if (h.fired == HandPose.Sign.FIST) menus++ }
+            see(hand(.07f), .05f, 20); see(hand(.015f), .008f, 3); assertTrue(h.pinched)
+            h.dragging = dragging
+            see(hand(.015f, fingers = false, index = false), .008f, shut)
+            if (menus == 0) assertTrue(h.pinched)
+            see(hand(.07f), .05f, 6); assertFalse(h.pinched)
+            return h to menus
+        }
+        run(6, false).let { (h, menus) -> assertFalse("riaperta presto: clic", h.cancelled); assertEquals(0, menus) }
+        run(24, false).let { (h, menus) -> assertTrue("tenuta chiusa: non è un clic", h.cancelled); assertEquals(0, menus) }
+        run(50, false).let { (h, menus) -> assertTrue(h.cancelled); assertEquals("pugno fermo: menu", 1, menus) }
+        run(50, true).let { (_, menus) -> assertEquals("sta scorrendo: niente menu", 0, menus) }
+    }
+
     @Test
     fun daDitaSpalancateBastaUnaChiusuraNetta() {
         val h = HandPose()

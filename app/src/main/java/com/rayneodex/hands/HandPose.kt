@@ -74,6 +74,11 @@ class HandPose {
     private var dipY = 0f
     private var restUntil = 0L
     // pizzico in cui si raccolgono anche le altre dita: per un attimo sembra un pugno
+    /** Con le dita chiuse si sta già trascinando o scorrendo: lo dice chi usa il pizzico. */
+    var dragging = false
+    /** Pizzico fatto raccogliendo tutta la mano. */
+    var gathered = false
+        private set
     private var curlFrom = 0L
     private var curlLow = 0f
     private var curlMove = 0f
@@ -134,7 +139,11 @@ class HandPose {
         usual(t)
         pinch(dist(w, 4, 8) / hand, t, steady, settled)
         // chiudendo il pugno pollice e indice si toccano: non è un clic. Chi trascina può invece stringere le altre dita
-        val fist = fist(w, if (pinched) 1.2f else 1.1f) && !(pinched && t - pinchedAt > 300_000_000L)
+        val closed = fist(w, if (pinched) 1.2f else 1.1f)
+        // e se nell'immagine le punte si erano toccate resta un pizzico: nella prova del 2026-12-29 chi scorreva raccogliendo la mano perdeva la presa
+        val sure = pinched && pinchBase > 0f
+        if (sure && closed) gathered = true
+        val fist = closed && !sure && !(pinched && t - pinchedAt > 300_000_000L)
         if (fist) {
             if (curlFrom == 0L && steady && sign != Sign.FIST && (pinched || closing || dipAt != 0L)) {
                 curlFrom = if (pinched) pinchedAt else if (dipAt != 0L) dipAt else closingAt
@@ -156,7 +165,8 @@ class HandPose {
         fired = Sign.NONE
         // il pugno vale solo se prima la mano era aperta, e una volta sola per apertura: a dita piegate il menu si apriva e chiudeva da solo
         if (!index || fist) wideAt = 0L else if (wideAt == 0L) wideAt = t else if (t - wideAt >= 400_000_000L) mayFist = true
-        val now = if (fist && (mayFist || sign == Sign.FIST)) Sign.FIST else if (fist || pinched || !index) Sign.NONE else read(w)
+        // il pugno del menu comincia quasi sempre con un pizzico: vale se resta chiuso e fermo
+        val now = if ((fist || (sure && closed && !dragging)) && (mayFist || sign == Sign.FIST)) Sign.FIST else if (fist || pinched || !index) Sign.NONE else read(w)
         if (now != sign) {
             // qualche fotogramma letto male non azzera un gesto già tenuto
             if (sign != Sign.NONE && !pinched) {
@@ -188,7 +198,10 @@ class HandPose {
         if (hold >= 1f) {
             done = true
             fired = sign
-            if (sign == Sign.FIST) mayFist = false
+            if (sign == Sign.FIST) {
+                mayFist = false
+                if (pinched) cancel()
+            }
         }
     }
 
@@ -233,7 +246,12 @@ class HandPose {
             val long = t - pinchedAt > 600_000_000L
             val apart = pinchBase > 0f && flat > tightFlat + (if (long) 0.6f else 0.4f) * (pinchBase - tightFlat) && gap > tight + (if (long) 0.12f else 0.06f)
             opened = if (apart || gap > (tight + 0.16f).coerceIn(0.44f, 0.55f)) opened + 1 else 0
-            if (opened >= 2) { pinched = false; openSince = 0L }
+            if (opened >= 2) {
+                pinched = false
+                openSince = 0L
+                // mano chiusa e tenuta: era un pugno, non un clic
+                if (gathered && !dragging && t - pinchedAt > 600_000_000L) cancelled = true
+            }
             // mai chiuse davvero e non si riaprono: la mano si è solo rilassata
             else if (pinchBase < 0f && tight >= DIP && t - pinchedAt > 400_000_000L) cancel()
             closing = false
@@ -259,6 +277,7 @@ class HandPose {
             pinched = true
             pinchedAt = t
             cancelled = false
+            gathered = false
             armed = false
             tight = gap
             shut = 0

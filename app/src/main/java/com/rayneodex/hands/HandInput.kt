@@ -34,8 +34,16 @@ object HandInput {
         val wrist = WristScroll()
         val head = HeadAim()
         val spot = FloatArray(2)
-        /** Scatti di rotella chiesti dal polso in questo istante. */
+        /** Scatti di rotella al secondo chiesti dal polso. */
         var flow = 0f
+        /** Dito appoggiato, stimato fra un'immagine e l'altra ([pump]), e l'ultima posizione mandata. */
+        val finger = HandFlow(CALM_PX)
+        var outX = 0f
+        var outY = 0f
+        /** Tocca il bordo dell'immagine: sta per uscire. */
+        var edge = false
+        /** Trascina una finestra per la barra: il polso non c'entra. */
+        var onBar = false
         /** Ha preso una levetta del menu: la lascia riaprendo le dita. */
         var sliding = false
         var shape = FloatArray(42)
@@ -73,8 +81,7 @@ object HandInput {
                 /** Ora dello scatto e ora di arrivo. */ val t: Long, val born: Long)
 
     /** Dove passa il puntatore, da disegnare fluido fra una lettura e l'altra. */
-    val trail = Glide(2)
-    private val spotNow = FloatArray(2)
+    val trail = HandFlow(CALM_PX)
     private var trailOn: Any? = null
 
     /** La prima è quella del puntatore. */
@@ -300,10 +307,16 @@ object HandInput {
                 step(one, h, rot, focal, turn, front, t)
             }
             // mano uscita dall'immagine: si molla la presa, ma non per un attimo perso mentre si trascina
+            for (o in hands.values) if (o.touch.down && o.edge && t - o.t > 60_000_000L) {
+                // uscita dal bordo mentre scorreva: si lascia la pagina finché corre, così continua da sola. Prima restava incollata al dito e si fermava
+                if (o.contact >= 0 && o.touch.moved && held().size == 1) { Log.i("RayNeoDesk", "mani: uscita scorrendo"); release(o) }
+                else if (o.wrist.state == WristScroll.State.ON) { coast = o.flow; release(o); pump() }
+            }
             for (o in hands.values.toList()) if (t - o.t > if (o.touch.down) 450_000_000L else 300_000_000L) {
                 if (o.touch.down) release(o)
                 toys?.release(o.key, t, false)
                 hands.remove(o.key)
+                if (o.y < -0.4f) tooHigh(t)
                 goneAt = o.t; goneX = o.x; goneY = o.y; goneOld = o.t - o.since > SETTLE_NS
             }
             if (hands.isEmpty()) HoloDesk.leave()
@@ -351,19 +364,24 @@ object HandInput {
         val z = HandAim.depth(h.world, h.px, focal)
         // alzando la mano, o spostandola in fretta, non si clicca
         val settled = t - o.since > (if (o.pose.calm) CALM_NS else SETTLE_NS)
+        o.pose.dragging = o.touch.down && (o.touch.travel > 150f || o.wrist.state == WristScroll.State.ON)
         o.pose.update(h.world, t, o.x * z, o.y * z, settled && (!Prefs.handMouse || o.mouse.speed < 38f),
             kotlin.math.hypot(h.px[8] - h.px[16], h.px[9] - h.px[17]) * z / focal, settled && (!Prefs.handMouse || o.mouse.speed < 90f))
         if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
+        o.edge = h.edge
         record?.add(h, o.pose, t)
         val facing = Prefs.cameraSpot != CameraSpot.BODY
         o.shape = seen(h.world, facing)
         o.flow = 0f
         if (Prefs.wristScroll && o.pose.pinched) {
             if (!was) o.wrist.begin(h.world, h.px, focal, z, facing)
-            else if (o.touch.down && o.contact < 0 && !o.touch.moved) {
+            else if (o.touch.down && dt > 0f && held().none { it !== o }) {
                 val idle = o.wrist.state != WristScroll.State.ON
-                o.flow = o.wrist.update(h.world, h.px, dt, Prefs.wristSpeed)
-                if (idle && o.wrist.state == WristScroll.State.ON) Log.i("RayNeoDesk", "mani: scorre col polso")
+                o.flow = o.wrist.update(h.world, h.px, dt, Prefs.wristSpeed, !o.touch.moved || (o.touch.vertical && !o.onBar)) / dt
+                if (idle && o.wrist.state == WristScroll.State.ON) {
+                    Log.i("RayNeoDesk", "mani: scorre col polso")
+                    lift(o)
+                }
             }
         }
         if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
@@ -497,7 +515,7 @@ object HandInput {
         val head = Prefs.headAim && lead == null && !glued()
         val kx = knuckles(h, 0) / focal
         val ky = knuckles(h, 1) / focal
-        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state != WristScroll.State.NONE || (head && !o.touch.down), o.touch.down)
+        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state == WristScroll.State.ON || (head && !o.touch.down), o.touch.down && !o.touch.moved)
         val gaze = PoseHub.angles() ?: CENTER
         if (calibrating) {
             advise(tr("Mano vista", "Hand found"))
@@ -613,13 +631,16 @@ object HandInput {
             pressed -> {
                 if (o.screen !== screen) o.touch.release()
                 o.screen = screen
-                o.touch.pressAt(x, y, o.closingAt)
+                o.touch.settleNs = 100_000_000L
+                o.touch.pressAt(x, y, o.closingAt, t)
+                o.onBar = !cinema && com.rayneodex.desktop.DesktopWindows.onBar(screen.displayId, o.touch.x, o.touch.y)
                 // chiudendo le dita la mano si sposta: su un'icona o un pulsante quasi sempre si vuole cliccare, e i nostri
                 // pulsanti non si trascinano mai
                 o.touch.slop = when {
                     ScreenButtons.hit(screen.displayId, o.touch.x, o.touch.y) != null -> Float.MAX_VALUE
-                    o.snap != null -> 130f
-                    else -> 80f
+                    // erano 130 e 80: per scorrere servivano 2-3 cm prima che si muovesse qualcosa. Nei clic veri, passati 100 ms, la mano si sposta al massimo di 30 px
+                    o.snap != null -> 60f
+                    else -> 45f
                 }
                 if (o.pose.flick) Log.i("RayNeoDesk", "mani: pizzico veloce")
                 o.pinchedAt = t
@@ -635,17 +656,21 @@ object HandInput {
                 // Il clic parte aprendo le dita: tenerle chiuse non fa una pressione lunga, che apriva il menu dell'icona col suo
                 // «Rimuovi» (2026-12-22: cancellata una cartella dal desktop). Il clic destro è la V.
                 if (o.contact < 0 && !o.pose.cancelled && !o.touch.moved && o.wrist.state != WristScroll.State.ON && t - o.pinchedAt < 2_000_000_000L) tap(o, screen)
-                // l'ultimo pezzo di strada parte insieme al dito che si alza: se no a volte la pagina si fermava di colpo invece di scivolare
-                if (o.contact >= 0 && o.touch.moved && o.touch.drag(x, y)) moveAll()
+                if (o.touch.moved) Log.i("RayNeoDesk", "mani: lasciato dopo %d ms, %.0f px".format((t - o.pinchedAt) / 1_000_000, o.touch.travel))
                 release(o)
             }
             // il polso scorre la pagina sotto al puntatore, che resta dov'è
-            o.touch.down && o.wrist.state != WristScroll.State.NONE -> if (o.flow != 0f && held().isEmpty()) InputSender.scroll(o.flow)
+            o.touch.down && o.wrist.state == WristScroll.State.ON -> pump()
             o.touch.down -> {
-                val go = o.touch.drag(x, y)
+                // raccogliendo tutta la mano le nocche si spostano di più
+                if (o.pose.gathered && o.touch.slop < 90f) o.touch.slop = 90f
+                val go = o.touch.drag(x, y, t)
                 // appena si muove davvero: il dito si appoggia dov'era il bersaglio e da lì trascina
-                if (o.touch.moved && o.contact < 0 && t - o.pinchedAt < 2_000_000_000L) press(o)
-                if (go) moveAll()
+                if (o.touch.moved && o.contact < 0 && t - o.pinchedAt < 2_000_000_000L) {
+                    Log.i("RayNeoDesk", "mani: trascina dopo %d ms%s".format((t - o.pinchedAt) / 1_000_000, if (o.onBar) ", barra" else ""))
+                    press(o)
+                }
+                if (go) o.finger.push(t, o.touch.x, o.touch.y)
             }
             else -> {
                 if (o.screen !== screen) o.touch.release()
@@ -712,22 +737,79 @@ object HandInput {
         val others = held()
         if (others.isNotEmpty() && display != contactDisplay) return // due dita valgono solo sullo stesso schermo
         o.contact = if (others.any { it.contact == 0 }) 1 else 0
+        o.outX = o.touch.x; o.outY = o.touch.y
+        o.finger.reset()
+        o.finger.push(o.t, o.touch.x, o.touch.y)
         if (others.isEmpty()) {
             contactDisplay = display
             contactDown = android.os.SystemClock.uptimeMillis()
         }
         val all = held()
         send(if (all.size == 1) InputSender.TOUCH_DOWN else InputSender.TOUCH_MORE or (all.indexOf(o) shl 8), all)
+        pump()
     }
 
-    private fun moveAll() = held().let { if (it.isNotEmpty()) send(InputSender.TOUCH_MOVE, it) }
+    private var pumper: Thread? = null
+    private var pumpAt = 0L
+    private var ticks = 0f
+    /** Rotella che continua da sola, sempre più piano: la mano è uscita dall'immagine mentre scorreva col polso. */
+    private var coast = 0f
+    private val spotOut = FloatArray(2)
+
+    /**
+     * Dita appoggiate e rotella 90 volte al secondo: alle app arrivavano solo le 28 letture della camera, a intervalli irregolari, e le pagine
+     * scorrevano a scatti qualunque cosa facesse il puntatore. Il thread vive solo finché serve.
+     */
+    private fun pump() {
+        if (pumper != null) return
+        pumpAt = System.nanoTime()
+        pumper = Thread({ while (beat()) Thread.sleep(10) }, "mani-90").apply { priority = Thread.MAX_PRIORITY - 2; start() }
+    }
+
+    private fun beat(): Boolean = synchronized(this) {
+        val now = System.nanoTime()
+        val dt = ((now - pumpAt) / 1e9f).coerceIn(0f, 0.05f)
+        pumpAt = now
+        val all = held()
+        var go = false
+        for (o in all) if (o.touch.moved && o.finger.at(now, spotOut) && kotlin.math.hypot(spotOut[0] - o.outX, spotOut[1] - o.outY) > 0.4f) {
+            o.outX = spotOut[0]; o.outY = spotOut[1]
+            go = true
+        }
+        if (go) send(InputSender.TOUCH_MOVE, all)
+        val wrist = hands.values.firstOrNull { it.touch.down && it.wrist.state == WristScroll.State.ON }
+        if (wrist != null) coast = 0f else {
+            coast *= kotlin.math.exp(-dt / 0.3f)
+            if (abs(coast) < 0.5f) coast = 0f
+        }
+        ticks += (if (wrist == null) coast else if (now - wrist.t < 250_000_000L) wrist.flow else 0f) * dt
+        // frazioni troppo piccole si perdono: molte app arrotondano ai pixel interi
+        if (abs(ticks) >= 0.04f) { if (all.isEmpty()) InputSender.scroll(ticks); ticks = 0f }
+        val more = all.isNotEmpty() || wrist != null || coast != 0f
+        if (!more) { pumper = null; ticks = 0f }
+        more
+    }
+
+    /** Alza il dito, se è appoggiato. */
+    private fun lift(o: One) {
+        if (o.contact < 0) return
+        val all = held()
+        send(if (all.size == 1) InputSender.TOUCH_UP else InputSender.TOUCH_LESS or (all.indexOf(o) shl 8), all)
+        o.contact = -1
+    }
+
+    private var highAt = 0L
+    private var highUntil = 0L
+    /** La mano continua a uscire dall'alto dell'immagine: 14 volte su 16 nella prova del 2026-12-29. */
+    val high get() = enabled && System.nanoTime() < highUntil
+
+    private fun tooHigh(t: Long) {
+        if (highAt != 0L && t - highAt < 15_000_000_000L) highUntil = System.nanoTime() + 5_000_000_000L
+        highAt = t
+    }
 
     private fun release(o: One) {
-        if (o.contact >= 0) {
-            val all = held()
-            send(if (all.size == 1) InputSender.TOUCH_UP else InputSender.TOUCH_LESS or (all.indexOf(o) shl 8), all)
-            o.contact = -1
-        }
+        lift(o)
         o.touch.release()
         o.wrist.reset()
     }
@@ -737,7 +819,7 @@ object HandInput {
     private fun held() = hands.values.filter { it.contact >= 0 }.sortedBy { it.contact }
 
     private fun send(action: Int, all: List<One>) {
-        val xy = FloatArray(all.size * 2) { if (it % 2 == 0) all[it / 2].touch.x else all[it / 2].touch.y }
+        val xy = FloatArray(all.size * 2) { if (it % 2 == 0) all[it / 2].outX else all[it / 2].outY }
         InputSender.touch(contactDisplay, action, IntArray(all.size) { all[it].contact }, xy, contactDown)
     }
 
@@ -758,7 +840,7 @@ object HandInput {
         Cursor.place(a.screen!!, a.touch.x, a.touch.y)
         if (trailOn !== a.screen) { trailOn = a.screen; trail.reset() }
         // mirando con la testa il puntatore si muove a ogni lettura dei sensori: è già fluido
-        if (!Prefs.headAim) { spotNow[0] = a.touch.x; spotNow[1] = a.touch.y; trail.push(a.t, System.nanoTime(), spotNow) }
+        if (!Prefs.headAim) { trail.push(a.t, a.touch.x, a.touch.y, a.touch.moved || !(a.pose.closing || a.pose.pinched)) }
         if (held().isEmpty()) InputSender.hover()
     }
 
@@ -768,6 +850,8 @@ object HandInput {
     private const val SETTLE_NS = 1_300_000_000L
     /** Se nel frattempo è rimasta ben aperta. Al bordo dell'immagine la mano sparisce spesso, e ogni volta si aspettava 1,3 s. */
     private const val CALM_NS = 600_000_000L
+    /** Sotto questa velocità il puntatore non si anticipa: 3 gradi al secondo. */
+    private const val CALM_PX = 144f
     private var goneAt = 0L
     private var goneX = 0f
     private var goneY = 0f

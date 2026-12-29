@@ -141,6 +141,9 @@ object DesktopWindows {
     /** Mouse o dito sulle barre disegnate dal servizio, in misure logiche. Vero = evento già usato, al desktop non va. */
     fun take(id: Int, action: Int, x: Float, y: Float, downTime: Long): Boolean = screens[id]?.take(action, x, y, downTime) ?: false
 
+    /** Sulla barra del titolo di una finestra: lì si sposta, non si scorre. */
+    fun onBar(id: Int, x: Float, y: Float) = screens[id]?.let { s -> s.windows.any { it.visible && s.barRect(it.bounds).contains(x.toInt(), y.toInt()) } } ?: false
+
     /** Pulsanti delle barre, per la mira assistita delle mani. */
     fun boxes(id: Int): List<SnapTargets.Box> = screens[id]?.boxes ?: emptyList()
 
