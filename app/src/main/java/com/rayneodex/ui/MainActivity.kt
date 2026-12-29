@@ -781,7 +781,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             else -> coach.say(System.nanoTime(), FaceCamera.walking, FaceCamera.walk.live(System.nanoTime()), FaceCamera.walkPlaced)
         }
         HoloDesk.note(when (say) {
-            Say.NOTHING -> if (HandInput.high) tr("Abbassa un po' la mano: la camera la perde in alto", "Lower your hand a little: the camera loses it at the top")
+            Say.NOTHING -> if (HandInput.enabled && FaceCamera.stolen) tr("Un'altra app sta usando la camera: chiudila per usare le mani", "Another app is using the camera: close it to use your hands")
+                else if (HandInput.high) tr("Abbassa un po' la mano: la camera la perde in alto", "Lower your hand a little: the camera loses it at the top")
                 else if (HandInput.cutOff) tr("Porta la mano più al centro: la camera ne vede solo metà", "Move your hand towards the middle: the camera only sees half of it")
                 else if (seated && HandInput.onRim) tr("Mano al bordo dell'immagine: allontanala un po' dal telefono e portala al centro", "Your hand is at the edge of the picture: move it a little away from the phone and towards the middle")
                 else if (HandInput.starting) tr("Guarda quello che vuoi e pizzica", "Look at what you want and pinch") else null

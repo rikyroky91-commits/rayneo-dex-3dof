@@ -52,6 +52,7 @@ object HoloDesk {
     private const val MENU_DOWN = 1.5f
     /** La tastiera sta sotto allo sguardo, così si vede quello che si scrive. */
     private const val KEYS_TILT = -11f
+    private const val KEYS_DOWN = 7f
     private const val COLS = 6
     private const val TOP = 72f
     private const val GAP = 10f
@@ -156,7 +157,10 @@ object HoloDesk {
     val takes get() = over || (modal && !HandInput.inView())
     val height get() = if (keyboard) HoloKeys.H.toInt() else if (dash) DashLayout.H else H
     private var menuTilt = 0f
-    private val tilt get() = if (keyboard) KEYS_TILT else menuTilt
+    private val tilt get() = if (keyboard) keysTilt else menuTilt
+    @Volatile private var keysTilt = KEYS_TILT
+    /** Inclinazione della tastiera guardando a [pitch] gradi: subito sotto a quel punto, che resta scoperto; l'ultima fila sporge di poco dalla vista. */
+    internal fun keysTilt(pitch: Float) = (pitch - KEYS_DOWN).coerceIn(-30f, 5f)
     private val deg get() = if (keyboard) KEYS_DEG else if (dash) Prefs.menuDeg else MENU_DEG
 
     /** Da 0 a 1 mentre compare: per il disegno 3D. */
@@ -166,7 +170,10 @@ object HoloDesk {
     fun showKeyboard() {
         if (soft) hint(null)
         if (!visible || message != null) return
-        yaw = if (flat != null) 0f else PoseHub.angles()?.get(0) ?: 0f
+        val gaze = if (flat != null) null else PoseHub.angles()
+        yaw = gaze?.get(0) ?: 0f
+        // sotto a dove si guarda, non a un'altezza fissa: toccando un campo in alto ne spuntava solo il bordo (2026-12-29)
+        keysTilt = keysTilt(gaze?.get(1) ?: 0f)
         EyePosition.last(from)
         layer = HoloKeys.LETTERS
         shift = false
@@ -553,7 +560,7 @@ object HoloDesk {
         }
         val b = Bitmap.createBitmap(W, if (typing) HoloKeys.H.toInt() else if (m != null) (if (soft) NOTE_H else HINT_H) else H, Bitmap.Config.ARGB_8888)
         if (m != null && soft) drawNote(Canvas(b), m) else if (m != null) drawHint(Canvas(b), m) else if (typing) drawKeys(Canvas(b)) else drawMenu(Canvas(b))
-        if (f != null) place(f, b) else show(Frame(b, if (typing) KEYS_TILT else if (m != null) (if (soft) noteTilt else 0f) else menuTilt, if (typing) KEYS_DEG else MENU_DEG))
+        if (f != null) place(f, b) else show(Frame(b, if (typing) keysTilt else if (m != null) (if (soft) noteTilt else 0f) else menuTilt, if (typing) KEYS_DEG else MENU_DEG))
         schedule()
     }
 

@@ -52,12 +52,15 @@ class CinemaPointerTest {
     }
 
     /** Mano aperta a circa 35 cm, spostata di [dx] punti nell'immagine. */
-    private fun hand(dx: Float): HandTracker.Hand {
+    private fun hand(dx: Float, shut: Float = 0f): HandTracker.Hand {
         val w = FloatArray(63); val px = FloatArray(42)
         fun put(i: Int, x: Float, y: Float) { w[i * 3] = x; w[i * 3 + 1] = y; px[i * 2] = x * 600 / .35f + dx; px[i * 2 + 1] = y * 600 / .35f }
         put(0, 0f, .09f)
         for ((k, b) in listOf(5, 9, 13, 17).withIndex()) { val x = -.03f + k * .02f; for (j in 0..3) put(b + j, x, -.025f * j) }
         for (j in 1..4) put(j, -.03f - .015f * j, .07f - .015f * j)
+        // il pollice va verso la punta dell'indice
+        for (c in 0..2) w[12 + c] += (w[24 + c] - w[12 + c]) * shut
+        for (c in 0..1) px[8 + c] += (px[16 + c] - px[8 + c]) * shut
         return HandTracker.Hand("Right", w, px)
     }
 
@@ -84,6 +87,38 @@ class CinemaPointerTest {
         look(0f, 0f); frames(10)
         look(10f, 0f); frames(60)
         assertEquals(.797f * 1919, Cursor.x, 45f)
+    }
+
+    /** La mano esce dall'immagine con le dita chiuse: è un clic solo se era in vista da un po'. Appena comparsa aveva aperto la Fotocamera. */
+    private fun leavesPinching(seen: Int): Boolean {
+        org.robolectric.shadows.ShadowLog.clear()
+        look(0f, 0f)
+        fun step(h: List<HandTracker.Hand>) { HandInput.onHands(h, 600f, 0, true, System.nanoTime()); CinemaSpatial.frame(0L, head, eye); Thread.sleep(16) }
+        val until = System.nanoTime() + seen * 1_000_000L
+        while (System.nanoTime() < until) step(listOf(hand(0f)))
+        for (k in 1..4) step(listOf(hand(0f, k / 4f)))
+        repeat(2) { step(listOf(hand(0f, 1f))) }
+        repeat(40) { step(emptyList()) }
+        val log = org.robolectric.shadows.ShadowLog.getLogsForTag("RayNeoDesk").map { it.msg }
+        return log.any { "uscita pizzicando" in it }
+    }
+
+    @Test
+    fun uscendoAppenaComparsaNonClicca() {
+        // prima la mano nuova: chi ricompare poco dopo essere sparito vale come la stessa di prima
+        set(HandInput, "goneAt", 0L)
+        assertTrue("appena comparsa", !leavesPinching(800))
+        assertTrue("dopo due secondi e mezzo", leavesPinching(2500))
+    }
+
+    @Test
+    fun laTastieraSiApreSottoALoSguardo() {
+        // mezza vista in verticale 11,7 gradi, mezza tastiera 6,4: si vede quasi tutta, ovunque si guardi
+        for (p in listOf(-12f, 0f, 6f)) {
+            val c = HoloDesk.keysTilt(p)
+            assertTrue("$p: copre", c + 6.4f <= p)
+            assertTrue("$p: fuori", c - 6.4f > p - 11.7f - 2f)
+        }
     }
 
     @Test

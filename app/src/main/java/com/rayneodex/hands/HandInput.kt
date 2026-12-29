@@ -392,9 +392,10 @@ object HandInput {
             }
             for (o in hands.values.toList()) if (t - o.t > if (o.touch.down) 450_000_000L else 300_000_000L) {
                 if (o.touch.down) {
-                    // dita appena chiuse, e la mano è uscita dall'immagine prima di riaprirsi: era un clic
+                    // dita appena chiuse, e la mano è uscita dall'immagine prima di riaprirsi: era un clic. Non se era appena comparsa: passando si raccoglie, e
+                    // il 2026-12-29 ha aperto così la Fotocamera, che si è presa la camera
                     val screen = o.screen
-                    if (screen != null && o.contact < 0 && o.pose.pinched && !o.touch.moved && o.wrist.state != WristScroll.State.ON && o.t - o.pinchedAt < 600_000_000L) {
+                    if (screen != null && o.contact < 0 && o.pose.pinched && !o.touch.moved && o.wrist.state != WristScroll.State.ON && o.t - o.pinchedAt < 600_000_000L && o.t - o.since > SETTLE_NS) {
                         Log.i("RayNeoDesk", "mani: uscita pizzicando")
                         tap(o, screen)
                     }
@@ -769,6 +770,8 @@ object HandInput {
                 // pulsanti non si trascinano mai
                 o.touch.slop = when {
                     ScreenButtons.hit(screen.displayId, o.touch.x, o.touch.y) != null -> Float.MAX_VALUE
+                    // pulsantini della barra del titolo: si trascina la barra, non loro
+                    o.onBar && o.snap?.let { it.r - it.l < 90f } == true -> Float.MAX_VALUE
                     // erano 130 e 80: per scorrere servivano 2-3 cm prima che si muovesse qualcosa. Nei clic veri, passati 100 ms, la mano si sposta al massimo di 30 px
                     o.snap != null -> 60f
                     else -> 45f

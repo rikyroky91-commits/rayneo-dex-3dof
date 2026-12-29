@@ -740,3 +740,4 @@ I never saw your hand.	Je n'ai jamais vu votre main.
 Pinches caught: %d of %d. Unwanted: %d. Held to the end: %d of %d.	Pincements détectés : %d sur %d. En trop : %d. Tenus jusqu'au bout : %d sur %d.
 I can't see your hand any more: put it back in front of you.	Je ne vois plus votre main : remettez-la devant vous.
 Look at what you want and pinch	Regardez ce que vous voulez et pincez
+Another app is using the camera: close it to use your hands	Une autre application utilise la caméra : fermez-la pour utiliser les mains

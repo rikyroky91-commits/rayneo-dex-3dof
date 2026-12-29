@@ -302,7 +302,7 @@ object FaceCamera : SensorEventListener {
 
                 override fun onDisconnected(d: CameraDevice) {
                     d.close()
-                    if (handler === h) fail("camera presa da un'altra app")
+                    if (handler === h) taken()
                 }
 
                 override fun onError(d: CameraDevice, error: Int) {
@@ -674,9 +674,22 @@ object FaceCamera : SensorEventListener {
         return if (best < 0) null else rot[best]
     }
 
-    private fun fail(why: String) {
+    private var takenAt = 0L
+    private var takenTimes = 0
+    /** Un'altra app ha appena preso la camera: le mani non si vedono. */
+    val stolen get() = takenAt != 0L && SystemClock.elapsedRealtime() - takenAt < 6_000
+
+    /** Si riprende subito: aspettando 10 secondi, senza mani non si poteva nemmeno chiudere l'app che l'aveva presa. Se insiste, si lascia a lei. */
+    private fun taken() {
+        val now = SystemClock.elapsedRealtime()
+        takenTimes = if (now - takenAt < 20_000) takenTimes + 1 else 1
+        takenAt = now
+        fail("camera presa da un'altra app", if (takenTimes > 3) 10_000 else 1_000)
+    }
+
+    private fun fail(why: String, wait: Long = 10_000) {
         stop()
-        retryAt = SystemClock.elapsedRealtime() + 10_000
+        retryAt = SystemClock.elapsedRealtime() + wait
         status = why
         Log.w(TAG, "6DoF da seduti: $why")
     }

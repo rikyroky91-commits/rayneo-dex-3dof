@@ -448,6 +448,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
     deriva da fermi. Difetto trovato: accese le mani, tutto restava coperto da «Alza una mano» e il puntatore fermo finché la camera non ne vedeva una. Ora, se mira la testa, si parte subito (`HandInput.ready`,
     `starting` = avviso di 10 s senza coprire). **Provato solo nei test.** Con le mani accese il telefono è un touchpad nero: i tocchi via adb diventano clic sul desktop, uscire prima con `input -d 0 keyevent 4`.
   - Dopo un riavvio del telefono l'app può chiedere di riassociare: da adb basta avviare Shizuku (`<cartella apk>/lib/arm64/libshizuku.so`) e riaprire l'app.
+  - **Prova dell'utente della 0.1.157** (85 s, seduto, camera frontale, desktop; letta nel diario): puntatore a 0,4° dallo sguardo (mediana; 90%: 2,8), agganciato nel 73% delle letture (era 24%), mano intera quasi sempre.
+    Guasti, corretti **solo nei test**: (1) mano appena comparsa che esce dall'immagine raccogliendosi = clic: ha aperto la Fotocamera di Samsung, che si è presa la camera due volte, 11 s l'una. «Uscita pizzicando» ora vale solo
+    dopo 1,3 s in vista; la camera si riprende dopo 1 s (`FaceCamera.taken`, 10 s se insiste) con un avviso. (2) La tastiera si apriva ad altezza fissa, fuori vista toccando un campo in alto: ora segue lo sguardo
+    (`HoloDesk.keysTilt`). (3) I pulsantini della barra del titolo non si trascinano più per sbaglio. `RealHandTest` va eseguito **da solo**: col computer carico perde un pizzico.
 - **Unito a `main` il 2026-12-29** su richiesta dell'utente: il ramo `salotto-veloce` (dalla 0.1.128). Nel README cosa è provato e cosa no; versione precedente indicata: v0.1.128.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
