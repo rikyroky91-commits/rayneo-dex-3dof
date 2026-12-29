@@ -320,7 +320,7 @@ object HandInput {
     private fun byHead(o: One, t: Long) {
         val gaze = PoseHub.angles() ?: return
         o.spot[0] = o.mouse.yaw; o.spot[1] = o.mouse.pitch
-        o.head.follow(gaze[0], gaze[1], t, o.spot)
+        o.head.follow(gaze[0], gaze[1], t, o.spot, home = true)
         o.going = o.head.speed
         o.mouse.put(o.spot[0], o.spot[1])
         keepInView(o.mouse)
@@ -623,7 +623,7 @@ object HandInput {
             if (inView) m.put(lastYaw, lastPitch) else m.put(gaze[0], gaze[1])
         }
         if (head) {
-            if (o.touch.down || o.pose.closing || pressed) o.head.hold() else {
+            if (o.touch.down || o.pose.closing || pressed) o.head.hold(o.touch.moved) else {
                 // la strada lunga la fa la testa: alla mano restano i ritocchi, a metà velocità
                 if (!o.head.held) o.head.nudge((m.yaw - fromYaw) * FINE, (m.pitch - fromPitch) * FINE, m.speed)
                 byHead(o, System.nanoTime())

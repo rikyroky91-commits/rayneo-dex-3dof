@@ -57,9 +57,9 @@ class HeadAimTest {
             far = maxOf(far, hypot(p[0] - at, p[1]))
         }
         assertTrue("trema di $far", far < 0.15f)
-        // uno spostamento voluto arriva, anche a testa ferma
+        // uno spostamento voluto arriva, anche a testa ferma, ma resta un ritocco: era fino a 4 gradi, e la mano vera portava via il puntatore
         repeat(50) { h.nudge(0.1f, 0f); t += frame; h.follow(12f, 0f, t, p) }
-        assertEquals(4.4f, p[0] - at, 0.8f)
+        assertEquals(1.2f, p[0] - at, 0.2f)
         // e girando di nuovo la testa torna a comandare lei
         for (i in 0..150) { t += frame; h.follow(12f + i * 0.2f, 0f, t, p) }
         repeat(30) { t += frame; h.follow(42f, 0f, t, p) }

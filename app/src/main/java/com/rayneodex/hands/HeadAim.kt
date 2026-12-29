@@ -15,6 +15,9 @@ class HeadAim {
     private val smooth = HandLead(slow = 1.6f, quick = 1.2f, lead = 0f, calm = 1f)
     private var offYaw = 0f
     private var offPitch = 0f
+    /** Ritocco della mano: piccolo, e torna a zero da solo. */
+    private var handYaw = 0f
+    private var handPitch = 0f
     private var lastYaw = 0f
     private var lastPitch = 0f
     private var at = 0L
@@ -24,8 +27,18 @@ class HeadAim {
     private var fromYaw = 0f
     private var fromPitch = 0f
 
-    /** Comanda la mano, o le dita si stanno chiudendo: il puntatore non segue la testa. */
-    fun hold() { held = true }
+    private var moved = true
+
+    /**
+     * Comanda la mano, o le dita si stanno chiudendo: il puntatore non segue la testa. [dragged] = la mano lo sta portando davvero altrove, e poi si
+     * riparte da lì. Con un semplice pizzico no: chiudendo le dita la mano si sposta sempre un po', e di clic in clic il puntatore si allontanava dallo
+     * sguardo (mano vera ripassata il 2026-12-29: 1 clic su 11 sull'icona guardata).
+     */
+    fun hold(dragged: Boolean = true) {
+        if (!held) moved = false
+        held = true
+        if (dragged) moved = true
+    }
 
     /** Se si sta per ripartire: il puntatore è lì. */
     fun start(yaw: Float, pitch: Float) { from = true; fromYaw = yaw; fromPitch = pitch }
@@ -53,12 +66,10 @@ class HeadAim {
         val far = hypot(slackX, slackY)
         if (far <= SLACK) return
         val k = (far - SLACK) / far
-        val before = hypot(offYaw, offPitch)
-        shift(slackX * k, slackY * k)
-        // chi era già più lontano (lasciato lì da un trascinamento) può solo riavvicinarsi
-        val most = maxOf(REACH, before)
-        val now = hypot(offYaw, offPitch)
-        if (now > most) { offYaw *= most / now; offPitch *= most / now }
+        handYaw += slackX * k
+        handPitch += slackY * k
+        val now = hypot(handYaw, handPitch)
+        if (now > REACH) { handYaw *= REACH / now; handPitch *= REACH / now }
         slackX -= slackX * k
         slackY -= slackY * k
     }
@@ -69,28 +80,38 @@ class HeadAim {
     /** Gradi al secondo della testa. */
     val speed get() = smooth.speed
 
-    /** Sguardo in [gazeYaw],[gazePitch]; il puntatore si trova in [out] e lì si riscrive. */
-    fun follow(gazeYaw: Float, gazePitch: Float, t: Long, out: FloatArray) {
+    /** Sguardo in [gazeYaw],[gazePitch]; il puntatore si trova in [out] e lì si riscrive. [home] = torna da solo dove si guarda, anche a testa ferma. */
+    fun follow(gazeYaw: Float, gazePitch: Float, t: Long, out: FloatArray, home: Boolean = false) {
         val dt = (t - at) / 1e9f
-        if (held || dt !in 0f..0.3f) {
+        if (held && !moved) {
+            held = false
+            smooth.reset()
+            smooth.add(gazeYaw, gazePitch, 0f)
+            slackX = 0f; slackY = 0f
+        } else if (held || dt !in 0f..0.3f) {
             held = false
             smooth.reset()
             smooth.add(gazeYaw, gazePitch, 0f)
             offYaw = (if (from) fromYaw else out[0]) - gazeYaw
             offPitch = (if (from) fromPitch else out[1]) - gazePitch
             slackX = 0f; slackY = 0f
+            handYaw = 0f; handPitch = 0f
         } else {
             smooth.add(gazeYaw, gazePitch, dt)
             val k = exp(-hypot(gazeYaw - lastYaw, gazePitch - lastPitch) / FADE)
             offYaw *= k
             offPitch *= k
+            val back = exp(-dt / BACK_S)
+            if (home) { offYaw *= back; offPitch *= back }
+            handYaw *= back
+            handPitch *= back
         }
         from = false
         at = t
         lastYaw = gazeYaw
         lastPitch = gazePitch
-        out[0] = smooth.x + offYaw
-        out[1] = smooth.y + offPitch
+        out[0] = smooth.x + offYaw + handYaw
+        out[1] = smooth.y + offPitch + handPitch
     }
 
     private companion object {
@@ -98,8 +119,10 @@ class HeadAim {
         const val FADE = 8f
         /** Circa 6 mm di mano. Provato sui diari veri: a 0,4 il tremito passava ancora, oltre 0,8 il ritocco parte tardi. */
         const val SLACK = 0.6f
-        /** Gradi dallo sguardo: gli schermi ne sono larghi circa 25. */
-        const val REACH = 4f
+        /** Gradi dallo sguardo. Era 4: a testa ferma su un'icona, la mano vera teneva acceso il pulsante giusto solo nell'8% del tempo (2026-12-29); ora 84%. */
+        const val REACH = 1.2f
+        /** In quanto il ritocco, e il puntatore lasciato altrove, tornano verso lo sguardo. */
+        const val BACK_S = 1f
         /** Gradi al secondo della mano: fino a qui è un ritocco (circa 9 cm al secondo), oltre [FAST] (20) si sta solo spostando. */
         const val CAREFUL = 20f
         const val FAST = 45f

@@ -53,8 +53,8 @@ class HandDiaryTest {
         val swept = run(9f, 0.4f)
         val fine = run(3f, 0.5f)
         println("mano spostata %.1f, ritocco %.1f gradi".format(swept, fine))
-        assertTrue("spostata di $swept", swept < 4f)
-        assertTrue("ritocco di $fine", fine in 1.5f..4.01f)
+        assertTrue("spostata di $swept", swept < 1.3f)
+        assertTrue("ritocco di $fine", fine in 0.3f..1.21f)
     }
 
     @Test
@@ -64,14 +64,27 @@ class HandDiaryTest {
         fun look() { t += frame; h.follow(0f, 0f, t, p) }
         look()
         repeat(200) { h.nudge(0.2f, 0f); look() }
-        assertEquals(4f, p[0], 0.05f)
+        assertEquals(1.2f, p[0], 0.1f)
         // lasciato lontano da un trascinamento: non scatta, e può solo tornare
         h.hold(); p[0] = 11f; look()
         assertEquals(11f, p[0], 0.05f)
         repeat(20) { h.nudge(0.2f, 0f); look() }
-        assertEquals(11f, p[0], 0.05f)
-        repeat(20) { h.nudge(-0.2f, 0f); look() }
-        assertEquals(7.6f, p[0], 0.7f)
+        assertTrue("${p[0]}", p[0] < 12.21f)
+        // e poi rientra piano da solo
+        repeat(300) { t += frame; h.follow(0f, 0f, t, p, home = true) }
+        assertEquals(0f, p[0], 0.2f)
+    }
+
+    /** Chiudendo le dita la mano si sposta: dopo il clic il puntatore torna dove si guarda, invece di allontanarsi un po' ogni volta. */
+    @Test
+    fun diClicInClicNonSiAllontana() {
+        val h = HeadAim(); val p = FloatArray(2); var t = 1L
+        repeat(10) {
+            repeat(30) { t += frame; h.follow(0f, 0f, t, p, home = true) }
+            h.hold(false); p[0] += 1.5f; t += 200_000_000L
+        }
+        t += frame; h.follow(0f, 0f, t, p, home = true)
+        assertEquals(0f, p[0], 0.05f)
     }
 
     /** Dalla prova da seduti: punte da 1,23 a 0,21 nell'immagine, ma nello spazio solo fino a 0,48. */

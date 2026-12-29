@@ -440,6 +440,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
     l'aggancio «medio» usa `SnapTargets.HEAD` (44 px, lascia a 60); il pulsante agganciato si illumina (`HandInput.target`, `SpatialRenderer.drawTarget`; nel Cinema no, lì OpenGL non si vede); la mano ritocca solo a testa quasi
     ferma (`HeadAim.QUIET`/`TURNING`); se pizzicando si scivola altrove vale il pulsante su cui si era fermi (`AimMemory`). In simulazione, con errori di mira ipotizzati: giusto 80 → 83%, cambi da fermi -42%. Il diario ha in fondo
     anche dove guarda la testa (2 colonne): senza, non si distingueva chi dei due spostava il puntatore.
+  - **La mano portava via il puntatore** (trovato nella 0.1.155 con `RealHandTest`: punti veri di una prova dei pizzichi in tutta la catena, testa finta ferma su un'icona; `-Ppizzichi=prova-pizzichi.csv -i`).
+    Chiudendo le dita la mano si sposta, e dopo ogni clic si ripartiva da lì: 1 pizzico su 12 sull'icona guardata, pulsante giusto acceso l'8% del tempo. Ora `HeadAim.hold(dragged)` riparte da un altro punto solo
+    dopo un vero trascinamento, il ritocco è al massimo 1,2° (era 4) e rientra in ~1 s: 10 su 12, 84%. Restano un pizzico preso per trascinamento e uno perso. **Una registrazione sola, telefono al petto, la stessa usata
+    per tarare; mai con gli occhiali.** Prima di toccare la mira: ripassare questo test.
 - **Unito a `main` il 2026-12-29** su richiesta dell'utente: il ramo `salotto-veloce` (dalla 0.1.128). Nel README cosa è provato e cosa no; versione precedente indicata: v0.1.128.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
