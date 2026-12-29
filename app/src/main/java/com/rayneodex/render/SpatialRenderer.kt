@@ -535,6 +535,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         easedOn = DesktopSession.active
         grip += ((if (HandInput.enabled) HandInput.strength else 0f) - grip) * (if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / 0.03f) else 1f)
         hands.ease(now, dt)
+        if (HandInput.enabled) HandInput.drew()
         // con la mira a mano si passa per le letture vere, all'ora in cui sono state scattate
         if (k < 1f && !Prefs.headAim && HandInput.trail.at(now, smooth)) { easedX = smooth[0]; easedY = smooth[1]; return }
         easedX += k * (Cursor.x - easedX)

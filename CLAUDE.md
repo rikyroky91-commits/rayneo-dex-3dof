@@ -403,9 +403,14 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   -0,5), a ogni colpo: ora il dito si alza mentre corre e la pagina continua da sola, e dopo due uscite si legge «Abbassa un po' la mano»; (2) `WristScroll` teneva tutto fermo fino a 0,6 s per capire: ora la pagina segue subito
   le dita, e il polso prende il comando solo se resta piegato 0,15 s; (3) soglia 45/60 px invece di 80/130, contata dopo 100 ms di assestamento (`PinchTouch.settleNs`), e trascinando la velocità è quella del puntatore;
   (4) raccogliendo la mano il pizzico si annullava come pugno: se nell'immagine le punte si erano toccate, resta; il menu parte lo stesso se il pugno è fermo.
+- **Da dove venivano gli scatti** (2026-12-29, v0.1.142: «troppi scatti troppo male»): **le due reti che leggono le immagini a turno** (`HandTracker.ones`) mettono la mano 2-4 mm più in qua o più in là, quindi la posizione
+  zigzaga a ogni immagine (nel diario i passi si somigliano a distanza 2 e non a distanza 1). Lo ingrandivano: filtro a 0,5 Hz sotto gli 11 gradi/s che poi recuperava di colpo, guadagno deciso dal singolo passo, previsione a metà,
+  salti dell'aggancio, gesto «V» che fermava il puntatore. Ora: media di due letture di fila (`HandMouse`, sagoma), datata a metà (`One.at`); filtro da 4 Hz; velocità su 0,1 s; anticipo 15%; aggancio che entra
+  piano (`HandFlow` ox, oy) e mai sopra i 20 gradi/s. Ripassando le due prove con tutta la catena: velocità sbagliata dal 136% al 29% e dal 101% al 27%, ritardo da ~100 a ~140 ms. Nel registro ora
+  «disegno … al secondo con … ritardi». **Prima di toccare filtri: guardare le letture grezze, non solo simulazioni.**
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
-  prima arrivavano alle app solo 28 volte al secondo. Si anticipa a metà: intero passa oltre. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
-  0.1.140. Con `HandFlow`, stesse letture: scatti -25% e errore -7% rispetto alla 0.1.140. `Glide` resta per la sagoma della mano.
+  prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
+  0.1.140. `Glide` resta per la sagoma della mano.
 - **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non
   piaceva («bruttissime»): dita affusolate su curve continue, palmo arrotondato, contorno sottile, polso che sfuma. Azzurra = pizzico, verde = scorre,
   arancio = gesto in corso. Nel Cinema non c'è (lì il disegno OpenGL non si vede).

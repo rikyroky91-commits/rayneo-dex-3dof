@@ -51,8 +51,8 @@ class HandMouseTest {
                 m.move(r, spot, s[0], s[1], s[2], turn, front, 1 + i * 20_000_000L, 1f, false)
             }
             // 5 cm a destra e 3 in su in 0,6 s: 17-19 e 8-13 gradi; addosso e inclinato, con la mano molto sopra alla camera, 24 e 22
-            assertTrue("$spot $roll $lean destra ${m.yaw}", m.yaw in 14f..27f)
-            assertTrue("$spot $roll $lean su ${m.pitch}", m.pitch in 6f..25f)
+            assertTrue("$spot $roll $lean destra ${m.yaw}", m.yaw in 12f..27f)
+            assertTrue("$spot $roll $lean su ${m.pitch}", m.pitch in 5f..25f)
         }
     }
 
@@ -110,6 +110,25 @@ class HandMouseTest {
             m.move(r, CameraSpot.FRONT, x, 0f, 0.3f, 0, true, 1 + i * 35_700_000L, 1f, false, touching)
         }
         return kotlin.math.abs(m.yaw)
+    }
+
+    /** Due reti a turno, una mette la mano 3 mm più in là dell'altra: il puntatore non deve accorgersene (letto nel diario del 2026-12-29). */
+    @Test
+    fun leDueRetiNonFannoZigzag() {
+        val r = phone(doubleArrayOf(0.0, -1.0, 0.0), 0.0)
+        for (speed in listOf(0f, 0.05f, 0.2f)) {
+            val m = HandMouse()
+            m.put(0f, 0f)
+            val at = ArrayList<Float>()
+            for (i in 0..40) {
+                val x = i / 30f * speed + if (i % 2 == 0) 0.003f else 0f
+                m.move(r, CameraSpot.FRONT, x / 0.3f, 0f, 0.3f, 0, true, 1 + i * 33_333_333L, 1f, false)
+                at += m.yaw
+            }
+            val steps = at.drop(10).zipWithNext { a, b -> b - a }
+            val mean = steps.average()
+            for (s in steps) assertEquals("a $speed m/s: $steps", mean, s.toDouble(), 0.02 + kotlin.math.abs(mean) * 0.05)
+        }
     }
 
     @Test

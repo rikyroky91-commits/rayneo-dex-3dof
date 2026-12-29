@@ -47,6 +47,19 @@ object HandInput {
         /** Ha preso una levetta del menu: la lascia riaprendo le dita. */
         var sliding = false
         var shape = FloatArray(42)
+        private var shapeWas: FloatArray? = null
+        /** Istante a cui valgono posizione e sagoma: a metà fra le ultime due immagini, di cui si fa la media. */
+        var at = 0L
+        /** Di quanto l'aggancio sposta il puntatore. */
+        var pullX = 0f
+        var pullY = 0f
+
+        fun seen(points: FloatArray, t: Long, before: Long) {
+            val was = shapeWas?.takeIf { t - before in 1..250_000_000L }
+            at = if (was == null) t else (t + before) / 2
+            shape = if (was == null) points else FloatArray(42) { (points[it] + was[it]) / 2 }
+            shapeWas = points
+        }
         var snap: SnapTargets.Box? = null
         /** Quando le dita hanno cominciato a chiudersi, e quando hanno chiuso. */
         var closingAt = 0L
@@ -110,6 +123,17 @@ object HandInput {
 
     // contatori per il registro: si capisce dove si ferma senza guardare le immagini
     private var logAt = 0L
+    @Volatile private var drawn = 0
+    @Volatile private var slow = 0
+    private var drawnAt = 0L
+
+    /** Un fotogramma disegnato: se gli scatti vengono da qui e non dalla mano, il registro lo dice. */
+    fun drew() {
+        val now = System.nanoTime()
+        if (now - drawnAt > 25_000_000L) slow++
+        drawnAt = now
+        drawn++
+    }
     private var frames = 0
     private var withHand = 0
     private var badDepth = 0
@@ -345,19 +369,21 @@ object HandInput {
         if (now - logAt < 3_000_000_000L) return
         val secs = (now - logAt) / 1e9f
         Log.i(
-            "RayNeoDesk", "mani: %.0f immagini/s (camera %.0f) da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d, al bordo %d"
+            "RayNeoDesk", "mani: %.0f immagini/s (camera %.0f) da %.0f ms, mano in %d su %d, indice chiuso %d, distanza strana %d (%.2f m), mira %.0f° %.0f° in %d, fuori %d, pizzichi %d (dita a %.2f), %s, viso %d%%, camera %d, al bordo %d, disegno %.0f al secondo con %d ritardi"
                 .format(frames / secs, HandTracker.fed / secs, HandTracker.costMs, withHand, frames, folded, badDepth, lastZ, ang[0], ang[1], aimed, missed, pinches, tightest,
-                    if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot, edge),
+                    if (calibrating) "da allineare" else "allineate", (FaceCamera.seen * 100).toInt(), Prefs.cameraSpot, edge, drawn / secs, slow),
         )
         logAt = now
         tightest = 9f
         HandTracker.fed = 0
+        drawn = 0; slow = 0
         edge = 0
         frames = 0; withHand = 0; badDepth = 0; folded = 0; aimed = 0; pinches = 0; missed = 0
     }
 
     private fun step(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, turn: Int, front: Boolean, t: Long) {
         val dt = if (o.t == 0L) 0f else ((t - o.t) / 1e9f).coerceIn(0f, 0.2f)
+        val before = o.t
         o.t = t
         if (o.since == 0L) o.since = t
         val was = o.pose.pinched
@@ -371,7 +397,7 @@ object HandInput {
         o.edge = h.edge
         record?.add(h, o.pose, t)
         val facing = Prefs.cameraSpot != CameraSpot.BODY
-        o.shape = seen(h.world, facing)
+        o.seen(seen(h.world, facing), t, before)
         o.flow = 0f
         if (Prefs.wristScroll && o.pose.pinched) {
             if (!was) o.wrist.begin(h.world, h.px, focal, z, facing)
@@ -541,11 +567,12 @@ object HandInput {
         ang[0] = m.yaw; ang[1] = m.pitch
         o.pose.missed?.let { Log.i("RayNeoDesk", "mani: pizzico scartato, $it"); o.pose.missed = null }
         com.rayneodex.pose.Trace.add(
-            "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d,%.2f,%.2f,%.3f,%.3f,%.0f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
+            "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d,%.2f,%.2f,%.4f,%.4f,%.0f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
                 if (o.pose.closing) 1 else 0, if (o.pose.pinched) 1 else 0, o.pose.sign, o.pose.hold, z, m.yaw, m.pitch, o.touch.x, o.touch.y,
                 if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0, o.pose.flat, o.pose.middle, o.x * z, o.y * z, m.speed),
         )
-        if (o.pose.waving && !o.touch.down) return
+        // un gesto si fa a mano ferma: se si sta spostando il puntatore la segue (restava fermo un quarto di secondo e poi saltava)
+        if (o.pose.waving && !o.touch.down && m.speed < 6f) return
         land(o, m.yaw, m.pitch, pressed, t)
     }
 
@@ -670,7 +697,7 @@ object HandInput {
                     Log.i("RayNeoDesk", "mani: trascina dopo %d ms%s".format((t - o.pinchedAt) / 1_000_000, if (o.onBar) ", barra" else ""))
                     press(o)
                 }
-                if (go) o.finger.push(t, o.touch.x, o.touch.y)
+                if (go) o.finger.push(o.at, o.touch.x, o.touch.y)
             }
             else -> {
                 if (o.screen !== screen) o.touch.release()
@@ -678,7 +705,10 @@ object HandInput {
                 // mira assistita; con le dita che si chiudono il bersaglio è già scelto
                 if (!o.pose.closing) o.snap = if (cinema) null else SnapTargets.at(screen.displayId, x, y, o.snap, o.mouse.speed)
                 val s = o.snap
-                if (!o.pose.closing) o.touch.hover(s?.x(x, Prefs.snapLevel) ?: x, s?.y(y, Prefs.snapLevel) ?: y, t)
+                if (!o.pose.closing) {
+                    o.touch.hover(s?.x(x, Prefs.snapLevel) ?: x, s?.y(y, Prefs.snapLevel) ?: y, t)
+                    o.pullX = o.touch.x - x; o.pullY = o.touch.y - y
+                }
             }
         }
     }
@@ -739,7 +769,7 @@ object HandInput {
         o.contact = if (others.any { it.contact == 0 }) 1 else 0
         o.outX = o.touch.x; o.outY = o.touch.y
         o.finger.reset()
-        o.finger.push(o.t, o.touch.x, o.touch.y)
+        o.finger.push(o.at, o.touch.x, o.touch.y)
         if (others.isEmpty()) {
             contactDisplay = display
             contactDown = android.os.SystemClock.uptimeMillis()
@@ -834,13 +864,15 @@ object HandInput {
         strength = if (grabbing) 1f else a?.pose?.strength ?: 0f
         val lead = a ?: hands.values.firstOrNull()
         shapes = if (calibrating) emptyList() else listOfNotNull(lead?.let { it to null }, b?.let { it to second }).map { (o, at) ->
-            Shape(o.key, o.shape, o.pose.pinched, o.wrist.state == WristScroll.State.ON, if (o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at, o.t, System.nanoTime())
+            Shape(o.key, o.shape, o.pose.pinched, o.wrist.state == WristScroll.State.ON, if (o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at, o.at, System.nanoTime())
         }
         if (a == null || HoloDesk.over || calibrating) return
         Cursor.place(a.screen!!, a.touch.x, a.touch.y)
         if (trailOn !== a.screen) { trailOn = a.screen; trail.reset() }
         // mirando con la testa il puntatore si muove a ogni lettura dei sensori: è già fluido
-        if (!Prefs.headAim) { trail.push(a.t, a.touch.x, a.touch.y, a.touch.moved || !(a.pose.closing || a.pose.pinched)) }
+        if (!Prefs.headAim) {
+            trail.push(a.at, a.touch.x - a.pullX, a.touch.y - a.pullY, a.touch.moved || !(a.pose.closing || a.pose.pinched), a.pullX, a.pullY)
+        }
         if (held().isEmpty()) InputSender.hover()
     }
 

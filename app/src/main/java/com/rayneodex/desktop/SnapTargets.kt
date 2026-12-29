@@ -107,6 +107,8 @@ object SnapTargets {
     /** Il bersaglio per un puntatore in [x],[y]; [held] = quello a cui è già agganciato, che si lascia meno volentieri, ma solo a mano quasi
      *  ferma: [speed] = gradi al secondo. «Più facile da sganciarsi» (l'utente, 2026-12-29). */
     fun pick(list: List<Box>, x: Float, y: Float, held: Box?, level: Int = STRONG, speed: Float = 0f): Box? {
+        // in viaggio non si aggancia niente: attraversando le icone il puntatore veniva tirato da una all'altra
+        if (level < STRONG && speed > GOING) return null
         val hold = ((GOING - speed) / (GOING - STILL)).coerceIn(0f, 1f)
         var best: Box? = null
         var bestScore = Float.MAX_VALUE

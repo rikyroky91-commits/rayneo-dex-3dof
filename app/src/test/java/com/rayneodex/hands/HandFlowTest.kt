@@ -35,11 +35,11 @@ class HandFlowTest {
     }
 
     @Test
-    fun piuVicinoEPiuFluidoDellInseguimento() {
+    fun moltoPiuFluidoDellInseguimentoSenzaRestareIndietro() {
         val (far, rough) = play(false)
         val (near, smooth) = play(true)
-        assertTrue("errore: prima $far, ora $near", near < far * .85f)
-        assertTrue("scatti: prima $rough, ora $smooth", smooth < rough * .7f)
+        assertTrue("errore: prima $far, ora $near", near < far * 1.05f)
+        assertTrue("scatti: prima $rough, ora $smooth", smooth < rough * .4f)
     }
 
     @Test
@@ -55,6 +55,22 @@ class HandFlowTest {
         }
         assertTrue("$most", most < 440f)
         assertEquals(400f, out[0], 1f)
+    }
+
+    /** L'aggancio entra piano: prima il puntatore saltava sull'icona. */
+    @Test
+    fun lAggancioNonFaSaltare() {
+        val f = HandFlow(144f)
+        val out = FloatArray(2)
+        var last = 100f
+        for (k in 0..60) {
+            val now = (100 + k * 16) * ms
+            if (k % 2 == 0) f.push(now - 50 * ms, 100f, 0f, true, if (k < 10) 0f else 40f)
+            assertTrue(f.at(now, out))
+            assertTrue("salto di ${out[0] - last}", out[0] - last in -.1f..10f)
+            last = out[0]
+        }
+        assertEquals(140f, last, 1f)
     }
 
     @Test

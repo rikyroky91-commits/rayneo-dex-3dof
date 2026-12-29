@@ -11,8 +11,11 @@ import kotlin.math.hypot
  * Solo conti, niente Android. Angoli negli assi degli schermi: destra e su positivi.
  */
 class HandMouse {
-    private val smooth = HandLead()
+    // prima filtrava a 0,5 Hz sotto gli 11 gradi al secondo e poi recuperava di colpo: la mano partiva, il puntatore no, e poi saltava
+    private val smooth = HandLead(slow = 4f, quick = 0.2f, lead = 0f, calm = 2f)
     private val now = FloatArray(3)
+    private val raw = FloatArray(3)
+    private val rawWas = FloatArray(3)
     private val was = FloatArray(3)
     private var heading: FloatArray? = null
     private var tracking = false
@@ -57,8 +60,13 @@ class HandMouse {
      */
     fun move(rot: FloatArray, spot: Int, x: Float, y: Float, depth: Float, turn: Int, front: Boolean, t: Long, gain: Float, frozen: Boolean, touching: Boolean = false) {
         val h = heading ?: PhoneTurn.forward(rot, spot)?.also { heading = it } ?: return
-        PhoneTurn.toDevice(x, y, 1f, turn, front, now)
-        if (!tracking || t - lastT !in 1..250_000_000L || (0..2).any { abs(now[it] - was[it]) > 0.3f }) {
+        PhoneTurn.toDevice(x, y, 1f, turn, front, raw)
+        // Le immagini le leggono due reti a turno, e ognuna mette la mano 2-4 mm più in qua o più in là: il puntatore faceva avanti e indietro a ogni
+        // immagine («troppi scatti», 2026-12-29). La media di due letture di fila lo toglie del tutto, e vale per l'istante in mezzo ([HandInput.One.at]).
+        val fresh = !tracking || t - lastT !in 1..250_000_000L || (0..2).any { abs(raw[it] - rawWas[it]) > 0.3f }
+        for (i in 0..2) now[i] = if (fresh) raw[i] else (raw[i] + rawWas[i]) / 2
+        raw.copyInto(rawWas)
+        if (fresh) {
             tracking = true
             lastT = t
             z = depth
@@ -88,9 +96,10 @@ class HandMouse {
         val dy = ny - outY
         outX = nx; outY = ny
         // piano = preciso, in fretta = lontano. Mirando basta poco: all'icona accanto si arriva con 1 cm, prima 1,7 («devo spostare tanto la mano», 2026-12-29)
-        val v = hypot(dx, dy) / dt
+        // la velocità è quella dell'ultimo decimo di secondo: con quella del singolo passo il guadagno cambiava a ogni immagine
+        speed += (hypot(dx, dy) / dt - speed) * (dt / 0.1f).coerceAtMost(1f)
+        val v = speed
         val k = gain * if (touching) 0.55f + 1.25f * ((v - 8f) / 70f).coerceIn(0f, 1f) else 0.9f + 1.3f * ((v - 4f) / 30f).coerceIn(0f, 1f)
-        speed += (v - speed) * (dt / 0.1f).coerceAtMost(1f)
         if (frozen) return
         yaw += dx * k
         pitch += dy * k
