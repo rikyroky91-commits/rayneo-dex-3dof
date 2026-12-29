@@ -457,8 +457,11 @@ perde l'immedesimazione», e i riflessi dello schermo in tutto l'ambiente. Il re
   che sporge dallo schermo verrebbe coperto.
 - **Misurare**: `tools/stanza/misura.html` da un server locale, anche sul telefono con `adb reverse`; `?confronta=1` conta i punti cambiati rispetto a un `vecchio.frag` messo nella radice (non va nella repo), `?pezzi=1`
   dice quanto pesa ogni parte del calcolo. In 3D sul PC (Intel), millesimi per fotogramma: 20,9 → 8,3 guardando lo schermo, 15,2 → 9,9 di lato, 19,0 → 11,1 verso il basso.
-  Sul telefono in piena velocità: 7,1 → 3,1, 5,6 → 4,5, 6,9 → 4,9. **Quindi la potenza basta: il freno è la frequenza**, che col disegno a scatti restava a 356 MHz su 980. `FrameBoost` dice ad Android
-  la scadenza e il tempo impiegato (solo a stanza accesa) e scrive nel registro «stanza: … al secondo, grafica … ms». Frequenza dal PC: `/sys/kernel/gpu/gpu_clock`.
+  Sul telefono in piena velocità: 7,1 → 3,1, 5,6 → 4,5, 6,9 → 4,9.
+- **I 49 fotogrammi al secondo non erano il disegno**: ne saltava uno su sette solo guardando di lato, sullo schermo del telefono. `CinemaSpatial` passava a `LateDraw` la frequenza della modalità (120 Hz) mentre
+  lo schermo ne mostrava 60: con «Risposta più pronta» spenta 60 pieni; su uno schermo virtuale a 60 Hz 0 saltati su 127 e 20 ms da pronto a visto. Gli occhiali vanno solo a 60 Hz: lì il difetto non era previsto,
+  da confermare. Ora si usa `Display.refreshRate`. **Per provare il Cinema dal PC: `--ei display <id di RayNeoDesk>`**, non 0. Tempi per fotogramma: `dumpsys SurfaceFlinger --latency "[BBQ] RayNeoRoom#…"`.
+  La scheda grafica resta a 356 MHz su 980 perché a 60 al secondo le basta; `PerformanceHintManager` non la muove (provato, tolto). `FrameMeter` scrive nel registro «stanza: … al secondo, grafica … ms».
   Provato e scartato: saltare le forme alle spalle (83.000 triangoli su 98.000 stanno davanti).
 - **Limiti da dire all'utente**: gli occhiali coprono ~41° di larghezza, quindi la stanza si scopre girando la testa; gli oggetti si prendono a distanza col puntatore.
 - **Da provare**: fotogrammi e calore, copia con i bordi lisci, grandezza dello schermo (28° di serie nella stanza), forza del lancio, HDR nel Cinema col salotto acceso.

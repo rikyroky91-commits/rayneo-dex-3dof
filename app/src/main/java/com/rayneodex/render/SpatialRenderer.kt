@@ -105,7 +105,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var pop = 0f
     private var uCursorGrab = -1
     private var room: RoomScene? = null
-    private var boost: FrameBoost? = null
+    private var meter: FrameMeter? = null
     private val intro = RoomIntro()
     private var introAt = 0L
 
@@ -146,8 +146,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelWide = GLES30.glGetUniformLocation(panelProgram, "uWide")
         room?.stop()
         room = null
-        boost?.close()
-        boost = null
+        meter = null
         capture = null // i vecchi oggetti OpenGL sono spariti col contesto
         synchronized(surfaceLock) { releaseLocked() }
         meshPanelDeg = -1f
@@ -223,10 +222,10 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         intro.step(wantRoom, room?.loaded ?: 1f, Prefs.panelDeg, ((tick - introAt) / 1e9f).coerceIn(0f, 0.1f))
         introAt = tick
         val scene = room?.takeIf { intro.visible }
-        if (scene == null) { room?.let { it.free(); room = null }; boost?.free(); boost = null }
+        if (scene == null) { room?.let { it.free(); room = null }; meter?.free(); meter = null }
         list.firstOrNull { it.screen === DesktopSession.active }?.let { scene?.watch(it.texture, it.texMatrix) }
         val inside = scene?.begin(viewWidth, viewHeight) == true
-        if (inside) (boost ?: FrameBoost(context, refreshHz).also { boost = it }).begin()
+        if (inside) (meter ?: FrameMeter().also { meter = it }).begin()
 
         if (!inside) {
             GLES30.glClearColor(0f, 0f, 0f, 1f)
@@ -255,7 +254,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             GLES30.glViewport(0, 0, viewWidth, viewHeight)
             Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
             drawScreens(list, 0, if (inside) scene else null)
-            if (inside) { scene?.end(); boost?.end(false) }
+            if (inside) { scene?.end(); meter?.end() }
             return
         }
         for (side in 0..1) {
@@ -266,7 +265,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             Matrix.multiplyMM(mvp, 0, eyeProj, 0, eyeView, 0)
             drawScreens(list, side, if (inside) scene else null)
         }
-        if (inside) { scene?.end(); boost?.end(false) }
+        if (inside) { scene?.end(); meter?.end() }
     }
 
     private fun wantsDepth(p: Panel): Boolean {
@@ -599,7 +598,6 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             engine?.stop()
             engine = null
             room?.stop()
-            boost?.close()
             releaseLocked()
         }
     }

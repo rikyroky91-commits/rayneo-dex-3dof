@@ -57,7 +57,8 @@ object CinemaSpatial {
         Log.i("RayNeoDesk", "cinema in 3DoF sul display $display: $r")
         if (r != "ok") return@post
         width = w; height = h
-        hz = try { Prefs.app?.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(display)?.mode?.refreshRate } catch (_: Throwable) { null } ?: 60f
+        // non quella della modalità: il telefono può stare a 120 Hz e mostrare 60 fotogrammi, e il disegno ritardato sbaglierebbe turno (2026-12-29)
+        hz = try { Prefs.app?.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(display)?.refreshRate } catch (_: Throwable) { null } ?: 60f
         synchronized(now) { fresh = true; frames = 0; moves = 0; snap.reset() }
         drivenAt = 0L
         displayId = display
