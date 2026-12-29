@@ -35,7 +35,7 @@ class HandMouse {
         private set
     var up = 0f
         private set
-    /** Gradi al secondo del puntatore, anche mentre è tenuto fermo. */
+    /** Gradi al secondo della mano, prima di [move] «gain»: non dipende dalla velocità scelta, e vale anche a puntatore fermo. */
     var speed = 0f
         private set
 
@@ -53,8 +53,9 @@ class HandMouse {
     /**
      * [x],[y] = nocche nell'immagine girata di [turn], in frazioni della distanza; [depth] = distanza in metri.
      * [frozen] = le dita si stanno chiudendo: la mano si segue ma il puntatore resta sul bersaglio.
+     * [touching] = dita chiuse: si trascina piano, perché pizzicando la mano si sposta sempre un po' e un clic non deve diventare un trascinamento.
      */
-    fun move(rot: FloatArray, spot: Int, x: Float, y: Float, depth: Float, turn: Int, front: Boolean, t: Long, gain: Float, frozen: Boolean) {
+    fun move(rot: FloatArray, spot: Int, x: Float, y: Float, depth: Float, turn: Int, front: Boolean, t: Long, gain: Float, frozen: Boolean, touching: Boolean = false) {
         val h = heading ?: PhoneTurn.forward(rot, spot)?.also { heading = it } ?: return
         PhoneTurn.toDevice(x, y, 1f, turn, front, now)
         if (!tracking || t - lastT !in 1..250_000_000L || (0..2).any { abs(now[it] - was[it]) > 0.3f }) {
@@ -86,9 +87,10 @@ class HandMouse {
         val dx = nx - outX
         val dy = ny - outY
         outX = nx; outY = ny
-        // piano = preciso, in fretta = lontano
-        val k = gain * (0.55f + 1.25f * ((hypot(dx, dy) / dt - 8f) / 70f).coerceIn(0f, 1f))
-        speed += (hypot(dx, dy) * k / dt - speed) * (dt / 0.1f).coerceAtMost(1f)
+        // piano = preciso, in fretta = lontano. Mirando basta poco: all'icona accanto si arriva con 1 cm, prima 1,7 («devo spostare tanto la mano», 2026-12-29)
+        val v = hypot(dx, dy) / dt
+        val k = gain * if (touching) 0.55f + 1.25f * ((v - 8f) / 70f).coerceIn(0f, 1f) else 0.9f + 1.3f * ((v - 4f) / 30f).coerceIn(0f, 1f)
+        speed += (v - speed) * (dt / 0.1f).coerceAtMost(1f)
         if (frozen) return
         yaw += dx * k
         pitch += dy * k

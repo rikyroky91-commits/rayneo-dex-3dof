@@ -722,5 +722,5 @@ The pointer goes where you look.	El puntero va a donde miras.
 Volume − = click · Volume + = right click, held = menu	Volumen − = clic · Volumen + = clic derecho, mantenido = menú
 Walk log	Registro de la caminata
 While you walk, the app writes the sensor numbers to a file on your phone, to improve the maths later. No images, no place names, and nothing is sent. Only the last two walks are kept.	Mientras caminas, la app escribe los números de los sensores en un archivo del teléfono, para mejorar los cálculos más adelante. Sin imágenes ni nombres de lugares, y no se envía nada. Solo se conservan las dos últimas caminatas.
-With your hands\n(hold them in front of your chest and pinch)	Con las manos\n(delante del pecho, pellizcando)
-With your head\n(the pointer goes where you look, Volume − clicks)	Con la cabeza\n(el puntero va donde miras, Volumen − hace clic)
+Hands while walking	Manos al caminar
+With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks.	Con el 6DoF caminando en el pecho, las manos se activan solas. Apagado: el puntero va donde miras y Volumen − hace clic.

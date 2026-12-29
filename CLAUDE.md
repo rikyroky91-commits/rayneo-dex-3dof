@@ -389,6 +389,9 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   `screenrecord --display-id` degli occhiali; il touchpad si guida con `input -d 0 swipe` (1,36 px per px a 400 px/s) e `draganddrop`.
 - **Aggancio meno forte** (`Prefs.snapLevel`, chiesto dall'utente): di serie «leggero» (14 px dal bordo, dentro all'icona ci si muove a metà velocità).
 - **Non aprire finestre né installare mentre l'utente prova**: controllare prima il registro («mano in ...», viso) e chiedere.
+- **Aggancio più morbido** (chiesto dall'utente il 2026-12-29: «devo spostare tanto la mano», «più facile da disagganciarsi»): si sommavano puntatore lento nei movimenti piccoli, metà velocità dentro
+  all'icona e 26 px di presa oltre il bordo. Ora si arriva prima (`HandMouse`), verso il bordo il puntatore segue la mano e la presa svanisce se la mano si muove (`SnapTargets.pick`, `speed`). In simulazione: icona
+  accanto con 1,0 cm invece di 1,7, quarta con 3,6 invece di 5,6, da fermo stabile. A dita chiuse (`touching`) resta la velocità di prima: pizzicando la mano si sposta, e un clic diventerebbe un trascinamento.
 - **Mani visibili** (`HandGhost`, `HandShape`, `Prefs.showHands`): sagoma attorno al puntatore, non al posto vero. La prima versione, fedele ai 21 punti, all'utente non
   piaceva («bruttissime»): dita affusolate su curve continue, palmo arrotondato, contorno sottile, polso che sfuma. Azzurra = pizzico, verde = scorre,
   arancio = gesto in corso. Nel Cinema non c'è (lì il disegno OpenGL non si vede).
@@ -530,8 +533,8 @@ serve una fonte vera. **La webcam del PC è stata scartata dall'utente (2026-12-
     34/41 → 5/11. Non rimediabile: la mappa di ARCore che scivola (1 cm/s → 18 cm). La leva telefono-collo si impara (`Lever`); se ARCore riparte si riprende da dove si era (`BodyWalk.again`).
   - ARCore che fallisce tre volte: le mani passano alla camera normale, si riprova dopo 30 s e poi sempre più di rado. A caldo la camera si riapre a 30. Avvisi negli occhiali: `WalkCoach` → `HoloDesk.note`.
 - **Prima sessione vera di ARCore** (2026-12-29, v0.1.136, telefono nel taschino, senza occhiali): stanza vista al 99%, spostamento seguito, ritardo 63-77 ms, ricentro da fermo riuscito 2 volte su 2. «Non riconosce
-  le mani»: «Al petto» le prometteva ma non le accendeva (serviva prima «Mani»). Ora chiede «Con le mani / Con la testa» (`chooseWalkControl`). Le mani insieme ad ARCore (640x480 a 30) non sono ancora mai state viste
-  dal vivo. Via adb: `RECORD --ez cammina true --ez conlemani true`.
+  le mani»: «Al petto» le prometteva ma non le accendeva (serviva prima «Mani»). Ora si accendono da sole (chiesto dall'utente); chi preferisce testa e tasti volume: «Mani mentre
+  cammini» (`Prefs.walkHands`). Mani insieme ad ARCore (640x480 a 30) provate dall'utente: funzionano, 28 immagini al secondo, 44 ms, mano a 11-17 cm e spesso al bordo dell'immagine.
 - **Telefono in tasca** (chiesto dall'utente; `pose/PocketWalk`, `PocketSense`, tessera «6DoF in tasca», pagina Schermi): niente camera. Accelerometri degli occhiali, con la velocità azzerata quando la gamba
   si ferma (passo) o la testa è quieta. In simulazione ~10 cm di errore a spostamento (90%: 20), ~30 dopo una prova intera, massimo 53-96; senza, 80. Non vede chi si sporge da fermo né l'altezza; le mani no. Il
   modo di camminare simulato l'ha ipotizzato Claude: il numero vero lo dirà il diario.

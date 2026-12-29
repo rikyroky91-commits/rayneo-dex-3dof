@@ -130,6 +130,8 @@ object Prefs {
     @Volatile var wristSpeed = 1f
     /** Mira assistita (desktop/SnapTargets): 0 = spenta, 1 = leggera, 2 = forte. */
     @Volatile var snapLevel = 1
+    /** Con «6DoF camminando» al petto si accendono anche le mani. */
+    @Volatile var walkHands = true
     /** Sagoma delle mani negli occhiali (render/HandGhost). */
     @Volatile var showHands = true
     /** Dove sta il telefono per mani e 6DoF (hands/CameraSpot); -1 = non ancora scelto. */
@@ -216,6 +218,7 @@ object Prefs {
         wristScroll = p.getBoolean("wristScroll", wristScroll)
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
         snapLevel = p.getInt("snapLevel", snapLevel).coerceIn(0, 2)
+        walkHands = p.getBoolean("walkHands", walkHands)
         showHands = p.getBoolean("showHands", showHands)
         phoneInHand = p.getBoolean("phoneInHand", phoneInHand)
         cameraSpot = p.getInt("cameraSpot", cameraSpot).coerceIn(-1, 2)
@@ -279,6 +282,7 @@ object Prefs {
             ?.putBoolean("wristScroll", wristScroll)
             ?.putFloat("wristSpeed", wristSpeed)
             ?.putInt("snapLevel", snapLevel)
+            ?.putBoolean("walkHands", walkHands)
             ?.putBoolean("showHands", showHands)
             ?.putInt("video3d", video3d)
             ?.putInt("depth3d", depth3d)

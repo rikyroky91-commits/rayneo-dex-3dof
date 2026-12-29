@@ -86,10 +86,38 @@ class HandMouseTest {
         assertNull(SnapTargets.pick(all, 80f, 130f, null, SnapTargets.LIGHT))
         assertSame(a, SnapTargets.pick(all, 92f, 130f, null, SnapTargets.LIGHT))
         assertSame(b, SnapTargets.pick(all, 185f, 130f, a, SnapTargets.LIGHT))
-        assertEquals(140f, a.x(150f, SnapTargets.LIGHT), 0f); assertEquals(112f, a.x(60f, SnapTargets.LIGHT), 0f)
+        assertEquals(145.6f, a.x(150f, SnapTargets.LIGHT), .1f); assertEquals(106f, a.x(60f, SnapTargets.LIGHT), 0f)
+        // verso il bordo segue la mano: né strappi né punti morti
+        var last = a.x(100f, SnapTargets.LIGHT)
+        for (p in 101..154) { val now = a.x(p.toFloat(), SnapTargets.LIGHT); assertTrue("$p", now - last in 0f..2f); last = now }
+        // mano ferma: l'icona trattiene; se si sposta davvero lascia andare
+        assertSame(a, SnapTargets.pick(listOf(a), 178f, 130f, a, SnapTargets.LIGHT))
+        assertNull(SnapTargets.pick(listOf(a), 178f, 130f, a, SnapTargets.LIGHT, 25f))
         // una riga larga aggancia solo in verticale
         val row = Box(0f, 300f, 900f, 360f)
         assertEquals(500f, row.x(500f), 0f); assertEquals(330f, row.y(310f), 0f)
+    }
+
+    /** Gradi fatti dal puntatore spostando la mano di [cm] in [secs], a 28 immagini al secondo come al petto. */
+    private fun reach(cm: Float, secs: Float, touching: Boolean): Float {
+        val r = phone(doubleArrayOf(0.0, -1.0, 0.0), 0.0)
+        val m = HandMouse()
+        m.put(0f, 0f)
+        for (i in 0..56) {
+            val u = (i / 28f / secs).coerceAtMost(1f)
+            val x = cm / 100f * u * u * u * (10f - 15f * u + 6f * u * u) / 0.3f
+            m.move(r, CameraSpot.FRONT, x, 0f, 0.3f, 0, true, 1 + i * 35_700_000L, 1f, false, touching)
+        }
+        return kotlin.math.abs(m.yaw)
+    }
+
+    @Test
+    fun conPocaManoSiArrivaAllIconaAccanto() {
+        val aim = reach(1.5f, 0.5f, false)
+        assertTrue("mirando $aim", aim > 2.8f)
+        // a dita chiuse resta lento: un clic non deve diventare un trascinamento
+        val drag = reach(1.5f, 0.5f, true)
+        assertTrue("trascinando $drag", drag < aim * 0.75f && drag > 1f)
     }
 
     @Test

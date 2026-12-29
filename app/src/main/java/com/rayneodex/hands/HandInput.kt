@@ -345,7 +345,7 @@ object HandInput {
         val was = o.pose.pinched
         val z = HandAim.depth(h.world, h.px, focal)
         // alzando la mano, o spostandola in fretta, non si clicca
-        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > (if (o.pose.calm) CALM_NS else SETTLE_NS) && (!Prefs.handMouse || o.mouse.speed < 40f),
+        o.pose.update(h.world, t, o.x * z, o.y * z, t - o.since > (if (o.pose.calm) CALM_NS else SETTLE_NS) && (!Prefs.handMouse || o.mouse.speed < 38f),
             kotlin.math.hypot(h.px[8] - h.px[16], h.px[9] - h.px[17]) * z / focal)
         if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         record?.add(h, o.pose, t)
@@ -491,7 +491,7 @@ object HandInput {
         val head = Prefs.headAim && lead == null && !glued()
         val kx = knuckles(h, 0) / focal
         val ky = knuckles(h, 1) / focal
-        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state != WristScroll.State.NONE || (head && !o.touch.down))
+        m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, o.pose.closing || pressed || o.wrist.state != WristScroll.State.NONE || (head && !o.touch.down), o.touch.down)
         val gaze = PoseHub.angles() ?: CENTER
         if (calibrating) {
             advise(tr("Mano vista", "Hand found"))
@@ -645,7 +645,7 @@ object HandInput {
                 if (o.screen !== screen) o.touch.release()
                 o.screen = screen
                 // mira assistita; con le dita che si chiudono il bersaglio è già scelto
-                if (!o.pose.closing) o.snap = if (cinema) null else SnapTargets.at(screen.displayId, x, y, o.snap)
+                if (!o.pose.closing) o.snap = if (cinema) null else SnapTargets.at(screen.displayId, x, y, o.snap, o.mouse.speed)
                 val s = o.snap
                 if (!o.pose.closing) o.touch.hover(s?.x(x, Prefs.snapLevel) ?: x, s?.y(y, Prefs.snapLevel) ?: y, t)
             }
