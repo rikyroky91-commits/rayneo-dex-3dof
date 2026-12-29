@@ -60,13 +60,13 @@ and [every feature below says whether it has been tried on real glasses](#what-h
 
 | | |
 |---|---|
-| 🤏 **Use your hands** | No mouse, no keyboard, nothing to hold. Point at a window through the lenses and pinch to touch it. A V sign opens the context menu, three fingers go back, two hands zoom, and a keyboard appears in the glasses when you touch a text field. The phone tracks you with its front or rear camera, upright or sideways, on a stand or in your chest pocket. |
+| 🤏 **Use your hands** | No mouse, no keyboard, nothing to hold. Your head carries the pointer, your hand fine-tunes it, and a pinch clicks, drags or scrolls. The pointer is drawn to the nearest button, as strongly as you like. A V sign opens the context menu, three fingers go back, two hands zoom, and a keyboard appears in the glasses when you touch a text field. The phone tracks you with its front or rear camera, upright or sideways, on a stand or on your chest. A spoken **pinch test** in Settings tells you how many of your pinches it catches, no glasses needed. |
 | ☰ **A dashboard like a VR headset's** | Hold a fist for a second, tap with four fingers, press ☰ in the taskbar or Win + H. All your apps with the recent ones first, quick settings and sliders on the right, open windows at the bottom. A smaller one floats over films in Cinema. |
 | 🖱️ **A real mouse and keyboard** | Plug them in or pair them and the desk behaves like a PC: Win + arrows snaps, Alt + Tab switches, Win + E opens files, Win + D shows the desktop. In games the mouse can be captured, as on Windows. |
 | 🔎 **A 2K desktop** | 2560 × 1440 by default, drawn with a sharper filter. 900p, 1080p and 4K are in Settings. |
 | 🕹️ **The phone as a gamepad** | Hold it sideways: sticks that start where your thumbs land, triggers, buttons, and gyro aiming. Games see a real controller. |
 | 🪑 **Lean in** | Seated 6DoF, now combining the camera with the glasses' motion sensor for less lag: move closer or to the side and the screens stay put. The glasses have no camera, so the phone's finds your face. |
-| 🚶 **Walk around it** | Wear the phone on your chest, rear camera facing out, and take a few steps: the screens stay where they are in the room, and come along if you go too far. Position comes from Google's ARCore, rotation from the glasses. Works together with your hands. Or keep the phone in your pocket: no camera, it counts your steps from the motion sensors, so it is rougher (it can be off by half a metre). **Neither has been tried on a real phone yet.** |
+| 🚶 **Walk around it** | Wear the phone on your chest, rear camera facing out, and take a few steps: the screens stay where they are in the room, and come along if you go too far. Position comes from Google's ARCore, rotation from the glasses. Works together with your hands. Or keep the phone in your pocket: no camera, it counts your steps from the motion sensors, so it is rougher (it can be off by half a metre). **Both have only been tried briefly, without the glasses.** With the phone on your chest the camera sees a narrower view in this mode, so keep your hand near the middle. |
 | 🧭 **Point with your head** | Phone on you and hands off? The pointer goes where you look. Volume − clicks, held it drags; Volume + is the right click, held it opens the dashboard. Move a mouse or a ring that acts as one and it takes over. |
 | 🌌 **A room for your films** | Put a video in full screen and it moves to Cinema by itself, in a dark room lit by the colours of the film. |
 | 🧊 **Turn 2D into 3D** | A neural network on the phone gives depth to the whole desktop: videos, photos, games. Side-by-side and top-bottom 3D films work too. |
@@ -130,8 +130,8 @@ Tap **Stop** or close the app. The virtual screens go away and open apps return 
 
 Write from the app, at the bottom of the **Guide**, or [open an issue](https://github.com/rikyroky91-commits/rayneo-dex-3dof/issues) with your phone, glasses and app version.
 The guided test ends with a report you can share: it helps a lot, above all with XREAL glasses.
-If this version gives you trouble, [v0.1.114](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/tag/v0.1.114) is the previous one,
-without the new look and the tutorial: uninstall the app before going back to it.
+If this version gives you trouble, [v0.1.128](https://github.com/rikyroky91-commits/rayneo-dex-3dof/releases/tag/v0.1.128) is the previous one:
+uninstall the app before going back to it.
 
 ## What has been tested
 
@@ -141,10 +141,11 @@ without the new look and the tutorial: uninstall the app before going back to it
 | ✅ **On the phone** | Windows, snapping and tiling, keyboard, touchpad, volume keys, scroll and zoom gestures and controller buttons (both simulated) |
 | ⚠️ **Still being judged** | How HDR looks in Cinema, protected streams while fixed in space, slow drift over long sessions, back-tap click, real games, the guided test |
 | 🧪 **In early trials** | Everything under [New in this version](#new-in-this-version): some parts tried briefly on the glasses, others not yet |
+| ✋ **On the phone, without the glasses** | Hands with the phone on the chest: in one guided test, 10 quick pinches out of 12 and no false clicks in 12 seconds of moving. Long pinches kept breaking; the fix is in this version but not yet tried live. Walk-around position with ARCore: one short session |
 | 💻 **Only on an Android 17 emulator** | The new dashboard, the 2K desktop, real mouse and keyboard shortcuts, the phone as a gamepad (without gyro) |
-| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge, the new hand and 6DoF filters, walk-around 6DoF on your chest or in your pocket and pointing with your head (tested only with simulated walks, in the automated tests and on an emulator) |
+| ❓ **Never tried on real hardware** | XREAL glasses, dragging inside web pages after the latest fix, the 3D lounge in the glasses, head and hand moving the pointer together, walk-around 6DoF while wearing the glasses |
 
-**Known limits.** The glasses run at 60 Hz from the phone. HDR and protected video cannot appear on the virtual desktop, only in Cinema.
+**Known limits.** The glasses run at 60 Hz in HDR and 120 Hz otherwise. On the S26+ switching them to 3D leaves them black: the phone does not offer that mode. HDR and protected video cannot appear on the virtual desktop, only in Cinema.
 Netflix and similar cannot be converted to 3D by the app.
 
 <details>

@@ -427,6 +427,7 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
     suonare: ora aspetta e avvisa, `Cues.lost`). La presa tenuta però si spezzava di continuo: vicino alla camera la rete prende le sole **dita per una seconda mano**, metà più piccola e nello stesso punto, e le due si
     alternavano. `GhostHands` le scarta e svuota la rete che le segue (`Lane.flush`); registro: «fantasmi N». Ripassando la prova: una presa sola invece di tre, i 10 colpetti restano. **Dal vivo ancora no.**
   - «Al bordo» 64% era quasi sempre il solo **polso**: le dita erano fuori nello 0-1%. Avviso «al centro» e rilascio della presa ora guardano le dita (`Hand.cut`). Le soglie di `HandPose` non sono state toccate.
+- **Unito a `main` il 2026-12-29** su richiesta dell'utente: il ramo `salotto-veloce` (dalla 0.1.128). Nel README cosa è provato e cosa no; versione precedente indicata: v0.1.128.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
   0.1.140. `Glide` resta per la sagoma della mano.

@@ -283,7 +283,7 @@ class PagesTest {
         HoloDesk.slides = menus.slides()
         HoloDesk.dockStart = menus.dockStart()
         HoloDesk.dockEnd = menus.dockEnd()
-        val names = listOf("Chrome", "YouTube", "Archivio", "Galleria", "Gmail", "Impostazioni", "GeForce NOW", "Calcolatrice", "Calendario", "Fotocamera", "Microsoft Outlook", "Netflix", "Note", "Orologio", "Prime Video", "Spotify", "Telegram", "Moonlight", "WhatsApp", "Xbox").map { com.rayneodex.tr(it, mapOf("Archivio" to "Files", "Galleria" to "Gallery", "Impostazioni" to "Settings", "Calcolatrice" to "Calculator", "Calendario" to "Calendar", "Fotocamera" to "Camera", "Note" to "Notes", "Orologio" to "Clock")[it] ?: it) }
+        val names = listOf("Chrome", "YouTube", "Archivio", "Galleria", "Gmail", "Impostazioni", "Google Maps", "Calcolatrice", "Calendario", "Fotocamera", "Google Calendar", "Netflix", "Note", "Orologio", "Prime Video", "Spotify", "Telegram", "Google Keep", "WhatsApp", "Xbox").map { com.rayneodex.tr(it, mapOf("Archivio" to "Files", "Galleria" to "Gallery", "Impostazioni" to "Settings", "Calcolatrice" to "Calculator", "Calendario" to "Calendar", "Fotocamera" to "Camera", "Note" to "Notes", "Orologio" to "Clock")[it] ?: it) }
         val apps = names.mapIndexed { i, n ->
             val icon = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
             Canvas(icon).drawRoundRect(0f, 0f, 144f, 144f, 44f, 44f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.HSVToColor(floatArrayOf(i * 47f % 360, 0.6f, 0.85f)) })
