@@ -297,29 +297,39 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     private fun drawScreens(list: List<Panel>, side: Int, scene: RoomScene?) {
-        scene?.room(mvp, eye, intro.deg, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT, HdrVeil.wide)
+        scene?.screensFirst()
         // gli schermi stanno attorno a quello centrale, ognuno rivolto verso gli occhi
         val stepX = Place.stepX(intro.deg)
         val stepY = Place.stepY(intro.deg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
         val active = DesktopSession.active
         val alone = DesktopWindows.isFullscreen(active.displayId)
-        for (p in list) {
-            if (alone && p.screen !== active) continue
+        fun turnTo(p: Panel) {
             val place = p.screen.place
             Matrix.setRotateM(model, 0, -place.col * stepX, 0f, 1f, 0f)
             if (place.row != 0) Matrix.rotateM(model, 0, place.row * stepY, 1f, 0f, 0f)
             Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
+        }
+        for (p in list) {
+            if (alone && p.screen !== active) continue
+            turnTo(p)
             // un video 3D ha due immagini in una: ogni occhio vede la sua (senza 3D negli occhiali, solo la sinistra)
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
             pop = if (p.depth != 0 && wantsDepth(p)) DepthMap.STRENGTH[Prefs.depth3d] * (if (side == 0) 0.5f else -0.5f) else 0f
-            if (scene != null) {
-                // la cornice: lo stesso schermo, nero, appena più grande e più indietro
-                panelMvp.copyInto(mvpKept)
-                Matrix.scaleM(panelMvp, 0, 1.0165f, 1.024f, 1.004f)
-                drawPanel(p, true)
-                mvpKept.copyInto(panelMvp)
-            }
             drawPanel(p)
+            if (scene != null) {
+                // la cornice: lo stesso schermo, nero, appena più grande e più indietro; si calcola solo il bordo che sporge
+                Matrix.scaleM(panelMvp, 0, 1.0165f, 1.024f, 1.004f)
+                pop = 0f
+                scene.frame(true)
+                drawPanel(p, true)
+                scene.frame(false)
+            }
+        }
+        scene?.room(mvp, eye, intro.deg, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT, HdrVeil.wide)
+        // mani e puntatore dopo la stanza: possono sporgere dal bordo dello schermo
+        for (p in list) {
+            if (alone && p.screen !== active) continue
+            turnTo(p)
             val hand = roam == null
             if (hand && !HoloDesk.takes && !HoloDesk.blocking) for ((i, g) in hands.ghosts.withIndex()) {
                 val at = g.shape?.at
@@ -335,8 +345,6 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         room?.strip(mvp, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
         drawHolo()
     }
-
-    private val mvpKept = FloatArray(16)
 
     /** Mano o puntatore fuori dagli schermi, in giro per la stanza: destra, alto (gradi), distanza (metri), 1 = tiene qualcosa. */
     private fun drawRoaming(r: FloatArray) {

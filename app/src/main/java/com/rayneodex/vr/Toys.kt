@@ -57,6 +57,27 @@ class Toys(solids: List<FloatArray>, shapes: List<FloatArray>) {
     }
 
     @Synchronized
+    /** Per le ombre: centro e raggio di ogni oggetto in [each] (4 numeri l'uno), e in [all] la sfera che le contiene tutte, col raggio al quadrato. */
+    fun shadows(each: FloatArray, all: FloatArray) {
+        each.fill(0f)
+        val lo = floatArrayOf(1e9f, 1e9f, 1e9f); val hi = floatArrayOf(-1e9f, -1e9f, -1e9f)
+        for ((i, o) in toys.withIndex()) {
+            val w = maxOf(o.r, o.half) * 0.9f
+            for (k in 0..2) {
+                each[i * 4 + k] = o.pos[k]
+                lo[k] = minOf(lo[k], o.pos[k] - w * SHADOW); hi[k] = maxOf(hi[k], o.pos[k] + w * SHADOW)
+            }
+            each[i * 4 + 3] = w
+        }
+        for (k in 0..2) all[k] = (lo[k] + hi[k]) / 2
+        var far = 0f
+        for (i in toys.indices) {
+            val x = each[i * 4] - all[0]; val y = each[i * 4 + 1] - all[1]; val z = each[i * 4 + 2] - all[2]
+            far = maxOf(far, kotlin.math.sqrt(x * x + y * y + z * z) + each[i * 4 + 3] * SHADOW)
+        }
+        all[3] = far * far
+    }
+
     fun screen(halfW: Float, halfH: Float) {
         screen[0] = -halfW; screen[3] = halfW; screen[1] = -halfH; screen[4] = halfH
     }
@@ -324,6 +345,8 @@ class Toys(solids: List<FloatArray>, shapes: List<FloatArray>) {
     }
 
     companion object {
+        /** Fin dove arriva l'ombra di un oggetto, in raggi: come il 30 (al quadrato) di stanza.frag. */
+        const val SHADOW = 5.4773f
         const val CAN = 0
         const val MUG = 1
         const val DONUT = 2

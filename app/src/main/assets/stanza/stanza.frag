@@ -15,8 +15,8 @@ uniform float uImageW;
 uniform vec3 uEye;
 uniform vec4 uRect;            // schermo: centro y, z, mezza larghezza, mezza altezza
 uniform vec4 uBlock[6];        // tre scatole che coprono i riflessi: min, max
-uniform vec4 uThing[6];        // oggetti: centro e raggio, per le ombre
-uniform float uThings;
+uniform vec4 uThing[6];        // oggetti: centro e raggio, per le ombre; raggio 0 = non c'è
+uniform vec4 uNear;            // sfera che contiene tutte le loro ombre: fuori di lì non si calcolano
 uniform float uLamp;
 uniform float uBright;         // quanta luce fa lo schermo
 uniform float uObject;
@@ -37,6 +37,7 @@ const vec3 PROBE = vec3(0.0, -0.2, -1.3);
 const float PI = 3.14159265;
 
 vec3 dec(vec3 c) { return c * c * 6.0; }
+float fifth(float x) { float q = x * x; return q * q * x; }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p) { return 0.5 * noise(p) + 0.25 * noise(p * 2.03 + 7.1) + 0.125 * noise(p * 4.1 + 3.7) + 0.0625 * noise(p * 8.2); }
@@ -54,8 +55,9 @@ vec3 leave(vec3 p, vec3 d) {
 
 float covered(vec3 p, vec3 d, float far) {
     float open = 1.0;
+    vec3 k = 1.0 / d;
     for (int i = 0; i < 3; i++) {
-        vec3 a = (uBlock[i * 2].xyz - p) / d, b = (uBlock[i * 2 + 1].xyz - p) / d;
+        vec3 a = (uBlock[i * 2].xyz - p) * k, b = (uBlock[i * 2 + 1].xyz - p) * k;
         vec3 lo = min(a, b), hi = max(a, b);
         float s = max(lo.x, max(lo.y, lo.z)), e = min(hi.x, min(hi.y, hi.z));
         if (e > max(s, 0.0) && s < far && s > 0.004) open = 0.0;
@@ -111,7 +113,7 @@ void main() {
     vec4 a = uMat[vMat * 2], b = uMat[vMat * 2 + 1];
     int kind = int(a.w + 0.5);
     vec3 V = normalize(uEye - vPos);
-    vec3 N = normalize(vNormal);
+    vec3 N = normalize(vNormal), face = N;
     vec3 col;
     if (kind == 1 && distance(vPos.xz, vec2(2.35, -3.25)) < 0.34 && vPos.y < 0.7) {
         // la lampada di carta: più chiara dove la lampadina è vicina, stecche sottili, fibre
@@ -150,11 +152,11 @@ void main() {
         if (uObject < 0.5) {
             vec3 l = dec(texture(uLuce, vLight).rgb) * uLamp;
             vec3 s = dec(texture(uSchermo, vLight).rgb) / 8.0;
-            for (int i = 0; i < 6; i++) {
-                if (float(i) >= uThings) break;
+            vec3 near = vPos - uNear.xyz;
+            if (dot(near, near) < uNear.w) for (int i = 0; i < 6; i++) {
                 vec3 d = uThing[i].xyz - vPos;
                 float q = dot(d, d), r = uThing[i].w;
-                if (q < r * r * 30.0) shade *= 1.0 - clamp(max(dot(normalize(vNormal), d) / sqrt(q), 0.0) * r * r / q, 0.0, 0.85);
+                if (q < r * r * 30.0) shade *= 1.0 - clamp(max(dot(face, d) / sqrt(q), 0.0) * r * r / q, 0.0, 0.85);
             }
             light = (l + (zone(0) * s.r + zone(1) * s.g + zone(2) * s.b) * uBright) * shade;
         } else {
@@ -170,7 +172,7 @@ void main() {
         float nv = max(dot(N, V), 1e-3);
         vec3 tint = f0 > 0.3 ? a.rgb / max(max(a.r, a.g), a.b) : vec3(1.0);
         nv = max(dot(coat, V), 1e-3);
-        vec3 F = f0 * tint + (max(vec3(1.0 - rough), vec3(f0)) - f0) * pow(1.0 - nv, 5.0);
+        vec3 F = f0 * tint + (max(vec3(1.0 - rough), vec3(f0)) - f0) * fifth(1.0 - nv);
         vec3 R = reflect(-V, coat);
         vec3 far = leave(vPos, R);
         vec3 spec = around(normalize(far), rough * 7.0) * uLamp;
@@ -186,7 +188,7 @@ void main() {
             float az = degrees(atan(-V.z * -1.0, V.x)), el = degrees(asin(clamp(-V.y, -1.0, 1.0)));
             vec2 uv = vec2((az + 30.0) / 95.0, (30.0 - el) / 50.0);
             col = dec(texture(uFuori, uv).rgb) * 0.85;
-            float f = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+            float f = 0.04 + 0.96 * fifth(1.0 - nv);
             col = mix(col, spec, clamp(f, 0.0, 0.9));
         } else if (kind == 5) {
             vec3 p = abs(vLocal) / 0.028;
@@ -202,7 +204,7 @@ void main() {
         col += uGlow * (vec3(0.25, 0.65, 1.0) * pow(1.0 - nv, 2.0) * 0.9 + base * 0.10);
     }
     col = film(col * 1.15);
-    if (uWide > 0.0) col = mix(col, pow(WIDE * pow(col, vec3(1.0)), vec3(1.0)), uWide);
+    if (uWide > 0.0) col = mix(col, WIDE * col, uWide);
     col = pow(col, vec3(1.0 / 2.2));
     // un filo di grana: senza, nelle sfumature si vedono le bande
     fragColor = vec4(col + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);

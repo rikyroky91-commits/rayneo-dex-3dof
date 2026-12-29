@@ -38,6 +38,36 @@ class ToysTest {
         assertTrue(mesh.solids.size > 10)
     }
 
+    @Test fun laStanzaSiDisegnaDalPiuVicino() {
+        val b = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+        val from = mesh.data + mesh.vertices * RoomMesh.STRIDE
+        val before = IntArray(mesh.indices) { b.getInt(from + it * 4) }
+        val after = mesh.nearFirst(b).map { it.toInt() and 0xFFFF }
+        fun faces(l: List<Int>) = l.chunked(3).map { (x, y, z) -> (x.toLong() shl 32) or (y.toLong() shl 16) or z.toLong() }.sorted()
+        // gli stessi triangoli, con lo stesso verso, in un altro ordine; gli oggetti al loro posto
+        assertEquals(faces(before.toList()), faces(after))
+        val (first, count) = mesh.groups[0]
+        for (i in before.indices) if (i < first || i >= first + count) assertEquals(before[i], after[i])
+        fun far(range: IntRange) = range.map { i -> (0..2).sumOf { k -> b.getShort(mesh.data + after[i] * RoomMesh.STRIDE + 2 * k).toDouble().let { it * it } } }.map(Math::sqrt).average()
+        val tenth = count / 10
+        val steps = (0..9).map { far(first + it * tenth until first + (it + 1) * tenth) }
+        assertEquals(steps.sorted(), steps)
+    }
+
+    @Test fun leOmbreStannoTutteNellaSfera() {
+        val t = toys()
+        t.toys[1].pos[0] = 2f // uno è finito lontano
+        val each = FloatArray(24); val all = FloatArray(4)
+        t.shadows(each, all)
+        for (o in t.toys) {
+            val w = each[o.index * 4 + 3]
+            assertTrue(w > 0)
+            val d = Math.sqrt((0..2).sumOf { ((o.pos[it] - all[it]) * (o.pos[it] - all[it])).toDouble() })
+            assertTrue(d + w * Toys.SHADOW <= Math.sqrt(all[3].toDouble()) + 1e-3)
+        }
+        assertEquals(0f, each[5 * 4 + 3], 0f) // posto vuoto: nessuna ombra
+    }
+
     @Test fun sulTavolinoStannoFermi() {
         val t = toys()
         for (o in t.toys) o.resting = false

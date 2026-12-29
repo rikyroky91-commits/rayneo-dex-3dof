@@ -451,6 +451,13 @@ perde l'immedesimazione», e i riflessi dello schermo in tutto l'ambiente. Il re
 - `render/RoomScene` disegna per il desktop (`SpatialRenderer`, `Prefs.vrRoom`) e per il Cinema (`AmbientRoom`, `Prefs.ambient` = `ROOM_3D`). Immagine a parte con 4 campioni:
   il formato deve essere identico a quello della finestra (`GL_ALPHA_BITS`), altrimenti la copia viene rifiutata.
 - `vr/Toys` = fisica, presa, lancio e canestro (solo conti, con i test); `HandInput.toy` = prende col pizzico **o chiudendo la mano**, lascia aprendola. Quelli finiti lontano tornano da soli.
+- **Velocità** (2026-12-29, ramo `salotto-veloce`): sullo schermo dell'S26 Plus (Exynos, 1440x3120) il salotto faceva 49 fotogrammi al secondo, e in 3D si disegna due volte. Ora: (1) **prima gli
+  schermi, poi la stanza** solo dove non ci sono (stencil: `RoomScene.screensFirst`/`videoFirst` → `room`); (2) indici ordinati **dal più vicino** (`RoomMesh.nearFirst`), a 16 bit; (3) ombre degli oggetti
+  calcolate solo dentro a `uNear` (`Toys.shadows`); (4) cornice degli schermi: solo il bordo che sporge. L'immagine non cambia. **Mani e puntatore si disegnano dopo la stanza**: prima, il pezzo
+  che sporge dallo schermo verrebbe coperto.
+- **Misurare**: `tools/stanza/misura.html` da un server locale, anche sul telefono con `adb reverse`; `?confronta=1` conta i punti cambiati rispetto a un `vecchio.frag` messo nella radice (non va nella repo), `?pezzi=1`
+  dice quanto pesa ogni parte del calcolo. In 3D sul PC (Intel), millesimi per fotogramma: 20,9 → 8,3 guardando lo schermo, 15,2 → 9,9 di lato, 19,0 → 11,1 verso il basso.
+  Provato e scartato: saltare le forme alle spalle (83.000 triangoli su 98.000 stanno davanti).
 - **Limiti da dire all'utente**: gli occhiali coprono ~41° di larghezza, quindi la stanza si scopre girando la testa; gli oggetti si prendono a distanza col puntatore.
 - **Da provare**: fotogrammi e calore, copia con i bordi lisci, grandezza dello schermo (28° di serie nella stanza), forza del lancio, HDR nel Cinema col salotto acceso.
 

@@ -26,7 +26,7 @@ import kotlin.math.tan
  * Tutto sul thread OpenGL di chi la crea; si disegna su un'immagine a parte con i bordi lisci (4 campioni) e profondità a 24 bit.
  */
 class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel Cinema (null) resta tutto subito. */ private val intro: RoomIntro? = null) {
-    private class Files(val bin: ByteBuffer, val mesh: RoomMesh, val images: List<Bitmap>, val vert: String, val frag: String)
+    private class Files(val bin: ByteBuffer, val mesh: RoomMesh, val order: java.nio.ShortBuffer, val images: List<Bitmap>, val vert: String, val frag: String)
 
     private val app = context.applicationContext
     @Volatile private var files: Files? = null
@@ -65,6 +65,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
     private val scaled = FloatArray(16)
     private val pose = FloatArray(16)
     private val things = FloatArray(24)
+    private val near = FloatArray(4)
 
     /** Pronta da mostrare; prima si resta sul nero. */
     val ready get() = stage > NAMES.size + 1
@@ -81,7 +82,9 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
                 val bin = ByteBuffer.allocateDirect(raw.size).order(ByteOrder.LITTLE_ENDIAN).put(raw)
                 val o = BitmapFactory.Options().apply { inScaled = false }
                 val images = NAMES.map { n -> bytes("${n.second}.webp").let { BitmapFactory.decodeByteArray(it, 0, it.size, o) } }
-                files = Files(bin, RoomMesh.read(bin), images, String(bytes("stanza.vert")), String(bytes("stanza.frag")))
+                val m = RoomMesh.read(bin)
+                val order = ByteBuffer.allocateDirect(m.indices * 2).order(ByteOrder.nativeOrder()).asShortBuffer().apply { put(m.nearFirst(bin)).position(0) }
+                files = Files(bin, m, order, images, String(bytes("stanza.vert")), String(bytes("stanza.frag")))
             } catch (t: Throwable) {
                 failed = true
                 Log.w("RayNeoDesk", "stanza 3D non caricata", t)
@@ -114,8 +117,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
                 f.bin.position(m.data)
                 GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, m.vertices * RoomMesh.STRIDE, f.bin, GLES30.GL_STATIC_DRAW)
                 GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ids[2])
-                f.bin.position(m.data + m.vertices * RoomMesh.STRIDE)
-                GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, m.indices * 4, f.bin, GLES30.GL_STATIC_DRAW)
+                GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, m.indices * 2, f.order, GLES30.GL_STATIC_DRAW)
                 GLES30.glVertexAttribPointer(0, 4, GLES30.GL_SHORT, false, RoomMesh.STRIDE, 0)
                 GLES30.glVertexAttribPointer(1, 3, GLES30.GL_BYTE, true, RoomMesh.STRIDE, 8)
                 GLES30.glVertexAttribPointer(2, 2, GLES30.GL_UNSIGNED_SHORT, true, RoomMesh.STRIDE, 12)
@@ -243,7 +245,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
             }
             if (fbo == 0) { val i = IntArray(1); GLES30.glGenFramebuffers(1, i, 0); fbo = i[0]; GLES30.glGenRenderbuffers(2, buffers, 0) }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
-            for ((i, kind) in listOf(format to GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_DEPTH_COMPONENT24 to GLES30.GL_DEPTH_ATTACHMENT).withIndex()) {
+            for ((i, kind) in listOf(format to GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_DEPTH24_STENCIL8 to GLES30.GL_DEPTH_STENCIL_ATTACHMENT).withIndex()) {
                 GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, buffers[i])
                 GLES30.glRenderbufferStorageMultisample(GLES30.GL_RENDERBUFFER, 4, kind.first, w, h)
                 GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, kind.second, GLES30.GL_RENDERBUFFER, buffers[i])
@@ -259,7 +261,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
         GLES30.glClearColor(0f, 0f, 0f, 1f)
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT or GLES30.GL_STENCIL_BUFFER_BIT)
         val now = System.nanoTime()
         val dt = ((now - last) / 1e9f).coerceIn(0f, 0.1f)
         last = now
@@ -283,11 +285,42 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
                 if (++tries == 3) failed = true
             }
         }
-        GLES30.glInvalidateFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 2, intArrayOf(GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_DEPTH_ATTACHMENT), 0)
+        GLES30.glInvalidateFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 2, intArrayOf(GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_DEPTH_STENCIL_ATTACHMENT), 0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 
-    /** [mvp] ed [eye] nelle unità degli schermi (a 2 unità dagli occhi); [deg] = larghezza dello schermo in gradi. */
+    /**
+     * Da chiamare prima di [room], per ogni occhio: gli schermi che si disegnano adesso segnano i loro punti, e lì dietro la stanza non si
+     * calcola. Guardando lo schermo centrale è metà dell'immagine.
+     */
+    fun screensFirst() {
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        GLES30.glDepthFunc(GLES30.GL_ALWAYS)
+        GLES30.glEnable(GLES30.GL_STENCIL_TEST)
+        GLES30.glStencilFunc(GLES30.GL_ALWAYS, 1, 0xFF)
+        GLES30.glStencilOp(GLES30.GL_KEEP, GLES30.GL_KEEP, GLES30.GL_REPLACE)
+    }
+
+    /** Tra [screensFirst] e [room]: vero = si disegna solo dove non c'è già uno schermo. */
+    fun frame(on: Boolean) = GLES30.glStencilFunc(if (on) GLES30.GL_NOTEQUAL else GLES30.GL_ALWAYS, 1, 0xFF)
+
+    private var hole = 0
+
+    /**
+     * Lo stesso per il Cinema, dove il video è uno strato sopra: nero dove di sicuro lo copre. Più stretto del video, perché quello è piatto e
+     * girando la testa i suoi bordi si scostano di qualche decina di punti da quelli della stanza.
+     */
+    fun videoFirst(mvp: FloatArray, deg: Float, aspect: Float) {
+        screensFirst()
+        if (hole == 0) hole = GlUtil.program(STRIP_VS, HOLE_FS)
+        val hw = 2f * tan(Math.toRadians(deg.coerceAtMost(120f) / 2.0)).toFloat() * HOLE
+        GLES30.glUseProgram(hole)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(hole, "uMvp"), 1, false, mvp, 0)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(hole, "uAt"), hw, 0f, hw / aspect, 1f)
+        quad()
+    }
+
+    /** Dopo [screensFirst] o [videoFirst]. [mvp] ed [eye] nelle unità degli schermi (a 2 unità dagli occhi); [deg] = larghezza dello schermo in gradi. */
     fun room(mvp: FloatArray, eye: FloatArray, deg: Float, aspect: Float, wide: Float) {
         val m = mesh ?: return
         val hw = -Toys.SCREEN * tan(Math.toRadians(deg.coerceAtMost(120f) / 2.0)).toFloat()
@@ -296,6 +329,8 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         toys?.screen(hw, hh)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthFunc(GLES30.GL_LESS)
+        GLES30.glStencilFunc(GLES30.GL_EQUAL, 0, 0xFF)
+        GLES30.glStencilOp(GLES30.GL_KEEP, GLES30.GL_KEEP, GLES30.GL_KEEP)
         GLES30.glEnable(GLES30.GL_CULL_FACE)
         use(mvp)
         GLES30.glUniform4fv(u("uMat"), m.materials.size / 4, m.materials, 0)
@@ -320,22 +355,22 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         GLES30.glUniform1f(u("uBright"), 3f - light)
         GLES30.glUniform1f(u("uTime"), (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f)
         GLES30.glUniform1f(u("uWide"), wide)
-        val list = toys?.toys ?: emptyList()
-        for ((i, o) in list.withIndex()) { for (k in 0..2) things[i * 4 + k] = o.pos[k]; things[i * 4 + 3] = maxOf(o.r, o.half) * 0.9f }
+        toys?.shadows(things, near)
         GLES30.glUniform4fv(u("uThing"), 6, things, 0)
-        GLES30.glUniform1f(u("uThings"), list.size.toFloat())
+        GLES30.glUniform4fv(u("uNear"), 1, near, 0)
         Matrix.setIdentityM(pose, 0)
         part(0, 0f)
         done()
         // gli schermi non si nascondono mai dietro ai mobili, ma la loro profondità resta: un oggetto lanciato ci passa davanti o dietro
         GLES30.glDepthFunc(GLES30.GL_ALWAYS)
         intro?.let { if (it.veil > 0f) veil(it.veil) }
+        GLES30.glDisable(GLES30.GL_STENCIL_TEST)
     }
 
     private var plain = 0
     private var glow = 0
 
-    /** Nero sopra alla stanza, sotto agli schermi, senza toccarne la profondità. */
+    /** Nero sopra alla stanza, attorno agli schermi, senza toccarne la profondità. */
     private fun veil(a: Float) {
         if (plain == 0) plain = GlUtil.program(FLAT_VS, VEIL_FS)
         GLES30.glUseProgram(plain)
@@ -410,7 +445,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         GLES30.glUniform1f(u("uObject"), if (group == 0) 0f else 1f)
         GLES30.glUniform1f(u("uGlow"), glow)
         GLES30.glUniformMatrix4fv(u("uPose"), 1, false, pose, 0)
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, g[1], GLES30.GL_UNSIGNED_INT, g[0] * 4)
+        GLES30.glDrawElements(GLES30.GL_TRIANGLES, g[1], GLES30.GL_UNSIGNED_SHORT, g[0] * 2)
     }
 
     /** Chi disegna dopo usa array in memoria e la prima unità. */
@@ -436,7 +471,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         GLES30.glDeleteFramebuffers(3, intArrayOf(fbo, imageFbo, zonesFbo), 0)
         GLES30.glDeleteRenderbuffers(2, buffers, 0)
         GLES30.glDeleteVertexArrays(1, intArrayOf(vao), 0)
-        for (p in intArrayOf(program, shrink, average, dots, plain, glow)) if (p != 0) GLES30.glDeleteProgram(p)
+        for (p in intArrayOf(program, shrink, average, dots, plain, glow, hole)) if (p != 0) GLES30.glDeleteProgram(p)
     }
 
     companion object {
@@ -482,6 +517,13 @@ void main() {
     float d = abs(vUv.y), g = pow(1.0 - d, 3.0) * 0.55 + smoothstep(0.16, 0.04, d);
     fragColor = vec4(vec3(1.0, 0.66, 0.30) * g * uAt.w * (1.0 - smoothstep(0.9, 1.0, abs(vUv.x))), 1.0);
 }"""
+
+        /** Quanta parte del video è di sicuro coperta, vedi [videoFirst]. */
+        private const val HOLE = 0.9f
+        private const val HOLE_FS = """#version 300 es
+precision mediump float;
+out vec4 fragColor;
+void main() { fragColor = vec4(0.0, 0.0, 0.0, 1.0); }"""
 
         private const val DOT_VS = """#version 300 es
 uniform mat4 uMvp;

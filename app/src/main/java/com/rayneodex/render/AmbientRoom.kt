@@ -220,6 +220,7 @@ class AmbientRoom(private val width: Int, private val height: Int, private val h
                     android.opengl.Matrix.perspectiveM(proj, 0, tall, aspect, 0.05f, 50f)
                     android.opengl.Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
                     GLES30.glViewport(0, 0, bw, bh)
+                    scene.videoFirst(mvp, Prefs.cinemaDeg, aspect)
                     scene.room(mvp, eye, Prefs.cinemaDeg, aspect, 0f)
                     scene.things(mvp)
                     com.rayneodex.hands.HandInput.roaming()?.let { if (it[3] == 0f) scene.dot(mvp, it) }
