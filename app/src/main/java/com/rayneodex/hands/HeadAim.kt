@@ -81,6 +81,7 @@ class HeadAim {
     private companion object {
         /** Girando la testa di tanti gradi lo scarto scende a un terzo. */
         const val FADE = 8f
-        const val SLACK = 0.4f
+        /** Circa 6 mm di mano. Provato sui diari veri: a 0,4 il tremito passava ancora, oltre 0,8 il ritocco parte tardi. */
+        const val SLACK = 0.6f
     }
 }

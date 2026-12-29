@@ -412,9 +412,17 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   l'obiettivo normale, col telefono in verticale, vede ±0,55 per lato e la mano destra sta a 0,45-0,66. Le dita fuori dall'immagine la rete le inventa, e nessun filtro rimedia. Ora `pose/WideEye`: ARCore con
   `SharedCamera` e, insieme, il grandangolo (camera fisica 2, ±0,92 x ±1,23) per le mani. Google non lo garantisce: se il telefono rifiuta o non arrivano immagini si torna all'obiettivo normale e si legge «Porta la mano più
   al centro» (`HandInput.cutOff`). Domanda al telefono senza installare né accendere la camera: `CLASSPATH=<apk> app_process / com.rayneodex.pose.WideEye`. **Prima di toccare i filtri: `al bordo N` nel registro.**
-  **Non è bastato** (v0.1.145, «non va ancora bene»): misurato confrontando le due immagini, con lo zoom a 1 **Samsung ritaglia il grandangolo alla vista dell'obiettivo normale** (scala 0,99), anche chiedendo ritaglio e zoom solo a lui.
-  Quindi la vista non è più larga e la focale usata è sbagliata (distanza della mano ~40% più corta). Tentativo con lo zoom a 0,6, uscite vincolate a due obiettivi fisici e sensore grezzo: **il telefono si è riavviato** appena partita la
-  misura (`LensCheck`), prima di dare risultati. Non rilanciarla senza il sì dell'utente. Da provare: telefono **in orizzontale** al petto; se va, togliere il grandangolo.
+  **Non è bastato** (v0.1.145, «non va ancora bene»): con ARCore aperto **Samsung ritaglia il grandangolo alla vista dell'obiettivo normale** (misurato: scala 0,99). `WideEye` e la misura `LensCheck` sono stati tolti: forzare la
+  vista larga insieme ad ARCore (uscite vincolate a due obiettivi fisici) **ha riavviato il telefono**. Non riprovarci. In orizzontale al petto l'utente non riesce a usarlo: non riproporlo.
+- **Mani ripensate** (2026-12-29; l'utente: «ripenserei a tutto», poi «unire la mira assistita che avevamo prima di stamattina con i movimenti della testa… non rinunciare completamente all'hand tracking»). **Solo test e diari
+  ripassati, mai provato con gli occhiali.** La posizione della mano balla di 1,5-3,4 mm a lettura anche quando è intera, e 1 cm vale 2 gradi: come mouse da sola parte da una misura troppo rumorosa.
+  - **Testa e mano** (`HandInput.headLed`, `HeadAim`, `Prefs.headAim`, di serie anche per chi aggiorna): la testa porta il puntatore, la mano lo ritocca a metà velocità (`FINE`) e solo oltre 0,6 gradi (`SLACK`), poi pizzica, trascina e
+    scorre. Senza sensori degli occhiali fa tutto la mano come prima. Senza mani in vista lo porta `HeadPointer` (`headAlone`). Sui diari veri, a mano quasi ferma, il puntatore fa da 2 a 14 volte meno strada al secondo.
+  - **Aggancio**: `SnapTargets.MEDIUM` = quello di prima del 29 (di serie), `SOFT` = quello del 29.
+  - **«Mani» = camera solo per le mani**, a vista larga e fino a 60 al secondo; niente ARCore, quindi niente passi (`MainActivity.steps`/`seat`). «6DoF camminando» resta passi + mani, a vista stretta. Il centro si riprende quando il
+    telefono sta in piedi al petto (`FaceCamera.onChest`), con una vibrazione.
+  - **Prova dei pizzichi** (`PinchDrill` = conti, `ui/DrillCoach` = voce e suoni; Impostazioni → Mani, o `RECORD --ez pizzichi true`): anche senza occhiali. Lascia `prova-pizzichi.txt` e `prova-pizzichi.csv` (punti della mano più ciò
+    che era stato chiesto): **le soglie di `HandPose` vanno tarate su quello**, non più sui clic dedotti dal diario.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
   0.1.140. `Glide` resta per la sagoma della mano.
