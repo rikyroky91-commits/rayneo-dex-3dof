@@ -3,6 +3,7 @@ package com.rayneodex.render
 import android.util.Log
 import com.rayneodex.Prefs
 import java.util.concurrent.locks.LockSupport
+import kotlin.math.roundToInt
 
 /** Tempi veri dei fotogrammi dal driver (cpp/frames.c). */
 internal object FrameTimes {
@@ -20,11 +21,11 @@ internal object FrameTimes {
 }
 
 /** Applica [LateDraw] al renderer: tutto sul thread OpenGL. */
-internal class FramePacer(refreshHz: Float) {
+internal class FramePacer(readHz: () -> Float) {
     private class Sent(val id: Long, val plan: Long)
 
-    private val period = (1e9 / refreshHz.coerceIn(24f, 240f)).toLong()
-    private var late = LateDraw(period)
+    private val rate = RateWatch(readHz)
+    private var late = LateDraw(rate.periodNs)
     private val sent = ArrayDeque<Sent>()
     private val v = LongArray(2)
     private var on = false
@@ -32,17 +33,26 @@ internal class FramePacer(refreshHz: Float) {
 
     /** La superficie OpenGL è nuova. */
     fun surfaceChanged() {
-        sent.clear()
-        late = LateDraw(period)
+        restart()
         val r = if (FrameTimes.loaded) FrameTimes.enable() else -1
         on = r == 0
         status = if (on) "in misura" else "non disponibile ($r)"
-        Log.i("RayNeoDesk", "disegno ritardato: $status")
+        Log.i("RayNeoDesk", "disegno ritardato: $status, schermo a ${rate.hz.roundToInt()} Hz")
+    }
+
+    /** Le misure prese a un altro ritmo non valgono più. */
+    private fun restart() {
+        sent.clear()
+        late = LateDraw(rate.periodNs)
     }
 
     /** Aspetta il momento giusto; ritorna quando si vedrà il fotogramma, 0 = non si sa (come prima). */
     fun begin(): Long {
         if (!on) return 0L
+        if (rate.changed(System.nanoTime())) {
+            restart()
+            Log.i("RayNeoDesk", "disegno ritardato: lo schermo ora va a ${rate.hz.roundToInt()} Hz")
+        }
         while (sent.isNotEmpty()) {
             val s = sent.first()
             if (!FrameTimes.read(s.id, v)) {
@@ -61,7 +71,7 @@ internal class FramePacer(refreshHz: Float) {
         val plan = if (Prefs.lateDraw) late.plan(now) else null
         if (plan != null) {
             var left = plan.wakeNs - now
-            if (left > 3 * period) return note(0L)
+            if (left > 3 * rate.periodNs) return note(0L)
             while (left > 50_000) {
                 LockSupport.parkNanos(left)
                 left = plan.wakeNs - System.nanoTime()

@@ -13,7 +13,7 @@ class LateDrawTest {
     private class Frame(val ready: Long, val sampled: Long, val plan: Long) { var latch = 0L; var present = 0L }
 
     /** Ritorna (età media della posa quando si vede, in ms; quota di giri senza fotogramma nuovo) dell'ultima metà. */
-    private fun run(late: LateDraw?, drawMs: (Int) -> Double, seconds: Int = 20): Pair<Double, Double> {
+    private fun run(late: LateDraw?, drawMs: (Int) -> Double, seconds: Int = 20, p: Long = this.p): Pair<Double, Double> {
         val queue = ArrayDeque<Frame>()
         val done = ArrayList<Frame>()
         var now = 1_000_000_000L
@@ -76,6 +76,16 @@ class LateDrawTest {
         val l = LateDraw(p)
         run(l, { if (it % 3 == 0) 30.0 else 12.0 }, 40)
         assertTrue(l.givenUp)
+    }
+
+    @Test
+    fun ancheA120Hz() {
+        val r = Random(3)
+        val fast = 8_333_333L
+        val l = LateDraw(fast)
+        val (_, lost) = run(l, { 2.5 + r.nextDouble() }, p = fast)
+        assertFalse(l.givenUp)
+        assertTrue("persi $lost", lost < 0.04)
     }
 
     @Test

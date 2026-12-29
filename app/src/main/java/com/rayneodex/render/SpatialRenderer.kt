@@ -111,6 +111,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** Frequenza degli occhiali; 0 = anteprima sul telefono, senza disegno ritardato. */
     @Volatile var refreshHz = 0f
+    /** Il ritmo vero del momento, vedi [RateWatch]. */
+    @Volatile var readHz: (() -> Float)? = null
     private var pacer: FramePacer? = null
 
     private var mesh: FloatBuffer? = null
@@ -188,7 +190,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         viewWidth = width
         viewHeight = height
         val hz = refreshHz
-        pacer = if (hz > 0f) FramePacer(hz).also { it.surfaceChanged() } else null
+        pacer = if (hz > 0f) FramePacer(readHz ?: { hz }).also { it.surfaceChanged() } else null
         stereo = Stereo.isSideBySide(width, height)
         val eyeWidth = if (stereo) width / 2 else width
         aspect = if (height > 0) eyeWidth.toFloat() / height else 16f / 9f

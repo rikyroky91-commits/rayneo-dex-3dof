@@ -21,7 +21,7 @@ import kotlin.math.tan
  * pavimento o un cielo di stelle ([Prefs.ambient]). È uno strato a parte, sotto al video: l'immagine HDR non si tocca.
  * I colori li legge il servizio shell, 16x9 punti otto volte al secondo; i video protetti danno nero → luce neutra.
  */
-class AmbientRoom(private val width: Int, private val height: Int, private val hz: Float) {
+class AmbientRoom(private val width: Int, private val height: Int, readHz: () -> Float) {
     /** Nessuna stanza: resta lo sfondo nero, ma il ritmo degli occhiali serve lo stesso a [CinemaSpatial]. */
     val plain = Prefs.ambient == 0
     /** La stanza 3D ([RoomScene]) invece della sola luce: piena risoluzione, colori del video letti più fini, per i riflessi. */
@@ -37,7 +37,7 @@ class AmbientRoom(private val width: Int, private val height: Int, private val h
     private val target = FloatArray(cols * rows * 3)
     @Volatile private var fresh = false
 
-    private val pacer = FramePacer(hz)
+    private val pacer = FramePacer(readHz)
     private val draw = Thread({ loop() }, "ambiente")
     private val sample = Thread({ sampleLoop() }, "colori-video")
 

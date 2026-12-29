@@ -27,7 +27,7 @@ object CinemaSpatial {
     @Volatile private var displayId = -1
     private var width = 0
     private var height = 0
-    private var hz = 60f
+    private var screen: android.view.Display? = null
     // da qui in giù col lucchetto [now]: scrivono il thread della stanza o, se manca, questo
     @Volatile private var drivenAt = 0L
     private val head = FloatArray(9)
@@ -57,8 +57,7 @@ object CinemaSpatial {
         Log.i("RayNeoDesk", "cinema in 3DoF sul display $display: $r")
         if (r != "ok") return@post
         width = w; height = h
-        // non quella della modalità: il telefono può stare a 120 Hz e mostrare 60 fotogrammi, e il disegno ritardato sbaglierebbe turno (2026-12-29)
-        hz = try { Prefs.app?.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(display)?.refreshRate } catch (_: Throwable) { null } ?: 60f
+        screen = try { Prefs.app?.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(display) } catch (_: Throwable) { null }
         synchronized(now) { fresh = true; frames = 0; moves = 0; snap.reset() }
         drivenAt = 0L
         displayId = display
@@ -81,7 +80,9 @@ object CinemaSpatial {
 
     private fun openRoom() {
         // anche senza stanza: uno sfondo nero minuscolo, che dà il ritmo degli occhiali
-        val r = try { AmbientRoom(width, height, hz) } catch (t: Throwable) { Log.w("RayNeoDesk", "stanza", t); return }
+        val d = screen
+        // il ritmo vero, non quello della modalità: vedi [RateWatch]
+        val r = try { AmbientRoom(width, height) { d?.refreshRate ?: 60f } } catch (t: Throwable) { Log.w("RayNeoDesk", "stanza", t); return }
         val ok = try { ShizukuBridge.service?.setRoom(r.layer, r.bw, r.bh) } catch (t: Throwable) { "$t" }
         Log.i("RayNeoDesk", "stanza attorno al video: $ok")
         if (ok == "ok") room = r else r.stop()

@@ -35,10 +35,12 @@ class SpatialPresentation(
         }
         // letta qui: dentro ad apply «display» sarebbe quello della vista, null finché non è a schermo
         val hz = (best ?: current).refreshRate
+        val screen = display
         val view = GLSurfaceView(context).apply {
             setEGLContextClientVersion(3)
             preserveEGLContextOnPause = true
             renderer.refreshHz = hz
+            renderer.readHz = { screen.refreshRate }
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }

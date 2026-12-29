@@ -86,7 +86,7 @@ il **vero Samsung DeX** su uno schermo virtuale, mostrato sugli occhiali in **3D
   sola a **~495 Hz**. I primi pacchetti possono tardare più di 35 ms: con un'attesa troppo corta si finiva in polling a
   25 Hz. Bias del giroscopio da fermi ~0,01 °/s, rumore 0,07 °/s. Segni degli assi giusti senza inversioni; la scala
   del giroscopio torna (errore 1,7° su rotazioni di 10-27°). Float a offset 28 = temperatura.
-- Display «SmartGlasses» separato (non in mirroring), 1920×1080, sul telefono solo 60 Hz, HDR10 e HLG.
+- Display «SmartGlasses» separato (non in mirroring), 1920×1080, HDR10 e HLG. Quel giorno il telefono offriva solo 60 Hz; **l'utente (2026-12-29): in HDR vanno a 60, in SDR a 120**. Mai dare per scontati i 60.
 - Campo visivo: 46° è la **diagonale** (201" a 6 m) → 40,7° orizzontali (`Prefs.hfovDeg`). Disegno→schermo ~38 ms
   (`dumpsys SurfaceFlinger --latency`) → `predictionMs` 35.
 - Errori trovati e corretti: apertura USB fallita al primo colpo senza riprovare → si usava di nascosto la posa del
@@ -459,8 +459,9 @@ perde l'immedesimazione», e i riflessi dello schermo in tutto l'ambiente. Il re
   dice quanto pesa ogni parte del calcolo. In 3D sul PC (Intel), millesimi per fotogramma: 20,9 → 8,3 guardando lo schermo, 15,2 → 9,9 di lato, 19,0 → 11,1 verso il basso.
   Sul telefono in piena velocità: 7,1 → 3,1, 5,6 → 4,5, 6,9 → 4,9.
 - **I 49 fotogrammi al secondo non erano il disegno**: ne saltava uno su sette solo guardando di lato, sullo schermo del telefono. `CinemaSpatial` passava a `LateDraw` la frequenza della modalità (120 Hz) mentre
-  lo schermo ne mostrava 60: con «Risposta più pronta» spenta 60 pieni; su uno schermo virtuale a 60 Hz 0 saltati su 127 e 20 ms da pronto a visto. Gli occhiali vanno solo a 60 Hz: lì il difetto non era previsto,
-  da confermare. Ora si usa `Display.refreshRate`. **Per provare il Cinema dal PC: `--ei display <id di RayNeoDesk>`**, non 0. Tempi per fotogramma: `dumpsys SurfaceFlinger --latency "[BBQ] RayNeoRoom#…"`.
+  lo schermo ne mostrava 60: con «Risposta più pronta» spenta 60 pieni; su uno schermo virtuale a 60 Hz 0 saltati su 127 e 20 ms da pronto a visto. Con la frequenza giusta (v0.1.134, sul telefono): ~60 in tutte le direzioni.
+  Gli occhiali cambiano ritmo tra HDR (60) e SDR (120), quindi `RateWatch` lo rilegge 4 volte al secondo, sul desktop e nel Cinema; nel registro «disegno ritardato: lo schermo ora va a … Hz». A 120 Hz ogni
+  immagine ha 8,3 ms: il salotto in 3D potrebbe essere al limite. **Il passaggio 60 ↔ 120 è provato solo nei test.** **Per provare il Cinema dal PC: `--ei display <id di RayNeoDesk>`**, non 0. Tempi per fotogramma: `dumpsys SurfaceFlinger --latency "[BBQ] RayNeoRoom#…"`.
   La scheda grafica resta a 356 MHz su 980 perché a 60 al secondo le basta; `PerformanceHintManager` non la muove (provato, tolto). `FrameMeter` scrive nel registro «stanza: … al secondo, grafica … ms».
   Provato e scartato: saltare le forme alle spalle (83.000 triangoli su 98.000 stanno davanti).
 - **Limiti da dire all'utente**: gli occhiali coprono ~41° di larghezza, quindi la stanza si scopre girando la testa; gli oggetti si prendono a distanza col puntatore.
