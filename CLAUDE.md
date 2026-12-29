@@ -436,6 +436,10 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
     movimento: in simulazione ~5 s, 0 falsi su 200. Non vede un errore tutto attorno alla verticale. Registro: «errore del giroscopio tornato com'era». (2) Nel Cinema `HandInput.onHead` e `HeadPointer.onFrame` non li chiamava
     nessuno (li chiama solo `SpatialRenderer`): ora `CinemaSpatial.frame`; senza mano il puntatore resta 4 s, poi dorme. (3) Il menu del Cinema è attaccato alla testa, ma la mano era limitata a 4° dallo sguardo: i pulsanti ai lati
     erano irraggiungibili (`headLocked` = fa tutto la mano). (4) Nel Cinema: mira assistita accesa, V spenta, ricentro da solo se il video è fuori vista da 4 s (8 nel salotto).
+  - **Testa e mano, secondo giro** (l'utente: «va sviluppato perché è a dir poco acerbo»; **solo test**). Nella prova della 0.1.153 il puntatore era agganciato nel 24% delle letture: 14 px di presa sono 0,3°. Ora con la testa
+    l'aggancio «medio» usa `SnapTargets.HEAD` (44 px, lascia a 60); il pulsante agganciato si illumina (`HandInput.target`, `SpatialRenderer.drawTarget`; nel Cinema no, lì OpenGL non si vede); la mano ritocca solo a testa quasi
+    ferma (`HeadAim.QUIET`/`TURNING`); se pizzicando si scivola altrove vale il pulsante su cui si era fermi (`AimMemory`). In simulazione, con errori di mira ipotizzati: giusto 80 → 83%, cambi da fermi -42%. Il diario ha in fondo
+    anche dove guarda la testa (2 colonne): senza, non si distingueva chi dei due spostava il puntatore.
 - **Unito a `main` il 2026-12-29** su richiesta dell'utente: il ramo `salotto-veloce` (dalla 0.1.128). Nel README cosa è provato e cosa no; versione precedente indicata: v0.1.128.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della

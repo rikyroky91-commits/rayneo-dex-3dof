@@ -83,6 +83,13 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
         down = true
     }
 
+    /** Il tocco appena cominciato vale lì: si voleva quel pulsante ([AimMemory]). */
+    fun retarget(px: Float, py: Float) {
+        if (!down || moved) return
+        startX = px; startY = py
+        x = px; y = py
+    }
+
     /** Trascinamento in su o in giù. */
     val vertical get() = moved && kotlin.math.abs(y - startY) > 1.5f * kotlin.math.abs(x - startX)
     /** Quanta strada ha fatto il dito. */

@@ -124,12 +124,15 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var meshPanelDeg = -1f
     private var panelWidth = 1f
     private var panelHeight = 1f
+    private val targetBuffer: FloatBuffer =
+        ByteBuffer.allocateDirect(4 * 5 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val cursorBuffer: FloatBuffer =
         ByteBuffer.allocateDirect(4 * 5 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         panelProgram = GlUtil.program(PANEL_VS, PANEL_FS)
         cursorProgram = GlUtil.program(CURSOR_VS, CURSOR_FS)
+        targetProgram = 0 // contesto nuovo: quello di prima non vale più
         uPanelMvp = GLES30.glGetUniformLocation(panelProgram, "uMvp")
         uPanelTex = GLES30.glGetUniformLocation(panelProgram, "uTex")
         uPanelTexture = GLES30.glGetUniformLocation(panelProgram, "uTexture")
@@ -345,6 +348,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 val at = g.shape?.at
                 if (i == 0 && p.screen === active) drawHand(g, easedX, easedY) else if (i > 0 && at?.screen === p.screen) drawHand(g, at.x, at.y)
             }
+            if (hand && p.screen === active && !Cursor.hidden && !HoloDesk.takes && !HoloDesk.blocking) drawTarget()
             if (hand && p.screen === active && !Cursor.hidden && !HoloDesk.takes && !HoloDesk.blocking) drawCursor(easedX, easedY, grip)
             HandInput.second?.let { if (it.screen === p.screen && !HoloDesk.takes && !HoloDesk.blocking) drawCursor(it.x, it.y, if (it.pinched) 1f else 0f) }
         }
@@ -536,12 +540,51 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val k = if (!HandInput.enabled || easedOn !== DesktopSession.active || dt !in 0f..0.2f) 1f else 1f - kotlin.math.exp(-dt / (if (led && !HandInput.grabbing) 0.02f else HandInput.gapS.coerceIn(0.012f, 0.05f)))
         easedOn = DesktopSession.active
         grip += ((if (HandInput.enabled) HandInput.strength else 0f) - grip) * (if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / 0.03f) else 1f)
+        val t = if (HandInput.enabled) HandInput.target else null
+        if (t != null && (lit?.same(t) != true)) { lit = t; glow = minOf(glow, 0.35f) }
+        glow += ((if (t != null) 1f else 0f) - glow) * (if (dt in 0f..0.2f) 1f - kotlin.math.exp(-dt / 0.06f) else 1f)
         hands.ease(now, dt)
         if (HandInput.enabled) HandInput.drew()
         // con la mira a mano si passa per le letture vere, all'ora in cui sono state scattate
         if (k < 1f && !led && HandInput.trail.at(now, smooth)) { easedX = smooth[0]; easedY = smooth[1]; return }
         easedX += k * (Cursor.x - easedX)
         easedY += k * (Cursor.y - easedY)
+    }
+
+    // il riquadro che si sta per premere, e quanto è acceso
+    private var lit: com.rayneodex.desktop.SnapTargets.Box? = null
+    private var glow = 0f
+    private var targetProgram = 0
+    private var uTargetMvp = -1
+    private var uTargetHalf = -1
+    private var uTargetGlow = -1
+
+    /** Bordo luminoso attorno al pulsante agganciato: si sa cosa si sta per cliccare prima di pizzicare. Le righe larghissime no. */
+    private fun drawTarget() {
+        val b = lit ?: return
+        if (glow < 0.03f || b.r - b.l > 500f || DesktopSession.displayId < 0) return
+        if (targetProgram == 0) {
+            targetProgram = GlUtil.program(CURSOR_VS, TARGET_FS)
+            uTargetMvp = GLES30.glGetUniformLocation(targetProgram, "uMvp")
+            uTargetHalf = GLES30.glGetUniformLocation(targetProgram, "uHalf")
+            uTargetGlow = GLES30.glGetUniformLocation(targetProgram, "uGlow")
+        }
+        val pad = 7f - 4f * grip // stringendo le dita si stringe anche lui
+        targetBuffer.position(0)
+        for (i in 0 until 4) {
+            val lx = CURSOR_CORNERS[i * 2]
+            val ly = CURSOR_CORNERS[i * 2 + 1]
+            locate(if (lx < 0) b.l - pad else b.r + pad, if (ly < 0) b.b + pad else b.t - pad)
+            targetBuffer.put(cx); targetBuffer.put(cy); targetBuffer.put(cz); targetBuffer.put(lx); targetBuffer.put(ly)
+        }
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(targetProgram)
+        GLES30.glUniformMatrix4fv(uTargetMvp, 1, false, panelMvp, 0)
+        GLES30.glUniform2f(uTargetHalf, (b.r - b.l) / 2 + pad, (b.b - b.t) / 2 + pad)
+        GLES30.glUniform2f(uTargetGlow, glow, grip)
+        strip(targetBuffer)
+        GLES30.glDisable(GLES30.GL_BLEND)
     }
 
     private var roam: FloatArray? = null
@@ -763,6 +806,22 @@ out vec2 vLocal;
 void main() {
     gl_Position = uMvp * vec4(aPos, 1.0);
     vLocal = aLocal;
+}"""
+
+        private const val TARGET_FS = """#version 300 es
+precision highp float;
+uniform vec2 uHalf; // metà riquadro, in pixel dello schermo
+uniform vec2 uGlow; // quanto è acceso, quanto sono chiuse le dita
+in vec2 vLocal;
+out vec4 fragColor;
+void main() {
+    float r = min(16.0, min(uHalf.x, uHalf.y));
+    vec2 q = abs(vLocal * uHalf) - uHalf + r;
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; // 0 sul bordo, negativo dentro
+    float shape = 1.0 - smoothstep(-1.0, 0.0, d);
+    float line = smoothstep(-4.5, -3.0, d) * shape;
+    vec3 c = mix(vec3(1.0), vec3(0.18, 0.55, 1.0), smoothstep(0.5, 1.0, uGlow.y));
+    fragColor = vec4(c, uGlow.x * max(line * 0.9, shape * (0.10 + 0.22 * uGlow.y)));
 }"""
 
         private const val CURSOR_FS = """#version 300 es

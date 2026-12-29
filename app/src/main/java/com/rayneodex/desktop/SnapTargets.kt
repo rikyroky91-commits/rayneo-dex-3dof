@@ -42,10 +42,12 @@ object SnapTargets {
     const val STRONG = 2
     /** Quello provato il 2026-12-29: trattiene poco, e mai in movimento. */
     const val SOFT = 3
-    // quanto lontano dal bordo aggancia e quanto trattiene: spento, medio, forte (il forte tirava via dal punto voluto), morbido
-    private val NEAR = floatArrayOf(-1f, 14f, 50f, 14f)
-    private val HELD = floatArrayOf(-1f, 26f, 70f, 20f)
-    private val KEEP = floatArrayOf(0f, 18f, 45f, 8f)
+    /** Al posto del [MEDIUM] quando mira la testa: 14 px sono 0,3 gradi, e nella prova del 2026-12-29 il puntatore era agganciato solo un quarto del tempo. Dentro ci si muove come col medio. */
+    const val HEAD = 4
+    // quanto lontano dal bordo aggancia e quanto trattiene: spento, medio, forte (il forte tirava via dal punto voluto), morbido, testa
+    private val NEAR = floatArrayOf(-1f, 14f, 50f, 14f, 44f)
+    private val HELD = floatArrayOf(-1f, 26f, 70f, 20f, 60f)
+    private val KEEP = floatArrayOf(0f, 18f, 45f, 8f, 30f)
     private const val PULL = 0.6f
     // gradi al secondo della mano: sotto trattiene, sopra lascia andare (chi si sposta davvero va a 15-40)
     private const val STILL = 8f
@@ -70,9 +72,9 @@ object SnapTargets {
         status = "spenti"
     }
 
-    fun at(display: Int, x: Float, y: Float, held: Box?, speed: Float = 0f): Box? =
+    fun at(display: Int, x: Float, y: Float, held: Box?, speed: Float = 0f, level: Int = Prefs.snapLevel): Box? =
         if (Prefs.snapLevel == 0) null
-        else pick((boxes[display] ?: emptyList()) + ScreenButtons.boxes(display) + DesktopWindows.boxes(display), x, y, held, Prefs.snapLevel, speed)
+        else pick((boxes[display] ?: emptyList()) + ScreenButtons.boxes(display) + DesktopWindows.boxes(display), x, y, held, level, speed)
 
     private fun loop() {
         val me = Thread.currentThread()

@@ -64,6 +64,7 @@ object HandInput {
             shapeWas = points
         }
         var snap: SnapTargets.Box? = null
+        val memory = AimMemory()
         /** Puntava qualcosa che gira con la testa, e dove si guardava allora. */
         var locked = false
         var gazeYaw = 0f
@@ -206,6 +207,7 @@ object HandInput {
             calibrating = false
             second = null
             shapes = emptyList()
+            target = null
             grabbing = false
             status = "spente"
         }
@@ -633,9 +635,9 @@ object HandInput {
         ang[0] = m.yaw; ang[1] = m.pitch
         o.pose.missed?.let { Log.i("RayNeoDesk", "mani: pizzico scartato, $it"); o.pose.missed = null }
         com.rayneodex.pose.Trace.add(
-            "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d,%.2f,%.2f,%.4f,%.4f,%.0f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
+            "m,%d,%s,%.2f,%d%d,%s,%.2f,%.2f,%.1f,%.1f,%.0f,%.0f,%d%d,%.2f,%.2f,%.4f,%.4f,%.0f,%.1f,%.1f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.gap,
                 if (o.pose.closing) 1 else 0, if (o.pose.pinched) 1 else 0, o.pose.sign, o.pose.hold, z, m.yaw, m.pitch, o.touch.x, o.touch.y,
-                if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0, o.pose.flat, o.pose.middle, o.x * z, o.y * z, m.speed),
+                if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0, o.pose.flat, o.pose.middle, o.x * z, o.y * z, m.speed, gaze[0], gaze[1]),
         )
         // un gesto si fa a mano ferma: se si sta spostando il puntatore la segue (restava fermo un quarto di secondo e poi saltava)
         if (o.pose.waving && !o.touch.down && m.speed < 6f) return
@@ -667,6 +669,12 @@ object HandInput {
         Log.i("RayNeoDesk", "mani: schermo del Cinema a %.0f°".format(Prefs.cinemaDeg))
         return o === g.a || o === g.b
     }
+
+    private val snapLevel get() = if (headLed && Prefs.snapLevel == SnapTargets.MEDIUM) SnapTargets.HEAD else Prefs.snapLevel
+
+    /** Riquadro che un pizzico premerebbe adesso, sullo schermo del puntatore: si illumina ([com.rayneodex.render.SpatialRenderer]). */
+    @Volatile var target: SnapTargets.Box? = null
+        private set
 
     /** Dal punto indicato ([yaw],[pitch]) a menu, icone, dita sullo schermo. */
     private fun land(o: One, yaw: Float, pitch: Float, pressed: Boolean, t: Long) {
@@ -729,6 +737,12 @@ object HandInput {
                 // pizzicando la mano fa anche 4 cm: mirando con la testa il puntatore era fermo, e di colpo diventava un trascinamento (dopo 84 ms, 2026-12-29)
                 o.touch.wide = if (headLed) Float.MAX_VALUE else PinchTouch.WIDE
                 o.touch.pressAt(x, y, o.closingAt, t)
+                if (headLed) o.memory.wanted(if (o.closingAt != 0L) o.closingAt else t)?.let { w ->
+                    if (o.snap?.same(w) != true) Log.i("RayNeoDesk", "mani: vale il pulsante di un attimo prima")
+                    o.snap = w
+                    val s = w.far(o.touch.x, o.touch.y)
+                    if (s > 0f) o.touch.retarget(w.x(x, SnapTargets.STRONG), w.y(y, SnapTargets.STRONG))
+                }
                 o.onBar = !cinema && com.rayneodex.desktop.DesktopWindows.onBar(screen.displayId, o.touch.x, o.touch.y)
                 // chiudendo le dita la mano si sposta: su un'icona o un pulsante quasi sempre si vuole cliccare, e i nostri
                 // pulsanti non si trascinano mai
@@ -769,13 +783,14 @@ object HandInput {
                 if (go) o.finger.push(o.at, o.touch.x, o.touch.y)
             }
             else -> {
-                if (o.screen !== screen) o.touch.release()
+                if (o.screen !== screen) { o.touch.release(); o.memory.reset() }
                 o.screen = screen
                 // mira assistita; con le dita che si chiudono il bersaglio è già scelto
-                if (!o.pose.closing) o.snap = SnapTargets.at(if (cinema) Cinema.displayId else screen.displayId, x, y, o.snap, o.going)
+                if (!o.pose.closing) o.snap = SnapTargets.at(if (cinema) Cinema.displayId else screen.displayId, x, y, o.snap, o.going, snapLevel)
+                if (!o.pose.closing) o.memory.add(o.snap, t)
                 val s = o.snap
                 if (!o.pose.closing) {
-                    o.touch.hover(s?.x(x, Prefs.snapLevel) ?: x, s?.y(y, Prefs.snapLevel) ?: y, t)
+                    o.touch.hover(s?.x(x, snapLevel) ?: x, s?.y(y, snapLevel) ?: y, t)
                     o.pullX = o.touch.x - x; o.pullY = o.touch.y - y
                 }
             }
@@ -950,6 +965,7 @@ object HandInput {
         shapes = if (calibrating) emptyList() else listOfNotNull(lead?.let { it to null }, b?.let { it to second }).map { (o, at) ->
             Shape(o.key, o.shape, o.pose.pinched, o.wrist.state == WristScroll.State.ON, if (o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at, o.at, System.nanoTime())
         }
+        target = a?.takeIf { !it.touch.moved && !HoloDesk.over && !calibrating }?.snap
         if (a == null || HoloDesk.over || calibrating) return
         Cursor.place(a.screen!!, a.touch.x, a.touch.y)
         if (trailOn !== a.screen) { trailOn = a.screen; trail.reset() }

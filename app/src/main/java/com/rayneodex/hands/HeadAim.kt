@@ -41,7 +41,8 @@ class HeadAim {
      * il puntatore attraversava tutta la vista (da -17 a +8 gradi). Per lo stesso motivo la mano non lo allontana più di [REACH] da dove si guarda.
      */
     fun nudge(yaw: Float, pitch: Float, speed: Float = 0f) {
-        val part = ((FAST - speed) / (FAST - CAREFUL)).coerceIn(0f, 1f)
+        // girando la testa la mano le va dietro: il ritocco vale quando ci si è fermati
+        val part = ((FAST - speed) / (FAST - CAREFUL)).coerceIn(0f, 1f) * ((TURNING - smooth.speed) / (TURNING - QUIET)).coerceIn(0f, 1f)
         if (part == 0f) { slackX = 0f; slackY = 0f; return }
         touch(yaw * part, pitch * part)
     }
@@ -102,5 +103,8 @@ class HeadAim {
         /** Gradi al secondo della mano: fino a qui è un ritocco (circa 9 cm al secondo), oltre [FAST] (20) si sta solo spostando. */
         const val CAREFUL = 20f
         const val FAST = 45f
+        /** Gradi al secondo della testa: sotto è ferma sul bersaglio, sopra sta andando altrove. */
+        const val QUIET = 5f
+        const val TURNING = 14f
     }
 }
