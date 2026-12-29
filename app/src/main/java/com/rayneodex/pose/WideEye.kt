@@ -205,6 +205,7 @@ internal class WideEye private constructor(
         @SuppressLint("PrivateApi", "NewApi")
         @JvmStatic
         fun main(args: Array<String>) {
+            if (args.firstOrNull() == "misura") return LensCheck.run()
             try {
                 org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("")
                 @Suppress("DEPRECATION")
