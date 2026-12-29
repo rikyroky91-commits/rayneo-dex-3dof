@@ -285,6 +285,9 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   small (MIT, 66 MB, scaricata da `scaricaModello` con impronta), 256x256, scheda grafica con ripiego sul processore; provata su immagini
   vere con lo stesso shader in un browser. Una stima alla volta, soprattutto sullo schermo attivo; altri schermi a turno. Non vale per il
   Cinema (lo strato del video non passa da OpenGL) né per i video protetti: lì c'è il 3D degli occhiali.
+  **Sul desktop la profondità è dolce** (`DepthMap.soften`, `uSoft`, 2026-12-29): con gli occhiali finti in 3D, nell'occhio destro lo sfondo era strappato e un'icona finiva sotto a quella accanto,
+  perché la rete prende il nastro dello sfondo per un oggetto vicino. Ora fuori dallo schermo intero i bordi sono larghi e la pendenza ha un tetto (`SLOPE`): nessun punto scavalca quello accanto, anche su
+  «forte». Video e giochi a schermo intero tengono la mappa netta. Visto sul PC con lo shader dell'app e una profondità finta, più i test; sul telefono e a occhio ancora no.
 - **Avvio senza Shizuku** (`shizuku/SelfStart`, `AdbLink`, `HelperMain`, `HelperProvider`): associazione al debug wireless col codice nella
   notifica, poi `app_process` come shell; il servizio resta vivo ad app chiusa e si riprende da una porta locale con un segreto. Dopo un
   riavvio l'app riaccende da sé il debug wireless (serve il Wi-Fi e `WRITE_SECURE_SETTINGS`, dato dal servizio). Registro:
