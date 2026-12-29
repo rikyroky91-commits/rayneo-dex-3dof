@@ -5,7 +5,6 @@ import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.ImageFormat
-import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
@@ -18,7 +17,6 @@ import android.hardware.camera2.params.SessionConfiguration
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
-import android.view.Surface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.sqrt
@@ -61,20 +59,31 @@ internal object LensCheck {
         return best
     }
 
-    private class Eye(val w: Int, val h: Int, on: Handler) {
-        val reader: ImageReader = ImageReader.newInstance(w, h, ImageFormat.YUV_420_888, 3)
+    /** Un'uscita della camera: tiene solo l'ultima immagine, a 160x120, e l'ora dello scatto. [lens] = obiettivo fisico, null = decide la camera. */
+    private class Eye(val name: String, w: Int, h: Int, val lens: String?, on: Handler, format: Int = ImageFormat.YUV_420_888) {
+        val reader: ImageReader = ImageReader.newInstance(w, h, format, 3)
+        val out get() = OutputConfiguration(reader.surface).apply { lens?.let { setPhysicalCameraId(it) } }
         @Volatile var last: Gray? = null
         @Volatile var count = 0
+        @Volatile var at = 0L
         init {
             reader.setOnImageAvailableListener({ r ->
                 r.acquireLatestImage()?.use { img ->
-                    count++
-                    val p = img.planes[0]; val k = w / 160
+                    count++; at = img.timestamp
+                    if (format == ImageFormat.PRIVATE) return@use
+                    // il sensore grezzo ha 2 byte per punto e un colore ogni due: passi pari
+                    val raw = format == ImageFormat.RAW_SENSOR
+                    val p = img.planes[0]; val kx = w / 160f; val ky = h / 120f; val n = if (raw) 4 else kx.toInt(); val step = if (raw) 2 else 1
                     val g = FloatArray(160 * 120)
                     for (j in 0 until 120) for (i in 0 until 160) {
                         var sum = 0
-                        for (y in 0 until k) for (x in 0 until k) sum += p.buffer.get((j * k + y) * p.rowStride + (i * k + x) * p.pixelStride).toInt() and 255
-                        g[j * 160 + i] = sum.toFloat() / (k * k)
+                        val x0 = (i * kx).toInt() and -2; val y0 = (j * ky).toInt() and -2
+                        for (y in 0 until n) for (x in 0 until n) {
+                            val o = (y0 + y * step) * p.rowStride + (x0 + x * step) * p.pixelStride
+                            sum += p.buffer.get(o).toInt() and 255
+                            if (raw) sum += (p.buffer.get(o + 1).toInt() and 255) shl 8
+                        }
+                        g[j * 160 + i] = sum.toFloat() / (n * n)
                     }
                     last = Gray(160, 120, g)
                 }
@@ -106,16 +115,10 @@ internal object LensCheck {
             val cm = manager()
             val id = "0"
             val lens = checkNotNull(WideEye.find(cm, id)) { "niente grandangolo" }
-            val full = cm.getCameraCharacteristics(lens.id).get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)!!
             val normal = cm.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION)!![0] /
                 cm.getCameraCharacteristics(id).get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)!!.width()
-            println("se la vista è intera la scala è ${lens.focal / normal}, se è ritagliata 1")
+            println("vista intera del grandangolo = scala ${lens.focal / normal}, vista dell'obiettivo normale = 1")
             val h = Handler(HandlerThread("misura").apply { start() }.looper)
-            val main = Eye(640, 480, h)
-            val wide = Eye(960, 720, h)
-            // come ARCore: una texture, l'immagine piccola e la nostra
-            val tex = SurfaceTexture(false).apply { setDefaultBufferSize(1920, 1080) }
-            val screen = Surface(tex)
             var device: CameraDevice? = null
             val open = CountDownLatch(1)
             cm.openCamera(id, object : CameraDevice.StateCallback() {
@@ -126,43 +129,64 @@ internal object LensCheck {
             open.await(4, TimeUnit.SECONDS)
             val d = checkNotNull(device) { "camera non aperta" }
             try {
-                var session: CameraCaptureSession? = null
-                val ready = CountDownLatch(1)
-                d.createCaptureSession(SessionConfiguration(SessionConfiguration.SESSION_REGULAR, listOf(
-                    OutputConfiguration(main.reader.surface), OutputConfiguration(wide.reader.surface).apply { setPhysicalCameraId(lens.id) },
-                ), { h.post(it) }, object : CameraCaptureSession.StateCallback() {
-                    override fun onConfigured(s: CameraCaptureSession) { session = s; ready.countDown() }
-                    override fun onConfigureFailed(s: CameraCaptureSession) { println("uscite rifiutate"); ready.countDown() }
-                }))
-                ready.await(4, TimeUnit.SECONDS)
-                val s = checkNotNull(session) { "sessione non aperta" }
-                fun look(name: String, own: Boolean, set: CaptureRequest.Builder.() -> Unit) = try {
-                    val r = (if (own) d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD, setOf(lens.id)) else d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD))
-                    r.addTarget(main.reader.surface); r.addTarget(wide.reader.surface); r.set()
-                    var got: TotalCaptureResult? = null
-                    s.setRepeatingRequest(r.build(), object : CameraCaptureSession.CaptureCallback() {
-                        override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, t: TotalCaptureResult) { got = t }
-                    }, h)
-                    Thread.sleep(1_500)
-                    val m0 = main.count; val w0 = wide.count
-                    Thread.sleep(1_000)
-                    val a = main.last; val b = wide.last
-                    val fit = if (a != null && b != null) scale(a, b) else null
-                    val phys = got?.physicalCameraTotalResults?.get(lens.id)
-                    println("$name: scala ${fit?.first}, combacia ${fit?.second}; immagini al secondo ${main.count - m0} e ${wide.count - w0}; " +
-                        "ritaglio normale ${got?.get(CaptureResult.SCALER_CROP_REGION)} zoom ${got?.get(CaptureResult.CONTROL_ZOOM_RATIO)}, " +
-                        "grandangolo ${phys?.get(CaptureResult.SCALER_CROP_REGION)} zoom ${phys?.get(CaptureResult.CONTROL_ZOOM_RATIO)}")
-                } catch (t: Throwable) { println("$name: $t") }
-                look("come ora", false) {}
-                look("ritaglio intero al grandangolo", true) { setPhysicalCameraKey(CaptureRequest.SCALER_CROP_REGION, full, lens.id) }
-                look("zoom 1 e ritaglio intero al grandangolo", true) {
-                    setPhysicalCameraKey(CaptureRequest.CONTROL_ZOOM_RATIO, 1f, lens.id); setPhysicalCameraKey(CaptureRequest.SCALER_CROP_REGION, full, lens.id)
+                // tutto si confronta con la prima immagine dell'obiettivo normale: il telefono deve stare fermo
+                var first: Gray? = null
+                fun look(name: String, zoom: Float, vararg eyes: Eye) {
+                    try {
+                        var session: CameraCaptureSession? = null
+                        val ready = CountDownLatch(1)
+                        d.createCaptureSession(SessionConfiguration(SessionConfiguration.SESSION_REGULAR, eyes.map { it.out }, { h.post(it) },
+                            object : CameraCaptureSession.StateCallback() {
+                                override fun onConfigured(s: CameraCaptureSession) { session = s; ready.countDown() }
+                                override fun onConfigureFailed(s: CameraCaptureSession) = ready.countDown()
+                            }))
+                        ready.await(3, TimeUnit.SECONDS)
+                        val s = session ?: return println("$name: uscite rifiutate")
+                        val r = d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
+                        for (e in eyes) r.addTarget(e.reader.surface)
+                        r.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom)
+                        r.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, android.util.Range(30, 30))
+                        val times = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+                        var got: TotalCaptureResult? = null
+                        s.setRepeatingRequest(r.build(), object : CameraCaptureSession.CaptureCallback() {
+                            override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, t: TotalCaptureResult) {
+                                got = t; t.get(CaptureResult.SENSOR_TIMESTAMP)?.let { times.add(it) }
+                            }
+                        }, h)
+                        Thread.sleep(1_100)
+                        val n = eyes.map { it.count }
+                        Thread.sleep(1_000)
+                        val fps = eyes.mapIndexed { i, e -> e.count - n[i] }
+                        println("$name: zoom ${got?.get(CaptureResult.CONTROL_ZOOM_RATIO)}, comanda l'obiettivo ${got?.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)}")
+                        Thread.sleep(150) // l'esito dell'ultimo scatto arriva dopo l'immagine
+                        eyes.forEachIndexed { i, e ->
+                            val seen = e.last; val shot = e.at
+                            if (first == null) first = seen
+                            val fit = if (seen != null) scale(first!!, seen) else null
+                            // ARCore abbina immagini e dati dello scatto con l'ora: dev'essere la stessa
+                            val gap = times.minOfOrNull { kotlin.math.abs(it - shot) }
+                            println("  ${e.name} (${e.lens ?: "camera"}): ${fps[i]} al secondo, scala ${fit?.first}, combacia ${fit?.second}, ora diversa di ${gap?.div(1000)} us")
+                        }
+                        s.close()
+                    } catch (t: Throwable) { println("$name: $t") }
                 }
-                look("di nuovo come ora", false) {}
-                look("zoom 0,6 a tutta la camera", false) { set(CaptureRequest.CONTROL_ZOOM_RATIO, 0.6f) }
+                val five = cm.getCameraCharacteristics(id).physicalCameraIds.first { p ->
+                    p != lens.id && cm.getCameraCharacteristics(p).get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION)?.get(0) ==
+                        cm.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION)!![0]
+                }
+                val yuv = Eye("piccola", 640, 480, null, h); val yuv5 = Eye("piccola", 640, 480, five, h)
+                val wide = Eye("mani", 960, 720, lens.id, h)
+                look("come ora", 1f, yuv, yuv5, wide)
+                look("tutto a 0,6", 0.6f, yuv, yuv5, wide)
+                look("come con ARCore a 0,6", 0.6f, Eye("grande", 1920, 1080, five, h, ImageFormat.PRIVATE), yuv5, wide)
+                look("come con ARCore a 0,6, metà vincolate", 0.6f, Eye("grande", 1920, 1080, five, h, ImageFormat.PRIVATE), yuv, wide)
+                val big = cm.getCameraCharacteristics(lens.id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                    ?.getOutputSizes(ImageFormat.RAW_SENSOR)?.maxByOrNull { it.width }
+                println("sensore grezzo del grandangolo: $big")
+                if (big != null) look("sensore grezzo a zoom 1", 1f, Eye("grande", 1920, 1080, null, h, ImageFormat.PRIVATE), yuv,
+                    Eye("grezza", big.width, big.height, lens.id, h, ImageFormat.RAW_SENSOR))
             } finally {
                 d.close()
-                screen.release(); tex.release()
             }
         } catch (t: Throwable) {
             t.printStackTrace(System.out)
