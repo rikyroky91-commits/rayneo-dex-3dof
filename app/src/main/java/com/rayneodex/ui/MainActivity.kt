@@ -1866,6 +1866,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private val recordReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == "com.rayneodex.SPATIAL") return trySpatial(intent)
+            intent.getStringExtra("occhiali")?.let { mode ->
+                Thread { com.rayneodex.desktop.FakeGlasses.set(mode) }.start()
+                return
+            }
             intent.getStringExtra("giro")?.let { text ->
                 PoseHub.tour = try { com.rayneodex.pose.HeadTour(text, System.nanoTime()) } catch (_: RuntimeException) { null }
                 return

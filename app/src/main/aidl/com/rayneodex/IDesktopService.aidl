@@ -95,4 +95,6 @@ interface IDesktopService {
     String gamepad(int displayId) = 44;
     // sticks = levetta sinistra x, y, destra x, y (giù positivo), grilletti; un bit per pulsante; croce -1, 0, 1.
     oneway void moveGamepad(in float[] sticks, int buttons, int hatX, int hatY) = 45;
+    // Occhiali finti per le prove (surface null = toglili). Il numero del display o -1.
+    int fakeGlasses(in Surface surface, int width, int height, int hz) = 46;
 }

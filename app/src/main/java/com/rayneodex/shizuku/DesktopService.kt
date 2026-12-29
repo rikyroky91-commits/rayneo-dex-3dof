@@ -70,6 +70,7 @@ class DesktopService : IDesktopService.Stub {
         gameMouse(-1)
         gamepad(-1)
         clickTargets(-1)
+        fakeGlasses(null, 0, 0, 0)
         releaseDesktop()
     }
 
@@ -114,13 +115,38 @@ class DesktopService : IDesktopService.Stub {
         return at.getMethod("getSystemContext").invoke(inst) as Context
     }
 
+    private fun shellDisplays(): DisplayManager {
+        val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java)
+        ctor.isAccessible = true
+        return ctor.newInstance(ShellContext(systemContext()))
+    }
+
+    private var fake: VirtualDisplay? = null
+
+    /** A parte dagli schermi del desktop: fermandolo, gli occhiali finti restano, come quelli veri. */
+    override fun fakeGlasses(surface: Surface?, width: Int, height: Int, hz: Int): Int = synchronized(this) {
+        fake?.release()
+        fake = null
+        if (surface == null) return -1
+        try {
+            if (Build.VERSION.SDK_INT < 34) throw IllegalStateException("serve Android 14")
+            val c = android.hardware.display.VirtualDisplayConfig.Builder(com.rayneodex.desktop.FakeGlasses.NAME, width, height, 160)
+                .setFlags(PUBLIC or PRESENTATION or OWN_CONTENT_ONLY or TRUSTED or OWN_DISPLAY_GROUP or ALWAYS_UNLOCKED)
+                .setSurface(surface).setRequestedRefreshRate(hz.toFloat()).build()
+            fake = shellDisplays().createVirtualDisplay(c)
+            fake?.display?.displayId ?: -1
+        } catch (t: Throwable) {
+            error = "occhiali finti: ${t.cause ?: t}"
+            android.util.Log.w("RayNeoDesk", error)
+            -1
+        }
+    }
+
     override fun createDesktop(surface: Surface?, width: Int, height: Int, dpi: Int, name: String?): Int {
         synchronized(this) {
             val dm: DisplayManager
             try {
-                val ctor = DisplayManager::class.java.getDeclaredConstructor(Context::class.java)
-                ctor.isAccessible = true
-                dm = ctor.newInstance(ShellContext(systemContext()))
+                dm = shellDisplays()
             } catch (t: Throwable) {
                 error = "DisplayManager: ${t.cause ?: t}"
                 return -1

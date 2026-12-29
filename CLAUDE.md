@@ -461,11 +461,17 @@ perde l'immedesimazione», e i riflessi dello schermo in tutto l'ambiente. Il re
 - **I 49 fotogrammi al secondo non erano il disegno**: ne saltava uno su sette solo guardando di lato, sullo schermo del telefono. `CinemaSpatial` passava a `LateDraw` la frequenza della modalità (120 Hz) mentre
   lo schermo ne mostrava 60: con «Risposta più pronta» spenta 60 pieni; su uno schermo virtuale a 60 Hz 0 saltati su 127 e 20 ms da pronto a visto. Con la frequenza giusta (v0.1.134, sul telefono): ~60 in tutte le direzioni.
   Gli occhiali cambiano ritmo tra HDR (60) e SDR (120), quindi `RateWatch` lo rilegge 4 volte al secondo, sul desktop e nel Cinema; nel registro «disegno ritardato: lo schermo ora va a … Hz». A 120 Hz ogni
-  immagine ha 8,3 ms: il salotto in 3D potrebbe essere al limite. **Il passaggio 60 ↔ 120 è provato solo nei test.** **Per provare il Cinema dal PC: `--ei display <id di RayNeoDesk>`**, non 0. Tempi per fotogramma: `dumpsys SurfaceFlinger --latency "[BBQ] RayNeoRoom#…"`.
+  immagine ha 8,3 ms: il salotto in 3D potrebbe essere al limite. **Per provare il Cinema dal PC: `--ei display <id di RayNeoDesk>`**, non 0. Tempi per fotogramma: `dumpsys SurfaceFlinger --latency "[BBQ] RayNeoRoom#…"`.
   La scheda grafica resta a 356 MHz su 980 perché a 60 al secondo le basta; `PerformanceHintManager` non la muove (provato, tolto). `FrameMeter` scrive nel registro «stanza: … al secondo, grafica … ms».
   Provato e scartato: saltare le forme alle spalle (83.000 triangoli su 98.000 stanno davanti).
 - **Limiti da dire all'utente**: gli occhiali coprono ~41° di larghezza, quindi la stanza si scopre girando la testa; gli oggetti si prendono a distanza col puntatore.
 - **Da provare**: fotogrammi e calore, copia con i bordi lisci, grandezza dello schermo (28° di serie nella stanza), forza del lancio, HDR nel Cinema col salotto acceso.
+
+## Provare senza occhiali: occhiali finti (2026-12-29, `desktop/FakeGlasses`)
+Chiesti dall'utente («simula la loro presenza»). Schermo virtuale fatto dal servizio, che l'app scambia per gli occhiali (`GlassesDisplay.find`), senza toccare le impostazioni del telefono:
+`am broadcast -a com.rayneodex.RECORD --es occhiali 1920x1080@120` (SDR), `@60` (HDR), `3840x1080@60` (3D), `no` = toglili. Poi si avvia il desktop e la testa si muove con `--es giro`. Nel registro:
+«occhiali finti: … al secondo, … salti», «stanza: …», «disegno ritardato: … Hz». **Non provano**: HDR, sensori, cavo, EDID, colori e l'aspetto a occhio. Via adb **mai toccare a punti fissi**: prima di ogni tocco
+controllare che davanti ci sia la nostra app e che il telefono sia sbloccato.
 
 ## Base per il 6DoF (v0.1.55)
 Gli occhiali non hanno telecamere: la rotazione viene dai loro sensori, lo spostamento da una `PositionSource` a parte
