@@ -80,7 +80,7 @@ object WebXr {
     fun aimed(yaw: Float, pitch: Float) { this.yaw = yaw; this.pitch = pitch; handAt = System.nanoTime() }
 
     /** Una mano letta dalla camera, a ogni immagine. */
-    fun hand(key: String, h: com.rayneodex.hands.HandTracker.Hand, focal: Float, turn: Int, front: Boolean, rot: FloatArray, pinched: Boolean, curl: Float, t: Long) {
+    internal fun hand(key: String, h: com.rayneodex.hands.HandTracker.Hand, focal: Float, turn: Int, front: Boolean, rot: FloatArray, pinched: Boolean, curl: Float, t: Long) {
         if (!session) return
         val m = FloatArray(9)
         if (!PoseHub.computeHead(System.nanoTime(), m, advanceFollow = false)) for (i in 0..8) m[i] = if (i % 4 == 0) 1f else 0f
