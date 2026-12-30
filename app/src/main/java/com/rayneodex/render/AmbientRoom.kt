@@ -223,7 +223,7 @@ class AmbientRoom(private val width: Int, private val height: Int, readHz: () ->
                     android.opengl.Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
                     GLES30.glViewport(0, 0, bw, bh)
                     scene.videoFirst(mvp, Prefs.cinemaDeg, aspect)
-                    scene.room(mvp, eye, Prefs.cinemaDeg, aspect, 0f)
+                    scene.room(mvp, eye, Prefs.cinemaDeg, aspect, null)
                     scene.things(mvp)
                     com.rayneodex.hands.HandInput.roaming()?.let { if (it[3] == 0f) scene.dot(mvp, it) }
                     scene.end()
