@@ -1,7 +1,9 @@
 package com.rayneodex.shizuku
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneStrayTest {
@@ -13,6 +15,34 @@ class PhoneStrayTest {
         assertEquals(29, PhoneStray.pick(listOf(row(29, "com.gioco"), own), 6)?.task)
         // una finestra nascosta in cima all'elenco non conta
         assertEquals(29, PhoneStray.pick(listOf(row(3, "com.altro", visible = false), row(29, "com.gioco"), own), 6)?.task)
+    }
+
+    /** Righe vere di dumpsys (2026-12-30), accorciate. */
+    @Test
+    fun rimastaConLaFormaDelTelefono() {
+        val dump = """
+  * Task{6c43cce #1393 type=standard A=10402:com.gioco U=0 visible=true mode=freeform sz=1}
+    topResumedActivity=ActivityRecord{9616841 u0 com.gioco/.MallActivity t1393}
+    * Hist  #0: ActivityRecord{9616841 u0 com.gioco/.MallActivity t1393}
+      packageName=com.gioco processName=com.gioco
+      app=ProcessRecord{f2f3c0c 2059:com.gioco/u0a402}
+      isInDisplayCompatMode=true
+      displayChangedWithoutRestart=true
+
+  * Task{822a1c9 #1545 type=standard A=10357:com.web U=0 visible=true mode=freeform sz=1}
+    * Hist  #0: ActivityRecord{82181584 u0 com.web/.Main t1545}
+      packageName=com.web processName=com.web
+      app=ProcessRecord{a1 77:com.web/u0a357}
+      displayChangedWithoutRestart=true
+"""
+        val s = PhoneStray.shape(dump, 1393)!!
+        assertEquals("com.gioco 10402 true", "${s.pkg} ${s.uid} ${s.old}")
+        assertEquals("com.web 10357 false", PhoneStray.shape(dump, 1545)!!.let { "${it.pkg} ${it.uid} ${it.old}" })
+        assertNull(PhoneStray.shape(dump, 139))
+        val audio = "  AudioPlaybackConfiguration piid:863 type:AudioTrack u/pid:10402/2059 state:started attr\n  AudioPlaybackConfiguration piid:55 u/pid:10357/1450 state:idle"
+        assertTrue(PhoneStray.playing(audio, 10402))
+        assertFalse(PhoneStray.playing(audio, 10357))
+        assertFalse(PhoneStray.playing(audio, 1040))
     }
 
     @Test

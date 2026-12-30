@@ -113,6 +113,12 @@ object HandInput {
         /** Mano chiusa attorno a qualcosa, all'immagine prima; e da quante si è riaperta. */
         var fist = true
         var loose = 0
+        /** Mentre tiene un oggetto: da quando, dita più chiuse di così non sono state, e dove sarebbe la mano senza il bordo della vista. */
+        var grabbedAt = 0L
+        var tightGap = 9f
+        var tightCurl = 9f
+        var farYaw = 0f
+        var farPitch = 0f
     }
 
     /** Seconda mano, da disegnare accanto al puntatore. */
@@ -462,6 +468,13 @@ object HandInput {
                 if (o.contact >= 0 && o.touch.moved && held().size == 1) { Log.i("RayNeoDesk", "mani: uscita scorrendo"); release(o) }
                 else if (o.wrist.state == WristScroll.State.ON) { coast = o.flow; release(o); pump() }
             }
+            // lanciando la mano esce dall'immagine o si sfoca prima di aprirsi: l'oggetto restava fermo a mezz'aria e poi cadeva (due volte su cinque, 2026-12-30)
+            toys?.let { all ->
+                for (o in hands.values) if (t - o.t > 110_000_000L && all.holds(o.key)) {
+                    val speed = all.speed(o.key, o.t)
+                    if (speed > THROW_SPEED) letGo(o, all, o.t, speed, " (mano sparita in corsa)")
+                }
+            }
             for (o in hands.values.toList()) if (t - o.t > if (o.touch.down) 450_000_000L else 300_000_000L) {
                 if (o.touch.down) {
                     // dita appena chiuse, e la mano è uscita dall'immagine prima di riaprirsi: era un clic. Non se era appena comparsa: passando si raccoglie, e
@@ -641,17 +654,22 @@ object HandInput {
             if (z !in 0.08f..1.2f) return true // letta male: l'oggetto resta in mano
             val kx = knuckles(h, 0) / focal
             val ky = knuckles(h, 1) / focal
+            val wasYaw = m.yaw; val wasPitch = m.pitch
             m.move(rot, Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT), kx, ky, z, turn, front, t, Prefs.handGain, false)
+            o.farYaw += m.yaw - wasYaw; o.farPitch += m.pitch - wasPitch
             keepInView(m)
             lastYaw = m.yaw; lastPitch = m.pitch
-            all.carry(o.key, m.yaw, m.pitch, z, if (Prefs.cameraSpot == CameraSpot.BODY) -1 else 1, t)
+            all.carry(o.key, m.yaw, m.pitch, z, if (Prefs.cameraSpot == CameraSpot.BODY) -1 else 1, t, o.farYaw, o.farPitch)
             wander(m.yaw, m.pitch, 0.62f, true)
-            o.loose = if (!o.pose.pinched && curl > 1.35f && o.pose.gap > 0.4f) o.loose + 1 else 0
-            if (o.loose >= 2) {
-                all.release(o.key, t)
-                o.fist = true
-                Log.i("RayNeoDesk", "mani: oggetto lasciato")
-            }
+            val speed = all.speed(o.key, t)
+            val gap = o.pose.gap
+            com.rayneodex.pose.Trace.add("g,%d,%s,%.2f,%.2f,%d,%.1f,%.1f,%.2f,%.2f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), gap, curl, if (o.pose.pinched) 1 else 0, o.farYaw, o.farPitch, z, speed))
+            // in corsa le dita si vedono aperte per una sola immagine, e mai del tutto: basta che si siano allargate rispetto a come tenevano
+            val quick = speed > THROW_SPEED
+            val open = !o.pose.pinched && (curl > 1.35f && gap > 0.4f || quick && gap > 0.28f && curl > 1.2f && (gap > o.tightGap + 0.15f || curl > o.tightCurl + 0.2f))
+            o.tightGap = minOf(o.tightGap, gap); o.tightCurl = minOf(o.tightCurl, curl)
+            o.loose = if (open) o.loose + 1 else 0
+            if (o.loose >= if (quick) 1 else 2) letGo(o, all, t, speed, "")
             return true
         }
         val fist = curl < 1.2f
@@ -662,8 +680,17 @@ object HandInput {
         if (!(o.pose.pinched && wasOpen) && !closed) return false
         if (!all.grab(o.key, seen, z, t)) return false
         o.loose = 0
+        o.grabbedAt = t
+        o.tightGap = o.pose.gap; o.tightCurl = curl
+        o.farYaw = m.yaw; o.farPitch = m.pitch
         Log.i("RayNeoDesk", "mani: preso l'oggetto ${seen.index}")
         return true
+    }
+
+    private fun letGo(o: One, all: Toys, t: Long, speed: Float, how: String) {
+        all.release(o.key, t)
+        o.fist = true
+        Log.i("RayNeoDesk", "mani: oggetto lasciato$how dopo ${(t - o.grabbedAt) / 1_000_000} ms, a %.1f m/s".format(java.util.Locale.US, speed))
     }
 
     /** Centro delle quattro nocche, che pizzicando restano ferme: con due sole ballava di più. [axis] 0 = x, 1 = y. */
@@ -1227,6 +1254,8 @@ object HandInput {
     private const val OPENING_NS = 160_000_000L
 
     /** Mano appena comparsa: niente clic. A 0,6 s ne partivano da soli alzandola, quasi tutti entro 1,3 s (2026-12-22). */
+    /** Mano in corsa, m/s: tenendo un oggetto fermo o spostandolo piano non ci si arriva. */
+    private const val THROW_SPEED = 0.9f
     private const val SETTLE_NS = 1_300_000_000L
     /** Se nel frattempo è rimasta ben aperta. Al bordo dell'immagine la mano sparisce spesso, e ogni volta si aspettava 1,3 s. */
     private const val CALM_NS = 600_000_000L

@@ -22,6 +22,7 @@ import android.view.Surface
 import android.view.SurfaceControl
 import com.rayneodex.IDesktopService
 import com.rayneodex.IKeyListener
+import com.rayneodex.IPadListener
 import com.rayneodex.IPcListener
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.reflect.Method
@@ -69,6 +70,7 @@ class DesktopService : IDesktopService.Stub {
         pcInput(null, -1, false, false)
         gameMouse(-1)
         gamepad(-1)
+        padInput(null)
         clickTargets(-1)
         fakeGlasses(null, 0, 0, 0)
         releaseDesktop()
@@ -231,6 +233,29 @@ class DesktopService : IDesktopService.Stub {
     } catch (t: Throwable) {
         error = "bringFromPhone: ${t.cause ?: t}"
         -1
+    }
+
+    override fun refit(taskId: Int): String = try {
+        val shape = PhoneStray.shape(exec("dumpsys activity activities"), taskId)
+        when {
+            shape == null -> "errore: finestra $taskId non trovata"
+            !shape.old -> "già a posto"
+            shape.uid < 0 || PhoneStray.playing(exec("dumpsys audio"), shape.uid) -> "lasciata com'è: sta suonando"
+            else -> {
+                // è quello che fa Android quando si tocca «riavvia per una vista migliore»: riparte solo la schermata davanti, con ciò che aveva salvato
+                val organizer = atmCall("getWindowOrganizerController")!!.let { o -> o.javaClass.methods.first { it.name == "getTaskOrganizerController" }.invoke(o) }!!
+                organizer.javaClass.methods.first { it.name == "restartTaskTopActivityProcessIfVisible" }.invoke(organizer, token(taskId))
+                Thread.sleep(2500)
+                val after = PhoneStray.shape(exec("dumpsys activity activities"), taskId)
+                when {
+                    after == null -> "errore: ripartendo si è chiusa"
+                    after.old -> "errore: non è ripartita"
+                    else -> "ok"
+                }
+            }
+        }
+    } catch (t: Throwable) {
+        "errore: ${t.cause ?: t}"
     }
 
     // ---------------------------------------------------------------- tastiera sul telefono
@@ -590,6 +615,28 @@ class DesktopService : IDesktopService.Stub {
         }
     }
 
+    @Volatile private var pads: PadInput? = null
+
+    override fun padInput(listener: IPadListener?): String = synchronized(pcLock) {
+        val hold = pads?.hold == true
+        pads?.stop()
+        pads = null
+        if (listener == null) return "0"
+        return try {
+            val found = PadDevice.parse(exec("getevent -pi 2>/dev/null"))
+            if (found.isEmpty()) return "0"
+            val dump = exec("dumpsys input")
+            pads = PadInput(listener, found, found.map { d ->
+                java.io.File(PadDevice.layout(dump, d.path) ?: "/system/usr/keylayout/Generic.kl").readText()
+            }).also { it.hold = hold }
+            "${found.size} (${found.joinToString { it.name }})"
+        } catch (t: Throwable) {
+            "errore: ${t.cause ?: t}"
+        }
+    }
+
+    override fun holdPad(on: Boolean) { pads?.hold = on }
+
     override fun focusPhone(taskId: Int): String = when {
         "mInputShown=true" in exec("dumpsys input_method | grep -m1 mInputShown=") -> "scrittura"
         focusTask(taskId) -> "ok"
@@ -860,10 +907,7 @@ class DesktopService : IDesktopService.Stub {
      * ritagliata alle misure di prima.
      */
     private fun applyMode(taskId: Int, mode: Int, bounds: Rect = Rect(), front: Boolean = true) {
-        val all = try { atmCall("getTasks", 200, false, false, -1) } catch (_: NoSuchMethodException) { atmCall("getTasks", 200, false, false) } // Android 12
-        val info = (all as List<*>).firstOrNull { it != null && readField(it, "taskId") == taskId }
-            ?: throw IllegalStateException("finestra $taskId assente")
-        val token = readField(info, "token") ?: throw IllegalStateException("finestra $taskId senza token")
+        val token = token(taskId)
         val type = Class.forName("android.window.WindowContainerTransaction")
         val change = type.getConstructor().newInstance()
         val tokenType = Class.forName("android.window.WindowContainerToken")
@@ -878,6 +922,13 @@ class DesktopService : IDesktopService.Stub {
         val start = organizer.javaClass.methods.firstOrNull { it.name == "startNewTransition" && it.parameterTypes.size == 2 }
         if (start != null) start.invoke(organizer, TRANSIT_CHANGE, change)
         else organizer.javaClass.methods.first { it.name == "applyTransaction" && it.parameterTypes.size == 1 }.invoke(organizer, change)
+    }
+
+    private fun token(taskId: Int): Any {
+        val all = try { atmCall("getTasks", 200, false, false, -1) } catch (_: NoSuchMethodException) { atmCall("getTasks", 200, false, false) } // Android 12
+        val info = (all as List<*>).firstOrNull { it != null && readField(it, "taskId") == taskId }
+            ?: throw IllegalStateException("finestra $taskId assente")
+        return readField(info, "token") ?: throw IllegalStateException("finestra $taskId senza token")
     }
 
     /** Una finestra e il gruppo che la contiene ([root] == [id] se è da sola). */

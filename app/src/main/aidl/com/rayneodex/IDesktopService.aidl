@@ -3,6 +3,7 @@ package com.rayneodex;
 import android.graphics.Bitmap;
 import android.view.SurfaceControl;
 import com.rayneodex.IKeyListener;
+import com.rayneodex.IPadListener;
 import com.rayneodex.IPcListener;
 import android.view.Surface;
 
@@ -97,4 +98,11 @@ interface IDesktopService {
     oneway void moveGamepad(in float[] sticks, int buttons, int hatX, int hatY) = 45;
     // Occhiali finti per le prove (surface null = toglili). Il numero del display o -1.
     int fakeGlasses(in Surface surface, int width, int height, int hz) = 46;
+    // Finestra portata qui dal telefono e rimasta impaginata per quello: fa ripartire l'app, se non sta suonando.
+    // "ok", perché no, o l'errore. Ci mette qualche secondo.
+    String refit(int taskId) = 47;
+    // Joypad veri collegati, letti senza toglierli ai giochi (null = smetti). Quanti sono, o l'errore.
+    String padInput(IPadListener listener) = 48;
+    // true = solo per noi: comandano il desktop e alle app non arriva niente. Vale appena si alzano i tasti.
+    oneway void holdPad(boolean on) = 49;
 }

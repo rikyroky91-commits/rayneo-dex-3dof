@@ -140,6 +140,8 @@ object Prefs {
     @Volatile var screenHeight = 0f
     /** Col telefono addosso e le mani spente il puntatore va dove si guarda. */
     @Volatile var headPointer = true
+    /** Joypad collegato: puntatore con la testa e clic coi pulsanti, mani a riposo ([com.rayneodex.desktop.PadMouse]). */
+    @Volatile var padMouse = true
     @Volatile var handGain = 1f
     /** Pizzico tenuto + polso piegato = rotella (hands/WristScroll). */
     @Volatile var wristScroll = true
@@ -248,6 +250,7 @@ object Prefs {
         northIron = p.getString("northIron2", null)?.split(' ')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 && it.all { v -> v.isFinite() } }?.toFloatArray()
         screenHeight = p.getFloat("screenHeight", screenHeight).coerceIn(-10f, 15f)
         headPointer = p.getBoolean("headPointer", headPointer)
+        padMouse = p.getBoolean("padMouse", padMouse)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
         fistScroll = p.getInt("fistScroll", fistScroll).coerceIn(0, 2)
@@ -321,6 +324,7 @@ object Prefs {
             ?.putString("northIron2", northIron?.joinToString(" "))
             ?.putFloat("screenHeight", screenHeight)
             ?.putBoolean("headPointer", headPointer)
+            ?.putBoolean("padMouse", padMouse)
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
             ?.putFloat("wristSpeed", wristSpeed)

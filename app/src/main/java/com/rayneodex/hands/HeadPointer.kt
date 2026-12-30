@@ -9,6 +9,7 @@ import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.GameLook
 import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.desktop.PadMouse
 import com.rayneodex.desktop.Place
 import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
@@ -23,7 +24,7 @@ import kotlin.math.hypot
 object HeadPointer {
     /** Il telefono è addosso: lo dice la schermata principale. */
     @Volatile var worn = false
-    val on get() = worn && Prefs.headPointer && !HandInput.enabled
+    val on get() = PadMouse.pointing || (worn && Prefs.headPointer && !HandInput.enabled)
 
     private val aim = HeadAim()
     private val spot = FloatArray(2)
@@ -46,6 +47,20 @@ object HeadPointer {
         return slept
     }
 
+    private var pressGaze: FloatArray? = null
+
+    /** A premuto: la testa trema un po' col dito, e il clic diventava un trascinamento. Il puntatore riparte se ci si gira davvero. */
+    @Synchronized
+    fun press(down: Boolean) { pressGaze = if (down) PoseHub.angles() else null }
+
+    @Synchronized
+    private fun steady(gaze: FloatArray): Boolean {
+        val p = pressGaze ?: return false
+        if (hypot(gaze[0] - p[0], gaze[1] - p[1]) < STEADY) return true
+        pressGaze = null
+        return false
+    }
+
     /** A ogni fotogramma, dal thread del disegno, dopo aver calcolato dove sono gli occhi. */
     fun onFrame(head: FloatArray) {
         val now = SystemClock.uptimeMillis()
@@ -53,9 +68,11 @@ object HeadPointer {
         val cinema = Cinema.active
         // Nel Cinema solo per un po' dopo aver abbassato la mano: guardando un film il puntatore e i comandi del lettore non devono restare lì.
         // Il menu lì sta attaccato alla testa, che quindi non può indicare niente.
-        if (cinema && (!HandInput.lately(CINEMA_NS) || HandInput.headLocked)) return aim.hold()
-        if (!((on && !cinema) || HandInput.headAlone) || GameLook.active || now < othersUntil || (!menu && !cinema && asleep(now))) return aim.hold()
+        val pad = PadMouse.pointing
+        if (cinema && (!(HandInput.lately(CINEMA_NS) || (pad && PadMouse.lately)) || HandInput.headLocked)) return aim.hold()
+        if (!((on && (pad || !cinema)) || HandInput.headAlone) || GameLook.active || now < othersUntil || (!menu && !cinema && asleep(now))) return aim.hold()
         val gaze = PoseHub.angles() ?: return aim.hold()
+        if (steady(gaze)) return aim.hold()
         if (menu != inMenu) { inMenu = menu; aim.hold() }
         if (menu) {
             // il menu si apre davanti agli occhi: il puntatore è il centro della vista
@@ -87,5 +104,6 @@ object HeadPointer {
     }
 
     private const val FAR = 14f
+    private const val STEADY = 1.1f
     private const val CINEMA_NS = 4_000_000_000L
 }

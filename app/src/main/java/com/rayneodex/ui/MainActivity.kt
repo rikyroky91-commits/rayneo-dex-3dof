@@ -57,6 +57,7 @@ import com.rayneodex.desktop.HoloDesk
 import com.rayneodex.desktop.LookAhead
 import com.rayneodex.desktop.GameLook
 import com.rayneodex.desktop.InputSender
+import com.rayneodex.desktop.PadMouse
 import com.rayneodex.desktop.PcControl
 import com.rayneodex.desktop.Place
 import com.rayneodex.desktop.ScreenButtons
@@ -185,7 +186,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         }
         Gamepad.onStray = { ui.post { strayGamepad() } }
         VideoWatch.onVideo = { pkg, task, from -> ui.post { startCinemaFromDesktop(pkg, task, from) } }
-        ShizukuBridge.onReady = { ui.post { if (padOpen) listenKeys(true); PcControl.refresh() } }
+        ShizukuBridge.onReady = { ui.post { if (padOpen) listenKeys(true); PcControl.refresh(); PadMouse.refresh() } }
+        PadMouse.onTake = { now -> ui.post { padTaken(now) } }
         buildUi()
 
         val filter = IntentFilter().apply {
@@ -361,6 +363,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             InputSender.onClicked = null
             Gamepad.onStray = null
             PcControl.onAct = null
+            PadMouse.onTake = null
             VideoWatch.onVideo = null
             FaceCamera.stop()
             ShizukuBridge.onReady = null
@@ -544,7 +547,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
 
     private fun onImeVisibilityChanged() {
-        if (HandInput.enabled) if (imeVisible) HoloDesk.showKeyboard() else HoloDesk.hideKeyboard()
+        if (HandInput.enabled || PadMouse.pointing) if (imeVisible) HoloDesk.showKeyboard() else HoloDesk.hideKeyboard()
         AirMouse.paused = imeVisible
         imeBar.visibility = if (padOpen && !cinemaOn && imeVisible) View.VISIBLE else View.GONE
         applyPhoneScreenPowerMode()
@@ -553,7 +556,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** Luminosità e frequenza schermo telefono: minimo assoluto su OLED nero, normali con tastiera o pagina principale. */
     private fun applyPhoneScreenPowerMode() {
         // con le mani si scrive sulla tastiera negli occhiali: quella sul telefono può restare al buio
-        val blackIdle = padOpen && pad.blackScreen && joypad == null && (!imeVisible || HandInput.enabled)
+        val blackIdle = padOpen && pad.blackScreen && joypad == null && (!imeVisible || HandInput.enabled || PadMouse.pointing)
         window.insetsController?.let {
             if (padOpen && !imeVisible) {
                 it.hide(WindowInsets.Type.systemBars())
@@ -719,7 +722,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** Si vogliono seguire anche i passi. Li dà ARCore, che però tiene la camera a vista stretta e taglia la mano a metà: «Mani» da sole ne fanno a meno. */
     private var steps = false
     /** 6DoF con la camera, adesso. */
-    private val seat get() = Prefs.seatLevel > 0 && (steps || !HandInput.enabled || Prefs.cameraSpot != CameraSpot.BODY)
+    private val seat get() = Prefs.seatLevel > 0 && (steps || (!HandInput.enabled && !padHands) || Prefs.cameraSpot != CameraSpot.BODY)
     /** Da quando si aspetta il permesso della camera o l'installazione di ARCore; 0 = no. */
     private var walkWanted = 0L
     /** La schermata di Google si è aperta davvero: fino ad allora [onResume] non vuol dire che si è tornati. */
@@ -781,7 +784,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** Cosa fare, scritto negli occhiali: chi ha il telefono addosso non lo vede. */
     private fun advise() {
         val seated = HandInput.enabled && !worn && !pocket
-        if ((!worn && !pocket && !seated) || drill != null || flow != null) return
+        if ((!worn && !pocket && !seated) || drill != null || flow != null || PadMouse.on) return
         val say = when {
             pocket -> if (PocketSense.placed) Say.NOTHING else Say.WAIT
             seated || !seat || !resumed -> Say.NOTHING
@@ -972,8 +975,35 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** Le mani aspettano il permesso della camera. */
     private var handsWanted = false
 
+    /** Le mani si sono fermate perché si è preso in mano il joypad: spento lui, ripartono. */
+    private var padHands = false
+    private var padAir = false
+
+    private fun padTaken(now: Boolean) {
+        if (!running) return
+        if (now) {
+            if (HandInput.enabled) { padHands = true; stopHands() }
+            if (AirMouse.running) { padAir = true; AirMouse.stop() }
+        } else {
+            val hands = padHands
+            val air = padAir
+            padHands = false; padAir = false
+            if (hands && padOpen && joypad == null) beginHands(false)
+            else if (air && padOpen && pad.airMode && joypad == null) AirMouse.start(this)
+            updateFaceCamera()
+        }
+        applyPhoneScreenPowerMode()
+    }
+
     /** Telefono appoggiato: le mani comandano, lo schermo nero resta un touchpad di riserva. */
     override fun startHands() {
+        padHands = false
+        if (PadMouse.on) PadMouse.giveWay()
+        beginHands(true)
+    }
+
+    /** [look] = gli schermi vanno dove si guarda adesso. Lasciato il joypad no: sono già al loro posto. */
+    private fun beginHands(look: Boolean) {
         if (Prefs.cameraSpot < 0) return chooseSpot()
         if (!FaceCamera.allowed(this)) {
             handsWanted = true
@@ -982,7 +1012,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         handsWanted = false
         handsAway = false
         openPad(air = false)
-        LookAhead.now() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
+        if (look) LookAhead.now() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
         com.rayneodex.pose.Trace.start(this)
         HandInput.start()
         endPocket()
@@ -1028,7 +1058,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         ui.postDelayed({ if (HoloDesk.noted(text)) HoloDesk.note(null) }, ms)
         return true
     }
-    private val handsBack = Runnable { if (handsAway && running && resumed && tab == 0 && !padOpen && Prefs.cameraSpot >= 0) { Log.i(TAG, "mani: riprendono"); startHands() } }
+    private val handsBack = Runnable { if (handsAway && running && resumed && tab == 0 && !padOpen && !PadMouse.on && Prefs.cameraSpot >= 0) { Log.i(TAG, "mani: riprendono"); startHands() } }
     /** Si aspetta che le dita lascino il telefono: magari si tocca altro. */
     private fun handsSoon() {
         ui.removeCallbacks(handsBack)
@@ -1256,6 +1286,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             for (w in DesktopWindows.windows.filter { it.visible && it.type == 1 }) {
                 d.append("  #${w.taskId} ${w.pkg} ${if (w.mode == 5) "finestra" else "schermo intero"} ${w.bounds.toShortString()}\n")
             }
+            d.append("Joypad vero: ${PadMouse.status}${if (PadMouse.pointing) ", comanda il desktop" else ""}\n")
             d.append("Mouse e tastiera veri: ${PcControl.status}${if (GameLook.active) ", puntatore catturato da un gioco" else ""}\n")
             d.append("Display occhiali: ${glasses?.let { "${it.displayId} ${it.name}, HDR ${hdrTypes(it)}" } ?: "-"}\n")
             val desk = if (deskId >= 0) displays.getDisplay(deskId) else null
@@ -1323,7 +1354,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         closeJoypad()
         padOpen = false
         // usando la pagina del telefono le mani farebbero clic da sole: si fermano, ma da ferme
-        if (HandInput.enabled) handsAway = true
+        if (HandInput.enabled || padHands) handsAway = true
+        padHands = false
         stopHands()
         unwear()
         updateFaceCamera()
@@ -1716,6 +1748,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         // sotto può essere rimasta la Home: senza questa schermata davanti il telefono non fa più da mouse
         try { svc.focusTask(own) } catch (_: Throwable) {}
         DesktopWindows.settle(id, task)
+        Thread {
+            Thread.sleep(700) // prima deve avere le misure del desktop
+            val r = try { svc.refit(task) } catch (t: Throwable) { "$t" }
+            Log.i(TAG, "finestra $task, impaginazione: $r")
+        }.start()
         return task
     }
 
@@ -1781,6 +1818,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         ui.postDelayed(watchCheck, 3000)
         GlassesImu.pose.north.run { if (saved == null) Prefs.northIron?.let { saved = it }; log = PoseLog::compass }
         PcControl.start(this)
+        PadMouse.start(this)
         updatePhonePoseState()
         Recenter.showNotification(this)
         showRenderer()
@@ -1800,6 +1838,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         ui.removeCallbacks(refocus)
         ui.removeCallbacks(lookWatch)
         PcControl.stop()
+        PadMouse.stop()
+        padHands = false; padAir = false
         com.rayneodex.hands.WatchLink.active = false
         ui.removeCallbacks(watchCheck)
         hideRenderer()

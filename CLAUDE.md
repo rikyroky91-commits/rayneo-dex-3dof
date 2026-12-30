@@ -749,3 +749,16 @@ in fretta; a mano ferma la strada sale da 0,8 a 1,0 gradi al secondo. **Non prov
 - Solo con «mira la mano, la testa aiuta» e per la mano del puntatore. Trascinare, gesti, distanza e seconda mano restano di MediaPipe. Interruttore: «Puntatore più pronto» (`Prefs.handPixels`).
 - MediaPipe vede le dita chiudersi 100 ms dopo e intanto il puntatore le ha seguite: `Footsteps` lo riporta dov'era (fino a 2,5 gradi), `AimMemory` ricorda il pulsante di quel momento.
 - Nel registro, riga «mani:»: «flusso N al secondo» = immagini seguite. A 0 con la mano in vista vuol dire che si va come prima.
+
+## Joypad al posto delle mani (2026-12-30)
+Chiesto dall'utente: «quando prendo il joypad vorrei che automaticamente si attivasse la mira con la testa e il click con il joypad, così da non innescare l'hand tracking, e tornare in hand tracking quando lo spengo».
+- `desktop/PadMouse` (app) + `shizuku/PadInput` e `PadDecoder` (servizio). Collegato un joypad vero le mani si fermano (camera compresa) e il puntatore lo porta `HeadPointer`; scollegato tornano. Scelte le mani a joypad acceso, il primo pulsante lo riprende.
+- Mentre comanda il desktop il joypad è **trattenuto** (EVIOCGRAB): altrimenti premendo A partirebbe anche il pulsante col fuoco. In un gioco a schermo intero si lascia ad Android, perché i giochi rifiutano gli eventi iniettati. Le due levette premute insieme scambiano. Si passa da un modo all'altro solo a tasti alzati.
+- I nomi dei tasti vengono dal file `.kl` che usa Android per quel joypad (da `dumpsys input`): nel telefono provato 304 è «B», su altri è «A».
+- Tenuto A il puntatore resta fermo finché la testa non gira di oltre un grado (`HeadPointer.press`), se no ogni clic diventava un trascinamento.
+
+## App arrivata dal telefono con la forma sbagliata (2026-12-30)
+Aprendo dal desktop un'app già aperta sul telefono, `bringFromPhone` la porta negli occhiali; Android 17 però non riavvia quelle che non dichiarano di sapersi adattare: `isInDisplayCompatMode=true` + `displayChangedWithoutRestart=true` in `dumpsys activity activities`. `refit` la fa ripartire (`restartTaskTopActivityProcessIfVisible`), ma non se sta suonando: potrebbe esserci una partita in corso.
+
+## Lancio degli oggetti (2026-12-30)
+Nella prova due prese su cinque finivano senza lancio: la mano usciva dall'immagine correndo e l'oggetto cadeva. Ora la mano sparita in corsa (`THROW_SPEED`) lancia; in corsa basta una lettura con le dita che si allargano; il bordo della vista ferma l'oggetto, non la velocità; conta anche la spinta in avanti (la mano che rimpicciolisce o cresce). Nel diario le righe `g` = mano che tiene.

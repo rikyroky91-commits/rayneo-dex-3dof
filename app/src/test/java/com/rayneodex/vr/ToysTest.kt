@@ -112,6 +112,34 @@ class ToysTest {
         assertNotNull(can)
     }
 
+    /** Il bordo della vista ferma l'oggetto in mano, non il lancio. */
+    @Test fun controIlBordoDellaVistaIlLancioVale() {
+        val t = toys()
+        val can = t.toys[Toys.CAN]
+        assertTrue(t.grab("a", can, 0.4f, 0))
+        var now = 0L
+        repeat(60) { t.carry("a", 0f, 11f, 0.4f, 1, now); t.step(1f / 60); now += 16_666_667 }
+        assertEquals(0f, t.speed("a", now), 0.05f)
+        for (i in 1..9) { t.carry("a", 0f, 11f, 0.4f, 1, now, 0f, 11f + 150f * i / 60); now += 16_666_667 }
+        assertTrue("${t.speed("a", now)}", t.speed("a", now) > 1.2f)
+        t.release("a", now)
+        assertTrue(can.vel[2] < -1.5f)
+    }
+
+    /** Spinta dritta in avanti: di lato la mano quasi non si sposta, la si vede solo rimpicciolire (camera davanti a chi la muove). */
+    @Test fun laSpintaInAvantiLancia() {
+        val t = toys()
+        val can = t.toys[Toys.CAN]
+        assertTrue(t.grab("a", can, 0.5f, 0))
+        var now = 0L
+        // ferma, con la distanza che balla di un centimetro
+        repeat(60) { t.carry("a", 0f, -10f, 0.5f + (it % 2) * 0.01f, 1, now); t.step(1f / 60); now += 33_333_333 }
+        assertTrue("${t.speed("a", now)}", t.speed("a", now) < 0.35f)
+        for (i in 1..6) { t.carry("a", 0f, -10f, 0.5f - 0.05f * i, 1, now); now += 33_333_333 }
+        t.release("a", now)
+        assertTrue("${can.vel.toList()}", can.vel[2] < -1.5f)
+    }
+
     @Test fun nessunoEsceDallaStanza() {
         for (speed in listOf(60f, 150f, 300f, 600f)) for (dir in listOf(-60f, -20f, 0f, 20f, 60f, 140f)) for (i in 0..4) {
             val t = toys()

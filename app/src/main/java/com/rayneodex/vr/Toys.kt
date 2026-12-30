@@ -47,7 +47,34 @@ class Toys(solids: List<FloatArray>, shapes: List<FloatArray>) {
         var want = 0.62f
         val t = LongArray(24)
         val p = FloatArray(24 * 3)
+        /** Metri in avanti, lontano dal viso, letti dalla grandezza della mano. */
+        val ahead = FloatArray(24)
         var n = 0
+
+        /** Il tratto più veloce dell'ultimo quarto di secondo prima di [now], in m/s; in [v] la direzione. */
+        fun fastest(now: Long, v: FloatArray): Float {
+            var best = 0f
+            val count = minOf(n, 24)
+            for (i in 0 until count) for (j in 0 until count) {
+                val dt = (t[j] - t[i]) / 1e9f
+                if (dt !in 0.045f..0.12f || now - t[j] > 250_000_000L) continue
+                val x = (p[j * 3] - p[i * 3]) / dt; val y = (p[j * 3 + 1] - p[i * 3 + 1]) / dt; val z = (p[j * 3 + 2] - p[i * 3 + 2]) / dt
+                val s = sqrt(x * x + y * y + z * z)
+                if (s > best) { best = s; v[0] = x; v[1] = y; v[2] = z }
+            }
+            return best
+        }
+
+        /** Spinta in avanti, m/s. La distanza letta balla di qualche centimetro: serve un tratto più lungo. */
+        fun push(now: Long): Float {
+            var best = 0f
+            val count = minOf(n, 24)
+            for (i in 0 until count) for (j in 0 until count) {
+                val dt = (t[j] - t[i]) / 1e9f
+                if (dt in 0.09f..0.22f && now - t[j] <= 250_000_000L) best = maxOf(best, (ahead[j] - ahead[i]) / dt)
+            }
+            return best
+        }
     }
 
     private val holds = HashMap<String, Hold>()
@@ -121,16 +148,25 @@ class Toys(solids: List<FloatArray>, shapes: List<FloatArray>) {
         return true
     }
 
-    /** La mano si sposta con l'oggetto. [z] = distanza della mano dalla camera; [toward] = +1 se avvicinandosi al viso cresce. */
+    /** A quanto va la mano che tiene, m/s: chi lancia apre le dita correndo, e la camera le vede male. */
     @Synchronized
-    fun carry(key: String, yaw: Float, pitch: Float, z: Float, toward: Int, t: Long) {
+    fun speed(key: String, t: Long): Float = holds[key]?.let { maxOf(it.fastest(t, FloatArray(3)), it.push(t)) } ?: 0f
+
+    /**
+     * La mano si sposta con l'oggetto. [z] = distanza della mano dalla camera; [toward] = +1 se avvicinandosi al viso cresce. [farYaw] e [farPitch] = dove
+     * sarebbe la mano senza il bordo della vista: l'oggetto si ferma lì, ma un lancio che ci arriva contro non deve sembrare fermo.
+     */
+    @Synchronized
+    fun carry(key: String, yaw: Float, pitch: Float, z: Float, toward: Int, t: Long, farYaw: Float = yaw, farPitch: Float = pitch) {
         val h = holds[key] ?: return
         h.want = (0.62f - toward * (z - h.z0) * 1.2f).coerceIn(0.32f, 1.1f)
         val a = rad(yaw); val b = rad(pitch)
         h.goal[0] = sin(a) * cos(b); h.goal[1] = sin(b); h.goal[2] = -cos(a) * cos(b)
         val i = h.n++ % 24
         h.t[i] = t
-        for (k in 0..2) h.p[i * 3 + k] = h.goal[k] * 0.62f
+        val fa = rad(farYaw); val fb = rad(farPitch)
+        h.p[i * 3] = sin(fa) * cos(fb) * 0.62f; h.p[i * 3 + 1] = sin(fb) * 0.62f; h.p[i * 3 + 2] = -cos(fa) * cos(fb) * 0.62f
+        h.ahead[i] = -toward * z
     }
 
     /** Aperta la mano: cade, o vola se la mano era in corsa. */
@@ -142,26 +178,19 @@ class Toys(solids: List<FloatArray>, shapes: List<FloatArray>) {
         o.vel.fill(0f)
         if (!throwing) return
         // chi lancia frena prima di aprire le dita: vale il tratto più veloce dell'ultimo quarto di secondo
-        var best = 0f
         val v = FloatArray(3)
-        val count = minOf(h.n, 24)
-        for (i in 0 until count) for (j in 0 until count) {
-            val dt = (h.t[j] - h.t[i]) / 1e9f
-            if (dt !in 0.045f..0.12f || t - h.t[j] > 250_000_000L) continue
-            val x = (h.p[j * 3] - h.p[i * 3]) / dt; val y = (h.p[j * 3 + 1] - h.p[i * 3 + 1]) / dt; val z = (h.p[j * 3 + 2] - h.p[i * 3 + 2]) / dt
-            val s = sqrt(x * x + y * y + z * z)
-            if (s > best) { best = s; v[0] = x; v[1] = y; v[2] = z }
-        }
-        if (best < 0.35f) {
+        val best = h.fastest(t, v)
+        val ahead = h.push(t).let { if (it < 0.9f) 0f else it }
+        if (best < 0.35f && ahead == 0f) {
             for (i in 0..2) o.vel[i] = v[i] * 0.5f
             return
         }
         // la camera vede poco il «in avanti»: lo si ricava da dove punta la mano
-        val push = (best * 1.7f).coerceAtMost(5.2f)
+        val push = maxOf(best * 1.7f, ahead * 1.6f).coerceAtMost(5.2f)
         val flat = hypot(h.goal[0], h.goal[2]).coerceAtLeast(0.01f)
         val down = v[1] < -0.7f * best // sbattuto giù: niente spinta in avanti
         o.vel[0] = v[0] * 0.9f + if (down) 0f else h.goal[0] / flat * push
-        o.vel[1] = (v[1] * 0.9f + if (down) 0f else 0.35f * best).coerceIn(-4f, 4.5f)
+        o.vel[1] = (v[1] * 0.9f + if (down) 0f else 0.35f * maxOf(best, ahead * 0.8f)).coerceIn(-4f, 4.5f)
         o.vel[2] = v[2] * 0.9f + if (down) 0f else h.goal[2] / flat * push
         help(o)
         o.spin[0] = -o.vel[2] * 2.2f; o.spin[1] = 1.5f; o.spin[2] = o.vel[0] * 2.2f

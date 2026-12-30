@@ -137,7 +137,9 @@ object PcControl {
         gameOn = game
         worker.post { try { ShizukuBridge.service?.gameKeys(game) } catch (_: Throwable) {} }
     }
-    private var gameOn = false
+    @Volatile private var gameOn = false
+    /** C'è un gioco a schermo intero sul desktop. */
+    val gaming get() = gameOn
 
     // ------------------------------------------------------------------ mouse
 

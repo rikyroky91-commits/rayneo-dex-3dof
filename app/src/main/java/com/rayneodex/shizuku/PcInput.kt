@@ -232,7 +232,7 @@ internal class PcInput(private val listener: IPcListener, private val devices: L
     }
 
     companion object {
-        private const val EVENT = 24 // struct input_event a 64 bit
+        internal const val EVENT = 24 // struct input_event a 64 bit
         private const val EV_KEY = 1
         private const val EV_REL = 2
         private const val EV_ABS = 3
@@ -250,7 +250,7 @@ internal class PcInput(private val listener: IPcListener, private val devices: L
          * Tiene il dispositivo solo per noi finché [fd] è aperto. Il kernel guarda soltanto se l'argomento è zero, e
          * Os.ioctlInt ne passa uno che non lo è mai: niente codice nativo.
          */
-        private fun grab(fd: FileDescriptor) {
+        internal fun grab(fd: FileDescriptor) {
             val two = Os::class.java.methods.firstOrNull { it.name == "ioctlInt" && it.parameterTypes.size == 2 }
             if (two != null) {
                 two.invoke(null, fd, EVIOCGRAB)
