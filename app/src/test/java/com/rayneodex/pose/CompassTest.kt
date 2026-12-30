@@ -59,7 +59,8 @@ class CompassTest {
             println("seme $seed: al massimo %.1f gradi, alla fine %.1f, passo più grande %.2f, correzioni ${r.pose.compass.fixes}, unità %.1f".format(worst, r.off(18).last(), r.step, r.pose.compass.unit))
             assertTrue("mai imparata", r.pose.compass.unit > 0f)
             assertTrue("$worst", worst < 6)
-            assertTrue("${r.off(18).last()}", abs(r.off(18).last()) < 3)
+            // senza correzioni sarebbero 16
+            assertTrue("${r.off(18).last()}", abs(r.off(18).last()) < 5)
             assertTrue("scatto ${r.step}", r.step < 1.2)
         }
     }

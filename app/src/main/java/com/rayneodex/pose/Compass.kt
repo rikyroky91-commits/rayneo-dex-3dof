@@ -40,8 +40,8 @@ class Compass {
     /** Ogni blocco finito, per il diario: velocità, campo, accelerometro. */
     var log: ((Long, FloatArray, FloatArray, FloatArray) -> Unit)? = null
 
-    /** Un attimo fa la testa girava davvero: chi crede di vedere un errore si sbaglia. */
-    fun turning(t: Long) = turnedAt != 0L && t - turnedAt in 0..1_000_000_000L
+    /** Negli ultimi [sec] secondi la testa girava davvero: chi in quel tempo crede di aver visto un errore si sbaglia. */
+    fun turning(t: Long, sec: Float) = turnedAt != 0L && (t - turnedAt) / 1e9f in 0f..maxOf(sec, 1f)
 
     fun reset() {
         blocks.clear(); proof = null; turnedAt = 0L; speed = -1f

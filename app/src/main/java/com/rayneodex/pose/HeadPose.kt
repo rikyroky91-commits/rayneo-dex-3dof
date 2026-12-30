@@ -173,7 +173,7 @@ class HeadPose : PoseSource {
         }
         if (dt <= 0f || dt > 0.1f) return
         worn.add(wx, wy, wz, ax, ay, az, t, filter.tiltError, filter.tiltValid, filter.kp, check.gap(bias))?.let { c ->
-            if (c.seenSec > 0f && compass.turning(t)) return@let // la bussola dice che ci si sta girando davvero
+            if (c.seenSec > 0f && compass.turning(t, c.seenSec)) return@let // la bussola dice che ci si sta girando davvero
             val before = bias.copyOf()
             for (i in 0..2) bias[i] += c.error[i]
             // Un errore grande l'aveva assorbito l'inclinazione; per i ritocchi lenti basta la correzione normale.
@@ -262,7 +262,7 @@ class HeadPose : PoseSource {
         filter.q.toMatrix(mr)
         val deg = Math.toDegrees(1.0).toFloat()
         val e = drift.add(around, wx * deg - around * mr[6], wy * deg - around * mr[7], wz * deg - around * mr[8], dt)
-        if (e != 0f && !compass.turning(t)) {
+        if (e != 0f && !compass.turning(t, YawDrift.SEEN_S)) {
             for (i in 0..2) bias[i] += e / deg * mr[6 + i]
             owed -= e * minOf(YawDrift.SEEN_S, (t - centeredT) / 1e9f)
             drifts++
