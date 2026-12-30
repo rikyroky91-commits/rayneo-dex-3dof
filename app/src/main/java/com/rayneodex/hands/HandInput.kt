@@ -295,6 +295,7 @@ object HandInput {
             for (o in hands.values) if (o.mouse.placed) o.mouse.put(o.mouse.yaw - a[0], o.mouse.pitch - a[1])
             lastYaw -= a[0]; lastPitch -= a[1]
         }
+        WebXr.recentered()
     }
 
     private var born = 0
@@ -548,6 +549,7 @@ object HandInput {
         o.pose.dragging = o.touch.down && (o.touch.travel > 150f || o.wrist.state == WristScroll.State.ON)
         o.pose.update(h.world, t, o.x * z, o.y * z, settled && (!Prefs.handMouse || o.mouse.speed < 38f),
             kotlin.math.hypot(h.px[8] - h.px[16], h.px[9] - h.px[17]) * z / focal, settled && (!Prefs.handMouse || o.mouse.speed < 90f))
+        if (WebXr.takes) WebXr.hand(o.key, h, focal, turn, front, rot, o.pose.pinched, o.pose.curl(h.world), t)
         if (o.pose.flick) o.closingAt = o.pose.flickFrom else if (!o.pose.closing && !o.pose.pinched) o.closingAt = 0L else if (o.closingAt == 0L) o.closingAt = t
         o.edge = h.cut
         record?.add(h, o.pose, t)
@@ -574,8 +576,7 @@ object HandInput {
                 return
             }
         }
-        if (WebXr.takes) WebXr.fist = o.pose.sign == HandPose.Sign.FIST
-        else if (fists(o, h, t)) return
+        if (!WebXr.takes && fists(o, h, t)) return
         if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
         if (!WebXr.takes && rolls(o, h, rot, focal, z, turn, front, t)) return
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
@@ -776,7 +777,7 @@ object HandInput {
                 if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0, o.pose.flat, o.pose.middle, o.x * z, o.y * z, m.speed, gaze[0], gaze[1]),
         )
         // un gesto si fa a mano ferma: se si sta spostando il puntatore la segue (restava fermo un quarto di secondo e poi saltava)
-        if (WebXr.takes) { if (lead == null) WebXr.hand(m.yaw, m.pitch, o.pose.pinched); return }
+        if (WebXr.takes) { if (lead == null) WebXr.aimed(m.yaw, m.pitch); return }
         if (o.pose.waving && !o.touch.down && m.speed < 6f) return
         land(o, m.yaw, m.pitch, pressed, if (quick && !pressed && !o.touch.down && !o.pose.closing) System.nanoTime() else t)
     }

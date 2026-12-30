@@ -822,3 +822,5 @@ Roller coaster	Achterbahn
 Shoot the balls	Bälle werfen
 A browser on the desktop for WebXR sites: press “Enter VR” and you are inside, like with a headset. With the glasses in 3D each eye gets its own picture. Also opens from the Holo Desk.	Ein Browser auf dem Desktop für WebXR-Seiten: „Enter VR“ drücken und du bist mittendrin, wie mit einem Headset. Mit der Brille in 3D bekommt jedes Auge sein eigenes Bild. Öffnet sich auch über das Holo Desk.
 Open a site and press its “Enter VR” button. Point with your hand or your gaze, press with a pinch or A; make a fist or use R1 to grab. To leave: three fingers, B, or Back.	Öffne eine Seite und drücke ihre Taste „Enter VR“. Zeige mit Hand oder Blick, drücke durch Kneifen oder mit A; Faust oder R1 zum Greifen. Verlassen: drei Finger, B oder Zurück.
+Free VR games	Kostenlose VR-Spiele
+Opening the page in XR sites	Seite wird in XR-Seiten geöffnet

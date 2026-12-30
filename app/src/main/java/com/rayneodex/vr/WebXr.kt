@@ -60,7 +60,8 @@ object WebXr {
     }
 
     private fun calm() {
-        mouse = false; pinched = false; fist = false; handAt = 0L
+        mouse = false; handAt = 0L
+        synchronized(hands) { hands.reset() }
         held = 0
         sticks = FloatArray(4)
     }
@@ -68,8 +69,8 @@ object WebXr {
     // ------------------------------------------------------------------ comandi
 
     @Volatile var mouse = false
-    @Volatile private var pinched = false
-    @Volatile var fist = false
+    /** Le mani come due controller. */
+    val hands = XrHands()
     @Volatile private var yaw = 0f
     @Volatile private var pitch = 0f
     @Volatile private var handAt = 0L
@@ -77,7 +78,27 @@ object WebXr {
     @Volatile private var sticks = FloatArray(4)
 
     fun aimed(yaw: Float, pitch: Float) { this.yaw = yaw; this.pitch = pitch; handAt = System.nanoTime() }
-    fun hand(yaw: Float, pitch: Float, pinched: Boolean) { aimed(yaw, pitch); this.pinched = pinched }
+
+    /** Una mano letta dalla camera, a ogni immagine. */
+    fun hand(key: String, h: com.rayneodex.hands.HandTracker.Hand, focal: Float, turn: Int, front: Boolean, rot: FloatArray, pinched: Boolean, curl: Float, t: Long) {
+        if (!session) return
+        val m = FloatArray(9)
+        if (!PoseHub.computeHead(System.nanoTime(), m, advanceFollow = false)) for (i in 0..8) m[i] = if (i % 4 == 0) 1f else 0f
+        val at = FloatArray(3)
+        EyePosition.last(at)
+        synchronized(hands) {
+            hands.see(key, h.label, h.world, h.px, focal, turn, front, rot, Prefs.cameraSpot.coerceAtLeast(com.rayneodex.hands.CameraSpot.FRONT), pinched, curl, t, at, back(m))
+        }
+    }
+
+    /** Gli assi degli schermi sono girati: le mani ripartono da davanti. */
+    fun recentered() = synchronized(hands) { hands.reset() }
+
+    /** «Dietro» di chi guarda, in orizzontale. */
+    private fun back(m: FloatArray): FloatArray {
+        val l = kotlin.math.hypot(m[2], m[8]).coerceAtLeast(0.05f)
+        return floatArrayOf(m[2] / l, 0f, m[8] / l)
+    }
     fun key(k: PadKey, down: Boolean) { val b = 1 shl k.ordinal; held = if (down) held or b else held and b.inv() }
     fun sticks(lx: Float, ly: Float, rx: Float, ry: Float) { sticks = floatArrayOf(lx, ly, rx, ry) }
 
@@ -100,22 +121,38 @@ object WebXr {
     private fun pack(now: Long): String {
         val q = Quat.fromMatrix(head)
         val byHand = now - handAt < 350_000_000L
-        val b = StringBuilder(220)
+        val b = StringBuilder(420)
         fun add(v: Float) { b.append(',').append(if (v.isFinite()) v else 0f) }
         fun add(on: Boolean) { b.append(if (on) ",1" else ",0") }
         b.append(0)
         add(q.x); add(q.y); add(q.z); add(q.w)
         for (v in eye) add(v)
+        var spot: FloatArray? = null
         if (byHand) {
             val y = Math.toRadians(yaw.toDouble()); val p = Math.toRadians(pitch.toDouble())
-            add((sin(y) * cos(p)).toFloat()); add(sin(p).toFloat()); add((-cos(y) * cos(p)).toFloat())
+            val d = floatArrayOf((sin(y) * cos(p)).toFloat(), sin(p).toFloat(), (-cos(y) * cos(p)).toFloat())
+            for (v in d) add(v)
+            spot = FloatArray(3) { eye[it] + d[it] * 4 }
         } else { add(-head[2]); add(-head[5]); add(-head[8]) }
         fun key(k: PadKey) = held and (1 shl k.ordinal) != 0
-        add(mouse || (byHand && pinched) || key(PadKey.A) || key(PadKey.R2)); add((byHand && fist) || key(PadKey.R1))
-        add(key(PadKey.L2)); add(key(PadKey.L1))
+        val r = hands.right; val l = hands.left
+        val rOn = r.tracked(now); val lOn = l.tracked(now)
+        add(mouse || (rOn && r.trigger) || key(PadKey.A) || key(PadKey.R2)); add((rOn && r.squeeze) || key(PadKey.R1))
+        add((lOn && l.trigger) || key(PadKey.L2)); add((lOn && l.squeeze) || key(PadKey.L1))
         add(key(PadKey.X)); add(key(PadKey.Y)); add(key(PadKey.LEFT)); add(key(PadKey.UP))
         for (v in sticks) add(v)
         add(PadMouse.pointing)
+        synchronized(hands) {
+            val facing = back(head)
+            val two = hands.two(now)
+            for (s in arrayOf(r, l)) {
+                val on = s.tracked(now) && !PadMouse.pointing
+                add(on)
+                if (on) s.aim(now, eye, facing, if (two) null else spot)
+                for (v in s.at) add(v)
+                for (o in arrayOf(s.ray, s.grip)) { add(o.x); add(o.y); add(o.z); add(o.w) }
+            }
+        }
         return b.toString()
     }
 

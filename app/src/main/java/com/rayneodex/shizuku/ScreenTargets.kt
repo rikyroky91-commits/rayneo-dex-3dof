@@ -11,7 +11,8 @@ import android.view.accessibility.AccessibilityWindowInfo
 
 /**
  * Dove sono icone e pulsanti su uno schermo, come li vede chi usa l'accessibilità. Collegato solo mentre servono le mani
- * (niente servizio da attivare nelle impostazioni di Android) e si leggono solo i riquadri, mai i testi.
+ * (niente servizio da attivare nelle impostazioni di Android) e si leggono solo i riquadri, mai i testi; unica eccezione
+ * l'indirizzo della pagina, quando la si vuole aprire nei Siti XR ([address]).
  */
 internal class ScreenTargets {
     private var ui: UiAutomation? = null
@@ -27,7 +28,7 @@ internal class ScreenTargets {
         UiAutomation::class.java.getDeclaredMethod("connect", Int::class.javaPrimitiveType).apply { isAccessible = true }
             .invoke(u, UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         u.serviceInfo = u.serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             eventTypes = AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         }
         ui = u
@@ -60,6 +61,19 @@ internal class ScreenTargets {
             if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) above += Rect().also { w.getBoundsInScreen(it) }
         }
         return out.toIntArray()
+    }
+
+    fun address(display: Int): String? {
+        val u = connect()
+        try { UiAutomation::class.java.getMethod("clearCache").invoke(u) } catch (_: Throwable) {}
+        val app = (u.windowsOnAllDisplays.get(display) ?: return null).filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }
+        val root = app?.root ?: return null
+        for (id in BARS) root.findAccessibilityNodeInfosByViewId(id).firstOrNull()?.text?.let { return it.toString() }
+        return null
+    }
+
+    private companion object {
+        val BARS = listOf("com.android.chrome:id/url_bar", "com.sec.android.app.sbrowser:id/location_bar_edit_text", "com.microsoft.emmx:id/url_bar", "com.brave.browser:id/url_bar")
     }
 
     private fun walk(root: AccessibilityNodeInfo, above: List<Rect>, out: ArrayList<Int>, until: Long) {

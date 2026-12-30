@@ -80,6 +80,10 @@ class DesktopService : IDesktopService.Stub {
 
     private val targets = ScreenTargets()
 
+    override fun pageAddress(displayId: Int): String? = synchronized(targets) {
+        try { targets.address(displayId) } catch (t: Throwable) { error = "pageAddress: $t"; targets.close(); null }
+    }
+
     override fun clickTargets(displayId: Int): IntArray = synchronized(targets) {
         try {
             if (displayId < 0) { targets.close(); IntArray(0) } else targets.read(displayId)
@@ -772,7 +776,7 @@ class DesktopService : IDesktopService.Stub {
                     .append(if (visible) 1 else 0).append('|')
                     .append(bounds.left).append(',').append(bounds.top).append(',')
                     .append(bounds.right).append(',').append(bounds.bottom).append('|')
-                    .append(top?.packageName ?: "").append('\n')
+                    .append(top?.packageName ?: "").append('|').append(top?.className ?: "").append('\n')
             }
             return sb.toString()
         } catch (t: Throwable) {

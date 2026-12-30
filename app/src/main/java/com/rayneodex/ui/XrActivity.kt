@@ -12,7 +12,9 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -36,6 +38,7 @@ class XrActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var bar: LinearLayout
     private lateinit var address: EditText
+    private var errors = 0
     private val screen get() = display?.displayId ?: Display.DEFAULT_DISPLAY
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -49,10 +52,18 @@ class XrActivity : Activity() {
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             settings.mediaPlaybackRequiresUserGesture = false
+            // i siti riconoscono un visore dal nome del browser: da «Mobile» offrono la pagina per il telefono, senza ingresso in VR
+            settings.userAgentString = headset(settings.userAgentString)
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             setBackgroundColor(Kit.BACK)
             addJavascriptInterface(Bridge(), "RealDexXr")
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                    if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR && errors++ < 40) Log.w(TAG, "sito XR, errore della pagina: ${m.message().take(200)}")
+                    return true
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.scheme != "https" && r.url.scheme != "http"
                 override fun doUpdateVisitedHistory(v: WebView, url: String?, again: Boolean) { if (!address.hasFocus()) address.setText(if (url.orEmpty().startsWith("http")) url else "") }
@@ -93,7 +104,22 @@ class XrActivity : Activity() {
             addView(web, LinearLayout.LayoutParams(Kit.MATCH, 0, 1f))
         })
         web.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (WebXr.session) ui.post { place() } }
-        home()
+        if (!openNext()) home()
+    }
+
+    override fun onNewIntent(i: android.content.Intent?) {
+        super.onNewIntent(i)
+        openNext()
+    }
+
+    /** La pagina che era aperta in un altro browser. */
+    private fun openNext(): Boolean {
+        val url = next ?: return false
+        next = null
+        if (WebXr.session) leave()
+        errors = 0
+        go(url)
+        return true
     }
 
     private fun go(what: String) {
@@ -126,7 +152,8 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
     /** Chiamato dalle pagine, da un altro thread. Dà solo dove guarda la testa e i comandi, come farebbe un visore. */
     private inner class Bridge {
         @JavascriptInterface
-        fun begin(): String {
+        fun begin(pressed: Boolean): String {
+            if (!pressed && System.nanoTime() - leftAt < 4_000_000_000L) return ""
             val s = DesktopSession.screens.firstOrNull { it.displayId == screen } ?: return ""
             WebXr.leave = { ui.post { leave() } }
             val setup = WebXr.begin()
@@ -173,7 +200,10 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
         WebXr.view = WebXr.View(screen, at[0] / w, 1f - (at[1] + web.height) / h, web.width / w, web.height / h, WebXr.eyes)
     }
 
+    @Volatile private var leftAt = 0L
+
     private fun leave() {
+        leftAt = System.nanoTime()
         web.evaluateJavascript("window.__realDexXr && __realDexXr.end()", null)
         closed() // se la sessione è in un riquadro della pagina, finisce al prossimo fotogramma
     }
@@ -220,10 +250,16 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
         super.onDestroy()
     }
 
-    private companion object {
-        const val TAG = "RayNeoDesk"
-        val SITES = listOf<Pair<String, () -> String>>(
+    companion object {
+        /** Pagina da aprire appena la finestra compare. */
+        @Volatile var next: String? = null
+
+        fun headset(agent: String) = agent.replace("; wv)", ")").replace(Regex(" Version/[\\d.]+"), "").replace(" Mobile Safari/", " VR Safari/")
+
+        private const val TAG = "RayNeoDesk"
+        private val SITES = listOf<Pair<String, () -> String>>(
             "https://immersive-web.github.io/webxr-samples/" to { tr("Esempi ufficiali di WebXR", "Official WebXR samples") },
+            "https://www.nxtwebxr.com/" to { tr("Giochi VR gratis", "Free VR games") },
             "https://threejs.org/examples/webxr_xr_ballshooter.html" to { tr("Lancia le palline", "Shoot the balls") },
             "https://threejs.org/examples/webxr_vr_rollercoaster.html" to { tr("Montagne russe", "Roller coaster") },
             "https://aframe.io/" to { tr("Scene di A-Frame", "A-Frame scenes") },

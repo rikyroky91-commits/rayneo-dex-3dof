@@ -932,11 +932,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             return
         }
         val id = DesktopSession.activeId
-        keyWorker.execute {
-            val r = try { ShizukuBridge.service?.launchComponent(id, "$packageName/${XrActivity::class.java.name}", DesktopWindows.MODE_FREEFORM) } catch (t: Throwable) { "$t" }
-            Log.i(TAG, "siti XR sullo schermo $id: ${r?.trim()}")
-            DesktopWindows.refreshSoon()
-        }
+        Thread {
+            val svc = ShizukuBridge.service ?: return@Thread
+            com.rayneodex.desktop.PageJump.open(id, com.rayneodex.desktop.PageJump.address(svc, id))
+        }.start()
     }
     override fun tile() = DesktopWindows.tileAll()
     override fun home() = DesktopSession.key(KeyEvent.KEYCODE_HOME)

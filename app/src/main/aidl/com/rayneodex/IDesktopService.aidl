@@ -26,7 +26,7 @@ interface IDesktopService {
     String lastError() = 9;
 
     // Gestione finestre (Samsung non disegna la barra del titolo sul display virtuale).
-    // Una riga per task, dall'alto in basso: taskId|mode|activityType|visibile|l,t,r,b|pacchetto
+    // Una riga per task, dall'alto in basso: taskId|mode|activityType|visibile|l,t,r,b|pacchetto|schermata
     String listWindows(int displayId) = 10;
     boolean resizeTask(int taskId, int left, int top, int right, int bottom) = 11;
     // Con un rettangolo vuoto le misure non cambiano (a schermo intero sono quelle dello schermo).
@@ -105,4 +105,6 @@ interface IDesktopService {
     String padInput(IPadListener listener) = 48;
     // true = solo per noi: comandano il desktop e alle app non arriva niente. Vale appena si alzano i tasti.
     oneway void holdPad(boolean on) = 49;
+    // Quello che c'è scritto nella barra dell'indirizzo del browser su quello schermo, o null.
+    String pageAddress(int displayId) = 50;
 }

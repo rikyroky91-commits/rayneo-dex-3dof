@@ -58,6 +58,31 @@
     for (let r = 0; r < 3; r++) g[12 + r] = -(g[r] * o[0] + g[4 + r] * o[1] + g[8 + r] * o[2]);
     return g;
   }
+  // ------------------------------------------------------------------ giochi dentro un riquadro della pagina
+
+  /**
+   * Sopra a tutto, a tutta finestra: un «popover» esce da ogni contenitore, anche se girato, tagliato o trasparente, e non serve un tocco. [on] falso = com'era.
+   */
+  const FULL = 'position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;z-index:2147483647!important;overflow:hidden!important;opacity:1!important;transform:none!important;clip-path:none!important;visibility:visible!important;display:block!important;pointer-events:auto!important';
+  function cover(e, on) {
+    if (on) {
+      if (!e._was) e._was = [e.getAttribute('style'), e.getAttribute('popover')];
+      e.style.cssText = FULL;
+      try { e.setAttribute('popover', 'manual'); if (!e.matches(':popover-open')) e.showPopover(); } catch (x) {}
+    } else if (e._was) {
+      try { e.hidePopover(); } catch (x) {}
+      ['style', 'popover'].forEach((n, i) => e._was[i] === null ? e.removeAttribute(n) : e.setAttribute(n, e._was[i]));
+      e._was = null;
+    }
+  }
+  /** Chi sta in un riquadro chiede alla pagina di fuori di allargarlo, e così via fino alla finestra. */
+  const grow = on => { if (window.parent !== window) window.parent.postMessage({ realDexXr: on ? 'grow' : 'shrink' }, '*'); };
+  function hear(e) {
+    const what = e.data && e.data.realDexXr;
+    if (what !== 'grow' && what !== 'shrink') return;
+    e.stopImmediatePropagation();
+    for (const f of document.querySelectorAll('iframe')) if (f.contentWindow === e.source) { cover(f, what === 'grow'); grow(what === 'grow'); return; }
+  }
   const fail = (name, text) => new DOMException(text, name);
 
   // ------------------------------------------------------------------ classi della specifica
@@ -103,7 +128,11 @@
       return new XRViewerPose(mul(back, s._head), views);
     }
     getPose(space, base) { const m = space._at(); return m ? new XRPose(mul(inv(base._at()), m)) : undefined; }
-    fillPoses(spaces, base, out) { let i = 0; for (const s of spaces) { out.set(this.getPose(s, base).transform.matrix, 16 * i++); } return true; }
+    fillPoses(spaces, base, out) {
+      let i = 0;
+      for (const s of spaces) { const p = this.getPose(s, base); if (!p) return false; out.set(p.transform.matrix, 16 * i++); }
+      return true;
+    }
   }
 
   class XRRenderState { constructor(o) { Object.assign(this, { depthNear: 0.1, depthFar: 1000, inlineVerticalFieldOfView: null, baseLayer: null }, o); } }
@@ -136,7 +165,8 @@
       this.profiles = ['oculus-touch-v3', 'oculus-touch', 'generic-trigger-squeeze-thumbstick', 'generic-trigger-squeeze'];
       this.targetRaySpace = new XRSpace(() => this._m);
       const grip = gripFor(hand === 'left' ? -1 : 1);
-      this.gripSpace = new XRSpace(() => mul(this._m, grip));
+      // una mano ha un'impugnatura sua, che segue il polso; senza va col raggio
+      this.gripSpace = new XRSpace(() => this._m && mul(this._g || this._m, grip));
       this.skipRendering = false;
       this.gamepad = { id: '', index: -1, connected: true, mapping: 'xr-standard', timestamp: 0, axes: [0, 0, 0, 0], hapticActuators: [], vibrationActuator: null,
         buttons: Array.from({ length: 6 }, () => ({ pressed: false, touched: false, value: 0 })) };
@@ -163,6 +193,7 @@
   class XRSession extends EventTarget {
     constructor(mode, setup, features) {
       super();
+      this._handAt = -1e9;
       // setup: occhi, larghezza, altezza, tangenti di mezzo campo visivo, distanza fra gli occhi
       [this._eyes, this._width, this._height, this._tx, this._ty, this._ipd] = setup;
       this._mode = mode;
@@ -229,10 +260,11 @@
       this._release();
       if (!(c instanceof HTMLCanvasElement)) return;
       const box = document.createElement('div');
-      box.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:#000;z-index:2147483647;overflow:hidden';
       this._held = { c, box, parent: c.parentNode, next: c.nextSibling, css: c.style.cssText, w: c.width, h: c.height };
       box.appendChild(c);
       (document.body || document.documentElement).appendChild(box);
+      cover(box, true);
+      grow(true);
     }
     _release() {
       const h = this._held;
@@ -243,6 +275,7 @@
       h.c.height = h.h;
       if (h.parent) h.parent.insertBefore(h.c, h.next && h.next.parentNode === h.parent ? h.next : null);
       h.box.remove();
+      grow(false);
     }
     _fit(layer) {
       const h = this._held;
@@ -274,13 +307,25 @@
     }
 
     _input(v, frame) {
-      // 8 mirino (3), 11 grilletto e presa destri, 13 sinistri, 15 A B X Y, 19 levette (4), 23 joypad
-      const h = this._head, both = v[23] > 0;
+      // 8 mirino (3), 11 grilletto e presa destri, 13 sinistri, 15 A B X Y, 19 levette (4), 23 joypad, poi per ogni mano, destra e sinistra:
+      // si vede, posizione (3), verso del raggio (4) e dell'impugnatura (4)
+      const h = this._head, pad = v[23] > 0, now = performance.now();
+      if (v[24] || v[36]) { this._hands = true; this._handAt = now; }
+      if (pad) this._hands = false;
+      const both = pad || this._hands, idle = !(now - this._handAt < 2500);
       const eye = [h[12], h[13], h[14]], flat = Math.hypot(h[8], h[10]) || 1, bx = h[8] / flat, bz = h[10] / flat; // «indietro» in orizzontale
       this._sources.forEach((s, i) => {
-        const side = i ? -0.17 : 0.17;
-        const px = eye[0] + bz * side - bx * 0.28, py = eye[1] - 0.24, pz = eye[2] - bx * side - bz * 0.28;
-        s._m = towards(eye[0] + v[8] * 4 - px, eye[1] + v[9] * 4 - py, eye[2] + v[10] * 4 - pz, px, py, pz);
+        const k = 24 + i * 12;
+        s._g = null;
+        if (v[k]) {
+          s._m = compose(v[k + 4], v[k + 5], v[k + 6], v[k + 7], v[k + 1], v[k + 2], v[k + 3]);
+          s._g = compose(v[k + 8], v[k + 9], v[k + 10], v[k + 11], v[k + 1], v[k + 2], v[k + 3]);
+        } else if (pad || (!i && (idle || v[11]))) {
+          // senza mani: accanto a chi guarda, verso il mirino
+          const side = i ? -0.17 : 0.17;
+          const px = eye[0] + bz * side - bx * 0.28, py = eye[1] - 0.24, pz = eye[2] - bx * side - bz * 0.28;
+          s._m = towards(eye[0] + v[8] * 4 - px, eye[1] + v[9] * 4 - py, eye[2] + v[10] * 4 - pz, px, py, pz);
+        } else s._m = null; // mano uscita dalla vista: come un controller che il visore ha perso
         const b = s.gamepad.buttons, d = i * 2;
         const set = (n, x) => { b[n].value = x; b[n].pressed = b[n].touched = x > 0.5; };
         set(0, v[11 + d]); set(1, v[12 + d]); set(4, v[15 + d]); set(5, v[16 + d]);
@@ -336,12 +381,12 @@
     async isSessionSupported(mode) { return mode === 'immersive-vr' || mode === 'immersive-ar'; }
     async requestSession(mode, o) {
       if (mode !== 'immersive-vr' && mode !== 'immersive-ar') throw fail('NotSupportedError', mode);
-      if (navigator.userActivation && !navigator.userActivation.isActive) throw fail('SecurityError', 'user activation required');
       if (this._session) throw fail('InvalidStateError', 'already in a session');
       o = o || {};
       const missing = (o.requiredFeatures || []).filter(f => !KNOWN.includes(f));
       if (missing.length) throw fail('NotSupportedError', missing.join());
-      const said = N.begin();
+      // i portali di giochi premono loro il pulsante dentro al riquadro: va bene, ma non subito dopo che si è usciti
+      const said = N.begin(!!(navigator.userActivation && navigator.userActivation.isActive));
       if (!said) throw fail('NotSupportedError', 'glasses desktop not running');
       const features = ['viewer', 'local'].concat([].concat(o.requiredFeatures || [], o.optionalFeatures || []).filter(f => f === 'local-floor'));
       return this._session = new XRSession(mode, said.split(',').map(Number), [...new Set(features)]);
@@ -358,5 +403,10 @@
   for (const n in all) put(window, n, all[n]);
   for (const c of ['WebGLRenderingContext', 'WebGL2RenderingContext']) if (window[c]) put(window[c].prototype, 'makeXRCompatible', function () { return Promise.resolve(); });
   put(window, '__realDexXr', { end() { if (xr._session) { N.end(); xr._session._finish(); } } });
-  window.addEventListener('pagehide', () => { if (xr._session) { N.end(); xr._session._finish(); } });
+  const gone = () => { if (xr._session) { N.end(); xr._session._finish(); } };
+  const listen = () => { window.addEventListener('pagehide', gone); window.addEventListener('message', hear, true); };
+  listen();
+  // chi riscrive la pagina con document.open toglie anche chi ascolta
+  const open = Document.prototype.open;
+  Document.prototype.open = function () { const r = open.apply(this, arguments); if (this === document) listen(); return r; };
 })();

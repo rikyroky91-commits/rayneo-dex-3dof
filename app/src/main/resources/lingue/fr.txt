@@ -822,3 +822,5 @@ Roller coaster	Montagnes russes
 Shoot the balls	Lancez les balles
 A browser on the desktop for WebXR sites: press “Enter VR” and you are inside, like with a headset. With the glasses in 3D each eye gets its own picture. Also opens from the Holo Desk.	Un navigateur sur le bureau pour les sites WebXR : appuyez sur « Enter VR » et vous y êtes, comme avec un casque. Avec les lunettes en 3D, chaque œil a son image. S'ouvre aussi depuis le Holo Desk.
 Open a site and press its “Enter VR” button. Point with your hand or your gaze, press with a pinch or A; make a fist or use R1 to grab. To leave: three fingers, B, or Back.	Ouvrez un site et appuyez sur son bouton « Enter VR ». Pointez avec la main ou le regard, appuyez en pinçant ou avec A ; poing ou R1 pour saisir. Pour sortir : trois doigts, B ou Retour.
+Free VR games	Jeux VR gratuits
+Opening the page in XR sites	J'ouvre la page dans Sites XR

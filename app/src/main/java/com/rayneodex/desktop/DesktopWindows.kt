@@ -61,6 +61,8 @@ object DesktopWindows {
         val visible: Boolean,
         val bounds: Rect,
         val pkg: String,
+        /** Schermata in primo piano, quando si sa. */
+        val top: String = "",
     )
 
     const val BAR_H = 40
@@ -397,6 +399,7 @@ class ScreenWindows(private val app: Context) {
             DesktopWindows.checkConcealed(svc)
             main.post { apply(list) }
             // non a ogni lettura: per sapere chi nasconde le barre serve un elenco lungo
+            PageJump.check(svc, id, list)
             if (++reads % 2 == 0) VideoWatch.check(svc, id, list)
         }
     }
@@ -415,6 +418,7 @@ class ScreenWindows(private val app: Context) {
                 visible = p[3] == "1",
                 bounds = Rect(b[0], b[1], b[2], b[3]),
                 pkg = p[5],
+                top = p.getOrElse(6) { "" }.trim(),
             )
         }
         return out
