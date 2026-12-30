@@ -99,13 +99,16 @@ class HandMouse {
         // la velocità è quella dell'ultimo decimo di secondo: con quella del singolo passo il guadagno cambiava a ogni immagine
         speed += (hypot(dx, dy) / dt - speed) * (dt / 0.1f).coerceAtMost(1f)
         val v = speed
-        val k = gain * if (touching) 0.55f + 1.25f * ((v - 8f) / 70f).coerceIn(0f, 1f) else 0.9f + 1.3f * ((v - 4f) / 30f).coerceIn(0f, 1f)
+        val k = gain * if (touching) 0.55f + 1.25f * ((v - 8f) / 70f).coerceIn(0f, 1f) else boost(v)
         if (frozen) return
         yaw += dx * k
         pitch += dy * k
     }
 
-    private companion object {
-        const val DEG_PER_M = 220f
+    companion object {
+        private const val DEG_PER_M = 220f
+
+        /** Mirando: piano = preciso, in fretta = lontano. */
+        fun boost(speed: Float) = 0.9f + 1.3f * ((speed - 4f) / 30f).coerceIn(0f, 1f)
     }
 }

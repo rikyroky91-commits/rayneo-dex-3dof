@@ -806,3 +806,5 @@ For both fist and wrist. Higher: a smaller movement is enough.	Pour le poing et 
 Fist moving up or down: scrolls the page	Poing qui monte ou descend : fait défiler la page
 Moving fist	Poing qui bouge
 Close your hand and move it up or down, even just with your wrist: the page follows. Held away it keeps scrolling; open your hand to stop.	Fermez la main et bougez-la vers le haut ou le bas, même du poignet seulement : la page la suit. Tenue éloignée, elle continue ; rouvrez la main pour arrêter.
+Quicker pointer	Pointeur plus réactif
+Experimental: also follows your hand in the camera pixels, with much less delay. Works when your hand aims and your head helps. If it feels worse, turn it off to go back.	À l'essai : suit aussi la main dans les pixels de la caméra, avec beaucoup moins de retard. Valable quand la main vise et que la tête aide. Si c'est pire, désactivez-le pour revenir comme avant.

@@ -806,3 +806,5 @@ For both fist and wrist. Higher: a smaller movement is enough.	Vale para el puñ
 Fist moving up or down: scrolls the page	Puño que sube o baja: desplaza la página
 Moving fist	Puño en movimiento
 Close your hand and move it up or down, even just with your wrist: the page follows. Held away it keeps scrolling; open your hand to stop.	Cierra la mano y muévela hacia arriba o abajo, aunque sea solo con la muñeca: la página la sigue. Si la mantienes alejada sigue; abre la mano para parar.
+Quicker pointer	Puntero más ágil
+Experimental: also follows your hand in the camera pixels, with much less delay. Works when your hand aims and your head helps. If it feels worse, turn it off to go back.	En pruebas: sigue la mano también en los píxeles de la cámara, con mucho menos retraso. Vale cuando apunta la mano y la cabeza ayuda. Si va peor, desactívalo para volver a lo de antes.

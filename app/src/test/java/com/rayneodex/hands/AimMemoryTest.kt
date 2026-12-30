@@ -30,6 +30,17 @@ class AimMemoryTest {
         assertNull("nel vuoto da un po'", play(a to 400, null to 400))
     }
 
+    /** Col flusso il puntatore è già avanti quando le dita si vedono chiudere: vale il pulsante di allora. */
+    @Test
+    fun valeQuelloDiQuandoSiSonoChiuseLeDita() {
+        val m = AimMemory()
+        m.add(a, 0L); m.add(b, 100 * ms)
+        assertTrue(m.wanted(60 * ms)!!.same(a))
+        assertTrue(m.wanted(120 * ms)!!.same(b))
+        m.reset(); m.add(a, 0L); m.add(null, 400 * ms); m.add(b, 440 * ms)
+        assertTrue("scivolato via da poco", m.wanted(430 * ms)!!.same(a))
+    }
+
     @Test
     fun ilToccoSiSpostaSulPulsante() {
         val p = PinchTouch(); p.hover(300f, 300f, 0); p.pressAt(300f, 300f, 200 * ms)

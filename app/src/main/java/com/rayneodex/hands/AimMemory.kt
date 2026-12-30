@@ -12,8 +12,10 @@ class AimMemory {
     private var last: Box? = null
     private var lastFor = 0L
     private var lastEnd = 0L
+    // gli ultimi riquadri agganciati, con l'ora: col flusso il puntatore corre avanti alle dita, e quando si vedono chiudere può essere già sul vicino
+    private val past = ArrayDeque<Pair<Long, Box?>>()
 
-    fun reset() { now = null; last = null; since = 0L; lastFor = 0L }
+    fun reset() { now = null; last = null; since = 0L; lastFor = 0L; past.clear() }
 
     /** Agganciato a [box] (null = niente) in questo istante. */
     fun add(box: Box?, t: Long) {
@@ -24,10 +26,21 @@ class AimMemory {
         if (was != null && t - since >= STAYED_NS) { last = was; lastFor = t - since; lastEnd = t }
         now = box
         since = t
+        past.addLast(t to box)
+        if (past.size > 16) past.removeFirst()
     }
 
     /** Il pulsante che si voleva, con le dita che hanno cominciato a chiudersi in [t]. */
     fun wanted(t: Long): Box? {
+        // agganciato dopo: valeva quello di allora
+        if (t < since) {
+            val i = past.indexOfLast { it.first <= t }
+            if (i >= 0) {
+                val (from, box) = past[i]
+                val before = past.getOrNull(i - 1)
+                return if (t - from < PASSING_NS && before != null && from - before.first >= STAYED_NS) before.second ?: box else box
+            }
+        }
         val l = last ?: return now
         return if (t - since < PASSING_NS && t - lastEnd < PASSING_NS && lastFor >= STAYED_NS) l else now
     }

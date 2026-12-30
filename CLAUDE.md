@@ -742,3 +742,10 @@ Chiesto dall'utente («MediaPipe + OpenCV»). OpenCV non serve: del suo ci inter
 ## Scorrere col pugno (2026-12-30, `FistScroll`)
 Chiesto dall'utente: pugno, e la pagina segue il movimento di mano e polso. Si guarda la posizione delle nocche, non l'angolo. Sui diari veri i 5 pugni che hanno aperto il menu non lo fanno partire; quelli mossi di
 3-5 cm sì. Non provato dal vivo. Prezzo: il pugno mosso in verticale non serve più a riportare la mano al centro (di lato sì). Nel Cinema, a menu aperto e con due pugni non scorre.
+
+## Il flusso ottico muove il puntatore (2026-12-30, `FlowMouse`, ramo `claude/flusso-puntatore`)
+Prova guidata fatta sulla mano vera: ritardo da 175 a 16-32 ms, sbaglio a un quarto, stesso tremolio, 1 ms a immagine, mai perso. Rifatti i conti con tremito e distribuzione dell'app: sbaglio 2,0 -> 0,7 gradi piano, 4,0 -> 1,1
+in fretta; a mano ferma la strada sale da 0,8 a 1,0 gradi al secondo. **Non provato dal vivo.**
+- Solo con «mira la mano, la testa aiuta» e per la mano del puntatore. Trascinare, gesti, distanza e seconda mano restano di MediaPipe. Interruttore: «Puntatore più pronto» (`Prefs.handPixels`).
+- MediaPipe vede le dita chiudersi 100 ms dopo e intanto il puntatore le ha seguite: `Footsteps` lo riporta dov'era (fino a 2,5 gradi), `AimMemory` ricorda il pulsante di quel momento.
+- Nel registro, riga «mani:»: «flusso N al secondo» = immagini seguite. A 0 con la mano in vista vuol dire che si va come prima.

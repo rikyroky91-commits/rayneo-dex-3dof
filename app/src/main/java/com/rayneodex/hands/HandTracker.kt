@@ -46,6 +46,7 @@ internal class HandTracker(private val context: Context, private val orientation
 
     private var pixels = IntArray(0)
     private var planes = Array(3) { ByteArray(0) }
+    private var luma = ByteArray(0)
     private val boost = HandBoost(context)
     private val ones = List(2) { Lane(1) }
     private val twos = List(2) { Lane(2) }
@@ -75,6 +76,13 @@ internal class HandTracker(private val context: Context, private val orientation
     fun frame(image: Image, t: Long, extra: Int) {
         fed++
         tape?.image(image.planes[0].buffer.duplicate(), image.planes[0].rowStride, image.width, image.height, focalPx, t, System.nanoTime())
+        if (HandInput.pixels && !idle()) {
+            val b = image.planes[0].buffer.duplicate()
+            if (luma.size < b.capacity()) luma = ByteArray(b.capacity())
+            b.rewind()
+            b.get(luma, 0, b.remaining())
+            HandInput.flow.image(luma, image.planes[0].rowStride, image.width, image.height, orientation, t, com.rayneodex.pose.FaceCamera.rotation())
+        }
         // Senza mani in vista la rete cerca i palmi in tutta l'immagine, il lavoro più pesante, e da sola scaldava il telefono: bastano
         // 12 occhiate al secondo. A telefono caldo 30, costanti, invece di 60 che poi crollano.
         val gap = if (idle()) (if (com.rayneodex.desktop.Cinema.active && com.rayneodex.desktop.Cinema.game) 250_000_000L else 80_000_000L) else if (Heat.hot) 30_000_000L else 0L

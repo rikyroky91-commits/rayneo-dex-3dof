@@ -73,6 +73,43 @@ class HandFirstTest {
         }
     }
 
+    /** Come [go], coi ritardi veri: immagini pronte dopo 55 ms, letture dopo 105. Ritorna quanto il puntatore sta indietro alla mano, in gradi. */
+    private fun late(): Float {
+        var from = Cursor.x
+        fun dx(s: Float) = ((s - 0.6f) / 0.8f).coerceIn(0f, 1f) * 60f
+        val t0 = System.nanoTime(); var n = 0
+        val seen = ArrayList<Pair<Float, Float>>()
+        while (true) {
+            val now = System.nanoTime(); val s = (now - t0) / 1e9f
+            if (s > 2.2f) break
+            if (n % 2 == 0 && HandInput.pixels) HandInput.flow.image(ToldEye.picture(dx(s - 0.055f)), 8, 640, 480, 0, now - 55_000_000L, FaceCamera.rotation())
+            if (n % 3 == 0) HandInput.onHands(listOf(hand(dx(s - 0.105f))), 600f, 0, true, now - 105_000_000L)
+            CinemaSpatial.frame(0L, head, eye)
+            if (s < 0.55f) from = Cursor.x
+            seen += s to abs(Cursor.x - from) / deg
+            n++
+            Thread.sleep(7)
+        }
+        val end = seen.last().second
+        assertTrue("$end", end in 5f..16f)
+        // quando ha fatto metà strada, rispetto alla mano
+        return seen.first { it.second > end / 2 }.first - 1f
+    }
+
+    @Test
+    fun colFlussoArrivaPrima() {
+        val f = HandInput.flow
+        f.javaClass.getDeclaredField("make").run { isAccessible = true; set(f, { _: Int, _: Int -> ToldEye() }) }
+        f.close()
+        Prefs.handPixels = false
+        val slow = late()
+        end(); film()
+        Prefs.handPixels = true
+        val quick = late()
+        println("metà strada: senza flusso %.0f ms dopo la mano, col flusso %.0f".format(slow * 1000, quick * 1000))
+        assertTrue("$slow $quick", quick < slow - 0.05f)
+    }
+
     @Test
     fun laManoPortaIlPuntatore() {
         go(0.4f, { 0f })

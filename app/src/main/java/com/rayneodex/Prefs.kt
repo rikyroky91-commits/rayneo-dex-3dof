@@ -131,6 +131,8 @@ object Prefs {
     @Volatile var headAim = true
     /** Con [headAim]: mira la mano e la testa aiuta, invece del contrario. Chiesto dall'utente il 2026-12-29, di serie anche per chi aggiorna. */
     @Volatile var handFirst = true
+    /** Il puntatore segue la mano anche nei pixel della camera ([com.rayneodex.hands.FlowMouse]). */
+    @Volatile var handPixels = true
     /** Ferro degli occhiali imparato dalla bussola (pose/North). Non è una scelta di nessuno. La chiave salvata è nuova dal 2026-12-30: quello di prima poteva essere
      * stato imparato vicino a una calamita. */
     @Volatile var northIron: FloatArray? = null
@@ -242,6 +244,7 @@ object Prefs {
         handMouse = p.getBoolean("handMouse", handMouse)
         headAim = p.getBoolean("headHand", headAim)
         handFirst = p.getBoolean("handFirst", handFirst)
+        handPixels = p.getBoolean("handPixels", handPixels)
         northIron = p.getString("northIron2", null)?.split(' ')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 && it.all { v -> v.isFinite() } }?.toFloatArray()
         screenHeight = p.getFloat("screenHeight", screenHeight).coerceIn(-10f, 15f)
         headPointer = p.getBoolean("headPointer", headPointer)
@@ -314,6 +317,7 @@ object Prefs {
             ?.putBoolean("handMouse", handMouse)
             ?.putBoolean("headHand", headAim)
             ?.putBoolean("handFirst", handFirst)
+            ?.putBoolean("handPixels", handPixels)
             ?.putString("northIron2", northIron?.joinToString(" "))
             ?.putFloat("screenHeight", screenHeight)
             ?.putBoolean("headPointer", headPointer)
