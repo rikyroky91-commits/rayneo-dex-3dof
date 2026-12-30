@@ -69,6 +69,10 @@ class North {
     private var pw: FloatArray? = null
     private var pm = FloatArray(3)
 
+    /** Di quanto pende la verticale di [OrientationFilter] rispetto alla gravità misurata, mediata su [LEAN_S]: un errore del giroscopio la inclina, e col campo a 59 gradi 2,7 gradi di pendenza ne fanno 4,5 di nord falso. */
+    private var leanX = 0f
+    private var leanY = 0f
+
     private var anchor = Float.NaN
     private var size = 0f
     private var dip = 0f
@@ -84,7 +88,7 @@ class North {
 
     /** Si riparte da un'orientazione qualsiasi: anche il riferimento è da rifare. */
     fun reset() {
-        gap(); first = true; fine = true; anchor = Float.NaN; size = 0f; on = false; steady = 0
+        gap(); first = true; fine = true; anchor = Float.NaN; size = 0f; on = false; steady = 0; leanX = 0f; leanY = 0f
     }
 
     private fun clear() {
@@ -115,9 +119,12 @@ class North {
         log?.invoke(t, FloatArray(3) { Math.toDegrees(bw[it].toDouble()).toFloat() }, floatArrayOf(-bm[1], bm[0], bm[2]), FloatArray(3) { (sa[it] / count).toFloat() })
         val rm = FloatArray(3) { (srm[it] / fields).toFloat() }
         val rr = FloatArray(9) { (sr[it] / fields).toFloat() }
+        val g = FloatArray(3) { i -> (0..2).sumOf { rr[3 * i + it] * sa[it] }.toFloat() }
         clear()
         val old = pw
         val dt = (t - pt) / 1e9f
+        val l = len(g)
+        if (old != null && dt < 0.3f && l > 0f) { leanX += (g[0] / l - leanX) * dt / LEAN_S; leanY += (g[1] / l - leanY) * dt / LEAN_S }
         if (first) early(rm, rr)
         if (old != null && dt < 0.3f && (!trusted || fine)) learn(FloatArray(3) { (old[it] + bw[it]) / 2 * dt }, bm, rm, rr)
         pt = t; pw = bw; pm = bm
@@ -133,8 +140,11 @@ class North {
         weight = if (!known) 1e-5 else if (saved != null) 0.2 else 0.01
     }
 
-    /** Campo nel mondo, tolto il ferro [k]. */
-    private fun world(rm: FloatArray, rr: FloatArray, k: FloatArray) = FloatArray(3) { rm[it] - rr[3 * it] * k[0] - rr[3 * it + 1] * k[1] - rr[3 * it + 2] * k[2] }
+    /** Campo nel mondo, tolto il ferro [k] e raddrizzato sulla gravità misurata. */
+    private fun world(rm: FloatArray, rr: FloatArray, k: FloatArray): FloatArray {
+        val b = FloatArray(3) { rm[it] - rr[3 * it] * k[0] - rr[3 * it + 1] * k[1] - rr[3 * it + 2] * k[2] }
+        return floatArrayOf(b[0] - leanX * b[2], b[1] - leanY * b[2], b[2] + leanX * b[0] + leanY * b[1])
+    }
 
     /** [q] = di quanto si è girati dal blocco prima. Campo che cambia = -q × (campo - ferro): tre equazioni in tre incognite, sommate nel tempo. */
     private fun learn(q: FloatArray, bm: FloatArray, rm: FloatArray, rr: FloatArray) {
@@ -174,7 +184,8 @@ class North {
         val now = info > 0.03 && fit > (if (trusted) 0.5 else 0.75) || trusted && info < 0.12 && fit > 0
         if (now && !trusted) anchor = Float.NaN
         trusted = now
-        if (trusted && info > 0.6 && fit > 0.8) learned = h.copyOf()
+        // nella registrazione vera ci si arriva in 45 s, e da lì alla fine il ferro è cambiato di mezzo µT
+        if (trusted && info > 0.25 && fit > 0.8) learned = h.copyOf()
     }
     private var change = 0.0
 
@@ -240,6 +251,7 @@ class North {
         private const val LEAST = 0.021f
         private const val MOST = 0.21f
         private const val KEEP = 0.999
+        private const val LEAN_S = 2f
         private const val DIP = 0.07f // 4 gradi
         private const val FAST = 1.6f
         private const val SLEW = 0.07f // 4 gradi al secondo

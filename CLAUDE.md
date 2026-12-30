@@ -489,6 +489,7 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
   - **Deriva: causa trovata.** Errore di 0,9 °/s attorno alla verticale fin dalla partenza, mai corretto: 38 gradi in 43 s, e la bussola di prima (`Compass`) non si è mai accesa, perché voleva 0,8 µT per grado e qui sono 0,45.
     Ora `pose/North` usa il campo terrestre come **riferimento assoluto dell'imbardata**: assi (y, -x, z), ferro fisso circa (22,7 66,1 -32,5) µT, campo 49,9 ± 0,5 a 59°. Il ferro si impara muovendosi e si salva (`Prefs.northIron`). Con lui attivo gli altri
     rilevatori non toccano la verticale (`HeadPose.flat`). Registrazione ripassata con le stesse regole: da 85 gradi a 5 al massimo, circa 1 a regime. **Dal vivo non ancora provato.** Vicino a calamite si sospende da sola; `North.loose` = più lenta camminando.
+  - La bussola va letta rispetto alla gravità misurata, non alla verticale del filtro: un salto del giroscopio inclina quella di 2,7° e il nord sbaglia di 4,5 (`North.world`). In simulazione da 6 a 2 gradi; sulla registrazione vera uguale.
   - `StillCalibration` scambiava un cenno lento e regolare per occhiali appoggiati (trovato dai test: 2,3 °/s di errore inventato): ora chiede conferma alla gravità.
   - **Schermi bassi**: facendo la V si guarda la mano, e il centro è finito 5,6 gradi sotto ai due di prima. `HeadPose.center`: ricentrando l'altezza non scende di 1,5-15 gradi se non si ricentra due volte in 10 s; se la testa si rialza dopo, il centro sale
     (`LookAhead.Rise`). Nuovo «Altezza degli schermi» (`Prefs.screenHeight`).
