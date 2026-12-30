@@ -27,6 +27,11 @@ object WatchLink {
     @Volatile var rate = 0
         private set
     @Volatile private var failed = false
+    /**
+     * Il desktop è acceso: si registra e la corona comanda. Spento, la porta resta aperta lo stesso: se il telefono risponde che lì non ascolta nessuno, l'iPhone può
+     * considerare caduto il collegamento, e chi usa l'app deve ricollegarlo a mano ogni volta (segnalato dall'utente, 2026-12-30). TDInput non riceve comandi: da qui non lo si può far ripartire.
+     */
+    @Volatile var active = false
 
     /** Accende o spegne secondo [Prefs.watchMotion]. */
     @Synchronized fun sync(c: Context) {
@@ -46,10 +51,6 @@ object WatchLink {
 
     private fun run(c: Context) {
         val me = Thread.currentThread()
-        // senza, per risparmiare il Wi-Fi consegna i pacchetti a gruppi
-        val lock = try {
-            c.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "RayNeoDesk:orologio").apply { setReferenceCounted(false); acquire() }
-        } catch (_: Throwable) { null }
         val rows = WatchRows()
         val text = StringBuilder()
         var file: File? = null
@@ -62,20 +63,39 @@ object WatchLink {
         val crown = CrownZoom()
         val names = HashSet<String>()
         var turned = 0L
+        var on = false
+        var lock: WifiManager.WifiLock? = null
         fun save() { try { file?.appendText(text.toString()) } catch (_: Throwable) {}; text.setLength(0) }
-        try {
-            val s = DatagramSocket(null).apply { reuseAddress = true; soTimeout = 500; bind(InetSocketAddress(PORT)) }
-            synchronized(this) { if (thread !== me) { s.close(); return }; socket = s }
+        fun switch() {
+            on = active
+            if (!on) {
+                save()
+                file = null
+                try { lock?.release() } catch (_: Throwable) {}
+                lock = null
+                return
+            }
+            // senza, per risparmiare il Wi-Fi consegna i pacchetti a gruppi
+            lock = try {
+                c.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "RayNeoDesk:orologio").apply { setReferenceCounted(false); acquire() }
+            } catch (_: Throwable) { null }
+            written = 0
             c.getExternalFilesDir(null)?.let { dir ->
                 val f = File(dir, "orologio.csv")
                 if (f.length() > 2000) f.renameTo(File(dir, "orologio-prima.csv").also { it.delete() })
                 f.writeText(WatchRows.HEADER + "\n")
                 file = f
             }
+        }
+        while (thread === me) try {
+            val s = DatagramSocket(null).apply { reuseAddress = true; soTimeout = 500; bind(InetSocketAddress(PORT)) }
+            synchronized(this) { if (thread !== me) { s.close(); return }; socket = s }
+            failed = false
             val b = ByteArray(4096)
             val p = DatagramPacket(b, b.size)
             Log.i("RayNeoDesk", "orologio: in ascolto sulla porta $PORT")
             while (thread === me) {
+                if (on != active) switch()
                 p.setData(b, 0, b.size)
                 val some = try { s.receive(p); true } catch (_: SocketTimeoutException) { false }
                 val now = System.nanoTime()
@@ -83,8 +103,8 @@ object WatchLink {
                     if (name.startsWith("/watch/crown") && v.isNotEmpty()) {
                         // di ogni nome si annota un valore: serve a sapere quanto vale uno scatto
                         if (names.size < 8 && names.add(name)) Log.i("RayNeoDesk", "orologio: corona $name ${v.joinToString(" ")}")
-                        if (Prefs.crownZoom != 0) {
-                            val k = crown.turn(name, v[0], now / 1_000_000)
+                        val k = crown.turn(name, v[0], now / 1_000_000)
+                        if (Prefs.crownZoom != 0 && on) {
                             if (k != 1f) { Prefs.zoomAll(if (Prefs.crownZoom == 1) k else 1 / k); turned = now }
                         }
                     }
@@ -92,7 +112,7 @@ object WatchLink {
                         got++
                         if (last != 0L) worst = maxOf(worst, ms - last)
                         last = ms
-                        if (written++ < MAX_ROWS) {
+                        if (file != null && written++ < MAX_ROWS) {
                             text.append(ms)
                             for (x in r) if (x.isNaN()) text.append(',') else text.append(',').append("%.4f".format(java.util.Locale.ROOT, x))
                             text.append('\n')
@@ -105,16 +125,18 @@ object WatchLink {
                     got = 0
                     tick = now
                     if (text.isNotEmpty()) save()
-                    if (turned != 0L && now - turned > 1_000_000_000L) { turned = 0L; Prefs.save(); Log.i("RayNeoDesk", "orologio: schermi a %.0f°".format(Prefs.shownDeg)) }
+                    if (turned != 0L && now - turned > 1_000_000_000L) { turned = 0L; Prefs.save(); Log.i("RayNeoDesk", "orologio: schermi a %.0f°, corona a %.0f".format(Prefs.shownDeg, crown.value)) }
                 }
             }
         } catch (e: Throwable) {
-            if (thread === me) { failed = true; Log.w("RayNeoDesk", "orologio: $e") }
-        } finally {
-            save()
             rate = 0
-            try { lock?.release() } catch (_: Throwable) {}
+            try { socket?.close() } catch (_: Throwable) {}
+            // rete cambiata, o porta occupata: si riprova da soli
+            if (thread === me) { if (!failed) Log.w("RayNeoDesk", "orologio: $e"); failed = true; try { Thread.sleep(3000) } catch (_: InterruptedException) {} }
         }
+        save()
+        rate = 0
+        try { lock?.release() } catch (_: Throwable) {}
     }
 
     /** Indirizzo del telefono sul Wi-Fi, da scrivere nell'app dell'iPhone. Si mostra soltanto: nel registro non va. */
@@ -130,7 +152,7 @@ object WatchLink {
             !Prefs.watchMotion -> tr("Spento", "Off")
             failed -> tr("Non riesco ad ascoltare: spegni e riaccendi", "I can't listen: turn it off and on again")
             rate > 0 -> tr("Orologio collegato, %s letture al secondo", "Watch connected, %s readings per second").format(rate)
-            else -> tr("Non arriva niente: apri TDInput su iPhone e orologio, sulla stessa rete Wi-Fi, e controlla l'indirizzo", "Nothing is arriving: open TDInput on your iPhone and watch, on the same Wi-Fi, and check the address")
+            else -> tr("Non arriva niente: apri TDInput su iPhone e orologio, sulla stessa rete Wi-Fi, tocca Reconnect e controlla l'indirizzo", "Nothing is arriving: open TDInput on your iPhone and watch, on the same Wi-Fi, tap Reconnect and check the address")
         }
     }
 }

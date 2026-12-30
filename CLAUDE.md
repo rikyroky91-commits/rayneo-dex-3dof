@@ -725,4 +725,5 @@ azzerano `autoMount` (tornano agli assi manuali).
   l'accelerometro degli occhiali sente la testa ferma. Non è un problema di filtri: serve un'altra misura della distanza. Deciso dall'utente: si parte in 3DoF, il 6DoF è «in prova» e fuori dalle impostazioni rapide.
 - **Colori**: «Normali» (`Gamut.PANEL`) giusti; HDR sbagliati. Il tasto rapido alterna solo Normali e Vivaci.
 - **Pugni**: il gesto non può dipendere dall'aver visto prima la mano aperta (`TwoFists`).
-- **Orologio**: porta aperta, zero pacchetti in due prove. Ora lo dice negli occhiali.
+- **Orologio**: `/watch/crown/delta` di TDInput è la **posizione** della corona (viste 22-100), non lo spostamento. TDInput non riceve comandi: il «Reconnect» si fa solo sull'iPhone.
+  La porta 9000 resta aperta anche a desktop spento (ipotesi, da confermare: chiudendola l'iPhone dava il collegamento per caduto); se non arriva niente lo si dice negli occhiali.

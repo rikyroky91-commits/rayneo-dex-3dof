@@ -55,14 +55,15 @@ object Osc {
 class WatchRows {
     private val row = FloatArray(SIZE) { Float.NaN }
     private var at = 0L
-    private var crown = 0f
+    /** Dove sta la corona, non di quanto si è mossa ([CrownZoom]). */
+    private var crown = Float.NaN
 
     /** Ritorna la riga finita (ora d'arrivo in ms e valori) quando comincia quella dopo. Il battito e tutto il resto si buttano. */
     fun add(name: String, v: FloatArray, ms: Long): Pair<Long, FloatArray>? {
         if (v.isEmpty() || v.any { !it.isFinite() }) return null
         val p = name.split('/')
         if (p.size < 3 || p[1] != "watch") return null
-        if (p[2] == "crown") { crown += v[0]; return null }
+        if (p[2] == "crown") { crown = v[0]; return null }
         val base = when (p[2]) { "motion" -> 0; "accel" -> 3; "gravity" -> 6; "rotation" -> 9; else -> return null }
         val first = when (p.getOrNull(3)) { null, "", "x", "pitch" -> 0; "y", "roll" -> 1; "z", "yaw" -> 2; else -> if (v.size >= 3) 0 else return null }
         var done: Pair<Long, FloatArray>? = null
@@ -70,7 +71,6 @@ class WatchRows {
             row[CROWN] = crown
             done = at to row.copyOf()
             row.fill(Float.NaN)
-            crown = 0f
         }
         if (row.all { it.isNaN() }) at = ms
         for (i in 0 until minOf(v.size, 3 - first)) row[base + first + i] = v[i]

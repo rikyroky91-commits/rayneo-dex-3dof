@@ -5,44 +5,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CrownZoomTest {
-    private fun spin(name: String, secs: Double, step: (Int) -> Float): Float {
-        val c = CrownZoom()
+    private val name = "/watch/crown/delta"
+    private val c = CrownZoom()
+    private var ms = 1000L
+    private fun go(vararg v: Float): Float { var k = 1f; for (x in v) { k *= c.turn(name, x, ms); ms += 20 }; return k }
+
+    /** Valori veri del 2026-12-30: tutti positivi, ma la corona torna indietro. */
+    @Test
+    fun indietroRimpicciolisce() {
+        assertTrue(go(89f, 90.2f, 92f, 92.9f, 93.6f, 94.5f, 95.2f) > 1.1f)
+        assertTrue(go(94f, 93f, 91f, 89f, 88f, 87f, 86f, 85f) < 0.85f)
+    }
+
+    @Test
+    fun tornataDoveEraGliSchermiAnche() {
         var k = 1f
-        for (i in 0 until (secs * 50).toInt()) k *= c.turn(name, step(i), 1000L + i * 20)
-        return k
-    }
-
-    /** Non si sa quanto vale uno scatto: con numeri piccoli o grandi il risultato è lo stesso. */
-    @Test
-    fun laScalaNonConta() {
-        for (d in listOf(0.002f, 0.1f, 5f)) {
-            assertEquals("scatti da $d", 2f, spin("/watch/crown/delta", 0.5) { d }, 0.15f)
-            assertEquals(0.5f, spin("/watch/crown/delta", 0.5) { -d }, 0.05f)
-        }
-        assertEquals("posizione", 2f, spin("/watch/crown/value", 0.5) { 3f + it * 0.01f }, 0.15f)
+        for (i in 0..60) k *= go(30f + i)
+        assertEquals(3.7f, k, 0.3f)
+        for (i in 59 downTo 0) k *= go(30f + i)
+        assertEquals(1f, k, 0.01f)
     }
 
     @Test
-    fun pianoCambiaPoco() {
-        val k = spin("/watch/crown/delta", 1.0) { if (it == 0) 1f else 0.1f }
-        assertTrue("$k", k in 1.1f..1.4f)
+    fun fermaNonCambia() {
+        assertEquals(1f, go(22.2514f, 22.251f, 22.2506f, 22.2502f, 22.2491f, 22.2445f), 0.001f)
+    }
+
+    /** L'orologio ricollegato riparte da un altro punto. */
+    @Test
+    fun ripartitaDaCapoNonSalta() {
+        go(80f, 81f)
+        assertEquals(1f, go(0f), 0f)
+        assertTrue(go(1f) > 1.01f)
     }
 
     /** Arriva dalla rete: una raffica non deve far saltare gli schermi. */
     @Test
     fun unaRafficaNonFaSaltare() {
-        val c = CrownZoom()
         var k = 1f
-        for (i in 0 until 10_000) k *= c.turn("/watch/crown/delta", 1e30f, 1000L + i / 100)
-        assertTrue("$k", k in 1f..1.3f)
-        assertEquals(1f, c.turn("/watch/crown/delta", Float.NaN, 2000L), 0f)
-    }
-
-    @Test
-    fun laStessaGirataSottoDueNomiValeUnaVolta() {
-        val c = CrownZoom()
-        var k = 1f
-        for (i in 0 until 25) { k *= c.turn("/watch/crown/delta", 0.1f, 1000L + i * 20); k *= c.turn("/watch/crown/value", i * 0.1f, 1000L + i * 20) }
-        assertEquals(2f, k, 0.15f)
+        for (i in 0 until 10_000) k *= c.turn(name, i * 9f, 1000L + i / 100)
+        assertTrue("$k", k in 1f..2f)
+        assertEquals(1f, c.turn(name, Float.NaN, 2000L), 0f)
+        assertEquals(1f, c.turn("/watch/crown/value", 5f, 2000L), 0f)
     }
 }

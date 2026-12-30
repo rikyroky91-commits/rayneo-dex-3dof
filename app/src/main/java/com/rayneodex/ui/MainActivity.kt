@@ -149,6 +149,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        com.rayneodex.hands.WatchLink.sync(this)
         ShizukuBridge.init(this)
         DesktopWindows.init(this)
         DesktopSession.setExtras(Place.parse(Prefs.extras))
@@ -989,8 +990,6 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             FaceCamera.freshWalk()
             steps = false
         }
-        ui.removeCallbacks(watchQuiet)
-        if (Prefs.watchMotion) { watchAsked = 0; ui.postDelayed(watchQuiet, 8000) }
         worn = true // se la camera scelta non è quella addosso, lockPad lo toglie
         lockPad()
         updateFaceCamera()
@@ -1002,17 +1001,32 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
      */
     private var handsAway = false
 
-    /** L'orologio è acceso nelle impostazioni ma non manda niente: due prove intere sono passate così, senza che si vedesse (2026-12-30). */
-    private var watchAsked = 0
-    private val watchQuiet = object : Runnable {
+    /**
+     * A ogni avvio del desktop, e poi finché è acceso, si guarda se l'orologio manda dati: due prove intere sono passate senza, e non si vedeva (2026-12-30).
+     * Si avvisa una volta per ogni caduta, e quando torna.
+     */
+    private var watchSilent = 0
+    private var watchTold = false
+    private val watchCheck = object : Runnable {
         override fun run() {
-            if (!running || !HandInput.enabled || !Prefs.watchMotion || com.rayneodex.hands.WatchLink.rate > 0) return
-            val text = tr("Orologio: non arriva niente. Apri TDInput su iPhone e orologio", "Watch: nothing is arriving. Open TDInput on your iPhone and watch")
-            HoloDesk.note(text)
-            // con un menu aperto o durante l'allineamento non si vede: si riprova
-            if (HoloDesk.noted(text)) { Log.i(TAG, "orologio: non arriva niente"); ui.postDelayed({ if (HoloDesk.noted(text)) HoloDesk.note(null) }, 6000) }
-            else if (++watchAsked < 6) ui.postDelayed(this, 8000)
+            if (!running) return
+            ui.postDelayed(this, 3000)
+            if (!Prefs.watchMotion) { watchSilent = 0; watchTold = false; return }
+            if (com.rayneodex.hands.WatchLink.rate > 0) {
+                watchSilent = 0
+                if (watchTold && watchSay(tr("Orologio collegato", "Watch connected"), 3000)) watchTold = false
+            } else if (++watchSilent >= 3 && !watchTold) {
+                // con un menu aperto o durante l'allineamento non si vede: si riprova al prossimo giro
+                watchTold = watchSay(tr("Orologio scollegato: in TDInput sull'iPhone tocca Reconnect", "Watch disconnected: tap Reconnect in TDInput on your iPhone"), 7000)
+            }
         }
+    }
+    private fun watchSay(text: String, ms: Long): Boolean {
+        HoloDesk.note(text)
+        if (!HoloDesk.noted(text)) return false
+        Log.i(TAG, "orologio: ${if (watchSilent > 0) "non arriva niente" else "di nuovo collegato"}")
+        ui.postDelayed({ if (HoloDesk.noted(text)) HoloDesk.note(null) }, ms)
+        return true
     }
     private val handsBack = Runnable { if (handsAway && running && resumed && tab == 0 && !padOpen && Prefs.cameraSpot >= 0) { Log.i(TAG, "mani: riprendono"); startHands() } }
     /** Si aspetta che le dita lascino il telefono: magari si tocca altro. */
@@ -1737,7 +1751,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         updateFaceCamera()
         PoseLog.start(this)
         handsAway = false
+        com.rayneodex.hands.WatchLink.active = true
         com.rayneodex.hands.WatchLink.sync(this)
+        ui.removeCallbacks(watchCheck)
+        watchSilent = 0; watchTold = false
+        ui.postDelayed(watchCheck, 3000)
         GlassesImu.pose.north.run { if (saved == null) Prefs.northIron?.let { saved = it }; log = PoseLog::compass }
         PcControl.start(this)
         updatePhonePoseState()
@@ -1759,7 +1777,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         ui.removeCallbacks(refocus)
         ui.removeCallbacks(lookWatch)
         PcControl.stop()
-        com.rayneodex.hands.WatchLink.stop()
+        com.rayneodex.hands.WatchLink.active = false
+        ui.removeCallbacks(watchCheck)
         hideRenderer()
         DesktopSession.stop()
         GlassesImu.stop()
