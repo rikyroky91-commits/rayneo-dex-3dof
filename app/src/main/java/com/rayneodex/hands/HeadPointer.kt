@@ -63,6 +63,7 @@ object HeadPointer {
 
     /** A ogni fotogramma, dal thread del disegno, dopo aver calcolato dove sono gli occhi. */
     fun onFrame(head: FloatArray) {
+        if (com.rayneodex.vr.WebXr.takes) return aim.hold()
         val now = SystemClock.uptimeMillis()
         val menu = HoloDesk.modal
         val cinema = Cinema.active

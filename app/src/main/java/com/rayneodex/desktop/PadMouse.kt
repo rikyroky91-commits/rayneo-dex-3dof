@@ -17,6 +17,7 @@ import com.rayneodex.shizuku.PcAct
 import com.rayneodex.shizuku.PcDevice
 import com.rayneodex.shizuku.ShizukuBridge
 import com.rayneodex.tr
+import com.rayneodex.vr.WebXr
 import kotlin.math.abs
 
 /**
@@ -183,6 +184,8 @@ object PadMouse {
 
     // ------------------------------------------------------------------ pulsanti
 
+    /** Premuti dentro un sito XR: anche il rilascio va lì. */
+    private val toSite = HashSet<PadKey>()
     private var dragging = false
     private var woke = false
 
@@ -191,10 +194,10 @@ object PadMouse {
         lx = 0f; ly = 0f; rx = 0f; ry = 0f
     }
 
-    private val listener = object : IPadListener.Stub() {
+    private val listener by lazy { object : IPadListener.Stub() {
         override fun onKey(key: Int, down: Boolean) { worker.post { key(PadKey.entries.getOrNull(key) ?: return@post, down) } }
         override fun onSticks(lx: Float, ly: Float, rx: Float, ry: Float) { worker.post { sticks(lx, ly, rx, ry) } }
-    }
+    } }
 
     private fun key(k: PadKey, down: Boolean) {
         if (!started || count == 0) return
@@ -210,6 +213,17 @@ object PadMouse {
             return
         }
         if (playing) return
+        if (WebXr.takes || k in toSite) {
+            // un sito XR: il joypad sono i due controller; B esce, Start apre il menu, Select ricentra
+            if (down) toSite += k else toSite -= k
+            when (k) {
+                PadKey.B -> if (down) WebXr.leave?.invoke()
+                PadKey.START -> if (down) HoloDesk.toggle()
+                PadKey.SELECT -> if (down) LookAhead.recenter("joypad", patient = false)
+                else -> WebXr.key(k, down)
+            }
+            return
+        }
         AirMouse.noteInput()
         when (k) {
             PadKey.A -> if (down) {
@@ -249,6 +263,7 @@ object PadMouse {
 
     private fun sticks(x: Float, y: Float, x2: Float, y2: Float) {
         if (!pointing) return
+        if (WebXr.takes) return WebXr.sticks(x, y, x2, y2)
         val still = lx == 0f && ly == 0f && rx == 0f && ry == 0f
         lx = x; ly = y; rx = x2; ry = y2
         if (still) { tickAt = SystemClock.uptimeMillis(); worker.removeCallbacks(tick); worker.post(tick) }

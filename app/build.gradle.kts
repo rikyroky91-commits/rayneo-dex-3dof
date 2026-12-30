@@ -143,6 +143,8 @@ dependencies {
     implementation("com.google.ai.edge.litert:litert-gpu-api:1.4.0")
     // 6DoF camminando: posizione del telefono nella stanza (termini di Google, vedi docs/THIRD-PARTY.md)
     implementation("com.google.ar:core:1.51.0")
+    // siti XR: uno script nella pagina prima dei suoi
+    implementation("androidx.webkit:webkit:1.12.1")
     // mani
     implementation("com.google.mediapipe:tasks-vision:0.10.26")
     testImplementation("junit:junit:4.13.2")

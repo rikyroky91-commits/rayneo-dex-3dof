@@ -762,3 +762,10 @@ Aprendo dal desktop un'app già aperta sul telefono, `bringFromPhone` la porta n
 
 ## Lancio degli oggetti (2026-12-30)
 Nella prova due prese su cinque finivano senza lancio: la mano usciva dall'immagine correndo e l'oggetto cadeva. Ora la mano sparita in corsa (`THROW_SPEED`) lancia; in corsa basta una lettura con le dita che si allargano; il bordo della vista ferma l'oggetto, non la velocità; conta anche la spinta in avanti (la mano che rimpicciolisce o cresce). Nel diario le righe `g` = mano che tiene.
+
+## Siti XR (2026-12-30, in prova)
+Chiesto dall'utente: «vorrei poter entrare nei siti XR come se fosse un visore». Android WebView non ha WebXR: `assets/xr/webxr.js` lo aggiunge prima degli script della pagina (`addDocumentStartJavaScript`), scritto dalla specifica, senza codice di altri.
+- `ui/XrActivity` = browser in una finestra del desktop; `vr/WebXr` = testa e comandi per la pagina; `SpatialRenderer.drawSite` stende l'immagine attorno a chi guarda (due affiancate se gli occhiali sono in 3D).
+- La pagina scrive il numero del fotogramma in un quadratino nell'angolo (`_stamp`): `XrLog` ne ricava il ritardo e l'immagine si raddrizza sulla testa di adesso. Solo rotazione.
+- Mano o sguardo puntano; pizzico, clic o A = grilletto, pugno o R1 = presa. Fuori: tre dita, B, Indietro. Non ci sono: mani articolate (`hand-tracking`), hit-test, layers, confini della stanza: un sito che li *pretende* riceve un rifiuto.
+- Provato: lo script con three.js nel browser del PC (ingresso, due viste, clic, uscita). **Non provato**: sul telefono e negli occhiali; fluidità, ritardo e siti veri sono da vedere.

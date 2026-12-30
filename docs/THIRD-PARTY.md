@@ -10,7 +10,7 @@ The full texts are in [docs/licenses](licenses). None of these components has be
 | [Shizuku API](https://github.com/RikkaApps/Shizuku-API) 13.1.5 | starting the shell service | [MIT](licenses/MIT-shizuku-api.txt), Copyright (c) 2021 RikkaW |
 | [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) 4.3 | system APIs from the shell service | [Apache-2.0](licenses/Apache-2.0.txt), LSPosed |
 | [Kotlin standard library](https://github.com/JetBrains/kotlin) | language runtime | [Apache-2.0](licenses/Apache-2.0.txt), JetBrains s.r.o. and contributors |
-| [AndroidX](https://github.com/androidx/androidx) | annotations and small helpers | [Apache-2.0](licenses/Apache-2.0.txt), The Android Open Source Project |
+| [AndroidX](https://github.com/androidx/androidx) | annotations, small helpers, WebKit for XR sites | [Apache-2.0](licenses/Apache-2.0.txt), The Android Open Source Project |
 | [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) (font) | the interface | [OFL-1.1](licenses/OFL-1.1-familjen-grotesk.txt), Copyright 2021 The Familjen Grotesk Project Authors |
 
 ## Hands, 6DoF, 3D, start without Shizuku

@@ -3,6 +3,7 @@ package com.rayneodex.desktop
 import android.os.SystemClock
 import android.view.MotionEvent
 import com.rayneodex.shizuku.ShizukuBridge
+import com.rayneodex.vr.WebXr
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -139,7 +140,7 @@ object InputSender {
 
     /** Muove il cursore. Le richieste si accorpano: col giroscopio arrivano a 200 al secondo. */
     fun hover() {
-        if (HoloDesk.modal || GameLook.active) return
+        if (HoloDesk.modal || GameLook.active || WebXr.takes) return
         if (!hoverPending.compareAndSet(false, true)) return
         worker.execute {
             hoverPending.set(false)
@@ -164,6 +165,12 @@ object InputSender {
 
     fun click(button: Int = MotionEvent.BUTTON_PRIMARY) = worker.execute {
         Cursor.used()
+        if (WebXr.takes) {
+            WebXr.mouse = button == MotionEvent.BUTTON_PRIMARY
+            Thread.sleep(60) // la pagina guarda a ogni fotogramma
+            WebXr.mouse = false
+            return@execute
+        }
         if (HoloDesk.modal) {
             if (button == MotionEvent.BUTTON_PRIMARY) { HoloDesk.click(); HoloDesk.drop() } else HoloDesk.close()
             return@execute
@@ -218,7 +225,12 @@ object InputSender {
     private var inMenu = false
     private var inGame = false
 
+    /** Un sito XR si prende i clic. */
+    private var inSite = false
+
     fun dragStart() = worker.execute {
+        inSite = WebXr.takes
+        if (inSite) { WebXr.mouse = true; return@execute }
         inMenu = HoloDesk.modal
         if (inMenu) {
             HoloDesk.grab()
@@ -237,6 +249,7 @@ object InputSender {
 
     fun dragEnd() = worker.execute {
         Cursor.used()
+        if (inSite) { inSite = false; WebXr.mouse = false; return@execute }
         if (inMenu) {
             inMenu = false
             if (!HoloDesk.drop()) HoloDesk.click()
@@ -325,6 +338,7 @@ object InputSender {
     fun scroll(vertical: Float, horizontal: Float = 0f) = worker.execute {
         Cursor.used()
         if (HoloDesk.modal) return@execute HoloDesk.scroll(vertical)
+        if (WebXr.takes) return@execute
         if (GameLook.scroll(vertical, horizontal)) return@execute
         send(MotionEvent.ACTION_SCROLL, 0, 0, vertical, horizontal)
     }

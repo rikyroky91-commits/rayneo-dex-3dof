@@ -812,3 +812,13 @@ Gamepad instead of hands	Manette à la place des mains
 When you turn on a real gamepad, hands take a break: the pointer goes where you look and A clicks (hold to drag), X right click, B back, Y menu, Select recenters. Right stick scrolls, left stick nudges the pointer, L1 and R1 volume, L2 and R2 size. In a full-screen game the buttons go to the game; press both sticks together to switch. Turn the gamepad off and hands come back.	Quand vous allumez une vraie manette, les mains se reposent : le pointeur va où vous regardez et A clique (maintenu, il fait glisser), X clic droit, B retour, Y menu, Select recentre. Le stick droit fait défiler, le gauche ajuste le pointeur, L1 et R1 volume, L2 et R2 taille. Dans un jeu en plein écran, les boutons vont au jeu ; appuyez sur les deux sticks ensemble pour changer. Éteignez la manette et les mains reviennent.
 Gamepad goes to the game. Press both sticks together to use it on the desktop	La manette va au jeu. Appuyez sur les deux sticks ensemble pour l'utiliser sur le bureau
 Look and click with A. Press both sticks together to give the gamepad to the game	Regardez et cliquez avec A. Appuyez sur les deux sticks ensemble pour donner la manette au jeu
+XR sites	Sites XR
+XR sites (experimental)	Sites XR (à l'essai)
+A-Frame scenes	Scènes A-Frame
+Address or search	Adresse ou recherche
+Official WebXR samples	Exemples officiels WebXR
+Reload	Recharger
+Roller coaster	Montagnes russes
+Shoot the balls	Lancez les balles
+A browser on the desktop for WebXR sites: press “Enter VR” and you are inside, like with a headset. With the glasses in 3D each eye gets its own picture. Also opens from the Holo Desk.	Un navigateur sur le bureau pour les sites WebXR : appuyez sur « Enter VR » et vous y êtes, comme avec un casque. Avec les lunettes en 3D, chaque œil a son image. S'ouvre aussi depuis le Holo Desk.
+Open a site and press its “Enter VR” button. Point with your hand or your gaze, press with a pinch or A; make a fist or use R1 to grab. To leave: three fingers, B, or Back.	Ouvrez un site et appuyez sur son bouton « Enter VR ». Pointez avec la main ou le regard, appuyez en pinçant ou avec A ; poing ou R1 pour saisir. Pour sortir : trois doigts, B ou Retour.

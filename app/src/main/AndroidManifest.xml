@@ -16,7 +16,7 @@
     <!-- accelerometro a 400 Hz per il colpetto sul retro -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- avvio senza Shizuku: rete solo verso il telefono stesso; il secondo permesso lo concede il servizio shell -->
+    <!-- siti XR, quando li apre l'utente; per il resto (avvio senza Shizuku) la rete va solo verso il telefono stesso; il secondo permesso lo concede il servizio shell -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- 6DoF e mani: le immagini si leggono sul telefono e non si salvano; camminando la camera la usa ARCore -->
@@ -66,6 +66,18 @@
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:resizeableActivity="true"
             android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!-- browser per i siti XR: lo apre il servizio sugli schermi virtuali -->
+        <activity
+            android:name=".ui.XrActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|touchscreen|colorMode"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
+            android:resizeableActivity="true"
+            android:taskAffinity="com.rayneodex.xr"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <activity

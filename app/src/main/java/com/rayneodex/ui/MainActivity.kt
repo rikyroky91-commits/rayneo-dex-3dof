@@ -926,6 +926,18 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
 
     override fun menu() = HoloDesk.toggle()
+    override fun xrSites() {
+        if (!running) {
+            android.widget.Toast.makeText(this, tr("Prima avvia il desktop", "Start the desktop first"), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val id = DesktopSession.activeId
+        keyWorker.execute {
+            val r = try { ShizukuBridge.service?.launchComponent(id, "$packageName/${XrActivity::class.java.name}", DesktopWindows.MODE_FREEFORM) } catch (t: Throwable) { "$t" }
+            Log.i(TAG, "siti XR sullo schermo $id: ${r?.trim()}")
+            DesktopWindows.refreshSoon()
+        }
+    }
     override fun tile() = DesktopWindows.tileAll()
     override fun home() = DesktopSession.key(KeyEvent.KEYCODE_HOME)
     override fun back() = DesktopSession.key(KeyEvent.KEYCODE_BACK)

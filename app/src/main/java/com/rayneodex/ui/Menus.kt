@@ -38,6 +38,8 @@ interface MenuHost {
     fun pair()
     fun reconnect()
     fun startHands()
+    /** Browser per i siti XR, sullo schermo in uso. */
+    fun xrSites()
     fun startInHand()
     /** Prova dei pizzichi, a voce ([com.rayneodex.hands.PinchDrill]). */
     fun pinchDrill() {}
@@ -156,6 +158,7 @@ class Menus(private val host: MenuHost) {
             Item.Act(tr("Apri il Cinema", "Open Cinema"), tr("Scegli l'app: YouTube, Netflix, Prime Video...", "Pick an app: YouTube, Netflix, Prime Video..."), { tr("Scegli cosa guardare", "Choose what to watch") }) { host.chooseCinema() },
         )),
         Group(R.drawable.ic_gamepad, tr("Giochi", "Games"), tr("Joypad sul telefono, giochi a 1440p", "Phone as a gamepad, games at 1440p"), listOf(
+            Item.Act(tr("Siti XR (in prova)", "XR sites (experimental)"), tr("Un browser sul desktop per i siti WebXR: premi «Enter VR» e ci sei dentro, come con un visore. Con gli occhiali in 3D ogni occhio ha la sua immagine. Si apre anche dall'Holo Desk.", "A browser on the desktop for WebXR sites: press “Enter VR” and you are inside, like with a headset. With the glasses in 3D each eye gets its own picture. Also opens from the Holo Desk."), { tr("Apri", "Open") }) { host.xrSites() },
             Item.Toggle(tr("Joypad al posto delle mani", "Gamepad instead of hands"), tr("Acceso un joypad vero, le mani riposano: il puntatore va dove guardi e A clicca (tenuto trascina), X clic destro, B indietro, Y menu, Select ricentra. Levetta destra scorre, sinistra ritocca il puntatore, L1 e R1 volume, L2 e R2 grandezza. In un gioco a schermo intero i tasti vanno al gioco; le due levette premute insieme scambiano. Spento il joypad tornano le mani.", "When you turn on a real gamepad, hands take a break: the pointer goes where you look and A clicks (hold to drag), X right click, B back, Y menu, Select recenters. Right stick scrolls, left stick nudges the pointer, L1 and R1 volume, L2 and R2 size. In a full-screen game the buttons go to the game; press both sticks together to switch. Turn the gamepad off and hands come back."), get = { Prefs.padMouse }) { Prefs.padMouse = it; com.rayneodex.desktop.PadMouse.refresh() },
             Item.Act(tr("Joypad sul telefono", "Phone as a gamepad"), tr("Tieni il telefono di traverso: levette, pulsanti e grilletti, senza doverlo guardare. Le levette nascono dove appoggi i pollici; due tocchi la premono. Si apre anche dall'Holo Desk.", "Hold the phone sideways: sticks, buttons and triggers, without looking at it. The sticks appear where you put your thumbs; tap twice to press one. Also opens from the Holo Desk."), { tr("Apri", "Open") }) { host.joypad() },
             Item.Pick(tr("Mira col giroscopio", "Gyro aiming"), tr("Girando il telefono si muove la visuale, più preciso della levetta.", "Turning the phone moves the view, more precise than the stick."), options = listOf(tr("Spenta", "Off"), tr("Con LT", "With LT"), tr("Sempre", "Always")), get = { Prefs.padGyro }) { Prefs.padGyro = it },
@@ -304,6 +307,7 @@ class Menus(private val host: MenuHost) {
             // l'elenco sta negli occhiali: sul telefono, nero, non si vedrebbe
             HoloDesk.Page(tr("Cinema", "Cinema"), R.drawable.ic_cinema, host.videoApps().take(12).map { (pkg, name) -> Tile(R.drawable.ic_play, { name }, close = true, image = { host.appIcon(pkg) }) { host.watch(pkg, name) } }),
             HoloDesk.Page(tr("Video e 3D", "Video and 3D"), R.drawable.ic_cube, listOf(
+                Tile(R.drawable.ic_glasses, { tr("Siti XR", "XR sites") }, close = true) { host.xrSites() },
                 Tile(R.drawable.ic_cinema, { tr("Cinema automatico", "Automatic Cinema") }, { Prefs.autoCinema }) { save { Prefs.autoCinema = !Prefs.autoCinema } },
                 Tile(R.drawable.ic_glow, { tr("Ambiente: ", "Room: ") + lower(room[Prefs.ambient]) }, { Prefs.ambient > 0 }) { save { Prefs.ambient = next(Prefs.ambient, room) }; host.roomChanged() },
                 Tile(R.drawable.ic_cube, { tr("3D dal 2D: ", "2D to 3D: ") + lower(depth[Prefs.depth3d]) }, { Prefs.depth3d > 0 }) { save { Prefs.depth3d = next(Prefs.depth3d, depth) } },

@@ -21,6 +21,8 @@ import com.rayneodex.pose.EyePosition
 import com.rayneodex.pose.PoseHub
 import com.rayneodex.vr.RoomIntro
 import com.rayneodex.vr.Toys
+import com.rayneodex.vr.WebXr
+import com.rayneodex.vr.XrLog
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -63,6 +65,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val width = DesktopSession.px(DesktopSession.WIDTH)
         val height = DesktopSession.px(DesktopSession.HEIGHT)
         @Volatile var frameAvailable = false
+        /** Ora dell'immagine, e una nuova da guardare per i siti XR. */
+        var at = 0L
+        var fresh = false
         val texMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
         val surfaceTexture = SurfaceTexture(texture).apply {
             setDefaultBufferSize(width, height)
@@ -136,6 +141,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         panelProgram = GlUtil.program(PANEL_VS, PANEL_FS)
         cursorProgram = GlUtil.program(CURSOR_VS, CURSOR_FS)
+        stampProgram = 0
         targetProgram = 0 // contesto nuovo: quello di prima non vale più
         uPanelMvp = GLES30.glGetUniformLocation(panelProgram, "uMvp")
         uPanelTex = GLES30.glGetUniformLocation(panelProgram, "uTex")
@@ -224,6 +230,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 try {
                     p.surfaceTexture.updateTexImage()
                     p.surfaceTexture.getTransformMatrix(p.texMatrix)
+                    p.at = p.surfaceTexture.timestamp
+                    p.fresh = true
                 } catch (_: Throwable) {
                 }
             }
@@ -231,7 +239,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
         estimateDepth(list)
         // entrando si resta sul nero finché la stanza è pronta, uscendo la si tiene finché è sfumata ([RoomIntro])
-        val wantRoom = Prefs.vrRoom && refreshHz > 0f
+        val xr = WebXr.view
+        val site = if (xr == null) null else list.firstOrNull { it.screen.displayId == xr.displayId }
+        val wantRoom = Prefs.vrRoom && refreshHz > 0f && site == null
         if (wantRoom && room == null) room = RoomScene(context, intro)
         val tick = System.nanoTime()
         intro.step(wantRoom, room?.loaded ?: 1f, Prefs.panelDeg, ((tick - introAt) / 1e9f).coerceIn(0f, 0.1f))
@@ -265,6 +275,10 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         com.rayneodex.hands.HeadPointer.onFrame(head)
         easeCursor(now)
         easeRoam(now)
+        if (site != null && xr != null) {
+            if (inside) { scene?.end(); meter?.end() }
+            return drawSite(site, xr)
+        }
         if (!stereo) {
             GLES30.glViewport(0, 0, viewWidth, viewHeight)
             Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
@@ -283,6 +297,77 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (inside) { scene?.end(); meter?.end() }
     }
 
+    // ------------------------------------------------------------------ siti XR
+
+    private val drawnHead = FloatArray(9)
+    private val siteBuffer: FloatBuffer = ByteBuffer.allocateDirect(4 * 5 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private var stampProgram = 0
+    private val stampTarget = IntArray(2)
+    private val stampPixel: ByteBuffer = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+    private var stampTurn = 0
+
+    /** L'immagine della pagina, stesa dove si guardava quando l'ha disegnata: girando la testa resta ferma nello spazio anche se arriva in ritardo. */
+    private fun drawSite(p: Panel, v: WebXr.View) {
+        if (p.fresh) {
+            p.fresh = false
+            if (!WebXr.log.settled || ++stampTurn % 15 == 0) readStamp(p, v)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, viewWidth, viewHeight)
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        if (!WebXr.log.pick(p.at, drawnHead)) head.copyInto(drawnHead)
+        // solo la rotazione: di quanto si sposta ogni cosa muovendosi lo sa solo la pagina
+        Matrix.setIdentityM(model, 0)
+        for (c in 0..2) for (r in 0..2) model[c * 4 + r] = drawnHead[r * 3 + c]
+        quad(siteBuffer, 0f, 0f, -1f, WebXr.tx, WebXr.ty)
+        siteBuffer.position(0)
+        for (i in 0 until 4) { siteBuffer.put(i * 5 + 3, (CURSOR_CORNERS[i * 2] + 1) / 2); siteBuffer.put(i * 5 + 4, (CURSOR_CORNERS[i * 2 + 1] + 1) / 2) }
+        val sides = if (stereo) 2 else 1
+        for (side in 0 until sides) {
+            GLES30.glViewport(side * viewWidth / 2, 0, viewWidth / sides, viewHeight)
+            view.copyInto(eyeView)
+            proj.copyInto(eyeProj)
+            if (stereo) Stereo.shift(eyeProj, eyeView, side)
+            Matrix.multiplyMM(mvp, 0, eyeProj, 0, eyeView, 0)
+            val still = view.copyOf().also { it[12] = 0f; it[13] = 0f; it[14] = 0f }
+            Matrix.multiplyMM(panelMvp, 0, still, 0, model, 0)
+            Matrix.multiplyMM(panelMvp, 0, eyeProj, 0, panelMvp.copyOf(), 0)
+            val w = v.w / v.eyes
+            crop[0] = v.u + w * (if (v.eyes == 2) side else 0); crop[1] = v.v; crop[2] = w; crop[3] = v.h
+            pop = 0f
+            soft = false
+            drawPanel(p, false, siteBuffer, 4)
+            drawHolo()
+        }
+    }
+
+    /** Il numero scritto dalla pagina nell'angolo in basso a sinistra. */
+    private fun readStamp(p: Panel, v: WebXr.View) {
+        if (stampProgram == 0) {
+            stampProgram = GlUtil.program(STAMP_VS, STAMP_FS)
+            GLES30.glGenFramebuffers(1, stampTarget, 0)
+            GLES30.glGenTextures(1, stampTarget, 1)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, stampTarget[1])
+            GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA8, 1, 1)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, stampTarget[0])
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, stampTarget[1], 0)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, stampTarget[0])
+        GLES30.glViewport(0, 0, 1, 1)
+        GLES30.glUseProgram(stampProgram)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p.texture)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(stampProgram, "uTexture"), 0)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(stampProgram, "uTex"), 1, false, p.texMatrix, 0)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(stampProgram, "uAt"), v.u + 6f / p.width, v.v + 6f / p.height)
+        GLES30.glDrawArrays(GLES30.GL_POINTS, 0, 1)
+        stampPixel.position(0)
+        GLES30.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, stampPixel)
+        val bits = XrLog.bits(stampPixel.get(0).toInt() and 255, stampPixel.get(1).toInt() and 255, stampPixel.get(2).toInt() and 255)
+        if (bits >= 0) WebXr.log.seen(bits, p.at)
+    }
+
     private fun wantsDepth(p: Panel): Boolean {
         if (!stereo || Prefs.depth3d == 0) return false
         val alone = DesktopWindows.isFullscreen(p.screen.displayId)
@@ -292,7 +377,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** Una stima alla volta: quasi sempre lo schermo che si sta usando, ogni tanto uno degli altri. */
     private fun estimateDepth(list: List<Panel>) {
-        if (!stereo || Prefs.depth3d == 0) {
+        if (!stereo || Prefs.depth3d == 0 || WebXr.view != null) {
             engine?.stop()
             engine = null
             return
@@ -416,8 +501,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         meshVertices = (columns + 1) * 2
     }
 
-    private fun drawPanel(p: Panel, frame: Boolean = false) {
-        val fb = mesh ?: return
+    private fun drawPanel(p: Panel, frame: Boolean = false, shape: FloatBuffer? = mesh, points: Int = meshVertices) {
+        val fb = shape ?: return
         GLES30.glUseProgram(panelProgram)
         GLES30.glUniformMatrix4fv(uPanelMvp, 1, false, panelMvp, 0)
         GLES30.glUniformMatrix4fv(uPanelTex, 1, false, p.texMatrix, 0)
@@ -446,7 +531,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         fb.position(3)
         GLES30.glVertexAttribPointer(1, 2, GLES30.GL_FLOAT, false, 20, fb)
         GLES30.glEnableVertexAttribArray(1)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, meshVertices)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, points)
     }
 
     private var holoProgram = 0
@@ -823,6 +908,18 @@ void main() {
     gl_Position = uMvp * vec4(aPos, 1.0);
     vLocal = aLocal;
 }"""
+
+        private const val STAMP_VS = """#version 300 es
+void main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); gl_PointSize = 1.0; }"""
+
+        private const val STAMP_FS = """#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float;
+uniform samplerExternalOES uTexture;
+uniform mat4 uTex;
+uniform vec2 uAt;
+out vec4 fragColor;
+void main() { fragColor = texture(uTexture, (uTex * vec4(uAt, 0.0, 1.0)).xy); }"""
 
         private const val TARGET_FS = """#version 300 es
 precision highp float;

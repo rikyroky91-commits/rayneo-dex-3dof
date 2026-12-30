@@ -48,6 +48,7 @@ class PagesTest {
         override fun pair() {}
         override fun reconnect() {}
         override fun startHands() {}
+        override fun xrSites() {}
         override fun startInHand() {}
         override fun spotChanged() {}
         override fun leaveCinema() {}

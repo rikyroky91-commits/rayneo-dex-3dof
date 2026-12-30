@@ -812,3 +812,13 @@ Gamepad instead of hands	Controller statt Hände
 When you turn on a real gamepad, hands take a break: the pointer goes where you look and A clicks (hold to drag), X right click, B back, Y menu, Select recenters. Right stick scrolls, left stick nudges the pointer, L1 and R1 volume, L2 and R2 size. In a full-screen game the buttons go to the game; press both sticks together to switch. Turn the gamepad off and hands come back.	Schaltest du einen echten Controller ein, machen die Hände Pause: Der Zeiger geht dorthin, wo du hinschaust, und A klickt (gehalten zieht es), X Rechtsklick, B zurück, Y Menü, Select zentriert neu. Rechter Stick scrollt, linker rückt den Zeiger zurecht, L1 und R1 Lautstärke, L2 und R2 Größe. In einem Spiel im Vollbild gehen die Tasten ans Spiel; beide Sticks zusammen drücken wechselt. Controller aus, und die Hände sind wieder da.
 Gamepad goes to the game. Press both sticks together to use it on the desktop	Der Controller gehört dem Spiel. Beide Sticks zusammen drücken, um ihn auf dem Desktop zu nutzen
 Look and click with A. Press both sticks together to give the gamepad to the game	Hinschauen und mit A klicken. Beide Sticks zusammen drücken, um den Controller dem Spiel zu geben
+XR sites	XR-Seiten
+XR sites (experimental)	XR-Seiten (Test)
+A-Frame scenes	A-Frame-Szenen
+Address or search	Adresse oder Suche
+Official WebXR samples	Offizielle WebXR-Beispiele
+Reload	Neu laden
+Roller coaster	Achterbahn
+Shoot the balls	Bälle werfen
+A browser on the desktop for WebXR sites: press “Enter VR” and you are inside, like with a headset. With the glasses in 3D each eye gets its own picture. Also opens from the Holo Desk.	Ein Browser auf dem Desktop für WebXR-Seiten: „Enter VR“ drücken und du bist mittendrin, wie mit einem Headset. Mit der Brille in 3D bekommt jedes Auge sein eigenes Bild. Öffnet sich auch über das Holo Desk.
+Open a site and press its “Enter VR” button. Point with your hand or your gaze, press with a pinch or A; make a fist or use R1 to grab. To leave: three fingers, B, or Back.	Öffne eine Seite und drücke ihre Taste „Enter VR“. Zeige mit Hand oder Blick, drücke durch Kneifen oder mit A; Faust oder R1 zum Greifen. Verlassen: drei Finger, B oder Zurück.

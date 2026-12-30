@@ -19,6 +19,7 @@ import com.rayneodex.render.CinemaSpatial
 import com.rayneodex.tr
 import com.rayneodex.usb.GlassesImu
 import com.rayneodex.vr.Toys
+import com.rayneodex.vr.WebXr
 import kotlin.math.abs
 
 /**
@@ -400,6 +401,7 @@ object HandInput {
             byHead(o, t)
             if (quick) { o.going = maxOf(flow.speed, o.head.speed); o.steps.add(t, o.mouse.yaw, o.mouse.pitch) }
             lastYaw = o.mouse.yaw; lastPitch = o.mouse.pitch
+            if (WebXr.takes) return WebXr.aimed(lastYaw, lastPitch)
             land(o, o.mouse.yaw, o.mouse.pitch, false, t)
             show()
         }
@@ -572,9 +574,10 @@ object HandInput {
                 return
             }
         }
-        if (fists(o, h, t)) return
+        if (WebXr.takes) WebXr.fist = o.pose.sign == HandPose.Sign.FIST
+        else if (fists(o, h, t)) return
         if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
-        if (rolls(o, h, rot, focal, z, turn, front, t)) return
+        if (!WebXr.takes && rolls(o, h, rot, focal, z, turn, front, t)) return
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
         if (o.pose.begun) o.touch.calm(t, o.target)
@@ -647,7 +650,7 @@ object HandInput {
      * Vero = la mano è impegnata lì: niente clic, niente gesti.
      */
     private fun toy(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, z: Float, turn: Int, front: Boolean, t: Long, wasOpen: Boolean): Boolean {
-        val all = toys?.takeIf { Prefs.inRoom } ?: return false
+        val all = toys?.takeIf { Prefs.inRoom && !WebXr.takes } ?: return false
         val m = o.mouse
         val curl = o.pose.curl(h.world)
         if (all.holds(o.key)) {
@@ -773,6 +776,7 @@ object HandInput {
                 if (o.snap != null) 1 else 0, if (HoloDesk.open) 1 else 0, o.pose.flat, o.pose.middle, o.x * z, o.y * z, m.speed, gaze[0], gaze[1]),
         )
         // un gesto si fa a mano ferma: se si sta spostando il puntatore la segue (restava fermo un quarto di secondo e poi saltava)
+        if (WebXr.takes) { if (lead == null) WebXr.hand(m.yaw, m.pitch, o.pose.pinched); return }
         if (o.pose.waving && !o.touch.down && m.speed < 6f) return
         land(o, m.yaw, m.pitch, pressed, if (quick && !pressed && !o.touch.down && !o.pose.closing) System.nanoTime() else t)
     }
@@ -1063,7 +1067,7 @@ object HandInput {
                     releaseAll()
                     PoseHub.recenter()
                     recalibrate()
-                } else if (!calibrating) HoloDesk.toggle()
+                } else if (!calibrating && !WebXr.takes) HoloDesk.toggle()
             HandPose.Sign.THREE -> if (!calibrating) back()
             HandPose.Sign.V -> if (!calibrating) {
                 if (HoloDesk.open) HoloDesk.close()
@@ -1076,7 +1080,7 @@ object HandInput {
     /** V breve: clic destro dove si mirava. Sul video non serve, e una mano rilassata le somiglia: 4 in un minuto. */
     private fun context(o: One) {
         val screen = o.screen ?: return
-        if (calibrating || HoloDesk.modal || Cinema.active) return
+        if (calibrating || HoloDesk.modal || Cinema.active || WebXr.takes) return
         Log.i("RayNeoDesk", "mani: V breve, clic destro %.0f,%.0f".format(o.target[0], o.target[1]))
         Cursor.place(screen, o.target[0], o.target[1])
         InputSender.hover()
@@ -1085,8 +1089,11 @@ object HandInput {
 
     private var alignedAt = 0L
 
+    /** Un'altra cosa prende le mani: quello che stavano premendo si lascia. */
+    fun free() = synchronized(this) { releaseAll() }
+
     private fun back() {
-        if (HoloDesk.open) HoloDesk.close() else Typing.key(android.view.KeyEvent.KEYCODE_BACK)
+        if (WebXr.takes) WebXr.leave?.invoke() else if (HoloDesk.open) HoloDesk.close() else Typing.key(android.view.KeyEvent.KEYCODE_BACK)
     }
 
     // ------------------------------------------------------------------ contatti

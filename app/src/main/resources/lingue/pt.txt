@@ -812,3 +812,13 @@ Gamepad instead of hands	Controle no lugar das mãos
 When you turn on a real gamepad, hands take a break: the pointer goes where you look and A clicks (hold to drag), X right click, B back, Y menu, Select recenters. Right stick scrolls, left stick nudges the pointer, L1 and R1 volume, L2 and R2 size. In a full-screen game the buttons go to the game; press both sticks together to switch. Turn the gamepad off and hands come back.	Ao ligar um controle de verdade, as mãos descansam: o ponteiro vai para onde você olha e A clica (segurado, arrasta), X clique direito, B voltar, Y menu, Select recentraliza. O analógico direito rola, o esquerdo ajusta o ponteiro, L1 e R1 volume, L2 e R2 tamanho. Em um jogo em tela cheia os botões vão para o jogo; pressione os dois analógicos juntos para trocar. Desligue o controle e as mãos voltam.
 Gamepad goes to the game. Press both sticks together to use it on the desktop	O controle vai para o jogo. Pressione os dois analógicos juntos para usá-lo na área de trabalho
 Look and click with A. Press both sticks together to give the gamepad to the game	Olhe e clique com A. Pressione os dois analógicos juntos para dar o controle ao jogo
+XR sites	Sites XR
+XR sites (experimental)	Sites XR (em teste)
+A-Frame scenes	Cenas do A-Frame
+Address or search	Endereço ou busca
+Official WebXR samples	Exemplos oficiais de WebXR
+Reload	Recarregar
+Roller coaster	Montanha-russa
+Shoot the balls	Lance as bolinhas
+A browser on the desktop for WebXR sites: press “Enter VR” and you are inside, like with a headset. With the glasses in 3D each eye gets its own picture. Also opens from the Holo Desk.	Um navegador na área de trabalho para sites WebXR: aperte “Enter VR” e você está dentro, como com um headset. Com os óculos em 3D cada olho tem sua imagem. Também abre pelo Holo Desk.
+Open a site and press its “Enter VR” button. Point with your hand or your gaze, press with a pinch or A; make a fist or use R1 to grab. To leave: three fingers, B, or Back.	Abra um site e aperte o botão “Enter VR” dele. Aponte com a mão ou o olhar, aperte com a pinça ou com A; punho ou R1 para agarrar. Para sair: três dedos, B ou Voltar.
