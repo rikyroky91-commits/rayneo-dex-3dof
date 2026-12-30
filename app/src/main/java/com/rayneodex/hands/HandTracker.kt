@@ -74,6 +74,7 @@ internal class HandTracker(private val context: Context, private val orientation
     /** [t] = istante dello scatto su System.nanoTime. */
     fun frame(image: Image, t: Long, extra: Int) {
         fed++
+        tape?.image(image.planes[0].buffer.duplicate(), image.planes[0].rowStride, image.width, image.height, focalPx, t, System.nanoTime())
         // Senza mani in vista la rete cerca i palmi in tutta l'immagine, il lavoro più pesante, e da sola scaldava il telefono: bastano
         // 12 occhiate al secondo. A telefono caldo 30, costanti, invece di 60 che poi crollano.
         val gap = if (idle()) (if (com.rayneodex.desktop.Cinema.active && com.rayneodex.desktop.Cinema.game) 250_000_000L else 80_000_000L) else if (Heat.hot) 30_000_000L else 0L
@@ -172,6 +173,7 @@ internal class HandTracker(private val context: Context, private val orientation
                 FINGERS.any { kotlin.math.abs(px[it * 2]) > w * 0.485f || kotlin.math.abs(px[it * 2 + 1]) > h * 0.485f },
                 kotlin.math.abs(KNUCKLES.map { px[it * 2] }.average()) > w * 0.44 || kotlin.math.abs(KNUCKLES.map { px[it * 2 + 1] }.average()) > h * 0.44)
         }
+        tape?.let { for (h in out) it.hand((orientation + turned) % 360, h.px, h.world, r.timestampMs() * 1_000_000, now) }
         HandInput.onHands(out, focalPx, turned, front, r.timestampMs() * 1_000_000)
     }
 
@@ -189,6 +191,8 @@ internal class HandTracker(private val context: Context, private val orientation
         @Volatile var fed = 0
         /** Mani fantasma scartate, per il registro. */
         @Volatile var faked = 0
+        /** Prova del flusso ottico in corso, chiesta dalle Impostazioni: l'unico caso in cui le immagini si salvano. */
+        @Volatile var tape: FlowTape? = null
         private val KNUCKLES = intArrayOf(5, 9, 13, 17)
         private val FINGERS = intArrayOf(3, 4, 6, 7, 8, 12)
     }

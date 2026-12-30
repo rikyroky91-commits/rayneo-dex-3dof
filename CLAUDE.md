@@ -727,3 +727,14 @@ azzerano `autoMount` (tornano agli assi manuali).
 - **Pugni**: il gesto non può dipendere dall'aver visto prima la mano aperta (`TwoFists`).
 - **Orologio**: `/watch/crown/delta` di TDInput è la **posizione** della corona (viste 22-100), non lo spostamento. TDInput non riceve comandi: il «Reconnect» si fa solo sull'iPhone.
   La porta 9000 resta aperta anche a desktop spento (ipotesi, da confermare: chiudendola l'iPhone dava il collegamento per caduto); se non arriva niente lo si dice negli occhiali.
+
+## Flusso ottico per la mano (2026-12-30, ramo `flusso-ottico`, da `claude/hand-tracking-broken-dda524`): **solo prova e confronto, il puntatore non è cambiato**
+Chiesto dall'utente («MediaPipe + OpenCV»). OpenCV non serve: del suo ci interessa solo Lucas-Kanade, riscritto in `cpp/flow.c` (stessa precisione di quello di OpenCV su una foto vera mossa, ~1 ms sul PC).
+- `PalmFlow`: i pixel dicono di quanto si è spostato il palmo a ogni immagine, MediaPipe corregge piano (0,35 s) dove sta. Così gli errori delle due reti si mediano senza aspettare.
+- **Prova** (`ui/FlowCoach`; Impostazioni → Mani e camera → «Prova del movimento della mano», o `RECORD --es flusso prova|conti|cancella`): ferma, piano, veloce, pizzichi, 24 s in tutto. `FlowTape` salva le immagini
+  (~420 MB) in `noBackupFilesDir`: **unico posto in cui l'app salva immagini**, detto anche in «Usa le mani». Poi `FlowLab` fa i conti sul telefono; `prova-flusso.txt` e `prova-flusso.csv` (solo numeri) in
+  Android/data/com.rayneodex/files. «Rifai i conti» ripassa la stessa registrazione con una versione nuova.
+- **Simulazione** (foto vera di una mano mossa, letture finte con gli errori e i ritardi dei diari; **nessuna mano vera in movimento**): ritardo da ~150 a 12-28 ms muovendo piano, da ~145 a 20-60 in fretta; a mano ferma stesso
+  tremolio. Il ritardo della catena di oggi torna con i ~140 ms misurati. Dare a MediaPipe lo stesso anticipo senza flusso (terza riga del rapporto) moltiplica il tremolio per 5: il merito è del flusso, non dell'anticipo.
+- Non provato: pelle che si deforma, mano che ruota, poca luce vera, tempi e calore sul telefono. Se la prova vera conferma, il passo dopo è dare `PalmFlow` a `HandMouse` al posto della media di due letture.
+- Prova in C sul PC: comando in cima a `app/src/test/cpp/flow_test.c`; la CI la esegue.

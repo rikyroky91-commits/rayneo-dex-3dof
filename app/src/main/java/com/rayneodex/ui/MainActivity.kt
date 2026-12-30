@@ -781,7 +781,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     /** Cosa fare, scritto negli occhiali: chi ha il telefono addosso non lo vede. */
     private fun advise() {
         val seated = HandInput.enabled && !worn && !pocket
-        if ((!worn && !pocket && !seated) || drill != null) return
+        if ((!worn && !pocket && !seated) || drill != null || flow != null) return
         val say = when {
             pocket -> if (PocketSense.placed) Say.NOTHING else Say.WAIT
             seated || !seat || !resumed -> Say.NOTHING
@@ -1051,9 +1051,31 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         }
         if (!HandInput.enabled) startHands()
         // manca il permesso della camera, o non si sa dove sta il telefono: lo si è appena chiesto
-        if (!HandInput.enabled || drill != null) return
+        if (!HandInput.enabled || drill != null || flow != null) return
         drill = DrillCoach(this) { drill = null }
     }
+
+    private var flow: FlowCoach? = null
+
+    /** Registra mezzo minuto di mano e confronta MediaPipe da sola e col flusso ottico. */
+    override fun flowTest() {
+        if (!running) {
+            android.widget.Toast.makeText(this, tr("Prima avvia il desktop", "Start the desktop first"), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!HandInput.enabled) startHands()
+        if (!HandInput.enabled || drill != null || flow != null) return
+        flow = FlowCoach(this) { flow = null }
+    }
+
+    override fun flowAgain() = FlowCoach.again(this) { ui.post { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() } }
+
+    override fun flowForget() {
+        val gone = FlowCoach.forget(this)
+        android.widget.Toast.makeText(this, if (gone) tr("Immagini cancellate", "Pictures deleted") else tr("Non c'è niente da cancellare", "Nothing to delete"), android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    override fun flowWords() = FlowCoach.words(this)
 
     /** La camera scelta non vede nessuno: si prova l'altra. */
     private fun otherCamera() {
@@ -1092,6 +1114,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     private fun stopHands() {
         drill?.stop()
+        flow?.stop()
         if (!HandInput.enabled) return
         HandInput.stop()
         lockPad()
@@ -1988,6 +2011,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             if (intent.hasExtra("tasca")) return if (intent.getBooleanExtra("tasca", true)) startPocket() else closePad()
             if (intent.hasExtra("cammina")) return if (intent.getBooleanExtra("cammina", true)) startWalk() else closePad()
             if (intent.hasExtra("pizzichi")) return pinchDrill()
+            when (intent.getStringExtra("flusso")) {
+                "prova" -> return flowTest()
+                "conti" -> return flowAgain()
+                "cancella" -> return flowForget()
+            }
             if (intent.hasExtra("joypad")) return if (intent.getBooleanExtra("joypad", true)) joypad() else closeJoypad()
             val dir = getExternalFilesDir(null) ?: return
             if (intent.hasExtra("mani")) {

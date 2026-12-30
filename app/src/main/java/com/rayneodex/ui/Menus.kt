@@ -41,6 +41,11 @@ interface MenuHost {
     fun startInHand()
     /** Prova dei pizzichi, a voce ([com.rayneodex.hands.PinchDrill]). */
     fun pinchDrill() {}
+    /** Prova del movimento della mano, a voce ([FlowCoach]). */
+    fun flowTest() {}
+    fun flowAgain() {}
+    fun flowForget() {}
+    fun flowWords() = ""
     /** 6DoF camminando: [walk] spiega e chiede dal telefono, [startWalk] parte subito e vale anche dagli occhiali. */
     fun walk() {}
     fun startWalk() {}
@@ -187,7 +192,7 @@ class Menus(private val host: MenuHost) {
         Group(R.drawable.ic_hand, tr("Mani e camera", "Hands and camera"), tr("Tutto con le mani, senza toccare altro", "Everything with your hands, nothing to touch"), listOf(
             Item.Pick(tr("Dove sta il telefono", "Where the phone is"), tr("In verticale o in orizzontale se ne accorge da solo. Vale anche per il 6DoF: davanti a te vede quanto ti sporgi, addosso vede dove cammini.", "Upright or sideways, it works that out by itself. Also applies to 6DoF: in front of you it sees how you lean, on your chest it sees where you walk."),
                 options = spots, get = { Prefs.cameraSpot.coerceAtLeast(0) }) { Prefs.cameraSpot = it; host.spotChanged() },
-            Item.Act(tr("Usa le mani", "Use your hands"), tr("Col telefono addosso la camera guarda solo le mani; per seguire anche i passi usa «6DoF camminando». Le immagini restano sul telefono e non vengono salvate.", "With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved."), { tr("Comincia", "Start") }) { host.startHands() },
+            Item.Act(tr("Usa le mani", "Use your hands"), tr("Col telefono addosso la camera guarda solo le mani; per seguire anche i passi usa «6DoF camminando». Le immagini restano sul telefono e non vengono salvate. Unica eccezione: la prova del movimento della mano, se la fai.", "With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved. The one exception is the hand movement test, if you run it."), { tr("Comincia", "Start") }) { host.startHands() },
             Item.Toggle(tr("Mani mentre cammini", "Hands while walking"), tr("Con «6DoF camminando» al petto le mani si accendono da sole. Spento: il puntatore va dove guardi e si clicca con Volume −.", "With “Walk-around 6DoF” on your chest, hands turn on by themselves. Off: the pointer goes where you look and Volume − clicks."), get = { Prefs.walkHands }) { Prefs.walkHands = it },
             Item.Pick(tr("Come si mira", "How you aim"), tr("Mano e testa: miri con la mano, e girando la testa il puntatore si avvicina da solo a dove guardi. Testa e mano: lo porta la testa, la mano lo ritocca. Mano: fa tutto lei, come un mouse. Dito: va dove punta l'indice, ma va allineato e trema di più. Le prime due vogliono gli occhiali collegati.", "Hand and head: you aim with your hand, and when you turn your head the pointer comes closer to where you look. Head and hand: your head carries it, your hand fine-tunes. Hand: the hand does it all, like a mouse. Finger: it goes where your index finger points, but it needs aligning and shakes more. The first two need the glasses connected."),
                 options = aimOrder.map { aims[it] }, get = { aimOrder.indexOf(aim()) }) { val k = aimOrder[it]; Prefs.headAim = k == 1 || k == 3; if (Prefs.headAim) Prefs.handFirst = k == 3; val mouse = k != 2; if (Prefs.handMouse != mouse) { Prefs.handMouse = mouse; host.spotChanged() } },
@@ -201,6 +206,10 @@ class Menus(private val host: MenuHost) {
             Item.Live(tr("Collegamento con l'orologio", "Watch connection")) { WatchLink.words() },
             Item.Act(tr("Prova dei pizzichi", "Pinch test"), tr("Un minuto e mezzo a voce, anche senza occhiali: ti dice quando pizzicare e conta quanti ne prende. Intanto sul desktop non si clicca niente.", "A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop."), { tr("Comincia", "Start") }) { host.pinchDrill() },
             Item.Live(tr("Ultima prova dei pizzichi", "Last pinch test")) { DrillCoach.words(DrillCoach.last) },
+            Item.Act(tr("Prova del movimento della mano", "Hand movement test"), tr("Un minuto a voce. Per circa 25 secondi salva le immagini della camera, solo sul telefono, e misura se seguire la mano anche nei pixel darebbe un puntatore più pronto. Non cambia come funziona ora.", "One minute by voice. For about 25 seconds it saves the camera pictures, only on the phone, and measures whether following your hand in the pixels too would make the pointer quicker. It doesn't change how things work now."), { tr("Comincia", "Start") }) { host.flowTest() },
+            Item.Live(tr("Ultima prova del movimento", "Last movement test")) { host.flowWords() },
+            Item.Act(tr("Rifai i conti", "Work it out again"), tr("Sulle immagini dell'ultima prova del movimento, senza ripeterla.", "On the pictures from the last movement test, without repeating it."), { tr("Rifai", "Redo") }) { host.flowAgain() },
+            Item.Act(tr("Cancella le immagini della prova", "Delete the test pictures"), tr("I numeri restano.", "The numbers stay."), { tr("Cancella", "Delete") }) { host.flowForget() },
             Item.Live(tr("I gesti", "The gestures")) { (when (aim()) { 3 -> listOf(byHand) + gestures; 1 -> listOf(byHead) + gestures.drop(2); else -> gestures }).joinToString("\n") { "• $it" } },
             Item.Act(tr("Allinea", "Align"), tr("Se la mira è spostata: punta il cerchio e pizzica. Con gli occhiali addosso basta aprire tutte e due le mani.", "If the aim is off: point at the circle and pinch. With the glasses on, just open both hands."), { tr("Allinea di nuovo", "Align again") }) { HandInput.recalibrate() },
         )),

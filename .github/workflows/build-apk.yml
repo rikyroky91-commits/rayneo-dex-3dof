@@ -58,6 +58,11 @@ jobs:
             echo "Segreto RELEASE_KEYSTORE_B64 assente: APK firmato con la chiave di debug, niente Release."
           fi
 
+      - name: Prova del flusso ottico in C
+        run: |
+          cc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -I app/src/main/cpp app/src/test/cpp/flow_test.c app/src/main/cpp/flow.c -lm -o "$RUNNER_TEMP/flow_test"
+          "$RUNNER_TEMP/flow_test"
+
       - name: Compila
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}

@@ -723,7 +723,7 @@ Move your hand towards the middle: the camera only sees half of it	Leve a mão m
 Your hand is at the edge of the picture: move it a little away from the phone and towards the middle	Sua mão está na borda da imagem: afaste-a um pouco do celular e leve-a para o centro
 Head and hand	Cabeça e mão
 Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Vire a cabeça para o que você quer: o ponteiro segue. Ajuste com a mão; ele gruda nos ícones
-With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Com o celular no corpo, a câmera só olha suas mãos; para seguir também seus passos, use “6DoF andando”. As imagens ficam no celular e nunca são salvas.
+With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved. The one exception is the hand movement test, if you run it.	Com o celular no corpo, a câmera só olha suas mãos; para seguir também seus passos, use “6DoF andando”. As imagens ficam no celular e nunca são salvas. Exceção: o teste de movimento da mão, se você fizer.
 Pinch test	Teste de pinças
 A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop.	Um minuto e meio por voz, mesmo sem óculos: diz quando fazer a pinça e conta quantas detecta. Enquanto isso, nada é clicado na área de trabalho.
 Last pinch test	Último teste de pinças
@@ -777,3 +777,26 @@ Experimental: lean and the screens stay where they are, but the camera measures 
 Watch disconnected: tap Reconnect in TDInput on your iPhone	Relógio desligado: toca em Reconnect no TDInput no iPhone
 Watch connected	Relógio ligado
 Nothing is arriving: open TDInput on your iPhone and watch, on the same Wi-Fi, tap Reconnect and check the address	Não chega nada: abre o TDInput no iPhone e no relógio, no mesmo Wi-Fi, toca em Reconnect e verifica o endereço
+Hand movement test	Teste de movimento da mão
+One minute by voice. For about 25 seconds it saves the camera pictures, only on the phone, and measures whether following your hand in the pixels too would make the pointer quicker. It doesn't change how things work now.	Um minuto por voz. Por cerca de 25 segundos salva as imagens da câmera, só no celular, e mede se seguir a mão também nos pixels deixaria o ponteiro mais rápido. Não muda como funciona agora.
+Last movement test	Último teste de movimento
+Work it out again	Refazer as contas
+On the pictures from the last movement test, without repeating it.	Com as imagens do último teste de movimento, sem repeti-lo.
+Redo	Refazer
+Delete the test pictures	Apagar as imagens do teste
+The numbers stay.	Os números ficam.
+Pictures deleted	Imagens apagadas
+Nothing to delete	Nada para apagar
+After the beep, keep your hand still, fingers relaxed.	Depois do som, mantenha a mão parada, com os dedos relaxados.
+Now move it slowly, as if going from one icon to another.	Agora mova devagar, como se fosse de um ícone a outro.
+Now quickly, from side to side.	Agora rápido, de um lado para o outro.
+Now keep your hand still and pinch a few times.	Agora mantenha a mão parada e faça a pinça algumas vezes.
+You need at least 1 GB free on the phone.	É preciso ter pelo menos 1 GB livre no celular.
+Put the phone in its place and raise one hand in front of you.	Coloque o celular no lugar e levante uma mão à sua frente.
+Done, you can lower your hand. Working it out.	Pronto, pode abaixar a mão. Estou calculando.
+Working it out…	Calculando…
+Pictures on the phone: %d MB	Imagens no celular: %d MB
+There is no recording.	Não há nenhuma gravação.
+Your hand was barely visible: try again, keeping it in front of the camera.	A mão quase não apareceu: tente de novo mantendo-a na frente da câmera.
+All worked out: you'll find the numbers in Settings, under Hands and camera.	Contas prontas: os números estão em Configurações, em Mãos e câmera.
+The test failed: %s	O teste falhou: %s

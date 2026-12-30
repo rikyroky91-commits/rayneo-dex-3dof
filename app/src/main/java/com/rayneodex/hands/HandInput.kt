@@ -320,11 +320,31 @@ object HandInput {
 
     internal fun onHands(list: List<HandTracker.Hand>, focal: Float, turn: Int, front: Boolean, t: Long) {
         if (!enabled) return
+        if (paused) {
+            // la camera e le reti devono continuare a pieno ritmo
+            if (list.isNotEmpty()) seenAt = System.nanoTime()
+            return
+        }
         busy = true
         try { read(list, focal, turn, front, t) } finally { busy = false }
     }
 
     @Volatile private var busy = false
+
+    /** Mani lette ma senza effetto sul desktop: prova del movimento in corso ([com.rayneodex.ui.FlowCoach]). */
+    @Volatile private var paused = false
+
+    fun pause(on: Boolean) = synchronized(this) {
+        if (on == paused) return@synchronized
+        if (on) {
+            releaseAll()
+            hands.clear()
+            second = null
+            shapes = emptyList()
+            grabbing = false
+        }
+        paused = on
+    }
 
     /** La testa porta il puntatore e la mano lo ritocca. Solo se la testa la dicono gli occhiali: senza, si saprebbe solo dove guarda il telefono. */
     val headLed get() = Prefs.headAim && Prefs.handMouse && (GlassesImu.isStreaming() || PoseHub.tour != null)
@@ -333,7 +353,7 @@ object HandInput {
     val handFirst get() = headLed && Prefs.handFirst
 
     /** Nessuna mano in vista: intanto il puntatore lo porta [HeadPointer], e la mano lo ritrova dove si guarda. */
-    val headAlone get() = enabled && headLed && !calibrating && drill == null && System.nanoTime() - seenAt > 350_000_000L
+    val headAlone get() = enabled && headLed && !calibrating && drill == null && !paused && System.nanoTime() - seenAt > 350_000_000L
 
     /** [HeadPointer] ha lasciato qui il puntatore. */
     fun rest(yaw: Float, pitch: Float) { lastYaw = yaw; lastPitch = pitch }
@@ -347,7 +367,7 @@ object HandInput {
      */
     fun onHead() {
         if (enabled) ready()
-        if (!enabled || !headLed || busy || calibrating || drill != null || headLocked) return
+        if (!enabled || !headLed || busy || calibrating || drill != null || paused || headLocked) return
         synchronized(this) {
             val t = System.nanoTime()
             val o = hands.values.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L } ?: return

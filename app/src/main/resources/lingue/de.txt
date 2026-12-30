@@ -723,7 +723,7 @@ Move your hand towards the middle: the camera only sees half of it	Bewege die Ha
 Your hand is at the edge of the picture: move it a little away from the phone and towards the middle	Deine Hand ist am Bildrand: Halte sie etwas weiter vom Handy weg und mehr zur Mitte
 Head and hand	Kopf und Hand
 Turn your head towards what you want: the pointer follows. Fine-tune it with your hand; it snaps to icons	Dreh den Kopf zu dem, was du willst: der Zeiger folgt. Mit der Hand justierst du fein; er rastet an Symbolen ein
-With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved.	Trägst du das Handy am Körper, schaut die Kamera nur auf deine Hände; um auch deinen Schritten zu folgen, nutze „6DoF im Gehen“. Die Bilder bleiben auf dem Handy und werden nie gespeichert.
+With the phone on you, the camera only watches your hands; to follow your steps too, use “Walk-around 6DoF”. Images stay on the phone and are never saved. The one exception is the hand movement test, if you run it.	Trägst du das Handy am Körper, schaut die Kamera nur auf deine Hände; um auch deinen Schritten zu folgen, nutze „6DoF im Gehen“. Die Bilder bleiben auf dem Handy und werden nie gespeichert. Ausnahme: der Handbewegungs-Test, wenn du ihn startest.
 Pinch test	Kneif-Test
 A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop.	Anderthalb Minuten mit Sprachansagen, auch ohne Brille: sagt dir, wann du kneifen sollst, und zählt, wie viele erkannt werden. Währenddessen wird auf dem Desktop nichts angeklickt.
 Last pinch test	Letzter Kneif-Test
@@ -777,3 +777,26 @@ Experimental: lean and the screens stay where they are, but the camera measures 
 Watch disconnected: tap Reconnect in TDInput on your iPhone	Uhr getrennt: Tippe in TDInput auf dem iPhone auf Reconnect
 Watch connected	Uhr verbunden
 Nothing is arriving: open TDInput on your iPhone and watch, on the same Wi-Fi, tap Reconnect and check the address	Es kommt nichts an: Öffne TDInput auf iPhone und Uhr im selben WLAN, tippe auf Reconnect und prüfe die Adresse
+Hand movement test	Handbewegungs-Test
+One minute by voice. For about 25 seconds it saves the camera pictures, only on the phone, and measures whether following your hand in the pixels too would make the pointer quicker. It doesn't change how things work now.	Eine Minute mit Sprachansagen. Etwa 25 Sekunden lang werden die Kamerabilder gespeichert, nur auf dem Handy, und es wird gemessen, ob der Zeiger schneller reagieren würde, wenn die Hand auch in den Pixeln verfolgt wird. An der jetzigen Funktion ändert sich nichts.
+Last movement test	Letzter Bewegungs-Test
+Work it out again	Neu berechnen
+On the pictures from the last movement test, without repeating it.	Mit den Bildern des letzten Bewegungs-Tests, ohne ihn zu wiederholen.
+Redo	Neu
+Delete the test pictures	Testbilder löschen
+The numbers stay.	Die Zahlen bleiben.
+Pictures deleted	Bilder gelöscht
+Nothing to delete	Nichts zu löschen
+After the beep, keep your hand still, fingers relaxed.	Halte die Hand nach dem Ton still, die Finger entspannt.
+Now move it slowly, as if going from one icon to another.	Beweg sie jetzt langsam, als würdest du von einem Symbol zum anderen gehen.
+Now quickly, from side to side.	Jetzt schnell, von einer Seite zur anderen.
+Now keep your hand still and pinch a few times.	Halte die Hand jetzt still und kneif ein paarmal.
+You need at least 1 GB free on the phone.	Auf dem Handy muss mindestens 1 GB frei sein.
+Put the phone in its place and raise one hand in front of you.	Bring das Handy an seinen Platz und heb eine Hand vor dich.
+Done, you can lower your hand. Working it out.	Fertig, du kannst die Hand senken. Ich rechne.
+Working it out…	Wird berechnet…
+Pictures on the phone: %d MB	Bilder auf dem Handy: %d MB
+There is no recording.	Es gibt keine Aufnahme.
+Your hand was barely visible: try again, keeping it in front of the camera.	Deine Hand war kaum zu sehen: Versuch es noch einmal und halte sie vor die Kamera.
+All worked out: you'll find the numbers in Settings, under Hands and camera.	Fertig berechnet: Die Zahlen findest du in den Einstellungen unter „Hände und Kamera“.
+The test failed: %s	Der Test ist fehlgeschlagen: %s
