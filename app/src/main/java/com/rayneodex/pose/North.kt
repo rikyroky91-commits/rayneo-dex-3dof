@@ -21,7 +21,7 @@ import kotlin.math.sqrt
 class North {
     /** Ferro imparato l'altra volta, da cui ripartire. */
     @Volatile var saved: FloatArray? = null
-        set(v) { field = v; h = v?.copyOf() ?: GUESS.copyOf() }
+        set(v) { field = v; prior = v ?: GUESS; h = prior.copyOf() }
     /** Ferro da ricordare: null finché non lo si conosce bene. */
     @Volatile var learned: FloatArray? = null
         private set
@@ -52,6 +52,11 @@ class North {
     private var fit = 0.0
     private var trusted = false
     private var first = true
+    /** Ferro da cui si è partiti: [saved] o [GUESS]. */
+    private var prior = GUESS
+    /** Blocchi di fila in cui, con un ferro noto, il campo è quello terrestre; e quanti ne servono. */
+    private var likely = 0
+    private var need = SURE
     /** L'ultimo campo letto era quello solito: vicino a una calamita non si impara. */
     private var fine = true
 
@@ -88,7 +93,7 @@ class North {
 
     /** Si riparte da un'orientazione qualsiasi: anche il riferimento è da rifare. */
     fun reset() {
-        gap(); first = true; fine = true; anchor = Float.NaN; size = 0f; on = false; steady = 0; leanX = 0f; leanY = 0f
+        gap(); first = true; likely = 0; need = SURE; fine = true; anchor = Float.NaN; size = 0f; on = false; steady = 0; leanX = 0f; leanY = 0f
     }
 
     private fun clear() {
@@ -125,19 +130,54 @@ class North {
         val dt = (t - pt) / 1e9f
         val l = len(g)
         if (old != null && dt < 0.3f && l > 0f) { leanX += (g[0] / l - leanX) * dt / LEAN_S; leanY += (g[1] / l - leanY) * dt / LEAN_S }
-        if (first) early(rm, rr)
+        if (len(bm) > ABSURD) {
+            // calamita vicinissima (la custodia, un altoparlante): quello che si è letto fin qui può esserne già sporcato
+            if (trusted) { prior = h.copyOf(); weight = 0.2 }
+            forget()
+            pt = t; pw = null; pm = bm; first = false; likely = 0
+            return judge(t, 0.125f, len(bw), rm, rr)
+        }
+        if (!trusted) early(rm, rr)
         if (old != null && dt < 0.3f && (!trusted || fine)) learn(FloatArray(3) { (old[it] + bw[it]) / 2 * dt }, bm, rm, rr)
         pt = t; pw = bw; pm = bm
         return judge(t, if (old == null || dt > 0.3f) 0.125f else dt, len(bw), rm, rr)
     }
 
-    /** Se col ferro già noto il campo ha la grandezza giusta ci si fida subito: imparando da capo passavano 20 secondi, e 16 gradi. [learn] intanto controlla. */
+    /**
+     * Se con un ferro già noto il campo è quello terrestre ci si fida subito: imparando da capo passavano 20 secondi, e 16 gradi. [learn] intanto controlla.
+     * Si riprova finché non ci si fida: il 2026-12-30 gli occhiali sono partiti accanto a una calamita, l'unica prova è fallita, e il ferro imparato lì
+     * ha portato via l'immagine di 8 gradi tre minuti dopo.
+     */
     private fun early(rm: FloatArray, rr: FloatArray) {
+        val own = saved
+        val guess = known(rm, rr, GUESS)
+        val best = when {
+            own != null && len(floatArrayOf(own[0] - GUESS[0], own[1] - GUESS[1], own[2] - GUESS[2])) < 10f -> if (known(rm, rr, own)) own else if (guess) GUESS else null
+            guess -> GUESS
+            own != null && len(world(rm, rr, own)) in 22f..68f && first -> own
+            else -> null
+        }
+        val now = first
         first = false
-        val b = world(rm, rr, h)
-        val known = if (saved != null) len(b) in 22f..70f else len(b) in 46f..54f && tilt(b) in 0.96f..1.1f
-        trusted = known
-        weight = if (!known) 1e-5 else if (saved != null) 0.2 else 0.01
+        likely = if (best == null) 0 else likely + 1
+        if (now && best == null) weight = 1e-5
+        if (best == null || !now && likely < need) return
+        if (!now) { forget(); need *= 4 }
+        prior = best
+        h = best.copyOf()
+        weight = if (best === own) 0.2 else 0.01
+        anchor = Float.NaN; size = 0f
+        trusted = true
+    }
+
+    private fun known(rm: FloatArray, rr: FloatArray, k: FloatArray): Boolean { val b = world(rm, rr, k); return len(b) in 46f..54f && tilt(b) in 0.96f..1.1f }
+
+    /** Le equazioni messe insieme fin qui non valgono più. */
+    private fun forget() {
+        for (r in n) r.fill(0.0)
+        for (r in up4) r.fill(0.0)
+        v.fill(0.0); v4.fill(0.0)
+        yy = 0.0; change = 0.0; moved = 0; fit = 0.0
     }
 
     /** Campo nel mondo, tolto il ferro [k] e raddrizzato sulla gravità misurata. */
@@ -166,7 +206,6 @@ class North {
             for (j in 0..2) n[i][j] += (x[k][i] * x[k][j]).toDouble()
         }
         if (++moved % 8 != 0) return
-        val prior = saved ?: GUESS
         val next = solve(
             Array(4) { i -> DoubleArray(4) { j -> up4[i][j] + (if (i < 3 && j < 3) n[i][j] else 0.0) + if (i != j) 0.0 else if (i < 3) weight else 1e-9 } },
             DoubleArray(4) { v4[it] + if (it < 3) v[it] + weight * prior[it] else 0.0 },
@@ -186,7 +225,7 @@ class North {
         if (now && !trusted) anchor = Float.NaN
         trusted = now
         // nella registrazione vera ci si arriva in 45 s, e da lì alla fine il ferro è cambiato di mezzo µT
-        if (trusted && info > 0.25 && fit > 0.8) learned = h.copyOf()
+        if (trusted && info > 0.25 && fit > 0.8 && len(after) in 22f..68f) learned = h.copyOf()
     }
     private var change = 0.0
 
@@ -246,6 +285,10 @@ class North {
     companion object {
         /** Ferro letto sul primo paio di occhiali: su altri si impara da capo in qualche secondo di movimento. */
         private val GUESS = floatArrayOf(22.7f, 66.1f, -32.5f)
+        /** Per fidarsi di un ferro noto a cose avviate: un secondo di campo giusto, poi sempre di più se si è rivelato sbagliato. */
+        private const val SURE = 8
+        /** Ferro degli occhiali (77 µT) più campo terrestre non arrivano a 150. */
+        private const val ABSURD = 170f
         private const val BLOCK_NS = 125_000_000L
         private const val LOST_NS = 2_000_000_000L
         /** Quanto ci si deve girare in un blocco perché serva a imparare: da 1,2 a 12 gradi. */

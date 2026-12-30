@@ -699,10 +699,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun useShizuku() = ShizukuBridge.connectShizuku().also {
         android.widget.Toast.makeText(this, shown(ShizukuBridge.status), android.widget.Toast.LENGTH_LONG).show()
     }
-    override fun air() { unwear(); openPad(air = true) }
-    override fun touch() { unwear(); openPad(air = false) }
+    override fun air() { handsAway = false; unwear(); openPad(air = true); updateFaceCamera() }
+    override fun touch() { handsAway = false; unwear(); openPad(air = false); updateFaceCamera() }
     /** Touchpad e 6DoF insieme, col telefono in mano e la lettura delle mani spenta. */
     override fun startInHand() {
+        handsAway = false
         unwear()
         Prefs.phoneInHand = true
         if (Prefs.seatLevel == 0) Prefs.seatLevel = 1
@@ -763,6 +764,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
 
     /** Anche dagli occhiali: non serve nessun permesso. */
     override fun startPocket() {
+        handsAway = false
         stopHands()
         openPad(air = false)
         worn = false
@@ -930,6 +932,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun toggleScreen(p: Place) {
         if (Recenter.hasScreen(p)) Recenter.removeScreen(this, p) else Recenter.addScreen(this, p)
         updateStatus()
+        handsSoon()
     }
     override fun phonePoseChanged() = updatePhonePoseState()
     override fun roomChanged() { CinemaSpatial.roomChanged() }
@@ -976,6 +979,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             return askCamera()
         }
         handsWanted = false
+        handsAway = false
         openPad(air = false)
         LookAhead.now() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
         com.rayneodex.pose.Trace.start(this)
@@ -989,6 +993,24 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         lockPad()
         updateFaceCamera()
     }
+
+    /**
+     * Le mani si sono fermate solo perché si è aperta la pagina del telefono. Cambiando lì salotto o schermi si torna subito a usarle: il 2026-12-30 restavano spente,
+     * e al loro posto partiva il 6DoF col telefono in mano, che portava via gli schermi.
+     */
+    private var handsAway = false
+    private val handsBack = Runnable { if (handsAway && running && resumed && tab == 0 && !padOpen && Prefs.cameraSpot >= 0) { Log.i(TAG, "mani: riprendono"); startHands() } }
+    /** Si aspetta che le dita lascino il telefono: magari si tocca altro. */
+    private fun handsSoon() {
+        ui.removeCallbacks(handsBack)
+        if (handsAway && running) ui.postDelayed(handsBack, 2500)
+    }
+
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (ui.hasCallbacks(handsBack)) handsSoon()
+        return super.dispatchTouchEvent(e)
+    }
+    override fun roomToggled() = handsSoon()
 
     private var drill: DrillCoach? = null
 
@@ -1063,7 +1085,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         FaceCamera.onBlind = { ui.post { otherCamera() } }
         FaceCamera.onWorn = { ui.post { wornNow() } }
         FaceCamera.onRetune = { ui.post { FaceCamera.stop(); updateFaceCamera() } }
-        if (running && resumed && !pocket && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled, worn) else FaceCamera.stop()
+        if (running && resumed && !pocket && (seat || HandInput.enabled)) FaceCamera.start(this, seat, HandInput.enabled, worn, mayHold = !handsAway) else FaceCamera.stop()
     }
 
     /** I sensori di posa del telefono servono solo per l'anteprima senza occhiali. */
@@ -1248,6 +1270,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         if (cinemaOn) { exitCinema(); return }
         closeJoypad()
         padOpen = false
+        // usando la pagina del telefono le mani farebbero clic da sole: si fermano, ma da ferme
+        if (HandInput.enabled) handsAway = true
         stopHands()
         unwear()
         updateFaceCamera()
@@ -1697,6 +1721,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         startImu()
         updateFaceCamera()
         PoseLog.start(this)
+        handsAway = false
         com.rayneodex.hands.WatchLink.sync(this)
         GlassesImu.pose.north.run { if (saved == null) Prefs.northIron?.let { saved = it }; log = PoseLog::compass }
         PcControl.start(this)

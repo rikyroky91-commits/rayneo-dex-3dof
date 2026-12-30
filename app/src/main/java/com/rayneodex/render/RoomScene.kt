@@ -321,7 +321,7 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
     }
 
     /** Dopo [screensFirst] o [videoFirst]. [mvp] ed [eye] nelle unità degli schermi (a 2 unità dagli occhi); [deg] = larghezza dello schermo in gradi. */
-    fun room(mvp: FloatArray, eye: FloatArray, deg: Float, aspect: Float, wide: Float) {
+    fun room(mvp: FloatArray, eye: FloatArray, deg: Float, aspect: Float, gamut: FloatArray?) {
         val m = mesh ?: return
         val hw = -Toys.SCREEN * tan(Math.toRadians(deg.coerceAtMost(120f) / 2.0)).toFloat()
         val hh = hw / aspect
@@ -354,7 +354,8 @@ class RoomScene(context: Context, /** Entra ed esce piano, solo sul desktop; nel
         // al buio l'occhio si abitua: la stessa luce dello schermo sembra di più
         GLES30.glUniform1f(u("uBright"), 3f - light)
         GLES30.glUniform1f(u("uTime"), (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f)
-        GLES30.glUniform1f(u("uWide"), wide)
+        GLES30.glUniform1f(u("uWide"), if (gamut == null) 0f else 1f)
+        if (gamut != null) GLES30.glUniformMatrix3fv(u("uGamut"), 1, false, gamut, 0)
         GLES30.glUniform2f(u("uTone"), com.rayneodex.Prefs.colorSat * 0.2f, com.rayneodex.Prefs.colorWarm * 0.08f)
         toys?.shadows(things, near)
         GLES30.glUniform4fv(u("uThing"), 6, things, 0)

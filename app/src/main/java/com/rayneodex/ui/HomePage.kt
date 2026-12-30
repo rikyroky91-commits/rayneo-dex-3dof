@@ -45,6 +45,8 @@ class HomePage(private val k: Kit, private val act: Actions) {
         fun feedback() {}
         /** Impostazioni del salotto. */
         fun roomSettings() {}
+        /** Si è passati dal salotto ai soli schermi, o viceversa. */
+        fun roomToggled() {}
     }
 
     class Dot(val name: String, val value: String, val color: Int)
@@ -271,6 +273,7 @@ class HomePage(private val k: Kit, private val act: Actions) {
         room.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
         showRoom()
         light(if (on) 1700 else 700)
+        act.roomToggled()
     }
 
     private fun light(ms: Long) = room.light(

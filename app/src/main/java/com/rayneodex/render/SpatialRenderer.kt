@@ -108,6 +108,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     /** Sul desktop la profondità è dolce: vedi [DepthMap.soften]. */
     private var soft = true
     private var uCursorGrab = -1
+    private var uPanelGamut = -1
+    /** Sul telefono, nell'anteprima, i colori sono già giusti. */
+    private val gamut get() = if (refreshHz > 0f) HdrVeil.gamut else null
     private var room: RoomScene? = null
     private var meter: FrameMeter? = null
     private val intro = RoomIntro()
@@ -154,6 +157,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uPanelSoft = GLES30.glGetUniformLocation(panelProgram, "uSoft")
         uPanelVivid = GLES30.glGetUniformLocation(panelProgram, "uVivid")
         uPanelWide = GLES30.glGetUniformLocation(panelProgram, "uWide")
+        uPanelGamut = GLES30.glGetUniformLocation(panelProgram, "uGamut")
         uPanelTone = GLES30.glGetUniformLocation(panelProgram, "uTone")
         room?.stop()
         room = null
@@ -340,7 +344,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 scene.frame(false)
             }
         }
-        scene?.room(mvp, eye, intro.deg, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT, HdrVeil.wide)
+        scene?.room(mvp, eye, intro.deg, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT, gamut)
         // mani e puntatore dopo la stanza: possono sporgere dal bordo dello schermo
         for (p in list) {
             if (alone && p.screen !== active) continue
@@ -425,7 +429,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uPanelPop, pop)
         GLES30.glUniform1f(uPanelSoft, if (soft) 1f else 0f)
         GLES30.glUniform1f(uPanelVivid, if (Prefs.colors == Prefs.COLORS_VIVID) 1f else 0f)
-        GLES30.glUniform1f(uPanelWide, HdrVeil.wide)
+        val g = gamut
+        GLES30.glUniform1f(uPanelWide, if (g == null) 0f else 1f)
+        if (g != null) GLES30.glUniformMatrix3fv(uPanelGamut, 1, false, g, 0)
         GLES30.glUniform2f(uPanelTone, Prefs.colorSat * 0.2f, Prefs.colorWarm * 0.08f)
         GLES30.glUniform1f(uPanelDim, if (frame) 0f else if (HoloDesk.blocking) 0.5f else if (HoloDesk.modal && !HoloDesk.keyboard) 0.5f else 1f)
         if (pop != 0f) {
@@ -702,6 +708,7 @@ uniform float uSoft; // 1 = profondità dolce, sul desktop
 uniform float uDim; // dietro all'Holo Desk gli schermi si abbassano
 uniform float uVivid;
 uniform float uWide;
+uniform mat3 uGamut; // dai colori del telefono a quelli del pannello, in luce lineare: grigi e bianco non cambiano ([Gamut])
 uniform vec2 uTone; // ritocco a occhio: saturazione, tinta calda
 in vec2 vUv;
 out vec4 fragColor;
@@ -737,9 +744,6 @@ vec2 source(vec2 p) {
     return vec2(clamp(p.x - dir * t, 0.0, 1.0), p.y);
 }
 
-// da sRGB alla gamma larga BT.2020, in luce lineare: grigi e bianco non cambiano
-const mat3 WIDE = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0114, 0.8956);
-
 // colori vivaci: più contrasto a metà scala e più saturazione dove ce n'è poca; grigi, bianco e nero restano tali
 vec3 tone(vec3 c) {
     if (uTone == vec2(0.0)) return c;
@@ -751,8 +755,8 @@ vec3 tone(vec3 c) {
 vec4 tint(vec4 c) {
     c.rgb = tone(c.rgb);
     if (uWide > 0.0) {
-        vec3 wide = pow(WIDE * pow(clamp(c.rgb, 0.0, 1.0), vec3(2.2)), vec3(1.0 / 2.2));
-        return vec4(uDim * mix(c.rgb, wide, uWide), uDim * c.a);
+        vec3 own = pow(uGamut * pow(clamp(c.rgb, 0.0, 1.0), vec3(2.2)), vec3(1.0 / 2.2));
+        return vec4(uDim * own, uDim * c.a);
     }
     if (uVivid == 0.0) return uDim * c;
     vec3 v = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.35 * uVivid);

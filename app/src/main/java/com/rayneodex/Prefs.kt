@@ -10,6 +10,8 @@ object Prefs {
     const val COLORS_HDR = 2
     /** HDR senza correzione dei colori. */
     const val COLORS_HDR_FULL = 3
+    /** I valori del telefono così come sono, senza adattarli al pannello degli occhiali. */
+    const val COLORS_RAW = 4
     /** Valore di [ambient]: la stanza 3D. */
     const val ROOM_3D = 4
     const val PANEL_MIN = 12f // tre schermi interi nel campo visivo
@@ -110,6 +112,7 @@ object Prefs {
         if (on == vrRoom) return
         panelDeg = otherDeg.also { otherDeg = panelDeg }
         vrRoom = on
+        android.util.Log.i("RayNeoDesk", "salotto ${if (on) "acceso" else "spento"}: schermi da %.0f°".format(panelDeg))
     }
 
     /** Ci si trova nella stanza, sul desktop o nel Cinema. */
@@ -128,7 +131,8 @@ object Prefs {
     @Volatile var headAim = true
     /** Con [headAim]: mira la mano e la testa aiuta, invece del contrario. Chiesto dall'utente il 2026-12-29, di serie anche per chi aggiorna. */
     @Volatile var handFirst = true
-    /** Ferro degli occhiali imparato dalla bussola (pose/North). Non è una scelta di nessuno. */
+    /** Ferro degli occhiali imparato dalla bussola (pose/North). Non è una scelta di nessuno. La chiave salvata è nuova dal 2026-12-30: quello di prima poteva essere
+     * stato imparato vicino a una calamita. */
     @Volatile var northIron: FloatArray? = null
     /** Di quanti gradi alzare gli schermi rispetto a dove si guarda ricentrando. */
     @Volatile var screenHeight = 0f
@@ -140,6 +144,8 @@ object Prefs {
     @Volatile var wristSpeed = 1f
     /** Riceve i movimenti del polso da un Apple Watch (hands/WatchLink). */
     @Volatile var watchMotion = false
+    /** Corona dell'orologio (hands/CrownZoom): 0 = niente, 1 = girandola in su gli schermi crescono, 2 = il contrario. */
+    @Volatile var crownZoom = 1
     /** Mira assistita (desktop/SnapTargets): 0 = spenta, 1 = media, 2 = forte, 3 = morbida. */
     @Volatile var snapLevel = 1
     /** Con «6DoF camminando» al petto si accendono anche le mani. */
@@ -167,6 +173,11 @@ object Prefs {
     }
 
     private fun inCinema() = Cinema.active && Cinema.onGlasses
+
+    /** Come [zoomAll], ma dice quanto devono essere larghi. */
+    fun zoomTo(deg: Float) {
+        if (inCinema()) cinemaDeg = deg.coerceIn(PANEL_MIN, PANEL_MAX) else panelDeg = deg.coerceIn(PANEL_MIN, PANEL_MAX)
+    }
 
     /** Larghezza di quello che si sta guardando: gli schermi del desktop o il Cinema. */
     val shownDeg get() = if (inCinema()) cinemaDeg else panelDeg
@@ -213,7 +224,7 @@ object Prefs {
         lockRoll = p.getBoolean("lockRoll", lockRoll)
         neckLevel = p.getInt("neckLevel", neckLevel)
         lateDraw = p.getBoolean("lateDraw", lateDraw)
-        colors = p.getInt("colors", colors).coerceIn(0, COLORS_HDR_FULL)
+        colors = p.getInt("colors", colors).coerceIn(0, COLORS_RAW)
         colorSat = p.getInt("colorSat", colorSat).coerceIn(-2, 2)
         colorWarm = p.getInt("colorWarm", colorWarm).coerceIn(-2, 2)
         autoCinema = p.getBoolean("autoCinema", autoCinema)
@@ -228,13 +239,14 @@ object Prefs {
         handMouse = p.getBoolean("handMouse", handMouse)
         headAim = p.getBoolean("headHand", headAim)
         handFirst = p.getBoolean("handFirst", handFirst)
-        northIron = p.getString("northIron", null)?.split(' ')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 && it.all { v -> v.isFinite() } }?.toFloatArray()
+        northIron = p.getString("northIron2", null)?.split(' ')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 && it.all { v -> v.isFinite() } }?.toFloatArray()
         screenHeight = p.getFloat("screenHeight", screenHeight).coerceIn(-10f, 15f)
         headPointer = p.getBoolean("headPointer", headPointer)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
         watchMotion = p.getBoolean("watchMotion", watchMotion)
+        crownZoom = p.getInt("crownZoom", crownZoom).coerceIn(0, 2)
         snapLevel = p.getInt("snapLevel", snapLevel).coerceIn(0, 3)
         walkHands = p.getBoolean("walkHands", walkHands)
         showHands = p.getBoolean("showHands", showHands)
@@ -298,13 +310,14 @@ object Prefs {
             ?.putBoolean("handMouse", handMouse)
             ?.putBoolean("headHand", headAim)
             ?.putBoolean("handFirst", handFirst)
-            ?.putString("northIron", northIron?.joinToString(" "))
+            ?.putString("northIron2", northIron?.joinToString(" "))
             ?.putFloat("screenHeight", screenHeight)
             ?.putBoolean("headPointer", headPointer)
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
             ?.putFloat("wristSpeed", wristSpeed)
             ?.putBoolean("watchMotion", watchMotion)
+            ?.putInt("crownZoom", crownZoom)
             ?.putInt("snapLevel", snapLevel)
             ?.putBoolean("walkHands", walkHands)
             ?.putBoolean("showHands", showHands)

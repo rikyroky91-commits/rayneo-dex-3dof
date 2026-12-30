@@ -16,7 +16,7 @@ import java.net.SocketTimeoutException
 /**
  * Movimenti del polso da un Apple Watch (chiesto dall'utente, 2026-12-30). Li manda un'app già pronta, TDInput, dall'iPhone sulla rete di casa.
  * Per ora si ricevono e basta, in Android/data/com.rayneodex/files/orologio.csv accanto a mani-diario.csv, con lo stesso orologio: prima di farci muovere il puntatore vanno
- * misurati ritardo, buchi e quanto si vede un pizzico. Non comanda niente, quindi chi è sulla stessa rete non può cliccare al posto di chi usa l'app. Il battito cardiaco non si legge.
+ * misurati ritardo, buchi e quanto si vede un pizzico. L'unica cosa che comanda è la grandezza degli schermi con la corona ([CrownZoom]): chi è sulla stessa rete non può cliccare al posto di chi usa l'app. Il battito cardiaco non si legge.
  */
 object WatchLink {
     const val PORT = 9000
@@ -59,6 +59,9 @@ object WatchLink {
         var last = 0L
         var tick = System.nanoTime()
         var told = 0L
+        val crown = CrownZoom()
+        val names = HashSet<String>()
+        var turned = 0L
         fun save() { try { file?.appendText(text.toString()) } catch (_: Throwable) {}; text.setLength(0) }
         try {
             val s = DatagramSocket(null).apply { reuseAddress = true; soTimeout = 500; bind(InetSocketAddress(PORT)) }
@@ -77,6 +80,14 @@ object WatchLink {
                 val some = try { s.receive(p); true } catch (_: SocketTimeoutException) { false }
                 val now = System.nanoTime()
                 if (some) Osc.read(b, p.length) { name, v ->
+                    if (name.startsWith("/watch/crown") && v.isNotEmpty()) {
+                        // di ogni nome si annota un valore: serve a sapere quanto vale uno scatto
+                        if (names.size < 8 && names.add(name)) Log.i("RayNeoDesk", "orologio: corona $name ${v.joinToString(" ")}")
+                        if (Prefs.crownZoom != 0) {
+                            val k = crown.turn(name, v[0], now / 1_000_000)
+                            if (k != 1f) { Prefs.zoomAll(if (Prefs.crownZoom == 1) k else 1 / k); turned = now }
+                        }
+                    }
                     rows.add(name, v, now / 1_000_000)?.let { (ms, r) ->
                         got++
                         if (last != 0L) worst = maxOf(worst, ms - last)
@@ -94,6 +105,7 @@ object WatchLink {
                     got = 0
                     tick = now
                     if (text.isNotEmpty()) save()
+                    if (turned != 0L && now - turned > 1_000_000_000L) { turned = 0L; Prefs.save(); Log.i("RayNeoDesk", "orologio: schermi a %.0f°".format(Prefs.shownDeg)) }
                 }
             }
         } catch (e: Throwable) {

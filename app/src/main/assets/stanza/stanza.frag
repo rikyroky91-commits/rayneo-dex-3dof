@@ -22,6 +22,7 @@ uniform float uBright;         // quanta luce fa lo schermo
 uniform float uObject;
 uniform float uTime;
 uniform float uWide;
+uniform mat3 uGamut;           // dai colori del telefono a quelli del pannello degli occhiali
 uniform vec2 uTone;            // ritocco a occhio: saturazione, tinta calda
 uniform float uGlow;           // oggetto indicato o preso
 in vec3 vPos;
@@ -106,7 +107,6 @@ vec3 flame(vec2 uv) {
 // curva da pellicola: le luci forti si addolciscono invece di diventare macchie bianche
 vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 
-const mat3 WIDE = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0114, 0.8956);
 
 vec3 zone(int i) { vec3 c = texelFetch(uZones, ivec2(i, 0), 0).rgb; return c * c; }
 
@@ -205,7 +205,7 @@ void main() {
         col += uGlow * (vec3(0.25, 0.65, 1.0) * pow(1.0 - nv, 2.0) * 0.9 + base * 0.10);
     }
     col = film(col * 1.15);
-    if (uWide > 0.0) col = mix(col, WIDE * col, uWide);
+    if (uWide > 0.0) col = uGamut * clamp(col, 0.0, 1.0);
     col = pow(col, vec3(1.0 / 2.2));
     if (uTone != vec2(0.0)) {
         vec3 w = vec3(1.0 + uTone.y, 1.0, 1.0 - uTone.y);

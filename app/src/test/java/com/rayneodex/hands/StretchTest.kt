@@ -30,6 +30,16 @@ class StretchTest {
         for (i in 0..100) { val v = s.at(0.5f + i * 0.003f); assertTrue("$last -> $v", v - last in 0f..0.6f); last = v }
     }
 
+    /** Coi pugni fermi si riallinea la mira: gli schermi non devono muoversi per il tremito. */
+    @Test
+    fun coiPugniCiVuoleUnMovimentoDeciso() {
+        val s = Stretch(0.5f, 40f, 12f, 100f, Stretch.FISTS)
+        for (i in 0..200) assertEquals(40f, s.at(0.5f + if (i % 2 == 0) 0.05f else -0.05f), 0f)
+        assertTrue(!s.live)
+        assertTrue(run(s, 0.5f, 0.9f) in 60f..68f)
+        assertTrue(s.live)
+    }
+
     @Test
     fun restaNeiLimiti() {
         assertEquals(100f, run(Stretch(0.2f, 60f, 12f, 100f), 0.2f, 1.2f), 0f)

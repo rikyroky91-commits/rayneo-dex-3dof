@@ -207,6 +207,13 @@ class SeatTrackerTest {
         assertEquals("avanti", -0.08f, v[2], 0.035f)
     }
 
+    /** Mano e testa giù insieme di mezzo metro, come alzandosi o piegandosi: gli schermi non devono scappare. Il 2026-12-30 erano finiti a 86 cm. */
+    @Test
+    fun inManoNonScappaLontano() {
+        val o = inHand(12.0, { t -> doubleArrayOf(0.0, move(t, 4.0, 2.0, 0.7), move(t, 4.0, 2.0, -0.5)) }) { t -> doubleArrayOf(0.0, move(t, 4.0, 2.0, 0.7), move(t, 4.0, 2.0, -0.5)) }
+        for ((t, v) in o) assertTrue("a $t: ${v.toList()}", kotlin.math.sqrt((0..2).sumOf { (v[it] * v[it]).toDouble() }) < 0.33)
+    }
+
     @Test
     fun inManoInsiemeSiSeparano() {
         // la testa a destra mentre il telefono va a sinistra: la camera ne vede la somma, 20 cm

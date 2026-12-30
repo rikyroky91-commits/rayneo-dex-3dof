@@ -210,7 +210,6 @@ Back.	Zurück.
 Still fist	Ruhige Faust
 Hold it for just over a second: opens or closes the Holo Desk: all your apps, open windows, quick settings, screens, films. Works in Cinema too.	Etwas über eine Sekunde halten: öffnet oder schließt das Holo Desk: alle Apps, offene Fenster, Schnelleinstellungen, Bildschirme, Filme. Geht auch im Kino.
 Two fists	Zwei Fäuste
-Lost the pointer? Look straight ahead and hold both fists: it returns to the centre.	Zeiger verloren? Schau geradeaus und halt beide Fäuste geschlossen: Er kommt zur Mitte zurück.
 Typing	Schreiben
 Touch a text field: the keyboard appears in the glasses, below the screen.	Berühr ein Textfeld: Die Tastatur erscheint in der Brille, unter dem Bildschirm.
 Windows and screens	Fenster und Bildschirme
@@ -338,11 +337,9 @@ Hard	Kräftig
 Screens	Bildschirme
 Size, shape and behaviour	Größe, Form und Verhalten
 Screen size	Bildschirmgröße
-Like stepping closer or back. Also with three fingers on the phone.	Wie näher herangehen oder zurücktreten. Auch mit drei Fingern auf dem Telefon.
 Curved screens	Gewölbte Bildschirme
 The edges come towards you, like a curved monitor.	Die Ränder kommen auf dich zu, wie bei einem Curved-Monitor.
 Desktop colours	Desktop-Farben
-Vivid: more contrast and colour. HDR: keeps the glasses in HDR mode outside videos too, with corrected colours. Strong HDR: no correction, very saturated (experimental).	Lebhaft: mehr Kontrast und Farbe. HDR: hält die Brille auch außerhalb von Videos im HDR-Modus, mit korrigierten Farben. Starkes HDR: ohne Korrektur, sehr gesättigt (experimentell).
 Screen follows me	Bildschirm folgt mir
 Slowly follows your gaze instead of staying put. Handy when walking or on a train. Pauses while hands or 6DoF are on.	Folgt langsam deinem Blick, statt stehen zu bleiben. Praktisch beim Gehen oder im Zug. Pausiert, solange Hände oder 6DoF aktiv sind.
 Text in windows	Text in Fenstern
@@ -756,7 +753,6 @@ Tint: 	Farbton:
 Warmer	Wärmer
 Look straight ahead	Schau geradeaus
 Apple Watch on your wrist	Apple Watch am Handgelenk
-Experimental: for now it records your wrist movements along with your hand's, it doesn't move the pointer yet. You need the TDInput app on your iPhone and watch, on the same Wi-Fi: enter the address below in it. Your heart rate is not read.	Experimentell: Zeichnet vorerst nur die Bewegungen des Handgelenks zusammen mit denen der Hand auf, der Zeiger bewegt sich noch nicht. Du brauchst die App TDInput auf iPhone und Uhr im selben WLAN: Trag dort die Adresse unten ein. Der Puls wird nicht gelesen.
 Watch connection	Verbindung zur Uhr
 Address: %s, port %s	Adresse: %s, Port %s
 The phone isn't on Wi-Fi	Das Telefon ist nicht im WLAN
@@ -765,3 +761,15 @@ Watch connected, %s readings per second	Uhr verbunden, %s Messwerte pro Sekunde
 Waiting for the watch	Warte auf die Uhr
 Screen height	Höhe der Bildschirme
 If they stay too low after recentering, raise them a few degrees. It applies at once and stays that way.	Wenn sie nach dem Zentrieren zu tief bleiben, heb sie um ein paar Grad an. Gilt sofort und bleibt so.
+Uncorrected	Ohne Korrektur
+Normal: matched to the glasses panel, which on its own shows them too strong and too warm. Vivid: more contrast and colour. HDR: keeps the glasses in HDR mode outside videos too, with corrected colours. Strong HDR: no correction, very saturated (experimental). Uncorrected: as the phone sends them, to compare.	Normal: an das Panel der Brille angepasst, das sie allein zu kräftig und zu warm zeigt. Lebhaft: mehr Kontrast und Farbe. HDR: hält die Brille auch außerhalb von Videos im HDR-Modus, mit korrigierten Farben. Starkes HDR: ohne Korrektur, sehr gesättigt (experimentell). Ohne Korrektur: so wie das Telefon sie sendet, zum Vergleichen.
+Like stepping closer or back. Also with three fingers on the phone, by pulling two fists in front of the camera, with + and − in the menu or with the watch crown.	Wie näher herangehen oder zurücktreten. Auch mit drei Fingern auf dem Telefon, mit zwei Fäusten vor der Kamera, mit + und − im Menü oder mit der Krone der Uhr.
+Two fists moving apart or together: bigger or smaller screens	Zwei Fäuste auseinander oder zusammen: größere oder kleinere Bildschirme
+Experimental: the crown changes the size of the screens. Your wrist movements are only recorded for now, they don't move the pointer. You need the TDInput app open on your iPhone and watch, on the same Wi-Fi: enter the address below in it. Your heart rate is not read.	Experimentell: Die Krone ändert die Größe der Bildschirme. Die Bewegungen des Handgelenks werden vorerst nur aufgezeichnet, sie bewegen den Zeiger nicht. Nötig ist die App TDInput, geöffnet auf iPhone und Uhr, im selben WLAN: Trage dort die Adresse unten ein. Der Puls wird nicht gelesen.
+Watch crown	Krone der Uhr
+Turning it brings the screens closer or farther; in Cinema it resizes the video.	Beim Drehen kommen die Bildschirme näher oder rücken weg; im Kino ändert sie die Größe des Videos.
+Up makes them bigger	Nach oben vergrößert
+Up makes them smaller	Nach oben verkleinert
+Bigger screens	Größere Bildschirme
+Smaller screens	Kleinere Bildschirme
+Lost the pointer? Look straight ahead and hold both fists: it returns to the centre. If you move them apart or together instead, the screens grow or shrink.	Zeiger verloren? Schau geradeaus und halte beide Fäuste geschlossen: Er kehrt in die Mitte zurück. Bewegst du sie auseinander oder zusammen, werden die Bildschirme größer oder kleiner.

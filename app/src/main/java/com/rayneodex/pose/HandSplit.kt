@@ -160,6 +160,14 @@ class HandSplit {
         // da seduti si resta attorno al centro
         h.fill(0.0); h[0] = 1.0
         correct(1.5) { 0.0 }
+        // da seduti la testa non va più in là di così: il resto è errore, preso muovendo insieme testa e telefono. Il 2026-12-30 era arrivato a 86 cm, con gli
+        // schermi storti e ingranditi
+        val far = sqrt((0..2).sumOf { x[it][0] * x[it][0] })
+        if (far > REACH) for (i in 0..2) {
+            val back = x[i][0] * (1 - REACH / far)
+            x[i][0] -= back; x[i][3] -= back
+            x[i][1] *= 0.8; x[i][4] *= 0.8
+        }
         report()
     }
 
@@ -223,6 +231,7 @@ class HandSplit {
     private companion object {
         const val CAMERA = 0.008
         const val JUMP = 0.25
+        const val REACH = 0.3
         const val PAST = 14
         const val EDGE = 5
     }

@@ -29,6 +29,10 @@ import kotlin.math.abs
  */
 object HandInput {
     private class One(val key: String) {
+        /** Da quando è chiusa a pugno; 0 = non lo è. */
+        var fistAt = 0L
+        /** Ha già tirato gli schermi ([fists]): fino a quando non si riapre non fa altro. */
+        var spent = false
         val pose = HandPose()
         val touch = PinchTouch(slop = 60f, backNs = 90_000_000L)
         val mouse = HandMouse()
@@ -200,6 +204,7 @@ object HandInput {
         synchronized(this) {
             hands.clear()
             grip = null
+            pull = null
             aim.reset()
             enabled = true
             tipUntil = 0L
@@ -514,6 +519,7 @@ object HandInput {
                 return
             }
         }
+        if (fists(o, t)) return
         if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
@@ -772,6 +778,44 @@ object HandInput {
         Prefs.save()
         Log.i("RayNeoDesk", "mani: schermo del Cinema a %.0f°".format(Prefs.cinemaDeg))
         return o === g.a || o === g.b
+    }
+
+    private var pull: Grip? = null
+
+    /**
+     * Due pugni, e si allontanano o si avvicinano le mani: tutti gli schermi crescono o si stringono, come tirando un telo (chiesto dall'utente, 2026-12-30). Il pizzico
+     * con due mani resta lo zoom del contenuto. Finché i pugni stanno fermi vale il gesto di prima, che riallinea la mira. Vero = la mano è impegnata qui.
+     */
+    private fun fists(o: One, t: Long): Boolean {
+        fun far(a: One, b: One) = kotlin.math.hypot(a.x - b.x, a.y - b.y)
+        val shut = o.pose.sign == HandPose.Sign.FIST
+        if (!shut) { o.fistAt = 0L; o.spent = false } else if (o.fistAt == 0L) o.fistAt = t
+        val g = pull
+        if (g == null) {
+            // la mano rimasta chiusa dopo aver tirato non deve aprire il menu
+            if (o.spent) return true
+            if (!shut || calibrating || drill != null || HoloDesk.keyboard || toys?.holds(o.key) == true) return false
+            val b = hands.values.firstOrNull { it !== o && it.fistAt != 0L && !it.spent && t - it.t < 200_000_000L && toys?.holds(it.key) != true } ?: return false
+            // chiuse insieme: un pugno lasciato lì mentre l'altra mano lavora non conta
+            if (kotlin.math.abs(o.fistAt - b.fistAt) > 900_000_000L) return false
+            pull = Grip(b, o, Stretch(far(o, b), Prefs.shownDeg, Prefs.PANEL_MIN, Prefs.PANEL_MAX, Stretch.FISTS))
+            return false
+        }
+        val both = g.a.fistAt != 0L && g.b.fistAt != 0L && hands[g.a.key] === g.a && hands[g.b.key] === g.b
+        if (both) {
+            if (o !== g.a && o !== g.b) return false
+            val deg = g.size.at(far(g.a, g.b))
+            if (!g.size.live) return false
+            for (x in listOf(g.a, g.b)) { if (x.touch.down) release(x); x.spent = true; x.mouse.lift() }
+            Prefs.zoomTo(deg)
+            return true
+        }
+        pull = null
+        if (g.size.live) {
+            Prefs.save()
+            Log.i("RayNeoDesk", "mani: due pugni, schermi a %.0f°".format(Prefs.shownDeg))
+        }
+        return o.spent
     }
 
     private val snapLevel get() = if (headLed && Prefs.snapLevel == SnapTargets.MEDIUM) SnapTargets.HEAD else Prefs.snapLevel

@@ -21,15 +21,15 @@ import java.util.concurrent.Executors
  * a uno vero per formato, spazio colore e dati HDR. La prima versione, un quadratino RGB senza quei dati, arrivava agli
  * occhiali ma non cambiava niente (provato dall'utente il 2026-12-22); resta come ripiego. Il desktop è SDR come prima.
  * Con la seconda i colori sono diventati «super carichi»: SurfaceFlinger manda i valori sRGB come sono e gli occhiali li leggono
- * probabilmente nella gamma larga BT.2020. [wide] è quanto lo shader li riporta indietro.
+ * probabilmente nella gamma larga BT.2020. [gamut] è come lo shader li riporta indietro.
  */
 object HdrVeil {
     /** Cosa è successo davvero, per i dettagli tecnici. */
     @Volatile var status = "spento"
         private set
 
-    /** Quanta correzione serve (0..1): un po' di colore in più resta, perché piaceva. */
-    val wide get() = if (Prefs.colors == Prefs.COLORS_HDR && lit) 0.7f else 0f
+    /** La conversione dei colori che serve adesso, null = nessuna. */
+    val gamut get() = Gamut.of(Prefs.colors, lit)
     @Volatile private var lit = false
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "velo-hdr") }
@@ -39,17 +39,20 @@ object HdrVeil {
     private var buffer: HardwareBuffer? = null
 
     /** La superficie 3DoF è comparsa sugli occhiali. */
-    fun attach(sc: SurfaceControl) = worker.execute { drop(); parent = sc; apply() }
+    fun attach(sc: SurfaceControl) = worker.execute { drop(); parent = sc; apply(); note() }
 
     /** Sta per sparire: si toglie solo se è ancora la sua. */
     fun detach(sc: SurfaceControl) = worker.execute { if (parent === sc) { drop(); parent = null } }
 
     /** L'impostazione dei colori è cambiata. */
-    fun refresh() = worker.execute { apply() }
+    fun refresh() = worker.execute { apply(); note() }
+
+    /** Quello che ha scelto chi guarda va nel registro: «troppo caldi» da solo non dice con quale regolazione. */
+    private fun note() = Log.i("RayNeoDesk", "colori: modo ${Prefs.colors}, saturazione ${Prefs.colorSat}, tinta ${Prefs.colorWarm}")
 
     private fun apply() {
         val p = parent
-        val want = Prefs.colors >= Prefs.COLORS_HDR && p != null && p.isValid
+        val want = Prefs.colors in Prefs.COLORS_HDR..Prefs.COLORS_HDR_FULL && p != null && p.isValid
         if (want == (layer != null)) return
         if (!want) { drop(); return }
         status = try {

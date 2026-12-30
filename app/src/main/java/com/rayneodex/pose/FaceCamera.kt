@@ -168,12 +168,13 @@ object FaceCamera : SensorEventListener {
         return false
     }
 
-    /** [worn] = telefono addosso davvero, con lo schermo bloccato: in mano, come mouse, muoverebbe gli schermi. */
+    /** [worn] = telefono addosso davvero, con lo schermo bloccato: in mano, come mouse, muoverebbe gli schermi. [mayHold] falso = le mani sono solo in pausa, quindi
+     * il telefono è appoggiato anche se è scelto «Telefono in mano». */
     @SuppressLint("MissingPermission")
     @Synchronized
-    fun start(context: Context, seat: Boolean, withHands: Boolean, worn: Boolean = false) {
+    fun start(context: Context, seat: Boolean, withHands: Boolean, worn: Boolean = false, mayHold: Boolean = true) {
         // col telefono in mano lo schermo è verso il viso: sempre la camera davanti
-        val held = Prefs.phoneInHand && seat && !withHands
+        val held = Prefs.phoneInHand && mayHold && seat && !withHands
         val where = if (held) CameraSpot.FRONT else Prefs.cameraSpot.coerceAtLeast(CameraSpot.FRONT)
         if (where != spot) { retryAt = 0L; probing = false }
         val ar = where == CameraSpot.BODY && seat && worn && (fake != null || allowed(context)) && arReady(context)

@@ -33,6 +33,31 @@ class NeckModel(private val scale: () -> Float) : PositionSource {
     }
 }
 
+/**
+ * Passaggio morbido fra un modo di misurare la posizione e un altro: salotto o soli schermi, camera accesa o spenta. Ognuno ha la sua scala, e cambiando di colpo gli
+ * schermi saltavano (segnalato dall'utente, 2026-12-30). Si parte da dov'erano gli occhi e in mezzo secondo si arriva dove dice il modo nuovo. Solo conti.
+ */
+class Crossfade {
+    private var mode = -1
+    private var from = 0L
+    private var next = false
+    private val was = FloatArray(3)
+    private val gap = FloatArray(3)
+
+    fun step(now: Int, t: Long, out: FloatArray) {
+        if (mode >= 0 && now != mode) { from = t; next = true }
+        mode = now
+        if (next) { next = false; for (i in 0..2) gap[i] = was[i] - out[i] }
+        if (from != 0L) {
+            val x = ((t - from) / 5e8f).coerceIn(0f, 1f)
+            val left = 1f - x * x * (3f - 2f * x)
+            for (i in 0..2) out[i] += gap[i] * left
+            if (x >= 1f) from = 0L
+        }
+        out.copyInto(was)
+    }
+}
+
 /** Sceglie la fonte della posizione e la tiene in limiti sicuri: lo schermo è a 2 m, non ci si deve finire dentro. */
 object EyePosition {
     private const val MAX = 0.9f
@@ -72,9 +97,13 @@ object EyePosition {
     } else if (Prefs.inRoom) BodyWalk.ROOM else BodyWalk.DESK
 
     fun compute(head: FloatArray, nowNanos: Long, out: FloatArray) {
-        place(head, nowNanos, out)
-        synchronized(last) { out.copyInto(last) }
+        synchronized(last) {
+            place(head, nowNanos, out)
+            fade.step((if (PoseHub.follows) 1 else 0) + (if (Prefs.inRoom) 2 else 0) + (if (FaceCamera.following) 4 else 0) + (if (PocketSense.on) 8 else 0), nowNanos, out)
+            out.copyInto(last)
+        }
     }
+    private val fade = Crossfade()
 
     private fun place(head: FloatArray, nowNanos: Long, out: FloatArray) {
         // con «Segui la testa» lo schermo non è fermo nello spazio: lo spostamento non ha senso
@@ -105,7 +134,8 @@ object EyePosition {
                 // gli schermi sono disegnati a 2 m: a misura vera sporgersi si nota poco. Il collo invece resta com'è: girando la
                 // testa gli schermi ondeggiavano
                 // nella stanza, con cose a un metro, a misura vera si nota eccome
-                val k = if (room) (if (Prefs.seatLevel >= 2) 1.5f else 1f) else if (Prefs.seatLevel >= 2) 2.5f else 1.5f
+                // col telefono in mano la misura è incerta: ingrandirla ingrandiva l'errore
+                val k = if (FaceCamera.inHand) 1f else if (room) (if (Prefs.seatLevel >= 2) 1.5f else 1f) else if (Prefs.seatLevel >= 2) 2.5f else 1.5f
                 for (i in 0..2) out[i] += k * extra[i]
             }
         } else if (room) {

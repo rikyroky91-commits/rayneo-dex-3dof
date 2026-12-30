@@ -93,6 +93,16 @@ class NorthTest {
         assertTrue("${r.off(18).maxOf { abs(it) }}${r.trace}", r.off(18).maxOf { abs(it) } < 3)
     }
 
+    /** Accesi accanto a una calamita, che poi si allontana: la bussola aspetta il campo giusto, e da lì l'immagine non si muove più (guasto vero del 2026-12-30). */
+    @Test
+    fun calamitaAllAvvio() {
+        for (seed in 1L..3L) {
+            val r = run(150, seed, { floatArrayOf(0f, 0.3f, 0f) }, magnet = { if (it < 15) 200.0 else if (it < 22) 200.0 * (22 - it) / 7 else 0.0 }, yaw = ::life)
+            assertTrue("seme $seed spenta${r.trace}", r.pose.north.on)
+            assertTrue("seme $seed ${r.off(30).maxOf { abs(it) }}${r.trace}", r.off(30).maxOf { abs(it) } < 4)
+        }
+    }
+
     /** Altri occhiali: il ferro è diverso e si impara; con gli assi diversi la bussola resta spenta. */
     @Test
     fun altriOcchiali() {
