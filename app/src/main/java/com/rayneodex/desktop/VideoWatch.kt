@@ -26,7 +26,10 @@ object VideoWatch {
     fun isVideo(pkg: String) = pkg in VIDEO
 
     /** Né app video né browser: un gioco. Le sue misure non devono cambiare ([GlassesSize]). */
-    fun isGame(pkg: String) = pkg !in VIDEO && pkg !in BROWSERS
+    fun isGame(pkg: String) = pkg !in VIDEO && pkg !in BROWSERS && pkg != OWN
+
+    /** Le nostre finestre (siti XR, scrivania): né giochi né video. */
+    private const val OWN = "com.rayneodex"
 
     /** (pacchetto, finestra, schermo da cui arriva). */
     @Volatile var onVideo: ((String, Int, Int) -> Unit)? = null
@@ -49,10 +52,11 @@ object VideoWatch {
     fun check(svc: IDesktopService, displayId: Int, list: List<DesktopWindows.Win>) {
         if (!Prefs.autoCinema || onVideo == null || Cinema.active) return
         val top = list.firstOrNull { it.visible && it.type == 1 } ?: return
+        if (top.pkg == OWN) return
         val video = top.pkg in VIDEO
         val game = isGame(top.pkg)
         // un gioco in finestra resta dov'è: si evita anche di leggere l'elenco lungo per ogni app
-        val full = if (game) top.mode == DesktopWindows.MODE_FULLSCREEN && top.pkg != "com.rayneodex" && top.pkg in hidingBars(svc, displayId)
+        val full = if (game) top.mode == DesktopWindows.MODE_FULLSCREEN && top.pkg in hidingBars(svc, displayId)
             else (video && top.mode == DesktopWindows.MODE_FULLSCREEN) || top.pkg in hidingBars(svc, displayId)
         if (!full) {
             if (done == top.taskId) done = -1

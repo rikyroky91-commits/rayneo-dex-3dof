@@ -42,6 +42,7 @@ class VideoWatchTest {
         assertEquals(null, GlassesSize.override("Physical density: 100\n"))
         assertTrue(VideoWatch.isGame("org.esempio.gioco"))
         assertFalse(VideoWatch.isGame("com.android.chrome"))
+        assertFalse(VideoWatch.isGame("com.rayneodex")) // un sito XR a tutto schermo: il joypad resta nostro
     }
 
     @Test
