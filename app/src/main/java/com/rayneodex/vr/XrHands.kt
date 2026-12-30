@@ -106,7 +106,7 @@ class XrHands {
         val wrist = point(0)
         val index = point(5); val middle = point(9); val ring = point(13); val little = point(17)
         val palm = FloatArray(3) { (wrist[it] + index[it] + middle[it] + ring[it] + little[it]) / 5 }
-        val s = side(key, label, palm, t)
+        val s = side(key, label, palm, t, head, facing)
         val gap = if (s.seenAt == 0L) 9f else (t - s.seenAt) / 1e9f
         val fresh = gap > 0.5f || s.key != key
         s.key = key
@@ -141,7 +141,7 @@ class XrHands {
     }
 
     /** Di chi è la mano. Deciso quando compare, e poi non cambia: giocando le mani si incrociano. */
-    private fun side(key: String, label: String, palm: FloatArray, t: Long): Side {
+    private fun side(key: String, label: String, palm: FloatArray, t: Long, head: FloatArray, facing: FloatArray): Side {
         val mine = sides.firstOrNull { it.key == key }
         val other = sides.firstOrNull { it.key.isNotEmpty() && it.key != key && it !== mine && abs(t - it.seenAt) < 250_000_000L }
         if (mine != null) return mine
@@ -158,10 +158,11 @@ class XrHands {
         if (abs(apart) >= 0.05f && (label.startsWith("Right") || label.startsWith("Left"))) mirrored = label.startsWith("Right") != (s === right)
         if (abs(apart) >= 0.05f) { left.sure = true; right.sure = true }
         if (s === other) {
-            // la prima era stata presa per l'altra: si scambia
+            // la prima era stata presa per l'altra, e messa dal lato sbagliato: si scambia, e si riparte con le due mani ai lati di chi guarda
+            val from = FloatArray(3) { (palm[it] + s.raw[it]) / 2 * GAIN - (head[it] + REST[it] - facing[it] * REACH) }.also { offset = it }
             val to = if (s === right) left else right
             to.key = s.key; to.raw = s.raw; to.seenAt = s.seenAt; to.trigger = s.trigger; to.squeeze = s.squeeze
-            for (i in 0..2) { to.pos[i] = s.pos[i]; to.speed[i] = 0f; to.up[i] = s.up[i]; to.along[i] = s.along[i]; to.usual[i] = s.usual[i]; to.filters[i].reset() }
+            for (i in 0..2) { to.pos[i] = s.raw[i] * GAIN - from[i]; to.speed[i] = 0f; to.up[i] = s.up[i]; to.along[i] = s.along[i]; to.usual[i] = s.usual[i]; to.filters[i].reset() }
             s.key = ""; s.seenAt = 0L
         }
         return s

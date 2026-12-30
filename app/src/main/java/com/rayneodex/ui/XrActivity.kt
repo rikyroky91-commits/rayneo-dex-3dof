@@ -52,6 +52,8 @@ class XrActivity : Activity() {
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             settings.mediaPlaybackRequiresUserGesture = false
+            // un pizzico dentro la VR per la pagina non è un tocco: senza, il gioco scelto in un portale non si aprirebbe
+            settings.javaScriptCanOpenWindowsAutomatically = true
             // i siti riconoscono un visore dal nome del browser: da «Mobile» offrono la pagina per il telefono, senza ingresso in VR
             settings.userAgentString = headset(settings.userAgentString)
             settings.allowFileAccess = false
@@ -156,6 +158,7 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
             if (!pressed && System.nanoTime() - leftAt < 4_000_000_000L) return ""
             val s = DesktopSession.screens.firstOrNull { it.displayId == screen } ?: return ""
             WebXr.leave = { ui.post { leave() } }
+            entered.incrementAndGet()
             val setup = WebXr.begin()
             Log.i(TAG, "sito XR: si entra, $setup")
             ui.post { enter(s) }
@@ -166,7 +169,20 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
         fun frame(id: Int): String = WebXr.frame(id)
 
         @JavascriptInterface
-        fun end() { ui.post { closed() } }
+        fun end() {
+            if (WebXr.session && System.nanoTime() - leftAt > 2_000_000_000L) endedAt = System.nanoTime()
+            // un portale esce e il gioco entra subito dopo: questa chiusura non deve spegnere la sessione nuova
+            val which = entered.get()
+            ui.post { if (which == entered.get()) closed() }
+        }
+
+        /** Vero, una volta sola, se la pagina di prima è uscita dalla VR da sé per passare a questa. */
+        @JavascriptInterface
+        fun granted(): Boolean {
+            val yes = endedAt != 0L && System.nanoTime() - endedAt < 20_000_000_000L
+            endedAt = 0L
+            return yes
+        }
     }
 
     private fun enter(s: DesktopSession.Screen) {
@@ -201,6 +217,10 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
     }
 
     @Volatile private var leftAt = 0L
+    private val entered = java.util.concurrent.atomic.AtomicInteger()
+    /** Uno alla volta: grande e piccola in fretta non devono scambiarsi. */
+    private val modes = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var endedAt = 0L
 
     private fun leave() {
         leftAt = System.nanoTime()
@@ -224,7 +244,7 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
         val task = taskId
         val w = DesktopSession.px(DesktopSession.WIDTH)
         val h = DesktopSession.px(DesktopSession.HEIGHT)
-        Thread {
+        modes.execute {
             try {
                 if (full) ShizukuBridge.service?.setTaskMode(task, DesktopWindows.MODE_FULLSCREEN, 0, 0, 0, 0)
                 else ShizukuBridge.service?.setTaskMode(task, DesktopWindows.MODE_FREEFORM, w / 8, h / 9, w * 7 / 8, h * 5 / 6)
@@ -232,7 +252,7 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
                 Log.w(TAG, "sito XR, finestra: $t")
             }
             DesktopWindows.refreshSoon()
-        }.start()
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -247,6 +267,7 @@ a{display:block;color:inherit;text-decoration:none;background:${hex(Kit.CARD)};b
 
     override fun onDestroy() {
         if (::web.isInitialized) { closed(); web.destroy() }
+        modes.shutdown()
         super.onDestroy()
     }
 

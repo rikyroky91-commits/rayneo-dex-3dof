@@ -14,6 +14,8 @@ class XrHandsTest {
     private val rot = floatArrayOf(1f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)
     private val focal = 500f
     private val ms = 1_000_000L
+    /** Zero vuol dire «mai vista». */
+    private val START = 1_000_000_000L
     private val head = FloatArray(3)
     private val back = floatArrayOf(0f, 0f, 1f)
     private var hands = XrHands()
@@ -31,7 +33,7 @@ class XrHandsTest {
         for ((n, i) in intArrayOf(5, 9, 13, 17).withIndex()) put(i, (-0.03f + n * 0.02f) * flip, 0.03f)
         val px = FloatArray(42)
         for (i in 0 until 21) { px[i * 2] = (w[i * 3] - x) / z * focal; px[i * 2 + 1] = (w[i * 3 + 1] - y) / z * focal }
-        hands.see(key, label, w, px, focal, 0, true, rot, CameraSpot.FRONT, pinched, curl, t, head, back)
+        hands.see(key, label, w, px, focal, 0, true, rot, CameraSpot.FRONT, pinched, curl, START + t, head, back)
     }
 
     private fun ahead(q: Quat): FloatArray { val m = FloatArray(9); q.toMatrix(m); return floatArrayOf(-m[2], -m[5], -m[8]) }
@@ -39,9 +41,9 @@ class XrHandsTest {
     @Test
     fun laDestraParteADestraEPuntaAvanti() {
         hand("a", "Left", 0.05f, 0f, 0.3f, 0)
-        assertTrue(hands.right.tracked(0))
-        assertFalse(hands.left.tracked(0))
-        hands.right.aim(0, head, back, null)
+        assertTrue(hands.right.tracked(START + 0))
+        assertFalse(hands.left.tracked(START + 0))
+        hands.right.aim(START + 0, head, back, null)
         assertEquals(0.17f, hands.right.at[0], 0.01f)
         assertEquals(-0.42f, hands.right.at[2], 0.01f)
         val d = ahead(hands.right.ray)
@@ -56,7 +58,7 @@ class XrHandsTest {
         assertEquals("alto", -0.25f + 0.045f, p[1], 0.02f)
         // più vicina al telefono, che sta davanti: si è allungata in avanti
         assertEquals("avanti", -0.42f - 0.045f, p[2], 0.02f)
-        hands.right.aim(2000 * ms, head, back, null)
+        hands.right.aim(START + 2000 * ms, head, back, null)
         val d = ahead(hands.right.ray)
         assertTrue("alzata e a destra, punta lì: ${d.toList()}", d[0] > 0.1f && d[1] > 0.05f)
     }
@@ -65,18 +67,20 @@ class XrHandsTest {
     fun conDueManiDecideLaPosizioneEIncrociateRestanoQuelle() {
         // MediaPipe sbaglia il nome della prima: quando arriva l'altra si scambiano
         hand("a", "Right", 0.08f, 0f, 0.3f, 0)
-        assertTrue(hands.left.tracked(0))
+        assertTrue(hands.left.tracked(START + 0))
         hand("a", "Right", 0.08f, 0f, 0.3f, 33 * ms)
         hand("b", "Left", -0.08f, 0f, 0.3f, 33 * ms, pinched = true)
         assertTrue(hands.left.trigger)
         assertFalse(hands.right.trigger)
+        assertEquals("ognuna dal suo lato", 0.12f, hands.right.pos[0], 0.02f)
+        assertEquals(-0.12f, hands.left.pos[0], 0.02f)
         for (i in 2..30) {
             hand("a", "Right", 0.08f - i * 0.006f, 0f, 0.3f, i * 33 * ms)
             hand("b", "Left", -0.08f + i * 0.006f, 0f, 0.3f, i * 33 * ms, pinched = true)
         }
         assertTrue(hands.left.trigger)
         assertTrue(hands.left.pos[0] > hands.right.pos[0])
-        assertTrue(hands.two(30 * 33 * ms))
+        assertTrue(hands.two(START + 30 * 33 * ms))
     }
 
     @Test
@@ -89,16 +93,16 @@ class XrHandsTest {
         assertTrue("non balla sulla soglia", hands.right.squeeze)
         hand("a", "Left", 0f, 0f, 0.3f, 99 * ms)
         assertFalse(hands.right.squeeze)
-        assertFalse("persa", hands.right.tracked(700 * ms))
+        assertFalse("persa", hands.right.tracked(START + 700 * ms))
     }
 
     @Test
     fun piegandoIlPolsoSiInclinaSoloLImpugnatura() {
         for (i in 0..20) hand("a", "Left", 0f, 0f, 0.3f, i * 33 * ms)
-        hands.right.aim(660 * ms, head, back, null)
+        hands.right.aim(START + 660 * ms, head, back, null)
         assertEquals(ahead(hands.right.ray)[0], ahead(hands.right.grip)[0], 0.01f)
         for (i in 21..30) hand("a", "Left", 0f, 0f, 0.3f, i * 33 * ms, tilt = 1.2f)
-        hands.right.aim(990 * ms, head, back, null)
+        hands.right.aim(START + 990 * ms, head, back, null)
         val r = hands.right
         val a = FloatArray(9).also { r.ray.toMatrix(it) }; val b = FloatArray(9).also { r.grip.toMatrix(it) }
         assertTrue((0..8).maxOf { abs(a[it] - b[it]) } > 0.3f)

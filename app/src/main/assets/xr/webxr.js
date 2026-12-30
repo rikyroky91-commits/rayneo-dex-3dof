@@ -394,6 +394,21 @@
   }
 
   const xr = new XRSystem();
+  // la pagina di prima era in VR e ha portato qui: come nei visori si resta dentro, e il sito nuovo entra da solo quando sente «sessiongranted»
+  if (window.parent === window && N.granted && N.granted()) {
+    const till = performance.now() + 30000, hear = xr.addEventListener, told = new Set();
+    xr.addEventListener = function (name, f) {
+      hear.apply(xr, arguments);
+      if (name !== 'sessiongranted' || !f || told.has(f)) return;
+      told.add(f);
+      queueMicrotask(() => {
+        if (performance.now() > till || xr._session) return;
+        const e = new Event('sessiongranted');
+        e.session = { mode: 'immersive-vr' };
+        if (typeof f === 'function') f.call(xr, e); else f.handleEvent(e);
+      });
+    };
+  }
   const put = (o, n, v) => { try { Object.defineProperty(o, n, { value: v, configurable: true, writable: true, enumerable: o === navigator }); } catch (x) {} };
   put(navigator, 'xr', xr);
   const all = { XRSystem, XRSession, XRRenderState, XRFrame, XRView, XRViewport, XRRigidTransform, XRPose, XRViewerPose, XRSpace, XRReferenceSpace, XRInputSource, XRWebGLLayer,
