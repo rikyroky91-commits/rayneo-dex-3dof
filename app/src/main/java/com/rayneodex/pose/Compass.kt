@@ -8,7 +8,8 @@ import kotlin.math.sqrt
  * Bussola degli occhiali, usata per una cosa sola: sapere se la testa sta girando davvero. L'errore del giroscopio salta di circa 1 °/s e dopo una decina di
  * secondi torna com'era; attorno alla verticale la gravità non lo vede, e indovinandolo dai soli movimenti le correzioni arrivavano tardi o erano sbagliate
  * (2026-12-30: a testa ferma l'immagine è girata di 16 gradi in un colpo). Se il giroscopio segna una rotazione regolare mentre campo magnetico e
- * gravità stanno fermi, è un errore, e si misura in poco più di un secondo; se il campo si muove, ci si sta girando davvero.
+ * gravità stanno fermi, è un errore; se il campo si muove, ci si sta girando davvero. A testa ferma basta poco più di un secondo; con la testa che dondola
+ * ce ne vogliono molti di più, e in simulazione restano anche 8 gradi di scarto su 16.
  *
  * Non serve sapere dov'è il nord, né come è montata la bussola, né toglierle il ferro degli occhiali: conta solo di quanto cambia il campo per ogni
  * grado, che si impara girando la testa ([unit]). Vicino a calamite il campo si muove di più: al massimo non si corregge niente.

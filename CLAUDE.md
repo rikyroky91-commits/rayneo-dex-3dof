@@ -473,7 +473,8 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
     - **Bussola** (`pose/Compass`): nei pacchetti degli Air 4 Pro c'è un campo magnetico a 100 Hz (float a 32, 36 e 52; prossimità a 44, luce a 48). Non serve il nord: se campo e gravità stanno fermi e il giroscopio segna una rotazione,
       è un errore; se il campo si muove, le altre correzioni di lato sono vietate. Quanto cambia il campo per grado si impara girando la testa (`Prefs.compassUnit`). **Vista solo in 12 s di occhiali fermi sul tavolo**: che cambi
       girando la testa è atteso, non misurato. Controllo: `bussola.csv` (8 righe al secondo) e le colonne `bussola,unita` di `posa.csv`; unità 0 = non ha imparato niente e tutto funziona come prima.
-      Girarsi attorno alla direzione del campo non lo cambia: per questo si chiede anche alla gravità.
+      Girarsi attorno alla direzione del campo non lo cambia: per questo si chiede anche alla gravità. **Limite misurato in simulazione**: con la testa che dondola decide tardi, restano fino a 8° su 16. Per avere una direzione
+      assoluta bisogna ricavare assi e ferro fisso della bussola: `bussola.csv` di una prova a occhiali indossati, girando la testa nei tre versi, basta per farlo. È il prossimo passo.
     - **Ricentro** (`desktop/LookAhead`): «Ricentra» sta in fondo al menu e copiava lo sguardo basso (6,7 e 9,7°). Ora chiede di guardare dritto e aspetta la testa ferma; accendendo mouse o mani ricentra subito e una seconda volta
       se la testa si rialza. Le prove sul diario: a riposo la testa stava 8-11° sopra il centro.
     - **V tenuta 1,2 s = ricentra** (ovunque, anche nel Cinema), breve e lasciata = menu contestuale (`HandPose.tapped`). Nei diari di prima nessuna V involontaria arriva a 1,2 s.
