@@ -466,6 +466,19 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
       e regolare viene scambiata per deriva. `posa.csv` ha la colonna `derive`; `YawDriftTest` ripassa un diario con `-Pdiario`.
     - **Colori**: l'immagine che l'app manda in «Normali» ha gli stessi rapporti di colore del desktop, quindi l'alterazione avviene dopo (telefono → occhiali, o impostazioni degli occhiali) e da adb non si vede. Quel giorno il
       collegamento offriva solo 1920x1080 a 60 Hz con HDR. Aggiunti «Saturazione» e «Tinta» (`Prefs.colorSat`, `colorWarm`, `uTone`) per correggere a occhio; non valgono per i film nel Cinema. **Causa non trovata.**
+  - **Prove dell'utente della 0.1.160** (2026-12-30, seduto: «funziona meglio, ora però va affinato», poi «un problema di deriva importante… quando ricentro l'immagine è troppo in basso… con V non succede niente»).
+    Corretto, **solo test, simulazioni e diari ripassati**:
+    - **Deriva**: due guai insieme. Una vera, ~1,3 °/s per una decina di secondi, che sparisce da sola; e le nostre correzioni automatiche, che arrivavano tardi o sbagliate e **giravano l'immagine in un colpo** (16° a testa ferma:
+      `BiasCheck` teneva per sempre il valore vecchio). Ora ogni restituzione è graduale (`HeadPose.giveBack`), il valore vecchio scade dopo 45 s (`KEEP_NS`), `YawDrift.MIN` 0,7.
+    - **Bussola** (`pose/Compass`): nei pacchetti degli Air 4 Pro c'è un campo magnetico a 100 Hz (float a 32, 36 e 52; prossimità a 44, luce a 48). Non serve il nord: se campo e gravità stanno fermi e il giroscopio segna una rotazione,
+      è un errore; se il campo si muove, le altre correzioni di lato sono vietate. Quanto cambia il campo per grado si impara girando la testa (`Prefs.compassUnit`). **Vista solo in 12 s di occhiali fermi sul tavolo**: che cambi
+      girando la testa è atteso, non misurato. Controllo: `bussola.csv` (8 righe al secondo) e le colonne `bussola,unita` di `posa.csv`; unità 0 = non ha imparato niente e tutto funziona come prima.
+      Girarsi attorno alla direzione del campo non lo cambia: per questo si chiede anche alla gravità.
+    - **Ricentro** (`desktop/LookAhead`): «Ricentra» sta in fondo al menu e copiava lo sguardo basso (6,7 e 9,7°). Ora chiede di guardare dritto e aspetta la testa ferma; accendendo mouse o mani ricentra subito e una seconda volta
+      se la testa si rialza. Le prove sul diario: a riposo la testa stava 8-11° sopra il centro.
+    - **V tenuta 1,2 s = ricentra** (ovunque, anche nel Cinema), breve e lasciata = menu contestuale (`HandPose.tapped`). Nei diari di prima nessuna V involontaria arriva a 1,2 s.
+    - **Clic e trascinamenti da soli**: venivano lasciando la V, perché il pollice lontano torna di colpo verso l'indice. Con la V il pizzico è disarmato (`vSign`). I pizzichi voluti (~20) erano stati presi tutti: soglie non toccate.
+    - Girandosi, mano e testa si sommavano e il puntatore passava oltre: `HandInput.byHand` toglie la parte della mano che allontana dallo sguardo mentre la testa gira (sul diario, a fine girata da 7,8 a 4,0°).
 - **Unito a `main` il 2026-12-29** su richiesta dell'utente: il ramo `salotto-veloce` (dalla 0.1.128). Nel README cosa è provato e cosa no; versione precedente indicata: v0.1.128.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
