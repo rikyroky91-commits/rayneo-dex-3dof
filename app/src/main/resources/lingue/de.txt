@@ -199,7 +199,7 @@ The phone	Das Telefon
 In front of you with the screen facing you, or turned around with the rear camera, or in your chest pocket. Upright or sideways: it adapts by itself.	Vor dir mit dem Bildschirm zu dir, umgedreht mit der Rückkamera oder in der Brusttasche. Hoch- oder Querformat: Es passt sich selbst an.
 Raise a hand between you and the phone: the pointer appears in the centre.	Heb eine Hand zwischen dich und das Telefon: Der Zeiger erscheint in der Mitte.
 Hand	Hand
-Move it a few centimetres, like a mouse. The pointer snaps to icons. Close your fist to move it without moving the pointer.	Beweg sie ein paar Zentimeter, wie eine Maus. Der Zeiger rastet an Symbolen ein. Mach eine Faust, um sie zu bewegen, ohne den Zeiger mitzunehmen.
+Move it a few centimetres, like a mouse. The pointer snaps to icons.	Beweg sie ein paar Zentimeter, wie eine Maus. Der Zeiger rastet an Symbolen ein.
 Pinch	Kneifen
 Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom.	Daumen und Zeigefinger schließen und öffnen = ein Klick. Geschlossen halten und bewegen = ziehen oder scrollen. Mit zwei Händen = zoomen.
 Wrist	Handgelenk
@@ -322,7 +322,6 @@ Camera: front	Kamera: vorn
 Camera: rear	Kamera: hinten
 Camera: on chest	Kamera: Brust
 Move your hand: the pointer moves like with a mouse and snaps to icons	Beweg die Hand: Der Zeiger bewegt sich wie mit einer Maus und rastet an Symbolen ein
-Fist: the pointer stays put while you bring your hand back	Faust: Der Zeiger bleibt stehen, während du die Hand zurückführst
 Close and open your fingers: click. Close and move: drags and scrolls	Finger schließen und öffnen: Klick. Schließen und bewegen: zieht und scrollt
 Two pinches: zooms	Zweimal kneifen mit beiden Händen: zoomt
 Short V sign: context menu	Kurzes V-Zeichen: Kontextmenü
@@ -412,8 +411,6 @@ Show your hands	Hände anzeigen
 Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema.	Zeichnet in der Brille den Umriss deiner Hand um den Zeiger, damit du siehst, wie sich die Finger schließen. Nicht im Kino.
 Scroll by bending your wrist	Scrollen mit dem Handgelenk
 Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand.	Halt Daumen und Zeigefinger geschlossen und knick die Hand nach oben oder unten ab: Die Seite scrollt, solange sie abgeknickt bleibt. Zum Ziehen die ganze Hand bewegen.
-Wrist scroll speed	Scrollgeschwindigkeit des Handgelenks
-Higher: a smaller bend is enough.	Höher: Ein kleinerer Knick genügt.
 The gestures	Die Gesten
 Align	Ausrichten
 If the aim is off: point at the circle and pinch. With the glasses on, just open both hands.	Wenn das Zielen nicht stimmt: Zeig auf den Kreis und kneif. Mit aufgesetzter Brille genügt es, beide Hände zu öffnen.
@@ -800,3 +797,12 @@ There is no recording.	Es gibt keine Aufnahme.
 Your hand was barely visible: try again, keeping it in front of the camera.	Deine Hand war kaum zu sehen: Versuch es noch einmal und halte sie vor die Kamera.
 All worked out: you'll find the numbers in Settings, under Hands and camera.	Fertig berechnet: Die Zahlen findest du in den Einstellungen unter „Hände und Kamera“.
 The test failed: %s	Der Test ist fehlgeschlagen: %s
+Scroll with your fist	Mit der Faust scrollen
+Close your hand and move it up or down, even just with your wrist: the page follows, and keeps going while you hold it away. Open your hand to stop. A fist held still opens the menu.	Schließe die Hand und bewege sie nach oben oder unten, auch nur aus dem Handgelenk: Die Seite folgt und läuft weiter, solange du sie entfernt hältst. Öffne die Hand zum Anhalten. Die ruhige Faust öffnet das Menü.
+The page follows your hand	Die Seite folgt der Hand
+The other way round	Andersherum
+Scroll speed	Scrollgeschwindigkeit
+For both fist and wrist. Higher: a smaller movement is enough.	Für Faust und Handgelenk. Höher: Eine kleinere Bewegung reicht.
+Fist moving up or down: scrolls the page	Faust nach oben oder unten: scrollt die Seite
+Moving fist	Bewegte Faust
+Close your hand and move it up or down, even just with your wrist: the page follows. Held away it keeps scrolling; open your hand to stop.	Schließe die Hand und bewege sie nach oben oder unten, auch nur aus dem Handgelenk: Die Seite folgt. Entfernt gehalten läuft sie weiter; öffne die Hand zum Anhalten.

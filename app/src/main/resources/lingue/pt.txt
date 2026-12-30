@@ -199,7 +199,7 @@ The phone	O telefone
 In front of you with the screen facing you, or turned around with the rear camera, or in your chest pocket. Upright or sideways: it adapts by itself.	Na sua frente com a tela para você, virado com a câmera traseira, ou no bolso do peito. Na vertical ou na horizontal: ele se adapta sozinho.
 Raise a hand between you and the phone: the pointer appears in the centre.	Levante uma mão entre você e o telefone: o ponteiro aparece no centro.
 Hand	Mão
-Move it a few centimetres, like a mouse. The pointer snaps to icons. Close your fist to move it without moving the pointer.	Mova alguns centímetros, como um mouse. O ponteiro gruda nos ícones. Feche o punho para movê-la sem mexer o ponteiro.
+Move it a few centimetres, like a mouse. The pointer snaps to icons.	Mova alguns centímetros, como um mouse. O ponteiro gruda nos ícones.
 Pinch	Pinça
 Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom.	Feche e abra polegar e indicador = um clique. Mantenha fechado e mova = arrastar ou rolar. Com as duas mãos = zoom.
 Wrist	Pulso
@@ -322,7 +322,6 @@ Camera: front	Câmera: frontal
 Camera: rear	Câmera: traseira
 Camera: on chest	Câmera: no peito
 Move your hand: the pointer moves like with a mouse and snaps to icons	Mova a mão: o ponteiro se move como com um mouse e gruda nos ícones
-Fist: the pointer stays put while you bring your hand back	Punho: o ponteiro fica parado enquanto você reposiciona a mão
 Close and open your fingers: click. Close and move: drags and scrolls	Feche e abra os dedos: clique. Feche e mova: arrasta e rola
 Two pinches: zooms	Duas pinças: zoom
 Short V sign: context menu	V breve com dois dedos: menu de contexto
@@ -412,8 +411,6 @@ Show your hands	Mostrar as mãos
 Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema.	Desenha nos óculos o contorno da mão em volta do ponteiro, para você ver os dedos se fechando. Não aparece no Cinema.
 Scroll by bending your wrist	Rolar dobrando o pulso
 Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand.	Mantenha polegar e indicador fechados e dobre a mão para cima ou para baixo: a página rola enquanto ela estiver dobrada. Para arrastar, mova a mão inteira.
-Wrist scroll speed	Velocidade da rolagem com o pulso
-Higher: a smaller bend is enough.	Mais alta: basta dobrar menos.
 The gestures	Os gestos
 Align	Alinhar
 If the aim is off: point at the circle and pinch. With the glasses on, just open both hands.	Se a mira estiver fora: aponte para o círculo e faça uma pinça. Com os óculos no rosto, basta abrir as duas mãos.
@@ -800,3 +797,12 @@ There is no recording.	Não há nenhuma gravação.
 Your hand was barely visible: try again, keeping it in front of the camera.	A mão quase não apareceu: tente de novo mantendo-a na frente da câmera.
 All worked out: you'll find the numbers in Settings, under Hands and camera.	Contas prontas: os números estão em Configurações, em Mãos e câmera.
 The test failed: %s	O teste falhou: %s
+Scroll with your fist	Rolar com o punho
+Close your hand and move it up or down, even just with your wrist: the page follows, and keeps going while you hold it away. Open your hand to stop. A fist held still opens the menu.	Feche a mão e mova-a para cima ou para baixo, mesmo só com o pulso: a página a segue, e continua enquanto ela ficar afastada. Abra a mão para parar. O punho parado abre o menu.
+The page follows your hand	A página segue a mão
+The other way round	Ao contrário
+Scroll speed	Velocidade de rolagem
+For both fist and wrist. Higher: a smaller movement is enough.	Vale para o punho e o pulso. Mais alta: basta se mexer menos.
+Fist moving up or down: scrolls the page	Punho para cima ou para baixo: rola a página
+Moving fist	Punho em movimento
+Close your hand and move it up or down, even just with your wrist: the page follows. Held away it keeps scrolling; open your hand to stop.	Feche a mão e mova-a para cima ou para baixo, mesmo só com o pulso: a página a segue. Mantida afastada, continua; abra a mão para parar.

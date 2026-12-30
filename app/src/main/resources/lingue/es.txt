@@ -199,7 +199,7 @@ The phone	El teléfono
 In front of you with the screen facing you, or turned around with the rear camera, or in your chest pocket. Upright or sideways: it adapts by itself.	Frente a ti con la pantalla hacia ti, o girado con la cámara trasera, o en el bolsillo del pecho. En vertical u horizontal: se adapta solo.
 Raise a hand between you and the phone: the pointer appears in the centre.	Levanta una mano entre tú y el teléfono: el puntero aparece en el centro.
 Hand	Mano
-Move it a few centimetres, like a mouse. The pointer snaps to icons. Close your fist to move it without moving the pointer.	Muévela unos centímetros, como un ratón. El puntero se ajusta a los iconos. Cierra el puño para moverla sin mover el puntero.
+Move it a few centimetres, like a mouse. The pointer snaps to icons.	Muévela unos centímetros, como un ratón. El puntero se ajusta a los iconos.
 Pinch	Pellizco
 Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom.	Cierra y abre pulgar e índice = un clic. Mantén cerrado y mueve = arrastrar o desplazar. Con las dos manos = zoom.
 Wrist	Muñeca
@@ -322,7 +322,6 @@ Camera: front	Cámara: frontal
 Camera: rear	Cámara: trasera
 Camera: on chest	Cámara: en el pecho
 Move your hand: the pointer moves like with a mouse and snaps to icons	Mueve la mano: el puntero se mueve como con un ratón y se ajusta a los iconos
-Fist: the pointer stays put while you bring your hand back	Puño: el puntero se queda quieto mientras recolocas la mano
 Close and open your fingers: click. Close and move: drags and scrolls	Cierra y abre los dedos: clic. Cierra y mueve: arrastra y desplaza
 Two pinches: zooms	Dos pellizcos: zoom
 Short V sign: context menu	V breve con índice y corazón: menú contextual
@@ -412,8 +411,6 @@ Show your hands	Mostrar las manos
 Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema.	Dibuja en las gafas el contorno de la mano alrededor del puntero, para ver cómo se cierran los dedos. No aparece en el Cine.
 Scroll by bending your wrist	Desplazar doblando la muñeca
 Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand.	Mantén cerrados pulgar e índice y dobla la mano arriba o abajo: la página se desplaza mientras siga doblada. Para arrastrar, mueve toda la mano.
-Wrist scroll speed	Velocidad de desplazamiento con la muñeca
-Higher: a smaller bend is enough.	Más alta: basta doblar menos.
 The gestures	Los gestos
 Align	Alinear
 If the aim is off: point at the circle and pinch. With the glasses on, just open both hands.	Si la puntería está desviada: apunta al círculo y pellizca. Con las gafas puestas, basta con abrir las dos manos.
@@ -800,3 +797,12 @@ There is no recording.	No hay ninguna grabación.
 Your hand was barely visible: try again, keeping it in front of the camera.	La mano apenas se vio: inténtalo otra vez manteniéndola delante de la cámara.
 All worked out: you'll find the numbers in Settings, under Hands and camera.	Cálculos hechos: los números están en Ajustes, en Manos y cámara.
 The test failed: %s	La prueba ha fallado: %s
+Scroll with your fist	Desplazar con el puño
+Close your hand and move it up or down, even just with your wrist: the page follows, and keeps going while you hold it away. Open your hand to stop. A fist held still opens the menu.	Cierra la mano y muévela hacia arriba o abajo, aunque sea solo con la muñeca: la página la sigue, y continúa mientras la mantengas alejada. Abre la mano para parar. El puño quieto abre el menú.
+The page follows your hand	La página sigue la mano
+The other way round	Al revés
+Scroll speed	Velocidad de desplazamiento
+For both fist and wrist. Higher: a smaller movement is enough.	Vale para el puño y la muñeca. Más alta: basta con moverse menos.
+Fist moving up or down: scrolls the page	Puño que sube o baja: desplaza la página
+Moving fist	Puño en movimiento
+Close your hand and move it up or down, even just with your wrist: the page follows. Held away it keeps scrolling; open your hand to stop.	Cierra la mano y muévela hacia arriba o abajo, aunque sea solo con la muñeca: la página la sigue. Si la mantienes alejada sigue; abre la mano para parar.

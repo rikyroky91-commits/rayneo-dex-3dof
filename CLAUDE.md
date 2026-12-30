@@ -738,3 +738,7 @@ Chiesto dall'utente («MediaPipe + OpenCV»). OpenCV non serve: del suo ci inter
   tremolio. Il ritardo della catena di oggi torna con i ~140 ms misurati. Dare a MediaPipe lo stesso anticipo senza flusso (terza riga del rapporto) moltiplica il tremolio per 5: il merito è del flusso, non dell'anticipo.
 - Non provato: pelle che si deforma, mano che ruota, poca luce vera, tempi e calore sul telefono. Se la prova vera conferma, il passo dopo è dare `PalmFlow` a `HandMouse` al posto della media di due letture.
 - Prova in C sul PC: comando in cima a `app/src/test/cpp/flow_test.c`; la CI la esegue.
+
+## Scorrere col pugno (2026-12-30, `FistScroll`)
+Chiesto dall'utente: pugno, e la pagina segue il movimento di mano e polso. Si guarda la posizione delle nocche, non l'angolo. Sui diari veri i 5 pugni che hanno aperto il menu non lo fanno partire; quelli mossi di
+3-5 cm sì. Non provato dal vivo. Prezzo: il pugno mosso in verticale non serve più a riportare la mano al centro (di lato sì). Nel Cinema, a menu aperto e con due pugni non scorre.

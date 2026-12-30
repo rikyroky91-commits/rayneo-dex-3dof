@@ -33,6 +33,10 @@ object HandInput {
         val touch = PinchTouch(slop = 60f, backNs = 90_000_000L)
         val mouse = HandMouse()
         val wrist = WristScroll()
+        val roll = FistScroll()
+        /** Nocche all'immagine prima, in assi del telefono; [knownAt] 0 = non si sa. */
+        val known = FloatArray(3)
+        var knownAt = 0L
         val head = HeadAim()
         val spot = FloatArray(2)
         /** Mira la mano: strada letta ma non ancora disegnata, fino a [dueAt]; si consuma a ogni fotogramma, così fra due immagini non ci sono scatti. */
@@ -371,7 +375,7 @@ object HandInput {
         synchronized(this) {
             val t = System.nanoTime()
             val o = hands.values.firstOrNull { it.mouse.placed && t - it.t < 200_000_000L } ?: return
-            if (o.touch.down || o.pose.closing || o.pose.waving || toys?.holds(o.key) == true) return
+            if (o.touch.down || o.roll.on || o.pose.closing || o.pose.waving || toys?.holds(o.key) == true) return
             byHead(o, t)
             lastYaw = o.mouse.yaw; lastPitch = o.mouse.pitch
             land(o, o.mouse.yaw, o.mouse.pitch, false, t)
@@ -539,6 +543,7 @@ object HandInput {
         }
         if (fists(o, h, t)) return
         if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
+        if (rolls(o, h, rot, focal, z, turn, front, t)) return
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
         if (o.pose.begun) o.touch.calm(t, o.target)
@@ -804,7 +809,7 @@ object HandInput {
 
     /** Due pugni che si allontanano o si avvicinano ([TwoFists]). Il pizzico con due mani resta lo zoom del contenuto; tenuti fermi riallineano la mira. Vero = la mano è impegnata qui. */
     private fun fists(o: One, h: HandTracker.Hand, t: Long): Boolean {
-        val free = !calibrating && drill == null && !HoloDesk.keyboard && toys?.holds(o.key) != true && !o.pose.dragging
+        val free = !calibrating && drill == null && !HoloDesk.keyboard && toys?.holds(o.key) != true && !o.pose.dragging && !o.roll.on
         val deg = two.step(o.key, o.pose.curl(h.world) < 1.1f, o.x, o.y, t, free, Prefs.shownDeg)
         if (deg != null) {
             pulling = true
@@ -813,6 +818,31 @@ object HandInput {
         }
         fistsNow()
         return two.busy(o.key)
+    }
+
+    private val shift = FloatArray(2)
+
+    /** Un pugno solo che va su o giù ([FistScroll]): scorre la pagina sotto al puntatore, che resta dov'è. Tenuto fermo è il menu. Vero = la mano è impegnata qui. */
+    private fun rolls(o: One, h: HandTracker.Hand, rot: FloatArray, focal: Float, z: Float, turn: Int, front: Boolean, t: Long): Boolean {
+        PhoneTurn.toDevice(knuckles(h, 0) / focal, knuckles(h, 1) / focal, 1f, turn, front, tip)
+        FistScroll.shift(rot, if (o.knownAt != 0L && t - o.knownAt < 250_000_000L) o.known else tip, tip, z.coerceIn(0.15f, 0.7f), shift)
+        tip.copyInto(o.known); o.knownAt = t
+        val free = Prefs.fistScroll != 0 && !calibrating && drill == null && !Cinema.active && !HoloDesk.open && !two.paired && z in 0.08f..1.2f &&
+            toys?.holds(o.key) != true && !(o.touch.down && (o.contact >= 0 || o.touch.moved)) && held().isEmpty() && hands.values.none { it !== o && it.roll.on }
+        val was = o.roll.on
+        val v = o.roll.step(o.pose.curl(h.world), shift[0], shift[1], t, free)
+        if (!o.roll.on) return false
+        if (!was) {
+            Log.i("RayNeoDesk", "mani: scorre col pugno")
+            // chiudendo la mano pollice e indice si toccano: non deve diventare un clic
+            if (o.touch.down) release(o)
+        }
+        o.mouse.lift()
+        com.rayneodex.pose.Trace.add("r,%d,%s,%.2f,%.4f,%.4f,%.1f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.curl(h.world), shift[0], shift[1], v))
+        // tirando la pagina in su si va avanti a leggere, cioè rotella in giù
+        o.flow = v * Prefs.wristSpeed * if (Prefs.fistScroll == 1) -1 else 1
+        pump()
+        return true
     }
 
     /** Si vede che i pugni sono stati presi, e a presa finita la grandezza resta. */
@@ -1061,7 +1091,7 @@ object HandInput {
             go = true
         }
         if (go) send(InputSender.TOUCH_MOVE, all)
-        val wrist = hands.values.firstOrNull { it.touch.down && it.wrist.state == WristScroll.State.ON }
+        val wrist = hands.values.firstOrNull { it.roll.on || (it.touch.down && it.wrist.state == WristScroll.State.ON) }
         if (wrist != null) coast = 0f else {
             coast *= kotlin.math.exp(-dt / 0.3f)
             if (abs(coast) < 0.5f) coast = 0f
@@ -1133,7 +1163,7 @@ object HandInput {
         strength = if (grabbing) 1f else a?.pose?.strength ?: 0f
         val lead = a ?: hands.values.firstOrNull()
         shapes = if (calibrating) emptyList() else listOfNotNull(lead?.let { it to null }, b?.let { it to second }).map { (o, at) ->
-            Shape(o.key, o.shape, o.pose.pinched, o.wrist.state == WristScroll.State.ON, if (o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at, o.at, System.nanoTime())
+            Shape(o.key, o.shape, o.pose.pinched, o.roll.on || o.wrist.state == WristScroll.State.ON, if (o.roll.on || o.pose.sign == HandPose.Sign.NONE) 0f else o.pose.hold, at, o.at, System.nanoTime())
         }
         target = a?.takeIf { !it.touch.moved && !HoloDesk.over && !calibrating }?.snap
         if (a == null || HoloDesk.over || calibrating) return

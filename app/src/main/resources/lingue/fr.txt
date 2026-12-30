@@ -199,7 +199,7 @@ The phone	Le téléphone
 In front of you with the screen facing you, or turned around with the rear camera, or in your chest pocket. Upright or sideways: it adapts by itself.	Devant vous, écran vers vous, ou retourné avec la caméra arrière, ou dans la poche de poitrine. Vertical ou horizontal : il s'adapte seul.
 Raise a hand between you and the phone: the pointer appears in the centre.	Levez une main entre vous et le téléphone : le pointeur apparaît au centre.
 Hand	Main
-Move it a few centimetres, like a mouse. The pointer snaps to icons. Close your fist to move it without moving the pointer.	Déplacez-la de quelques centimètres, comme une souris. Le pointeur s'accroche aux icônes. Fermez le poing pour la déplacer sans bouger le pointeur.
+Move it a few centimetres, like a mouse. The pointer snaps to icons.	Déplacez-la de quelques centimètres, comme une souris. Le pointeur s'accroche aux icônes.
 Pinch	Pincement
 Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom.	Fermez et ouvrez pouce et index = un clic. Gardez fermé et bougez = glisser ou défiler. À deux mains = zoom.
 Wrist	Poignet
@@ -322,7 +322,6 @@ Camera: front	Caméra : avant
 Camera: rear	Caméra : arrière
 Camera: on chest	Caméra : poitrine
 Move your hand: the pointer moves like with a mouse and snaps to icons	Bougez la main : le pointeur se déplace comme avec une souris et s'accroche aux icônes
-Fist: the pointer stays put while you bring your hand back	Poing : le pointeur reste en place pendant que vous ramenez la main
 Close and open your fingers: click. Close and move: drags and scrolls	Fermez et ouvrez les doigts : clic. Fermez et bougez : glisse et défile
 Two pinches: zooms	Deux pincements : zoom
 Short V sign: context menu	V bref avec deux doigts : menu contextuel
@@ -412,8 +411,6 @@ Show your hands	Afficher les mains
 Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema.	Dessine dans les lunettes le contour de la main autour du pointeur, pour voir les doigts se fermer. Absent dans le Cinéma.
 Scroll by bending your wrist	Défiler en pliant le poignet
 Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand.	Gardez pouce et index fermés et pliez la main vers le haut ou le bas : la page défile tant qu'elle reste pliée. Pour glisser, déplacez toute la main.
-Wrist scroll speed	Vitesse de défilement au poignet
-Higher: a smaller bend is enough.	Plus élevée : une flexion plus petite suffit.
 The gestures	Les gestes
 Align	Aligner
 If the aim is off: point at the circle and pinch. With the glasses on, just open both hands.	Si la visée est décalée : pointez le cercle et pincez. Lunettes sur le nez, il suffit d'ouvrir les deux mains.
@@ -800,3 +797,12 @@ There is no recording.	Il n'y a pas d'enregistrement.
 Your hand was barely visible: try again, keeping it in front of the camera.	Votre main était à peine visible : réessayez en la gardant devant la caméra.
 All worked out: you'll find the numbers in Settings, under Hands and camera.	Calcul terminé : les chiffres sont dans les Réglages, sous Mains et caméra.
 The test failed: %s	Le test a échoué : %s
+Scroll with your fist	Défiler avec le poing
+Close your hand and move it up or down, even just with your wrist: the page follows, and keeps going while you hold it away. Open your hand to stop. A fist held still opens the menu.	Fermez la main et bougez-la vers le haut ou le bas, même du poignet seulement : la page la suit, et continue tant que vous la tenez éloignée. Rouvrez la main pour arrêter. Le poing immobile ouvre le menu.
+The page follows your hand	La page suit la main
+The other way round	À l'inverse
+Scroll speed	Vitesse de défilement
+For both fist and wrist. Higher: a smaller movement is enough.	Pour le poing et le poignet. Plus élevée : un mouvement plus petit suffit.
+Fist moving up or down: scrolls the page	Poing qui monte ou descend : fait défiler la page
+Moving fist	Poing qui bouge
+Close your hand and move it up or down, even just with your wrist: the page follows. Held away it keeps scrolling; open your hand to stop.	Fermez la main et bougez-la vers le haut ou le bas, même du poignet seulement : la page la suit. Tenue éloignée, elle continue ; rouvrez la main pour arrêter.

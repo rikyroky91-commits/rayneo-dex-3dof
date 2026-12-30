@@ -142,6 +142,8 @@ object Prefs {
     /** Pizzico tenuto + polso piegato = rotella (hands/WristScroll). */
     @Volatile var wristScroll = true
     @Volatile var wristSpeed = 1f
+    /** Scorrere col pugno ([com.rayneodex.hands.FistScroll]): 0 = no, 1 = la pagina segue la mano, 2 = al contrario. */
+    @Volatile var fistScroll = 1
     /** Riceve i movimenti del polso da un Apple Watch (hands/WatchLink). */
     @Volatile var watchMotion = false
     /** Corona dell'orologio (hands/CrownZoom): 0 = niente, 1 = girandola in su gli schermi crescono, 2 = il contrario. */
@@ -245,6 +247,7 @@ object Prefs {
         headPointer = p.getBoolean("headPointer", headPointer)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
+        fistScroll = p.getInt("fistScroll", fistScroll).coerceIn(0, 2)
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
         watchMotion = p.getBoolean("watchMotion", watchMotion)
         crownZoom = p.getInt("crownZoom", crownZoom).coerceIn(0, 2)
@@ -317,6 +320,7 @@ object Prefs {
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
             ?.putFloat("wristSpeed", wristSpeed)
+            ?.putInt("fistScroll", fistScroll)
             ?.putBoolean("watchMotion", watchMotion)
             ?.putInt("crownZoom", crownZoom)
             ?.putInt("snapLevel", snapLevel)
