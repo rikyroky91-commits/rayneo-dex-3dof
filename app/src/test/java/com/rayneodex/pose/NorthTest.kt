@@ -12,7 +12,7 @@ import kotlin.math.sin
 
 /** Campo, ferro, rumore ed errore del giroscopio come nella registrazione del 2026-12-30. */
 class NorthTest {
-    private class Out(val yaw: List<Double>, val truth: List<Double>, val pose: HeadPose) {
+    private class Out(val yaw: List<Double>, val truth: List<Double>, val pose: HeadPose, val trace: String) {
         fun off(from: Int, to: Int = 9999) = yaw.indices.filter { it in from * 10 until to * 10 }.map { d(it) - d(from * 10) }
         private fun d(i: Int) = yaw[i] - truth[i]
         val step get() = yaw.indices.drop(20).maxOf { abs(d(it) - d(it - 1)) }
@@ -23,6 +23,7 @@ class NorthTest {
         val h = HeadPose()
         val m = FloatArray(9)
         val out = ArrayList<Double>(); val real = ArrayList<Double>()
+        val trace = StringBuilder()
         fun pitch(x: Double) = 5 * sin(2 * PI * 0.13 * x) + 0.8 * sin(2 * PI * 0.31 * x)
         for (i in 0 until secs * 500) {
             val s = i / 500.0
@@ -42,9 +43,10 @@ class NorthTest {
             if (i % 50 == 0) {
                 if (!h.computeHead(h.snapshot?.t ?: 0L, m)) { out += 0.0; real += yaw(s); continue }
                 out += Math.toDegrees(atan2(m[2].toDouble(), m[8].toDouble())); real += yaw(s)
+                if (i % 1000 == 0) trace.append("\n%.0f s: scarto %.1f, attiva %s, da togliere %.1f, errore %s, salti %d, derive %d".format(s, out.last() - real.last(), h.north.on, h.north.offDeg, h.biasDeg().joinToString(" ") { "%.2f".format(it) }, h.jumps, h.drifts))
             }
         }
-        return Out(out, real, h)
+        return Out(out, real, h, trace.toString())
     }
 
     /** Ci si guarda attorno, si sta quasi fermi, e così via. */
@@ -58,7 +60,7 @@ class NorthTest {
             val r = run(120, seed, { floatArrayOf(0f, 0.9f, 0f) }, yaw = ::life)
             println("seme $seed: primi 15 s %.1f, poi al massimo %.1f".format(r.off(1, 15).maxOf { abs(it) }, r.off(15).maxOf { abs(it) }))
             assertTrue(r.pose.north.on)
-            assertTrue("seme $seed ${r.off(15).maxOf { abs(it) }}", r.off(15).maxOf { abs(it) } < 4)
+            assertTrue("seme $seed ${r.off(15).maxOf { abs(it) }}${r.trace}", r.off(15).maxOf { abs(it) } < 4)
         }
     }
 
@@ -68,7 +70,7 @@ class NorthTest {
         for (seed in 1L..4L) {
             val r = run(60, seed, { if (it in 20.0..30.0) floatArrayOf(0.8f, -1.6f, 0f) else none }, yaw = ::life)
             println("seme $seed: al massimo %.1f, alla fine %.1f, passo %.2f".format(r.off(18).maxOf { abs(it) }, r.off(18).last(), r.step))
-            assertTrue("seme $seed ${r.off(18).maxOf { abs(it) }}", r.off(18).maxOf { abs(it) } < 5)
+            assertTrue("seme $seed ${r.off(18).maxOf { abs(it) }}${r.trace}", r.off(18).maxOf { abs(it) } < 5)
             assertTrue("fine ${r.off(18).last()}", abs(r.off(18).last()) < 2.5)
             assertTrue("scatto ${r.step}", r.step < 1.2)
         }
@@ -80,7 +82,7 @@ class NorthTest {
         fun slow(s: Double) = if (s < 20) life(s) else life(20.0) + 1.3 * (s - 20).coerceAtMost(20.0)
         for (seed in 1L..4L) {
             val r = run(45, seed, { none }, yaw = ::slow)
-            assertTrue("seme $seed ${r.off(18).maxOf { abs(it) }}", r.off(18).maxOf { abs(it) } < 2.5)
+            assertTrue("seme $seed ${r.off(18).maxOf { abs(it) }}${r.trace}", r.off(18).maxOf { abs(it) } < 2.5)
         }
     }
 
@@ -88,7 +90,7 @@ class NorthTest {
     @Test
     fun unaCalamitaNonGiraNiente() {
         val r = run(60, 3, { none }, magnet = { if (it in 25.0..35.0) 40.0 else 0.0 }, yaw = ::life)
-        assertTrue("${r.off(18).maxOf { abs(it) }}", r.off(18).maxOf { abs(it) } < 3)
+        assertTrue("${r.off(18).maxOf { abs(it) }}${r.trace}", r.off(18).maxOf { abs(it) } < 3)
     }
 
     /** Altri occhiali: il ferro è diverso e si impara; con gli assi diversi la bussola resta spenta. */
@@ -96,10 +98,10 @@ class NorthTest {
     fun altriOcchiali() {
         val r = run(150, 5, { floatArrayOf(0f, 0.9f, 0f) }, iron = doubleArrayOf(-40.0, 10.0, 25.0), yaw = ::life)
         assertTrue(r.pose.north.on)
-        val h = r.pose.north.learned!!
+        val h = r.pose.north.learned ?: throw AssertionError("mai imparato ${r.trace}")
         println("ferro ${h.toList()}, scarto %.1f".format(r.off(90).maxOf { abs(it) }))
         assertTrue("${h.toList()}", abs(h[0] + 40) < 5 && abs(h[2] - 25) < 5)
-        assertTrue("${r.off(90).maxOf { abs(it) }}", r.off(90).maxOf { abs(it) } < 5)
+        assertTrue("${r.off(90).maxOf { abs(it) }}${r.trace}", r.off(90).maxOf { abs(it) } < 5)
         assertFalse(run(60, 5, { none }, mirror = true, yaw = ::life).pose.north.on)
     }
 }

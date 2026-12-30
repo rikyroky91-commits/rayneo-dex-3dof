@@ -42,6 +42,11 @@ class North {
     private var h = GUESS.copyOf()
     private val n = Array(3) { DoubleArray(3) }
     private val v = DoubleArray(3)
+    /** Seconda serie di equazioni: la parte verticale del campo è sempre la stessa (quarta incognita). Girandosi di lato il ferro lungo la verticale non si vede. */
+    private val up4 = Array(4) { DoubleArray(4) }
+    private val v4 = DoubleArray(4)
+    /** Quanto conta il ferro da cui si parte. */
+    private var weight = 0.01
     private var yy = 0.0
     private var moved = 0
     private var fit = 0.0
@@ -123,7 +128,9 @@ class North {
     private fun early(rm: FloatArray, rr: FloatArray) {
         first = false
         val b = world(rm, rr, h)
-        trusted = if (saved != null) len(b) in 22f..70f else len(b) in 46f..54f && tilt(b) in 0.96f..1.1f
+        val known = if (saved != null) len(b) in 22f..70f else len(b) in 46f..54f && tilt(b) in 0.96f..1.1f
+        trusted = known
+        weight = if (!known) 1e-5 else if (saved != null) 0.2 else 0.01
     }
 
     /** Campo nel mondo, tolto il ferro [k]. */
@@ -131,6 +138,11 @@ class North {
 
     /** [q] = di quanto si è girati dal blocco prima. Campo che cambia = -q × (campo - ferro): tre equazioni in tre incognite, sommate nel tempo. */
     private fun learn(q: FloatArray, bm: FloatArray, rm: FloatArray, rr: FloatArray) {
+        val row = floatArrayOf(rr[6], rr[7], rr[8], 1f)
+        for (i in 0..3) {
+            v4[i] = v4[i] * KEEP + 0.002 * row[i] * rm[2]
+            for (j in 0..3) up4[i][j] = up4[i][j] * KEEP + 0.002 * row[i] * row[j]
+        }
         val d = FloatArray(3) { bm[it] - pm[it] }
         if (len(q) !in LEAST..MOST || len(d) > 12f) return
         val mid = FloatArray(3) { (bm[it] + pm[it]) / 2 }
@@ -145,8 +157,10 @@ class North {
         }
         if (++moved % 8 != 0) return
         val prior = saved ?: GUESS
-        val weight = if (saved != null) 0.2 else 0.01
-        val next = solve(Array(3) { i -> DoubleArray(3) { j -> n[i][j] + if (i == j) weight else 0.0 } }, DoubleArray(3) { v[it] + weight * prior[it] }) ?: return
+        val next = solve(
+            Array(4) { i -> DoubleArray(4) { j -> up4[i][j] + (if (i < 3 && j < 3) n[i][j] else 0.0) + if (i != j) 0.0 else if (i < 3) weight else 1e-9 } },
+            DoubleArray(4) { v4[it] + if (it < 3) v[it] + weight * prior[it] else 0.0 },
+        ) ?: return
         var left = yy
         for (i in 0..2) { left -= 2 * next[i] * v[i]; for (j in 0..2) left += next[i] * n[i][j] * next[j] }
         fit = 1 - left / change.coerceAtLeast(1e-6)
@@ -201,11 +215,20 @@ class North {
         return x - p * Math.floor(((x + PI) / p)).toFloat()
     }
 
+    /** Eliminazione di Gauss; rovina [m] e [y]. */
     private fun solve(m: Array<DoubleArray>, y: DoubleArray): DoubleArray? {
-        fun det(a: Array<DoubleArray>) = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
-        val d = det(m)
-        if (abs(d) < 1e-9) return null
-        return DoubleArray(3) { c -> det(Array(3) { i -> DoubleArray(3) { j -> if (j == c) y[i] else m[i][j] } }) / d }
+        for (i in y.indices) {
+            val p = (i until y.size).maxByOrNull { abs(m[it][i]) }!!
+            if (abs(m[p][i]) < 1e-12) return null
+            val a = m[p]; m[p] = m[i]; m[i] = a
+            val b = y[p]; y[p] = y[i]; y[i] = b
+            for (r in y.indices) if (r != i) {
+                val k = m[r][i] / m[i][i]
+                for (c in i until y.size) m[r][c] -= k * m[i][c]
+                y[r] -= k * y[i]
+            }
+        }
+        return DoubleArray(y.size) { y[it] / m[it][it] }
     }
 
     companion object {

@@ -16,6 +16,9 @@ object PoseLog {
     private var field: File? = null
     private var fields = 0
     private val rows = StringBuilder()
+    /** Prossimità e luce lette dagli occhiali, com'arrivano: per capire quando sono indossati. */
+    @Volatile var near = 0f
+    @Volatile var light = 0f
 
     fun start(c: Context) {
         val dir = c.getExternalFilesDir(null) ?: return
@@ -28,7 +31,7 @@ object PoseLog {
                 lines = 0
                 val b = File(dir, "bussola.csv")
                 if (b.length() > 20_000) b.renameTo(File(dir, "bussola-prima.csv").also { it.delete() })
-                b.writeText("ms,gx,gy,gz,mx,my,mz,ax,ay,az\n")
+                b.writeText("ms,gx,gy,gz,mx,my,mz,ax,ay,az,prossimita,luce\n")
                 field = b
                 fields = 0
             } catch (_: Throwable) {
@@ -44,7 +47,7 @@ object PoseLog {
     /** Giroscopio corretto, campo magnetico e accelerometro 8 volte al secondo: serve a provare sul PC come si toglie la deriva ([North]). */
     fun compass(t: Long, w: FloatArray, m: FloatArray, a: FloatArray) {
         if (field == null) return
-        val s = "%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f\n".format(java.util.Locale.ROOT, t / 1_000_000, w[0], w[1], w[2], m[0], m[1], m[2], a[0], a[1], a[2])
+        val s = "%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.0f,%.1f\n".format(java.util.Locale.ROOT, t / 1_000_000, w[0], w[1], w[2], m[0], m[1], m[2], a[0], a[1], a[2], near, light)
         worker.execute {
             if (fields++ > 8 * 3600) return@execute
             rows.append(s)

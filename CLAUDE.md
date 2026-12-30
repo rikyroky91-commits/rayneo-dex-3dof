@@ -493,7 +493,9 @@ Idee prese dal confronto con Pocket XR (GPL-3.0) ma **riscritte da zero**: non c
     (`LookAhead.Rise`). Nuovo «Altezza degli schermi» (`Prefs.screenHeight`).
   - **Colori**: non risolto. Sul telefono era attiva «Protezione occhi» (`blue_light_filter=1`), e gli occhiali hanno modalità immagine loro: da provare a spegnerle, l'app non le vede.
   - **Apple Watch: collegato**, 46-50 letture al secondo. Arrivi irregolari (90% entro 65 ms, 1% oltre 460) e la rotazione del polso segue poco lo spostamento della mano visto dalla camera (correlazione 0,36): **niente puntatore dal giroscopio**.
-    L'accelerometro invece sente i pizzichi: scossa mediana 0,078 g contro 0,017. Da tarare con «Prova dei pizzichi» a orologio acceso, dove si sa quando si pizzica davvero.
+    L'accelerometro sente i pizzichi solo a polso fermo (81% sopra il 90° percentile di quando non si pizzica); a braccio in movimento non distingue. Da tarare con «Prova dei pizzichi» a orologio acceso, dove si sa quando si pizzica davvero.
+    **La gravità dell'orologio dice se il braccio è alzato**: asse x sotto -0,3 nel 98% dei momenti con la mano vista, 5% senza (il segno dipende dal polso e dal verso della corona). Idee: niente clic mentre la mano si abbassa, camera a riposo a
+    braccio giù; vale solo per la mano con l'orologio. Corona: mai girata, scala ignota. `bussola.csv` ora ha anche prossimità e luce degli occhiali, per sapere quando sono indossati (nella prova, posati, mani e disegno sono andati avanti per oltre un minuto).
 - **Unito a `main` il 2026-12-29** su richiesta dell'utente: il ramo `salotto-veloce` (dalla 0.1.128). Nel README cosa è provato e cosa no; versione precedente indicata: v0.1.128.
 - **Previsione** (`HandFlow`, chiesta dall'utente: «fare come apple e prevedere da 30 a 90 posizioni»): posizione e velocità stimate, chieste dal disegno a ogni fotogramma e da `HandInput.pump` 90 volte al secondo per dito e rotella, che
   prima arrivavano alle app solo 28 volte al secondo. Nella 0.1.142 si anticipava a metà, ora il 15%. **`Glide` sul puntatore non serviva**: sui movimenti veri (non sulla simulazione) la v0.1.141 aveva gli stessi scatti della
