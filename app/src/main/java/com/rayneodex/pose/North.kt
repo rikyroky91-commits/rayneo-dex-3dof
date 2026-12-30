@@ -181,7 +181,8 @@ class North {
         val after = world(rm, rr, h)
         if (!anchor.isNaN()) anchor = wrap(anchor + atan2(after[1], after[0]) - atan2(before[1], before[0]))
         if (size > 0f) { size += len(after) - len(before); dip += tilt(after) - tilt(before) }
-        val now = info > 0.03 && fit > (if (trusted) 0.5 else 0.75) || trusted && info < 0.12 && fit > 0
+        // con un ferro mai visto serve più movimento: a testa quasi ferma anche assi a specchio sembrano tornare, e poi una girata ampia portava via l'immagine di 20 gradi
+        val now = info > (if (trusted) 0.03 else 0.2) && fit > (if (trusted) 0.5 else 0.75) || trusted && info < 0.12 && fit > 0
         if (now && !trusted) anchor = Float.NaN
         trusted = now
         // nella registrazione vera ci si arriva in 45 s, e da lì alla fine il ferro è cambiato di mezzo µT

@@ -104,4 +104,11 @@ class NorthTest {
         assertTrue("${r.off(90).maxOf { abs(it) }}${r.trace}", r.off(90).maxOf { abs(it) } < 5)
         assertFalse(run(60, 5, { none }, mirror = true, yaw = ::life).pose.north.on)
     }
+
+    /** Assi a specchio e girate ampie: la bussola non deve portare via l'immagine. */
+    @Test
+    fun assiASpecchioNonGiranoNiente() {
+        val r = run(90, 5, { none }, mirror = true) { if (it % 20 < 8) 40 * sin(2 * PI * (it % 20) / 8) else 0.0 }
+        assertTrue("${r.off(15).maxOf { abs(it) }}${r.trace}", r.off(15).maxOf { abs(it) } < 3)
+    }
 }
