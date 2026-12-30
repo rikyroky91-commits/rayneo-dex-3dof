@@ -166,7 +166,7 @@ class HeadPose : PoseSource {
             return
         }
 
-        calib.add(gx, gy, gz, t)?.let { b ->
+        calib.add(gx, gy, gz, t, ax, ay, az)?.let { b ->
             // Errore grande = la taratura interna degli occhiali è cambiata di colpo: si corregge subito.
             val d = Vec3.length(floatArrayOf(b[0] - bias[0], b[1] - bias[1], b[2] - bias[2]))
             val k = if (biasReady && d < 0.01f) 0.3f else 1f
