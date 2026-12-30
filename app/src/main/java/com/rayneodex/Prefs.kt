@@ -128,6 +128,8 @@ object Prefs {
     @Volatile var headAim = true
     /** Con [headAim]: mira la mano e la testa aiuta, invece del contrario. Chiesto dall'utente il 2026-12-29, di serie anche per chi aggiorna. */
     @Volatile var handFirst = true
+    /** Quanto cambia il campo magnetico per ogni grado, imparato dalla bussola degli occhiali (pose/Compass). Non è una scelta di nessuno. */
+    @Volatile var compassUnit = 0f
     /** Col telefono addosso e le mani spente il puntatore va dove si guarda. */
     @Volatile var headPointer = true
     @Volatile var handGain = 1f
@@ -222,6 +224,7 @@ object Prefs {
         handMouse = p.getBoolean("handMouse", handMouse)
         headAim = p.getBoolean("headHand", headAim)
         handFirst = p.getBoolean("handFirst", handFirst)
+        compassUnit = p.getFloat("compassUnit", compassUnit).coerceAtLeast(0f)
         headPointer = p.getBoolean("headPointer", headPointer)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
@@ -289,6 +292,7 @@ object Prefs {
             ?.putBoolean("handMouse", handMouse)
             ?.putBoolean("headHand", headAim)
             ?.putBoolean("handFirst", handFirst)
+            ?.putFloat("compassUnit", compassUnit)
             ?.putBoolean("headPointer", headPointer)
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)

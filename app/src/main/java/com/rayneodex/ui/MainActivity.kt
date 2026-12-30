@@ -54,6 +54,7 @@ import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.Gamepad
 import com.rayneodex.desktop.GlassesAudio
 import com.rayneodex.desktop.HoloDesk
+import com.rayneodex.desktop.LookAhead
 import com.rayneodex.desktop.GameLook
 import com.rayneodex.desktop.InputSender
 import com.rayneodex.desktop.PcControl
@@ -655,8 +656,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             val p = GlassesImu.pose
             if (a != null && GlassesImu.isStreaming()) PoseLog.add(
                 (listOf((SystemClock.elapsedRealtime() / 1000).toFloat()) + a.toList() + p.biasDeg() + p.learnedDeg + GlassesImu.rateHz.toFloat())
-                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters},${p.jumps},${p.drifts}",
+                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters},${p.jumps},${p.drifts},${p.compass.fixes},%.2f".format(java.util.Locale.ROOT, p.compass.unit),
             )
+            val unit = p.compass.unit
+            if (unit > 0f && kotlin.math.abs(unit - Prefs.compassUnit) > 0.1f * unit) { Prefs.compassUnit = unit; Prefs.save() }
             GlassesAudio.poll(this@MainActivity, glasses != null)
             Temps.poll(this@MainActivity)
             Recenter.showNotification(this@MainActivity)
@@ -903,7 +906,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun hands() = chooseSpot()
     override fun cinema() = chooseCinemaApp()
     override fun chooseCinema() = chooseCinemaApp()
-    override fun recenter() { PoseHub.recenter(); Cursor.center() }
+    /** Col mouse aperto si sta già guardando negli occhiali; dalla pagina si guarda il telefono. */
+    override fun recenter() = LookAhead.recenter("telefono", patient = !padOpen) { Cursor.center() }
     /** Dalle Impostazioni si sta guardando il telefono: si lascia il tempo di rialzare la testa. */
     private fun recenterSoon() {
         if (!running) {
@@ -911,7 +915,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             return
         }
         android.widget.Toast.makeText(this, tr("Guarda dritto: ricentro fra 2 secondi", "Look straight ahead: recentering in 2 seconds"), android.widget.Toast.LENGTH_SHORT).show()
-        ui.postDelayed({ if (running) recenter() }, 2000)
+        ui.postDelayed({ if (running) LookAhead.recenter("impostazioni", patient = false) { Cursor.center() } }, 2000)
     }
 
     override fun menu() = HoloDesk.toggle()
@@ -956,7 +960,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         if (worn) steps = Prefs.seatLevel > 0 // acceso apposta con le mani già in uso
         FaceCamera.again()
         if (Prefs.seatLevel > 0 && !FaceCamera.allowed(this)) askCamera() else updateFaceCamera()
-        if (Prefs.seatLevel > 0) PoseHub.recenter()
+        if (Prefs.seatLevel > 0) LookAhead.now()
     }
 
     private fun askCamera() = requestPermissions(arrayOf(android.Manifest.permission.CAMERA), CAMERA_REQUEST)
@@ -972,7 +976,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         }
         handsWanted = false
         openPad(air = false)
-        PoseHub.recenter() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
+        LookAhead.now() // il cerchio da puntare sta al centro: dev'essere dove si guarda adesso
         com.rayneodex.pose.Trace.start(this)
         HandInput.start()
         endPocket()
@@ -1231,7 +1235,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         if (air && joypad == null) { stopHands(); AirMouse.start(this) } else AirMouse.stop()
         updatePhonePoseState()
         // si prende in mano il mouse guardando davanti: lo schermo si mette lì
-        if (opening && black && !cinemaOn) PoseHub.recenter()
+        if (opening && black && !cinemaOn) LookAhead.now()
         padLayer.requestApplyInsets()
         applyPhoneScreenPowerMode()
         if (wantRenderer()) showRenderer()
@@ -1691,6 +1695,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         startImu()
         updateFaceCamera()
         PoseLog.start(this)
+        GlassesImu.pose.compass.run { if (unit == 0f) unit = Prefs.compassUnit; log = PoseLog::compass }
         PcControl.start(this)
         updatePhonePoseState()
         Recenter.showNotification(this)

@@ -120,4 +120,15 @@ class HandFirstTest {
         assertTrue("nessun clic", org.robolectric.shadows.ShadowLog.getLogsForTag("RayNeoDesk").any { "mani: clic" in it.msg })
         assertTrue("$off", off < 1f)
     }
+
+    /** Girandosi la mano va insieme alla testa: il puntatore non deve passare oltre (prova del 2026-12-30). */
+    @Test
+    fun manoETestaInsiemeNonPassanoOltre() {
+        go(0.4f, { 0f })
+        tour("0:0:0,0.6:10:0,600:10:0")
+        go(1.4f, { minOf(it / 0.6f, 1f) * 60f })
+        val at = (Cursor.x - 960) / deg
+        println("testa girata di 10 gradi e mano di 3,5 cm: puntatore a %.1f".format(at))
+        assertTrue("$at", at in 7f..15f)
+    }
 }

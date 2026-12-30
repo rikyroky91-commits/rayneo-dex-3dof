@@ -517,7 +517,8 @@ object HandInput {
         if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
-        if (o.pose.begun) o.touch.aimed(t, o.target)
+        if (o.pose.begun) o.touch.calm(t, o.target)
+        if (o.pose.tapped) context(o)
         if (o.pose.fired != HandPose.Sign.NONE) return gesture(o)
         lastZ = z
         if (z !in 0.08f..1.2f || !o.pose.pointing) {
@@ -717,8 +718,20 @@ object HandInput {
             o.pinching = false
             if (!o.dragged) { m.put(o.homeYaw, o.homePitch); o.openingUntil = t + OPENING_NS }
         } else {
-            val dx = m.yaw - fromYaw
-            val dy = m.pitch - fromPitch
+            var dx = m.yaw - fromYaw
+            var dy = m.pitch - fromPitch
+            // Girandosi, mano e testa vanno insieme e il puntatore passava oltre (testa 6,9 gradi, puntatore 11,7). Finché la testa gira, la mano può avvicinarlo a
+            // dove si guarda ma non portarlo più in là. Sul diario del 2026-12-30: a fine girata a 4,0 gradi dallo sguardo invece di 7,8.
+            PoseHub.angles()?.let { g ->
+                val ax = fromYaw - g[0]
+                val ay = fromPitch - g[1]
+                val away = kotlin.math.hypot(ax, ay)
+                val out = if (away > 0.5f) (dx * ax + dy * ay) / away else 0f
+                if (out > 0f) {
+                    val k = out * o.head.turning * (away / 4f).coerceAtMost(1f) / away
+                    dx -= ax * k; dy -= ay * k
+                }
+            }
             m.put(fromYaw, fromPitch)
             if (t >= o.openingUntil) {
                 o.restYaw += dx; o.restPitch += dy
@@ -867,6 +880,8 @@ object HandInput {
             o.touch.down -> {
                 // raccogliendo tutta la mano le nocche si spostano di più
                 if (o.pose.gathered && o.touch.slop < 90f) o.touch.slop = 90f
+                // e chi sta chiudendo il pugno del menu non trascina: prima di muovere qualcosa si aspetta di capirlo
+                if (o.pose.gathered && headLed) o.touch.settleNs = 380_000_000L
                 val go = o.touch.drag(x, y, t)
                 // appena si muove davvero: il dito si appoggia dov'era il bersaglio e da lì trascina
                 if (o.touch.moved && o.contact < 0 && t - o.pinchedAt < 2_000_000_000L) {
@@ -904,14 +919,22 @@ object HandInput {
                     recalibrate()
                 } else if (!calibrating) HoloDesk.toggle()
             HandPose.Sign.THREE -> if (!calibrating) back()
-            HandPose.Sign.V -> if (!calibrating && !HoloDesk.modal && !Cinema.active && o.screen != null) { // sul video non serve, e una mano rilassata le somiglia: 4 in un minuto
-                // clic destro dove si mirava
-                Cursor.place(o.screen!!, o.target[0], o.target[1])
-                InputSender.hover()
-                InputSender.click(android.view.MotionEvent.BUTTON_SECONDARY)
+            HandPose.Sign.V -> if (!calibrating) {
+                if (HoloDesk.open) HoloDesk.close()
+                com.rayneodex.desktop.LookAhead.recenter("V", patient = false)
             }
             else -> {}
         }
+    }
+
+    /** V breve: clic destro dove si mirava. Sul video non serve, e una mano rilassata le somiglia: 4 in un minuto. */
+    private fun context(o: One) {
+        val screen = o.screen ?: return
+        if (calibrating || HoloDesk.modal || Cinema.active) return
+        Log.i("RayNeoDesk", "mani: V breve, clic destro %.0f,%.0f".format(o.target[0], o.target[1]))
+        Cursor.place(screen, o.target[0], o.target[1])
+        InputSender.hover()
+        InputSender.click(android.view.MotionEvent.BUTTON_SECONDARY)
     }
 
     private var alignedAt = 0L

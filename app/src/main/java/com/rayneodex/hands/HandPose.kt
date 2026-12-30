@@ -27,14 +27,23 @@ class HandPose {
     /** [still] = quanti metri si può spostare la mano senza ricominciare. */
     enum class Sign(val ns: Long, val still: Float) {
         NONE(0, 0f),
-        /** Indice e medio aperti: menu contestuale. */
-        V(450_000_000L, 0.03f),
+        /** Indice e medio aperti. Tenuta così a lungo ricentra la visuale (chiesto dall'utente, 2026-12-30: la teneva 2-4 s aspettandolo); lasciata prima è il
+         * menu contestuale, vedi [tapped]. Nei 13 diari di prima nessuna V involontaria arriva a 1,2 s. */
+        V(1_200_000_000L, 0.03f),
         /** Tre dita: Indietro. */
         THREE(600_000_000L, 0.03f),
         /** Pugno tenuto fermo: Holo Desk; con due mani, riallinea. Era il palmo aperto, cioè la posa di chi sta solo puntando:
          * il menu si apriva da solo e il puntatore si fermava a tratti (2026-12-22). */
         FIST(1_200_000_000L, 0.025f),
     }
+
+    /** V breve appena lasciata: menu contestuale. */
+    var tapped = false
+        private set
+    private var vFrom = 0L
+    private var vLast = 0L
+    /** V vera, non un'occhiata: finché dura, e per un attimo dopo, il pizzico è disarmato. */
+    private var showing = false
 
     private val last = FloatArray(3)
     private var seen = 0
@@ -129,6 +138,7 @@ class HandPose {
      * [x],[y] = dove sta la mano, in metri: un gesto vale solo tenendola ferma, così spostando il puntatore non ne partono. */
     fun update(w: FloatArray, t: Long, x: Float = 0f, y: Float = 0f, steady: Boolean = true, tips: Float = -1f, settled: Boolean = steady) {
         begun = false
+        tapped = false
         val hand = dist(w, 0, 9).coerceAtLeast(0.03f)
         flick = false
         lastFlat[seen % 3] = tips / hand
@@ -136,6 +146,7 @@ class HandPose {
         rawBefore = rawFlat
         rawFlat = if (tips < 0f) -1f else tips / hand
         middle = dist(w, 0, 12) / hand
+        vSign(w, t)
         usual(t)
         pinch(dist(w, 4, 8) / hand, t, steady, settled)
         // chiudendo il pugno pollice e indice si toccano: non è un clic. Chi trascina può invece stringere le altre dita
@@ -173,6 +184,7 @@ class HandPose {
                 if (other++ == 0) otherAt = t
                 if (other < 3 || t - otherAt < 120_000_000L) return
             }
+            if (sign == Sign.V && now != Sign.THREE && !done && vLast - since >= SHORT_V) tapped = true
             sign = now
             since = t
             done = false
@@ -195,7 +207,8 @@ class HandPose {
             atX = x; atY = y
         }
         hold = ((t - since).toFloat() / sign.ns).coerceAtMost(1f)
-        if (hold >= 1f) {
+        // a mano rilassata le punte sono più vicine: la V vera ha il pollice ben lontano (0,77-1,12)
+        if (hold >= 1f && (sign != Sign.V || gap > 0.6f)) {
             done = true
             fired = sign
             if (sign == Sign.FIST) {
@@ -203,6 +216,25 @@ class HandPose {
                 if (pinched) cancel()
             }
         }
+    }
+
+    /**
+     * Lasciando la V il pollice, che era lontanissimo, torna di colpo verso l'indice: per l'immagine è un pizzico. Il 2026-12-30 tutti i clic e i trascinamenti
+     * partiti da soli (7 su 7) venivano dopo una V. Le sue misure non contano nemmeno come apertura solita.
+     */
+    private fun vSign(w: FloatArray, t: Long) {
+        if (!pinched && extended(w, 6, 8) && read(w) == Sign.V) {
+            if (t - vLast > 120_000_000L) vFrom = t
+            vLast = t
+        }
+        val was = showing
+        showing = vLast != 0L && t - vLast < 150_000_000L && vLast - vFrom >= 250_000_000L
+        if (!showing) return
+        if (!was) for (i in flatT.indices) if (flatT[i] >= vFrom) flatT[i] = 0L
+        armed = false
+        openSince = 0L
+        dipAt = 0L
+        curlFrom = 0L
     }
 
     /** Quanto sono lontane di solito le punte nell'immagine: ultimi 0,9 s, senza l'attimo appena passato. */
@@ -215,7 +247,7 @@ class HandPose {
             base = sorted[(n * 7 / 10).coerceAtMost(n - 1)]
             baseAt = t
         } else if (t - baseAt > 3_000_000_000L) base = -1f
-        if (!pinched) { flatT[flats % 64] = t; flatV[flats % 64] = flat; flats++ }
+        if (!pinched && !showing) { flatT[flats % 64] = t; flatV[flats % 64] = flat; flats++ }
     }
 
     /** L'immagine basta a decidere: si sa com'erano le dita, e non erano già una davanti all'altra. */
@@ -260,7 +292,7 @@ class HandPose {
         // chi tiene le dita rilassate non torna mai a 0,46: dopo il primo clic gli altri si perdevano
         if (gap > (tight + 0.2f).coerceIn(0.46f, 0.6f) || (flat > tightFlat + 0.12f && gap > tight + 0.1f)) {
             if (openSince == 0L) openSince = t
-            if (t - openSince >= 100_000_000L) armed = true
+            if (!showing && t - openSince >= 100_000_000L) armed = true
         } else openSince = 0L
         // da dita spalancate basta che crollino: un pizzico vero da 1,39 a 0,48 non veniva preso
         // i punti nello spazio sbagliano in profondità: se nell'immagine le punte sono lontane, non si toccano di sicuro
@@ -425,7 +457,7 @@ class HandPose {
     }
 
     /** Gesto ormai voluto: il puntatore sta fermo. Prima no: con le dita rilassate sembrava che la mano si perdesse. */
-    val waving get() = sign != Sign.NONE && hold > 0.5f
+    val waving get() = sign != Sign.NONE && hold > (if (sign == Sign.V) 0.19f else 0.5f)
 
     private fun middle(v: FloatArray) = maxOf(minOf(v[0], v[1]), minOf(maxOf(v[0], v[1]), v[2]))
 
@@ -441,6 +473,8 @@ class HandPose {
     }
 
     companion object {
+        /** Una V più breve di così è solo un'occhiata. */
+        const val SHORT_V = 450_000_000L
         /** Dita chiuse, comunque ci siano arrivate. */
         const val CLOSE = 0.33f
         /** Pizzico veloce visto solo in parte, rispetto a quanto erano aperte. */

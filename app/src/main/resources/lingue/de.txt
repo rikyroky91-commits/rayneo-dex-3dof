@@ -204,7 +204,7 @@ Pinch	Kneifen
 Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom.	Daumen und Zeigefinger schließen und öffnen = ein Klick. Geschlossen halten und bewegen = ziehen oder scrollen. Mit zwei Händen = zoomen.
 Wrist	Handgelenk
 Hold the pinch and bend only your hand, up or down: the page keeps scrolling while it stays bent. Straighten it to stop.	Halt die Finger geschlossen und knick nur die Hand nach oben oder unten ab: Die Seite scrollt, solange sie abgeknickt bleibt. Zum Anhalten gerade richten.
-Index and middle finger open for half a second = context menu, where you were pointing.	Zeige- und Mittelfinger eine halbe Sekunde gespreizt = Kontextmenü, dort, wohin du gezeigt hast.
+Index and middle finger open for half a second, then released = context menu, where you were pointing. Held for over a second = recenters the view: look straight ahead.	Zeige- und Mittelfinger eine halbe Sekunde gespreizt und dann losgelassen = Kontextmenü, dort, wohin du gezeigt hast. Länger als eine Sekunde gehalten = zentriert die Ansicht neu: Schau geradeaus.
 Three fingers	Drei Finger
 Back.	Zurück.
 Still fist	Ruhige Faust
@@ -326,7 +326,8 @@ Move your hand: the pointer moves like with a mouse and snaps to icons	Beweg die
 Fist: the pointer stays put while you bring your hand back	Faust: Der Zeiger bleibt stehen, während du die Hand zurückführst
 Close and open your fingers: click. Close and move: drags and scrolls	Finger schließen und öffnen: Klick. Schließen und bewegen: zieht und scrollt
 Two pinches: zooms	Zweimal kneifen mit beiden Händen: zoomt
-V sign: context menu	V-Zeichen: Kontextmenü
+Short V sign: context menu	Kurzes V-Zeichen: Kontextmenü
+V sign held still: recenters the view	V-Zeichen ruhig gehalten: zentriert die Ansicht neu
 Three fingers: back	Drei Finger: zurück
 Still fist for just over a second: Holo Desk	Etwas über eine Sekunde ruhige Faust: Holo Desk
 Two still fists: realign the aim	Zwei ruhige Fäuste: richtet neu aus
@@ -507,7 +508,7 @@ Phone in front of you, half a metre away.	Telefon vor dir, einen halben Meter en
 Upright or sideways, both work.	Hoch- oder Querformat, beides geht.
 Raise a hand and move it like a mouse.	Heb eine Hand und beweg sie wie eine Maus.
 index finger = pointer · pinch = touch	Zeigefinger = Zeiger · kneifen = berühren
-V = context menu · three fingers = back	V = Kontextmenü · drei Finger = zurück
+V = context menu, held = recenter · three fingers = back	V = Kontextmenü, gehalten = neu zentrieren · drei Finger = zurück
 still fist = Holo Desk · two fists = realign	ruhige Faust = Holo Desk · zwei Fäuste = neu ausrichten
 tap the phone with 3 fingers = exit	mit 3 Fingern aufs Telefon tippen = beenden
 Move the phone: the pointer follows.	Beweg das Telefon: Der Zeiger folgt.
@@ -753,3 +754,4 @@ Very warm	Sehr warm
 Saturation: 	Sättigung: 
 Tint: 	Farbton: 
 Warmer	Wärmer
+Look straight ahead	Schau geradeaus

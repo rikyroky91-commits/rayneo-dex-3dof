@@ -204,7 +204,7 @@ Pinch	Pellizco
 Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom.	Cierra y abre pulgar e índice = un clic. Mantén cerrado y mueve = arrastrar o desplazar. Con las dos manos = zoom.
 Wrist	Muñeca
 Hold the pinch and bend only your hand, up or down: the page keeps scrolling while it stays bent. Straighten it to stop.	Mantén el pellizco y dobla solo la mano, arriba o abajo: la página se desplaza mientras siga doblada. Enderézala para parar.
-Index and middle finger open for half a second = context menu, where you were pointing.	Índice y corazón abiertos medio segundo = menú contextual, donde apuntabas.
+Index and middle finger open for half a second, then released = context menu, where you were pointing. Held for over a second = recenters the view: look straight ahead.	Índice y corazón abiertos medio segundo y luego soltados = menú contextual, donde apuntabas. Mantenidos más de un segundo = recentra la vista: mira al frente.
 Three fingers	Tres dedos
 Back.	Atrás.
 Still fist	Puño quieto
@@ -326,7 +326,8 @@ Move your hand: the pointer moves like with a mouse and snaps to icons	Mueve la 
 Fist: the pointer stays put while you bring your hand back	Puño: el puntero se queda quieto mientras recolocas la mano
 Close and open your fingers: click. Close and move: drags and scrolls	Cierra y abre los dedos: clic. Cierra y mueve: arrastra y desplaza
 Two pinches: zooms	Dos pellizcos: zoom
-V sign: context menu	V con índice y corazón: menú contextual
+Short V sign: context menu	V breve con índice y corazón: menú contextual
+V sign held still: recenters the view	V mantenida quieta: recentra la vista
 Three fingers: back	Tres dedos: atrás
 Still fist for just over a second: Holo Desk	Puño quieto algo más de un segundo: Holo Desk
 Two still fists: realign the aim	Dos puños quietos: realinea la puntería
@@ -507,7 +508,7 @@ Phone in front of you, half a metre away.	Teléfono frente a ti, a medio metro.
 Upright or sideways, both work.	En vertical u horizontal, da igual.
 Raise a hand and move it like a mouse.	Levanta una mano y muévela como un ratón.
 index finger = pointer · pinch = touch	índice = puntero · pellizco = toque
-V = context menu · three fingers = back	V = menú contextual · tres dedos = atrás
+V = context menu, held = recenter · three fingers = back	V = menú contextual, mantenida = recentrar · tres dedos = atrás
 still fist = Holo Desk · two fists = realign	puño quieto = Holo Desk · dos puños = realinear
 tap the phone with 3 fingers = exit	toque con 3 dedos en el teléfono = salir
 Move the phone: the pointer follows.	Mueve el teléfono: el puntero lo sigue.
@@ -753,3 +754,4 @@ Very warm	Muy cálido
 Saturation: 	Saturación: 
 Tint: 	Tono: 
 Warmer	Más cálido
+Look straight ahead	Mira al frente

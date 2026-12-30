@@ -356,7 +356,32 @@ class HandsTest {
         val h = HandPose()
         val a = held(h, fingers(0, 1), 1, 8)
         h.update(fingers(0), 300_000_000L)
-        assertEquals(listOf(HandPose.Sign.V), a + held(h, fingers(0, 1), 333_000_000L, 8))
+        assertEquals(listOf(HandPose.Sign.V), a + held(h, fingers(0, 1), 333_000_000L, 40))
+    }
+
+    /** Il 2026-12-30 la V era tenuta 1,3-4,2 s aspettando il ricentro, e lasciandola partivano clic e trascinamenti. */
+    @Test
+    fun laVBreveETenutaELasciataNonPizzicano() {
+        fun play(vFrames: Int): Triple<Boolean, Boolean, Boolean> {
+            val h = HandPose()
+            var t = 1L; var tapped = false; var pinched = false; var recentered = false
+            fun go(w: FloatArray, tips: Float, frames: Int) = repeat(frames) {
+                h.update(w, t, tips = tips); t += 20_000_000L
+                tapped = tapped || h.tapped; pinched = pinched || h.pinched || h.flick; recentered = recentered || h.fired == HandPose.Sign.V
+            }
+            go(hand(.05f), .05f, 60)
+            go(fingers(0, 1), .11f, vFrames)
+            // il pollice torna di colpo vicino all'indice
+            go(hand(.02f), .015f, 6)
+            go(hand(.045f), .04f, 20)
+            assertFalse("pizzico falso dopo $vFrames immagini di V", pinched)
+            go(hand(.01f), .006f, 8)
+            assertTrue("poi si pizzica come sempre", pinched)
+            return Triple(tapped, recentered, pinched)
+        }
+        assertEquals(Triple(true, false, true), play(35))
+        assertEquals(Triple(false, true, true), play(100))
+        assertEquals("un'occhiata non vale", Triple(false, false, true), play(16))
     }
 
     /** Assi del telefono nel mondo (avanti = +Y, su = +Z): schermo verso [out], lato alto girato di [roll] gradi in senso orario. */

@@ -204,7 +204,7 @@ Pinch	Pincement
 Close and open thumb and index = a click. Keep closed and move = drag or scroll. With two hands = zoom.	Fermez et ouvrez pouce et index = un clic. Gardez fermé et bougez = glisser ou défiler. À deux mains = zoom.
 Wrist	Poignet
 Hold the pinch and bend only your hand, up or down: the page keeps scrolling while it stays bent. Straighten it to stop.	Gardez le pincement et pliez seulement la main, vers le haut ou le bas : la page défile tant qu'elle reste pliée. Redressez-la pour arrêter.
-Index and middle finger open for half a second = context menu, where you were pointing.	Index et majeur écartés une demi-seconde = menu contextuel, là où vous pointiez.
+Index and middle finger open for half a second, then released = context menu, where you were pointing. Held for over a second = recenters the view: look straight ahead.	Index et majeur écartés une demi-seconde puis relâchés = menu contextuel, là où vous pointiez. Tenus plus d'une seconde = recentre la vue : regardez droit devant vous.
 Three fingers	Trois doigts
 Back.	Retour.
 Still fist	Poing immobile
@@ -326,7 +326,8 @@ Move your hand: the pointer moves like with a mouse and snaps to icons	Bougez la
 Fist: the pointer stays put while you bring your hand back	Poing : le pointeur reste en place pendant que vous ramenez la main
 Close and open your fingers: click. Close and move: drags and scrolls	Fermez et ouvrez les doigts : clic. Fermez et bougez : glisse et défile
 Two pinches: zooms	Deux pincements : zoom
-V sign: context menu	V avec deux doigts : menu contextuel
+Short V sign: context menu	V bref avec deux doigts : menu contextuel
+V sign held still: recenters the view	V tenu immobile : recentre la vue
 Three fingers: back	Trois doigts : retour
 Still fist for just over a second: Holo Desk	Poing immobile un peu plus d'une seconde : Holo Desk
 Two still fists: realign the aim	Deux poings immobiles : réaligne la visée
@@ -507,7 +508,7 @@ Phone in front of you, half a metre away.	Téléphone devant vous, à un demi-m�
 Upright or sideways, both work.	Vertical ou horizontal, peu importe.
 Raise a hand and move it like a mouse.	Levez une main et bougez-la comme une souris.
 index finger = pointer · pinch = touch	index = pointeur · pincement = toucher
-V = context menu · three fingers = back	V = menu contextuel · trois doigts = retour
+V = context menu, held = recenter · three fingers = back	V = menu contextuel, tenu = recentrer · trois doigts = retour
 still fist = Holo Desk · two fists = realign	poing immobile = Holo Desk · deux poings = réaligner
 tap the phone with 3 fingers = exit	toucher le téléphone à 3 doigts = quitter
 Move the phone: the pointer follows.	Bougez le téléphone : le pointeur suit.
@@ -753,3 +754,4 @@ Very warm	Très chaude
 Saturation: 	Saturation : 
 Tint: 	Teinte : 
 Warmer	Plus chaude
+Look straight ahead	Regardez droit devant vous

@@ -16,6 +16,7 @@ class BiasCheck {
     private var from = 0L
     /** Da quanto l'inclinazione di partenza è buona, secondi: prima il confronto premierebbe chi per caso va verso quella giusta. */
     private var ready = 0f
+    private var since = 0L
 
     /** L'altro valore possibile meno quello in uso, rad/s; null = nessuno. */
     fun gap(bias: FloatArray): FloatArray? = alt?.let { a -> FloatArray(3) { a[it] - bias[it] } }
@@ -23,8 +24,9 @@ class BiasCheck {
     fun reset() { alt = null; score = 0f }
 
     /** Un errore grande è stato corretto: prima il bias era [before]. */
-    fun jumped(before: FloatArray) {
+    fun jumped(before: FloatArray, t: Long = 0L) {
         alt = before.copyOf()
+        since = t
         ready = 0f
         score = 0f
     }
@@ -38,6 +40,10 @@ class BiasCheck {
      */
     fun add(gx: Float, gy: Float, gz: Float, ax: Float, ay: Float, az: Float, dt: Float, t: Long, main: OrientationFilter, bias: FloatArray): Float {
         val a = alt ?: return 0f
+        if (since == 0L) since = t
+        // il salto rientra in una ventina di secondi. Tenendo il valore vecchio per sempre, due minuti e mezzo dopo la gravità di una testa che si muoveva l'ha fatto
+        // rimettere per sbaglio: 16 gradi di scatto e 11 secondi di deriva (2026-12-30)
+        if (t - since > KEEP_NS) { alt = null; return 0f }
         if (ready < WARM_S) {
             ready = if (main.settling) 0f else ready + dt
             other.q.set(main.q)
@@ -57,6 +63,7 @@ class BiasCheck {
         // l'inclinazione buona è quella dell'altro
         main.q.set(leveled(main.q, other))
         ready = 0f
+        since = t
         return ((t - from) / 1e9f + LATE_S).coerceAtMost(15f)
     }
 
@@ -83,6 +90,7 @@ class BiasCheck {
         const val DEG2 = 3282.8f // da radianti al quadrato a gradi al quadrato
         const val MIN_FLAT_DEG = 0.4f
         const val WARM_S = 2.5f
+        const val KEEP_NS = 45_000_000_000L
         /** Gradi al quadrato per secondo: circa 3 s con l'errore del 2026-12-29. */
         const val ENOUGH = 12f
         /** L'inclinazione ci mette un po' a scostarsi. */

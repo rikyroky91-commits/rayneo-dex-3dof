@@ -94,9 +94,11 @@ class HeadAim {
             held = false
             smooth.reset()
             smooth.add(gazeYaw, gazePitch, 0f)
+            turning = 0f
         } else {
             smooth.add(gazeYaw, gazePitch, dt)
             val part = ((smooth.speed - QUIET) / (TURNING - QUIET)).coerceIn(0f, 1f)
+            turning = part
             val dx = (smooth.x - lastYaw) * part
             val dy = (smooth.y - lastPitch) * part
             val k = exp(-hypot(dx, dy) / GATHER)
@@ -106,6 +108,10 @@ class HeadAim {
         lastYaw = smooth.x
         lastPitch = smooth.y
     }
+
+    /** Quanto la testa sta girando davvero, 0..1: in [assist] il puntatore le va dietro di tanto. */
+    var turning = 0f
+        private set
 
     /** Gradi al secondo della testa. */
     val speed get() = smooth.speed

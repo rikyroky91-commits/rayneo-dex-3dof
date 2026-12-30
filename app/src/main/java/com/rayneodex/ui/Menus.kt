@@ -10,6 +10,7 @@ import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
 import com.rayneodex.desktop.HoloDesk
+import com.rayneodex.desktop.LookAhead
 import com.rayneodex.desktop.HoloDesk.Tile
 import com.rayneodex.desktop.Slide
 import com.rayneodex.desktop.PcControl
@@ -97,7 +98,8 @@ class Menus(private val host: MenuHost) {
         tr("Pugno: il puntatore resta fermo mentre riporti la mano al centro", "Fist: the pointer stays put while you bring your hand back"),
         tr("Chiudi e riapri le dita: clic. Chiudi e muovi: trascina e scorre", "Close and open your fingers: click. Close and move: drags and scrolls"),
         tr("Due pizzichi: ingrandisce", "Two pinches: zooms"),
-        tr("V con indice e medio: menu contestuale", "V sign: context menu"),
+        tr("V con indice e medio, breve: menu contestuale", "Short V sign: context menu"),
+        tr("V tenuta ferma: ricentra la visuale", "V sign held still: recenters the view"),
         tr("Tre dita: indietro", "Three fingers: back"),
         tr("Pugno fermo per poco più di un secondo: Holo Desk", "Still fist for just over a second: Holo Desk"),
         tr("Due pugni fermi: riallinea la mira", "Two still fists: realign the aim"),
@@ -319,7 +321,7 @@ class Menus(private val host: MenuHost) {
     fun dockStart(): List<Tile> = listOf(
         key(R.drawable.ic_home, "Home", KeyEvent.KEYCODE_HOME),
         key(R.drawable.ic_back, tr("Indietro", "Back"), KeyEvent.KEYCODE_BACK),
-        Tile(R.drawable.ic_target, { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
+        Tile(R.drawable.ic_target, { tr("Ricentra", "Recenter") }, close = true) { LookAhead.recenter("menu") },
     )
     fun dockEnd(): List<Tile> = listOf(
         Tile(R.drawable.ic_power, { tr("Ferma", "Stop") }, close = true, sure = true) { host.stopDesktop() },
@@ -346,7 +348,7 @@ class Menus(private val host: MenuHost) {
                 Tile(R.drawable.ic_close, { tr("Esci dal Cinema", "Leave Cinema") }, close = true) { host.leaveCinema() },
             )),
             HoloDesk.Page(tr("Vista", "View"), R.drawable.ic_screen, listOf(
-                Tile(R.drawable.ic_target, { tr("Ricentra", "Recenter") }, close = true) { PoseHub.recenter() },
+                Tile(R.drawable.ic_target, { tr("Ricentra", "Recenter") }, close = true) { LookAhead.recenter("menu") },
                 Tile(R.drawable.ic_head, { if (Prefs.cinema3dof) tr("Fermo nello spazio", "Fixed in space") else tr("Segue la testa", "Follows your head") }, { Prefs.cinema3dof }) { host.cinema3dof(!Prefs.cinema3dof) },
                 Tile(R.drawable.ic_glow, { tr("Ambiente: ", "Room: ") + lower(room[Prefs.ambient]) }, { Prefs.ambient > 0 }) { Prefs.ambient = (Prefs.ambient + 1) % room.size; Prefs.save(); host.roomChanged() },
                 lightTile(),

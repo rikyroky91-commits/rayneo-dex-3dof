@@ -18,9 +18,9 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
     private var nearX = 0f
     private var nearY = 0f
     private var near = false
-    private val ht = LongArray(96)
-    private val hx = FloatArray(96)
-    private val hy = FloatArray(96)
+    private val ht = LongArray(160)
+    private val hx = FloatArray(160)
+    private val hy = FloatArray(160)
     private var n = 0
     private var startX = 0f
     private var startY = 0f
@@ -50,6 +50,26 @@ class PinchTouch(slop: Float = 14f, private val backNs: Long = 110_000_000L) {
         val i = before(t)
         out[0] = if (i < 0) x else hx[i]
         out[1] = if (i < 0) y else hy[i]
+    }
+
+    /** Dove il puntatore era fermo prima di [t]: aprendo le dita a V la mano si sposta anche di 15 gradi, e il clic destro andava altrove (2026-12-30). */
+    fun calm(t: Long, out: FloatArray) {
+        aimed(t, out)
+        val k = minOf(n, ht.size)
+        for (back in 0 until k) {
+            val i = (n - 1 - back) % ht.size
+            if (t - ht[i] < backNs) continue
+            if (t - ht[i] > 900_000_000L) return
+            var x0 = hx[i]; var x1 = x0; var y0 = hy[i]; var y1 = y0
+            var span = 0L
+            for (b in back until k) {
+                val j = (n - 1 - b) % ht.size
+                if (ht[i] - ht[j] > 150_000_000L) break
+                span = ht[i] - ht[j]
+                x0 = minOf(x0, hx[j]); x1 = maxOf(x1, hx[j]); y0 = minOf(y0, hy[j]); y1 = maxOf(y1, hy[j])
+            }
+            if (span >= 90_000_000L && hypot(x1 - x0, y1 - y0) < 30f) { out[0] = hx[i]; out[1] = hy[i]; return }
+        }
     }
 
     private fun before(t: Long): Int {

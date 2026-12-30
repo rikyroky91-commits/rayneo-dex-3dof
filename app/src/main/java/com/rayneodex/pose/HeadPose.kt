@@ -51,6 +51,11 @@ class HeadPose : PoseSource {
     private val check = BiasCheck()
     private val hold = StillHold()
     private val drift = YawDrift()
+    /** Dice se la testa gira davvero ([Compass]); senza i suoi dati tutto funziona come prima. */
+    val compass = Compass()
+    private val field = FloatArray(3)
+    @Volatile private var fieldOk = false
+    private val up = FloatArray(3)
     /** Gradi già scivolati da restituire all'imbardata, piano. */
     private var owed = 0f
     /** Dopo quanti secondi si è capito che un salto era rientrato, l'ultima volta. */
@@ -86,6 +91,13 @@ class HeadPose : PoseSource {
         recenterRequested = true
     }
 
+    /** Campo magnetico, negli assi della sua bussola e in unità qualsiasi. Va detto prima di [onSample]. */
+    fun onField(x: Float, y: Float, z: Float) {
+        if (!x.isFinite() || !y.isFinite() || !z.isFinite() || (x == 0f && y == 0f && z == 0f)) return
+        field[0] = x; field[1] = y; field[2] = z
+        fieldOk = true
+    }
+
     fun recalibrate() {
         recalibrateRequested = true
     }
@@ -110,6 +122,7 @@ class HeadPose : PoseSource {
             check.reset()
             hold.reset()
             drift.reset()
+            compass.reset()
             owed = 0f
             ahead.reset()
             biasReady = false
@@ -145,7 +158,7 @@ class HeadPose : PoseSource {
             if (d > 0.01f) check.reset()
         }
 
-        if (dt > 0.1f) { filter.settle(); check.settle(); drift.reset() } // persi dei movimenti: l'inclinazione si riprende dalla gravità
+        if (dt > 0.1f) { filter.settle(); check.settle(); drift.reset(); compass.reset() } // persi dei movimenti: l'inclinazione si riprende dalla gravità
         val wx = gx - bias[0]
         val wy = gy - bias[1]
         val wz = gz - bias[2]
@@ -160,16 +173,17 @@ class HeadPose : PoseSource {
         }
         if (dt <= 0f || dt > 0.1f) return
         worn.add(wx, wy, wz, ax, ay, az, t, filter.tiltError, filter.tiltValid, filter.kp, check.gap(bias))?.let { c ->
+            if (c.seenSec > 0f && compass.turning(t)) return@let // la bussola dice che ci si sta girando davvero
             val before = bias.copyOf()
             for (i in 0..2) bias[i] += c.error[i]
             // Un errore grande l'aveva assorbito l'inclinazione; per i ritocchi lenti basta la correzione normale.
             if (c.seenSec > 0f) {
                 jumps++
-                check.jumped(before)
+                check.jumped(before, t)
                 filter.settle()
                 // Lo schermo è già scivolato di lato mentre lo si misurava: quel pezzo si restituisce.
                 val sec = minOf(c.seenSec, (t - centeredT) / 1e9f)
-                filter.turnBack(c.error, sec)
+                giveBack(c.error, sec)
             }
         }
         filter.update(wx, wy, wz, ax, ay, az, dt)
@@ -179,8 +193,9 @@ class HeadPose : PoseSource {
             jumps++
             worn.forget()
             returnedS = wrong
-            filter.turnBack(FloatArray(3) { bias[it] - used[it] }, minOf(wrong, (t - centeredT) / 1e9f))
+            giveBack(FloatArray(3) { bias[it] - used[it] }, minOf(wrong, (t - centeredT) / 1e9f))
         }
+        askCompass(wx, wy, wz, ax, ay, az, t)
         val around = Math.toDegrees(filter.aroundUp(wx, wy, wz).toDouble()).toFloat()
         stopDrift(around, wx, wy, wz, dt, t)
         val back = hold.add(
@@ -225,12 +240,29 @@ class HeadPose : PoseSource {
         }
     }
 
+    /** Restituisce quanto l'errore [e] (rad/s) ha fatto scivolare l'imbardata in [sec] secondi, ma piano: tutto in un colpo era uno scatto di 5-16 gradi (2026-12-30). */
+    private fun giveBack(e: FloatArray, sec: Float) {
+        owed -= Math.toDegrees(filter.aroundUp(e[0], e[1], e[2]).toDouble()).toFloat() * sec
+    }
+
+    private fun askCompass(wx: Float, wy: Float, wz: Float, ax: Float, ay: Float, az: Float, t: Long) {
+        if (!fieldOk) return
+        filter.q.toMatrix(mr)
+        up[0] = mr[6]; up[1] = mr[7]; up[2] = mr[8]
+        val deg = Math.toDegrees(1.0).toFloat()
+        val e = compass.add(t, floatArrayOf(wx * deg, wy * deg, wz * deg), field, floatArrayOf(ax, ay, az), up) ?: return
+        for (i in 0..2) { e[i] /= deg; bias[i] += e[i] }
+        giveBack(e, minOf(Compass.SEEN_S, (t - centeredT) / 1e9f))
+        // chi stava misurando l'errore di prima ricomincia
+        worn.forget(); check.reset(); drift.reset(); hold.reset()
+    }
+
     /** Rotazione regolare solo attorno alla verticale: è il giroscopio, vedi [YawDrift]. */
     private fun stopDrift(around: Float, wx: Float, wy: Float, wz: Float, dt: Float, t: Long) {
         filter.q.toMatrix(mr)
         val deg = Math.toDegrees(1.0).toFloat()
         val e = drift.add(around, wx * deg - around * mr[6], wy * deg - around * mr[7], wz * deg - around * mr[8], dt)
-        if (e != 0f) {
+        if (e != 0f && !compass.turning(t)) {
             for (i in 0..2) bias[i] += e / deg * mr[6 + i]
             owed -= e * minOf(YawDrift.SEEN_S, (t - centeredT) / 1e9f)
             drifts++

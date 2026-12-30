@@ -169,7 +169,7 @@ object PcControl {
             when (a) {
                 PcAct.NEARER -> { Prefs.zoomAll(1.15f); Prefs.save() }
                 PcAct.FARTHER -> { Prefs.zoomAll(1 / 1.15f); Prefs.save() }
-                PcAct.RECENTER -> PoseHub.recenter()
+                PcAct.RECENTER -> LookAhead.recenter("tastiera", patient = false)
                 PcAct.BACK -> Typing.key(KeyEvent.KEYCODE_BACK)
                 PcAct.MENU -> if (HoloDesk.open) HoloDesk.close() else HoloDesk.show()
                 PcAct.LOUDER, PcAct.QUIETER, PcAct.PLAY -> onAct?.invoke(a)

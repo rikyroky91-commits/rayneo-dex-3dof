@@ -203,7 +203,7 @@ class PadView(
                 tr("Alza una mano e muovila come un mouse.", "Raise a hand and move it like a mouse."),
                 "",
                 tr("indice = puntatore · pizzico = tocco", "index finger = pointer · pinch = touch"),
-                tr("V = menu contestuale · tre dita = indietro", "V = context menu · three fingers = back"),
+                tr("V = menu contestuale, tenuta = ricentra · tre dita = indietro", "V = context menu, held = recenter · three fingers = back"),
                 tr("pugno fermo = Holo Desk · due pugni = riallinea", "still fist = Holo Desk · two fists = realign"),
                 "",
                 tr("tocco con 3 dita sul telefono = esci", "tap the phone with 3 fingers = exit"),

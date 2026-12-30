@@ -17,6 +17,7 @@ import com.rayneodex.R
 import com.rayneodex.Temps
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
+import com.rayneodex.desktop.LookAhead
 import com.rayneodex.desktop.Place
 import com.rayneodex.pose.PoseHub
 
@@ -30,9 +31,7 @@ object Recenter {
     private var shown: String? = null
 
     fun now(from: String) {
-        Log.i("RayNeoDesk", "ricentro da $from")
-        PoseHub.recenter()
-        Cursor.center()
+        LookAhead.recenter(from) { Cursor.center() }
     }
 
     private val added get() = Place.parse(Prefs.extras)

@@ -352,7 +352,7 @@ object HoloDesk {
     internal fun showPage(i: Int) { page = i }
 
     /** Avviso in basso, dove si sta guardando; null = toglilo. Con un menu aperto o l'allineamento delle mani si aspetta. */
-    fun note(text: String?) {
+    fun note(text: String?, down: Float = NOTE_DOWN) {
         if (text == null) return if (soft) hint(null) else Unit
         if (!visible || open || blocking) return
         val gaze = if (flat != null) null else PoseHub.angles()
@@ -362,7 +362,7 @@ object HoloDesk {
         soft = true
         message = text
         yaw = to
-        noteTilt = ((gaze?.get(1) ?: 0f) - NOTE_DOWN).coerceIn(-40f, 20f)
+        noteTilt = ((gaze?.get(1) ?: 0f) - down).coerceIn(-40f, 20f)
         EyePosition.last(from)
         redraw()
     }

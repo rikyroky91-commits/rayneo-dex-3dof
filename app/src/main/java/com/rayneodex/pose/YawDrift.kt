@@ -58,7 +58,8 @@ class YawDrift {
         private const val BLOCK_S = 0.25f
         private const val BLOCKS = 8
         private const val PROOFS = 3
-        private const val MIN = 0.5f
+        // era 0,5: a 0,64 ha corretto un errore che non c'era (2026-12-30), e sotto 0,7 a testa ferma ci pensa già [StillHold]
+        private const val MIN = 0.7f
         private const val MAX = 5f
         private const val FLAT = 2.5f
         private const val ASIDE = 0.6f
