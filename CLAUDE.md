@@ -768,4 +768,4 @@ Chiesto dall'utente: «vorrei poter entrare nei siti XR come se fosse un visore�
 - `ui/XrActivity` = browser in una finestra del desktop; `vr/WebXr` = testa e comandi per la pagina; `SpatialRenderer.drawSite` stende l'immagine attorno a chi guarda (due affiancate se gli occhiali sono in 3D).
 - La pagina scrive il numero del fotogramma in un quadratino nell'angolo (`_stamp`): `XrLog` ne ricava il ritardo e l'immagine si raddrizza sulla testa di adesso. Solo rotazione.
 - Mano o sguardo puntano; pizzico, clic o A = grilletto, pugno o R1 = presa. Fuori: tre dita, B, Indietro. Non ci sono: mani articolate (`hand-tracking`), hit-test, layers, confini della stanza: un sito che li *pretende* riceve un rifiuto.
-- Provato: lo script con three.js nel browser del PC (ingresso, due viste, clic, uscita). **Non provato**: sul telefono e negli occhiali; fluidità, ritardo e siti veri sono da vedere.
+- Provato: lo script con three.js e A-Frame nel browser del PC (ingresso, due viste, clic, uscita). A-Frame punta con l'impugnatura, non col raggio: vedi `gripFor`. **Non provato**: sul telefono e negli occhiali; fluidità, ritardo e siti veri sono da vedere.

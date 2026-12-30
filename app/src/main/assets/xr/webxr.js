@@ -49,6 +49,15 @@
     const sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b);
     return compose(ca * sb, sa * cb, -sa * sb, ca * cb, px, py, pz);
   }
+  /**
+   * L'impugnatura rispetto al raggio. Un controller vero punta più in basso di come lo si tiene, e A-Frame lo dà per scontato: disegna il raggio da qui
+   * con questi due numeri (destra; a sinistra specchiati). Con l'impugnatura girata di altrettanto, il suo raggio cade sul mirino.
+   */
+  function gripFor(side) {
+    const g = inv(towards(-0.12395 * side, -0.5944, -0.79456, 0, 0, 0)), o = [-0.0065 * side, -0.0186, -0.05];
+    for (let r = 0; r < 3; r++) g[12 + r] = -(g[r] * o[0] + g[4 + r] * o[1] + g[8 + r] * o[2]);
+    return g;
+  }
   const fail = (name, text) => new DOMException(text, name);
 
   // ------------------------------------------------------------------ classi della specifica
@@ -123,9 +132,11 @@
     constructor(hand) {
       this.handedness = hand;
       this.targetRayMode = 'tracked-pointer';
-      this.profiles = ['generic-trigger-squeeze-thumbstick', 'generic-trigger-squeeze'];
+      // stessi tasti dei controller più diffusi: A-Frame non riconosce quelli solo «generic» se arrivano a sessione aperta
+      this.profiles = ['oculus-touch-v3', 'oculus-touch', 'generic-trigger-squeeze-thumbstick', 'generic-trigger-squeeze'];
       this.targetRaySpace = new XRSpace(() => this._m);
-      this.gripSpace = new XRSpace(() => this._m);
+      const grip = gripFor(hand === 'left' ? -1 : 1);
+      this.gripSpace = new XRSpace(() => mul(this._m, grip));
       this.skipRendering = false;
       this.gamepad = { id: '', index: -1, connected: true, mapping: 'xr-standard', timestamp: 0, axes: [0, 0, 0, 0], hapticActuators: [], vibrationActuator: null,
         buttons: Array.from({ length: 6 }, () => ({ pressed: false, touched: false, value: 0 })) };
