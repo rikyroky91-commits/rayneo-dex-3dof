@@ -28,7 +28,7 @@ class HandPose {
     enum class Sign(val ns: Long, val still: Float) {
         NONE(0, 0f),
         /** Indice e medio aperti. Tenuta così a lungo ricentra la visuale (chiesto dall'utente, 2026-12-30: la teneva 2-4 s aspettandolo); lasciata prima è il
-         * menu contestuale, vedi [tapped]. Nei 13 diari di prima nessuna V involontaria arriva a 1,2 s. */
+         * menu contestuale, vedi [tapped]. Nei 12 diari di prima nessuna V involontaria arriva a 1,2 s. */
         V(1_200_000_000L, 0.03f),
         /** Tre dita: Indietro. */
         THREE(600_000_000L, 0.03f),

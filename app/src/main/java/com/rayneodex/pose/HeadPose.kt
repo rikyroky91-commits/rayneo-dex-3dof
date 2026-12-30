@@ -152,6 +152,8 @@ class HeadPose : PoseSource {
         calib.add(gx, gy, gz, t)?.let { b ->
             // Errore grande = la taratura interna degli occhiali è cambiata di colpo: si corregge subito.
             val d = Vec3.length(floatArrayOf(b[0] - bias[0], b[1] - bias[1], b[2] - bias[2]))
+            // una girata lenta e regolarissima somiglia a occhiali appoggiati: la bussola dice di no
+            if (d > 0.01f && compass.turning(t, 1f)) return@let
             val k = if (biasReady && d < 0.01f) 0.3f else 1f
             for (i in 0..2) bias[i] += k * (b[i] - bias[i])
             biasReady = true

@@ -74,7 +74,7 @@ class CompassTest {
             println("seme $seed: girata lenta, scarto %.1f, correzioni ${r.pose.compass.fixes} e ${r.pose.drifts}".format(r.off(18).last()))
             assertEquals("bussola, seme $seed", 0, r.pose.compass.fixes)
             assertEquals("deriva, seme $seed", 0, r.pose.drifts)
-            assertTrue("${r.off(18).last()}", abs(r.off(18).last()) < 1.5)
+            assertTrue("seme $seed: ${r.off(18).last()}, salti ${r.pose.jumps}, errore creduto ${r.pose.biasDeg()}", abs(r.off(18).last()) < 1.5)
         }
     }
 }
