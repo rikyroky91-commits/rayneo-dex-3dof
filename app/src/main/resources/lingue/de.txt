@@ -755,3 +755,11 @@ Saturation: 	Sättigung:
 Tint: 	Farbton: 
 Warmer	Wärmer
 Look straight ahead	Schau geradeaus
+Apple Watch on your wrist	Apple Watch am Handgelenk
+Experimental: for now it records your wrist movements along with your hand's, it doesn't move the pointer yet. You need the TDInput app on your iPhone and watch, on the same Wi-Fi: enter the address below in it. Your heart rate is not read.	Experimentell: Zeichnet vorerst nur die Bewegungen des Handgelenks zusammen mit denen der Hand auf, der Zeiger bewegt sich noch nicht. Du brauchst die App TDInput auf iPhone und Uhr im selben WLAN: Trag dort die Adresse unten ein. Der Puls wird nicht gelesen.
+Watch connection	Verbindung zur Uhr
+Address: %s, port %s	Adresse: %s, Port %s
+The phone isn't on Wi-Fi	Das Telefon ist nicht im WLAN
+I can't listen: turn it off and on again	Empfang nicht möglich: aus- und wieder einschalten
+Watch connected, %s readings per second	Uhr verbunden, %s Messwerte pro Sekunde
+Waiting for the watch	Warte auf die Uhr

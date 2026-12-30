@@ -16,6 +16,7 @@ import com.rayneodex.desktop.Slide
 import com.rayneodex.desktop.PcControl
 import com.rayneodex.desktop.Place
 import com.rayneodex.hands.HandInput
+import com.rayneodex.hands.WatchLink
 import com.rayneodex.render.HdrVeil
 import com.rayneodex.pose.FaceCamera
 import com.rayneodex.pose.PocketSense
@@ -49,6 +50,7 @@ interface MenuHost {
     /** Il telefono fa da joypad. */
     fun joypad() {}
     fun spotChanged()
+    fun watchChanged() {}
     fun leaveCinema()
     fun cinema3dof(on: Boolean)
     fun chooseCinema()
@@ -191,6 +193,8 @@ class Menus(private val host: MenuHost) {
             Item.Toggle(tr("Mostra le mani", "Show your hands"), tr("Disegna negli occhiali la sagoma della mano attorno al puntatore: vedi le dita chiudersi. Nel Cinema non compare.", "Draws the outline of your hand around the pointer in the glasses, so you see your fingers close. Not shown in Cinema."), get = { Prefs.showHands }) { Prefs.showHands = it },
             Item.Toggle(tr("Scorri piegando il polso", "Scroll by bending your wrist"), tr("Tieni chiusi pollice e indice e piega la mano in su o in giù: la pagina scorre finché resti piegato. Per trascinare muovi tutta la mano.", "Keep thumb and index closed and bend your hand up or down: the page scrolls while it stays bent. To drag, move your whole hand."), get = { Prefs.wristScroll }) { Prefs.wristScroll = it },
             Item.Slide(tr("Velocità dello scorrimento col polso", "Wrist scroll speed"), tr("Più alta: basta piegare meno.", "Higher: a smaller bend is enough."), min = 0.4f, max = 2.5f, normal = 1f, show = { "×%.1f".format(it) }, curve = true, get = { Prefs.wristSpeed }) { Prefs.wristSpeed = it },
+            Item.Toggle(tr("Apple Watch al polso", "Apple Watch on your wrist"), tr("In prova: per ora registra i movimenti del polso insieme a quelli della mano, non muove ancora il puntatore. Serve l'app TDInput su iPhone e orologio, sullo stesso Wi-Fi: scrivici l'indirizzo qui sotto. Il battito non viene letto.", "Experimental: for now it records your wrist movements along with your hand's, it doesn't move the pointer yet. You need the TDInput app on your iPhone and watch, on the same Wi-Fi: enter the address below in it. Your heart rate is not read."), get = { Prefs.watchMotion }) { Prefs.watchMotion = it; host.watchChanged() },
+            Item.Live(tr("Collegamento con l'orologio", "Watch connection")) { WatchLink.words() },
             Item.Act(tr("Prova dei pizzichi", "Pinch test"), tr("Un minuto e mezzo a voce, anche senza occhiali: ti dice quando pizzicare e conta quanti ne prende. Intanto sul desktop non si clicca niente.", "A minute and a half by voice, even without glasses: it tells you when to pinch and counts how many it catches. Meanwhile nothing gets clicked on the desktop."), { tr("Comincia", "Start") }) { host.pinchDrill() },
             Item.Live(tr("Ultima prova dei pizzichi", "Last pinch test")) { DrillCoach.words(DrillCoach.last) },
             Item.Live(tr("I gesti", "The gestures")) { (when (aim()) { 3 -> listOf(byHand) + gestures; 1 -> listOf(byHead) + gestures.drop(2); else -> gestures }).joinToString("\n") { "• $it" } },

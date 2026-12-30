@@ -1024,6 +1024,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     }
 
     /** Cambiata la posizione del telefono: altra camera, e la mira va rifatta. */
+    override fun watchChanged() = com.rayneodex.hands.WatchLink.sync(this)
     override fun spotChanged() {
         beforeWalk = null
         if (HandInput.enabled) worn = true
@@ -1695,6 +1696,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         startImu()
         updateFaceCamera()
         PoseLog.start(this)
+        com.rayneodex.hands.WatchLink.sync(this)
         GlassesImu.pose.compass.run { if (unit == 0f) unit = Prefs.compassUnit; log = PoseLog::compass }
         PcControl.start(this)
         updatePhonePoseState()
@@ -1716,6 +1718,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         ui.removeCallbacks(refocus)
         ui.removeCallbacks(lookWatch)
         PcControl.stop()
+        com.rayneodex.hands.WatchLink.stop()
         hideRenderer()
         DesktopSession.stop()
         GlassesImu.stop()

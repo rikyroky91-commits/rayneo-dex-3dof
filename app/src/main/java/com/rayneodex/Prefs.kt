@@ -136,6 +136,8 @@ object Prefs {
     /** Pizzico tenuto + polso piegato = rotella (hands/WristScroll). */
     @Volatile var wristScroll = true
     @Volatile var wristSpeed = 1f
+    /** Riceve i movimenti del polso da un Apple Watch (hands/WatchLink). */
+    @Volatile var watchMotion = false
     /** Mira assistita (desktop/SnapTargets): 0 = spenta, 1 = media, 2 = forte, 3 = morbida. */
     @Volatile var snapLevel = 1
     /** Con «6DoF camminando» al petto si accendono anche le mani. */
@@ -229,6 +231,7 @@ object Prefs {
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
         wristSpeed = p.getFloat("wristSpeed", wristSpeed).coerceIn(0.3f, 3f)
+        watchMotion = p.getBoolean("watchMotion", watchMotion)
         snapLevel = p.getInt("snapLevel", snapLevel).coerceIn(0, 3)
         walkHands = p.getBoolean("walkHands", walkHands)
         showHands = p.getBoolean("showHands", showHands)
@@ -297,6 +300,7 @@ object Prefs {
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
             ?.putFloat("wristSpeed", wristSpeed)
+            ?.putBoolean("watchMotion", watchMotion)
             ?.putInt("snapLevel", snapLevel)
             ?.putBoolean("walkHands", walkHands)
             ?.putBoolean("showHands", showHands)
