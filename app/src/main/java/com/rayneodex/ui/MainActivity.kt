@@ -656,10 +656,11 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             val p = GlassesImu.pose
             if (a != null && GlassesImu.isStreaming()) PoseLog.add(
                 (listOf((SystemClock.elapsedRealtime() / 1000).toFloat()) + a.toList() + p.biasDeg() + p.learnedDeg + GlassesImu.rateHz.toFloat())
-                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters},${p.jumps},${p.drifts},${p.compass.fixes},%.2f".format(java.util.Locale.ROOT, p.compass.unit),
+                    .joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it) } + ",${p.gaps},${p.recenters},${p.jumps},${p.drifts},${if (p.north.on) 1 else 0},%.2f,%.1f".format(java.util.Locale.ROOT, p.north.offDeg, p.liftDeg),
             )
-            val unit = p.compass.unit
-            if (unit > 0f && kotlin.math.abs(unit - Prefs.compassUnit) > 0.1f * unit) { Prefs.compassUnit = unit; Prefs.save() }
+            p.north.loose = FaceCamera.walking || com.rayneodex.pose.PocketSense.on
+            val iron = p.north.learned
+            if (iron != null && (0..2).any { kotlin.math.abs(iron[it] - (Prefs.northIron?.get(it) ?: 0f)) > 1f }) { Prefs.northIron = iron; Prefs.save() }
             GlassesAudio.poll(this@MainActivity, glasses != null)
             Temps.poll(this@MainActivity)
             Recenter.showNotification(this@MainActivity)
@@ -1697,7 +1698,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         updateFaceCamera()
         PoseLog.start(this)
         com.rayneodex.hands.WatchLink.sync(this)
-        GlassesImu.pose.compass.run { if (unit == 0f) unit = Prefs.compassUnit; log = PoseLog::compass }
+        GlassesImu.pose.north.run { if (saved == null) Prefs.northIron?.let { saved = it }; log = PoseLog::compass }
         PcControl.start(this)
         updatePhonePoseState()
         Recenter.showNotification(this)

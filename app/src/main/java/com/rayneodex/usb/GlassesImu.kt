@@ -274,9 +274,9 @@ object GlassesImu {
                 val back = pose.returnedS
                 // campo magnetico: 100 letture al secondo, trovate nella registrazione del 2026-12-22 (a 44 e 48 ci sono prossimità e luce)
                 if (!xreal && bb.limit() >= 56) pose.onField(bb.getFloat(32), bb.getFloat(36), bb.getFloat(52))
-                val seen = pose.compass.fixes
+                val seen = pose.north.on
                 pose.onSample(ax, ay, az, gx, gy, gz, at)
-                if (pose.compass.fixes != seen) Log.i(TAG, "bussola: era il giroscopio, corretto")
+                if (pose.north.on != seen) Log.i(TAG, if (seen) "bussola: campo disturbato, non la uso" else "bussola: tiene ferma l'immagine")
                 if (pose.drifts != drifts) Log.i(TAG, "deriva attorno alla verticale: %.1f gradi al secondo, corretta".format(pose.driftDeg))
                 if (pose.returnedS != back) Log.i(TAG, "errore del giroscopio tornato com'era: corretto dopo %.1f s".format(pose.returnedS))
                 recordSample(ax, ay, az, gx, gy, gz, now, bb)

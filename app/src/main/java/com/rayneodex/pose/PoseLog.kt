@@ -23,7 +23,7 @@ object PoseLog {
             try {
                 val f = File(dir, "posa.csv")
                 if (f.length() > 2000) f.renameTo(File(dir, "posa-prima.csv").also { it.delete() })
-                f.writeText("s,imbardata,beccheggio,rollio,bias_x,bias_y,bias_z,appreso,hz,buchi,ricentri,salti,derive,bussola,unita\n")
+                f.writeText("s,imbardata,beccheggio,rollio,bias_x,bias_y,bias_z,appreso,hz,buchi,ricentri,salti,derive,bussola,scarto,alzata\n")
                 file = f
                 lines = 0
                 val b = File(dir, "bussola.csv")
@@ -41,7 +41,7 @@ object PoseLog {
         if (lines++ < MAX_LINES) try { f.appendText(line + "\n") } catch (_: Throwable) {}
     }
 
-    /** Giroscopio corretto, campo magnetico e accelerometro 8 volte al secondo: serve a provare sul PC come si toglie la deriva ([Compass]). */
+    /** Giroscopio corretto, campo magnetico e accelerometro 8 volte al secondo: serve a provare sul PC come si toglie la deriva ([North]). */
     fun compass(t: Long, w: FloatArray, m: FloatArray, a: FloatArray) {
         if (field == null) return
         val s = "%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f\n".format(java.util.Locale.ROOT, t / 1_000_000, w[0], w[1], w[2], m[0], m[1], m[2], a[0], a[1], a[2])

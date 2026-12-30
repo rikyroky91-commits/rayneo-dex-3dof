@@ -51,11 +51,20 @@ class HeadPose : PoseSource {
     private val check = BiasCheck()
     private val hold = StillHold()
     private val drift = YawDrift()
-    /** Dice se la testa gira davvero ([Compass]); senza i suoi dati tutto funziona come prima. */
-    val compass = Compass()
+    /** Tiene ferma l'imbardata col campo terrestre ([North]); senza i suoi dati tutto funziona come prima. */
+    val north = North()
     private val field = FloatArray(3)
-    @Volatile private var fieldOk = false
-    private val up = FloatArray(3)
+    private var fieldNew = false
+    private val now3 = FloatArray(3)
+    private val acc3 = FloatArray(3)
+    /** Quanto guardava in basso chi ha ricentrato, rad rispetto agli occhiali: vedi [center]. */
+    private var level = Float.NaN
+    private var heading: FloatArray? = null
+    private var usedHeight = 0f
+    @Volatile private var raiseRequested = false
+    /** Di quanto adesso si guarda più in alto dell'altezza presa ricentrando, gradi. */
+    @Volatile var liftDeg = 0f
+        private set
     /** Gradi già scivolati da restituire all'imbardata, piano. */
     private var owed = 0f
     /** Dopo quanti secondi si è capito che un salto era rientrato, l'ultima volta. */
@@ -94,8 +103,14 @@ class HeadPose : PoseSource {
     /** Campo magnetico, negli assi della sua bussola e in unità qualsiasi. Va detto prima di [onSample]. */
     fun onField(x: Float, y: Float, z: Float) {
         if (!x.isFinite() || !y.isFinite() || !z.isFinite() || (x == 0f && y == 0f && z == 0f)) return
-        field[0] = x; field[1] = y; field[2] = z
-        fieldOk = true
+        // la bussola è montata girata di un quarto di giro rispetto al giroscopio (misurato il 2026-12-30)
+        field[0] = y; field[1] = -x; field[2] = z
+        fieldNew = true
+    }
+
+    /** Alza il centro fin dove si guarda adesso, senza toccare destra e sinistra. */
+    fun raise() {
+        raiseRequested = true
     }
 
     fun recalibrate() {
@@ -122,7 +137,7 @@ class HeadPose : PoseSource {
             check.reset()
             hold.reset()
             drift.reset()
-            compass.reset()
+            north.reset()
             owed = 0f
             ahead.reset()
             biasReady = false
@@ -143,6 +158,8 @@ class HeadPose : PoseSource {
             filter.reset(upBody)
             rebuildMount(recenterAfter = false)
             ref = levelRef(filter.q, mount)
+            level = Float.NaN
+            heading = null
             calibrated = true
             centeredT = t
             status = "pronto"
@@ -152,15 +169,16 @@ class HeadPose : PoseSource {
         calib.add(gx, gy, gz, t)?.let { b ->
             // Errore grande = la taratura interna degli occhiali è cambiata di colpo: si corregge subito.
             val d = Vec3.length(floatArrayOf(b[0] - bias[0], b[1] - bias[1], b[2] - bias[2]))
-            // una girata lenta e regolarissima somiglia a occhiali appoggiati: la bussola dice di no
-            if (d > 0.01f && compass.turning(t, 1f)) return@let
             val k = if (biasReady && d < 0.01f) 0.3f else 1f
-            for (i in 0..2) bias[i] += k * (b[i] - bias[i])
+            val e = FloatArray(3) { k * (b[it] - bias[it]) }
+            // una girata lenta e regolarissima somiglia a occhiali appoggiati: attorno alla verticale decide la bussola
+            flat(e)
+            for (i in 0..2) bias[i] += e[i]
             biasReady = true
             if (d > 0.01f) check.reset()
         }
 
-        if (dt > 0.1f) { filter.settle(); check.settle(); drift.reset(); compass.reset() } // persi dei movimenti: l'inclinazione si riprende dalla gravità
+        if (dt > 0.1f) { filter.settle(); check.settle(); drift.reset(); north.gap() } // persi dei movimenti: l'inclinazione si riprende dalla gravità
         val wx = gx - bias[0]
         val wy = gy - bias[1]
         val wz = gz - bias[2]
@@ -175,7 +193,7 @@ class HeadPose : PoseSource {
         }
         if (dt <= 0f || dt > 0.1f) return
         worn.add(wx, wy, wz, ax, ay, az, t, filter.tiltError, filter.tiltValid, filter.kp, check.gap(bias))?.let { c ->
-            if (c.seenSec > 0f && compass.turning(t, c.seenSec)) return@let // la bussola dice che ci si sta girando davvero
+            flat(c.error)
             val before = bias.copyOf()
             for (i in 0..2) bias[i] += c.error[i]
             // Un errore grande l'aveva assorbito l'inclinazione; per i ritocchi lenti basta la correzione normale.
@@ -191,13 +209,18 @@ class HeadPose : PoseSource {
         filter.update(wx, wy, wz, ax, ay, az, dt)
         val used = bias.copyOf()
         val wrong = check.add(gx, gy, gz, ax, ay, az, dt, t, filter, bias)
+        if (north.on && wrong > 0f) {
+            val e = FloatArray(3) { bias[it] - used[it] }
+            flat(e)
+            for (i in 0..2) bias[i] = used[i] + e[i]
+        }
         if (wrong > 0f) {
             jumps++
             worn.forget()
             returnedS = wrong
             giveBack(FloatArray(3) { bias[it] - used[it] }, minOf(wrong, (t - centeredT) / 1e9f))
         }
-        askCompass(wx, wy, wz, ax, ay, az, t)
+        askNorth(wx, wy, wz, ax, ay, az, dt, t)
         val around = Math.toDegrees(filter.aroundUp(wx, wy, wz).toDouble()).toFloat()
         stopDrift(around, wx, wy, wz, dt, t)
         val back = hold.add(
@@ -216,14 +239,16 @@ class HeadPose : PoseSource {
             recenters++
             owed = 0f
             centeredT = t
-            // Chi ricentra guarda dritto davanti: la verticale di adesso vale come "su" del montaggio
-            // (gli occhiali possono essere partiti appoggiati sul tavolo, inclinati).
-            val r = FloatArray(9)
-            filter.q.toMatrix(r)
-            upBody = floatArrayOf(r[6], r[7], r[8])
-            rebuildMount(recenterAfter = false)
-            ref = levelRef(filter.q, mount)
+            val again = lastCenter != 0L && t - lastCenter < 10_000_000_000L
+            lastCenter = t
+            center(true, again)
         }
+        val low = looking()
+        if (!level.isNaN()) liftDeg = Math.toDegrees((level - low).toDouble()).toFloat()
+        if (raiseRequested) {
+            raiseRequested = false
+            if (!level.isNaN()) { level = low; center(false, false) }
+        } else if (!level.isNaN() && Prefs.screenHeight != usedHeight) center(false, false)
         ahead.add(wx, wy, wz, t)
         snapshot = Snapshot(filter.q.copy(), wx, wy, wz, t, ahead.a.copyOf())
         if (motion.on) {
@@ -247,16 +272,84 @@ class HeadPose : PoseSource {
         owed -= Math.toDegrees(filter.aroundUp(e[0], e[1], e[2]).toDouble()).toFloat() * sec
     }
 
-    private fun askCompass(wx: Float, wy: Float, wz: Float, ax: Float, ay: Float, az: Float, t: Long) {
-        if (!fieldOk) return
+    /** Con la bussola attiva l'errore attorno alla verticale lo misura lei: agli altri, che lì indovinano, si toglie quella parte. */
+    private fun flat(e: FloatArray) {
+        if (!north.on) return
         filter.q.toMatrix(mr)
-        up[0] = mr[6]; up[1] = mr[7]; up[2] = mr[8]
-        val deg = Math.toDegrees(1.0).toFloat()
-        val e = compass.add(t, floatArrayOf(wx * deg, wy * deg, wz * deg), field, floatArrayOf(ax, ay, az), up) ?: return
-        for (i in 0..2) { e[i] /= deg; bias[i] += e[i] }
-        giveBack(e, minOf(Compass.SEEN_S, (t - centeredT) / 1e9f))
-        // chi stava misurando l'errore di prima ricomincia
-        worn.forget(); check.reset(); drift.reset(); hold.reset()
+        val k = e[0] * mr[6] + e[1] * mr[7] + e[2] * mr[8]
+        for (i in 0..2) e[i] -= k * mr[6 + i]
+    }
+
+    private fun askNorth(wx: Float, wy: Float, wz: Float, ax: Float, ay: Float, az: Float, dt: Float, t: Long) {
+        filter.q.toMatrix(mr)
+        now3[0] = wx; now3[1] = wy; now3[2] = wz
+        acc3[0] = ax; acc3[1] = ay; acc3[2] = az
+        val e = north.add(t, now3, acc3, if (fieldNew) field else null, mr)
+        fieldNew = false
+        if (e != 0f) for (i in 0..2) bias[i] += e * mr[6 + i]
+        if (north.turn != 0f) filter.turn(north.turn * dt)
+    }
+
+    private var lastCenter = 0L
+
+    /** Piano verticale degli occhiali: la direzione [mount] «destra» e, ad essa perpendicolari, la Y e la Z del sensore. */
+    private fun side(k: Int): FloatArray {
+        val r = floatArrayOf(mount[0], mount[1], mount[2])
+        val y = Vec3.normalized(FloatArray(3) { (if (it == 1) 1f else 0f) - r[1] * r[it] })
+        if (k == 1) return y
+        val d = r[2]
+        val z = FloatArray(3) { (if (it == 2) 1f else 0f) - d * r[it] }
+        val c = z[0] * y[0] + z[1] * y[1] + z[2] * y[2]
+        return Vec3.normalized(FloatArray(3) { z[it] - c * y[it] })
+    }
+
+    /** Verso del «guardare in basso» attorno alla destra degli occhiali: cambia se gli assi sono invertiti. */
+    private fun down(z: FloatArray) = if (mount[6] * z[0] + mount[7] * z[1] + mount[8] * z[2] < 0f) -1f else 1f
+
+    /** Quanto si guarda in basso adesso, rad rispetto agli occhiali. */
+    private fun looking(): Float {
+        filter.q.toMatrix(mr)
+        val y = side(1); val z = side(2)
+        fun dot(a: FloatArray) = a[0] * mr[6] + a[1] * mr[7] + a[2] * mr[8]
+        return down(z) * kotlin.math.atan2(dot(z), dot(y))
+    }
+
+    /**
+     * Mette il centro degli schermi. [turn] = anche destra e sinistra (ricentro), se no solo l'altezza.
+     * L'orizzonte è sempre quello della gravità. L'altezza è quella dello sguardo, ma non scende se si guarda solo un po' più in basso di prima: facendo la V si guarda la mano, premendo
+     * il menu si guarda sotto, e il centro finiva 5-6 gradi più giù (2026-12-30). Chi vuole proprio scendere ricentra due volte di fila ([again]).
+     */
+    private fun center(turn: Boolean, again: Boolean) {
+        val low = looking()
+        if (turn && (again || level.isNaN() || low - level !in LOW_MIN..LOW_MAX)) level = low
+        usedHeight = Prefs.screenHeight
+        val y = side(1); val z = side(2)
+        val el = down(z) * (level - Math.toRadians(usedHeight.toDouble()).toFloat())
+        val c = kotlin.math.cos(el); val s = kotlin.math.sin(el)
+        val u = FloatArray(3) { c * y[it] + s * z[it] }
+        upBody = u
+        rebuildMount(recenterAfter = false)
+        val back = floatArrayOf(mount[6], mount[7], mount[8])
+        val k = back[0] * u[0] + back[1] * u[1] + back[2] * u[2]
+        val b = Vec3.normalized(FloatArray(3) { back[it] - k * u[it] })
+        if (turn || heading == null) {
+            filter.q.toMatrix(mr)
+            val x0 = mr[0] * back[0] + mr[1] * back[1] + mr[2] * back[2]
+            val y0 = mr[3] * back[0] + mr[4] * back[1] + mr[5] * back[2]
+            val n = sqrt(x0 * x0 + y0 * y0)
+            if (n < 0.2f) { ref = levelRef(filter.q, mount); heading = null; return } // si guarda quasi in verticale
+            heading = floatArrayOf(x0 / n, y0 / n, 0f)
+        }
+        val h = heading ?: return
+        val side = floatArrayOf(-h[1], h[0], 0f) // verticale × direzione
+        val d = Vec3.cross(u, b)
+        val m = FloatArray(9)
+        for (j in 0..2) {
+            m[j] = h[0] * b[j] + side[0] * d[j]
+            m[3 + j] = h[1] * b[j] + side[1] * d[j]
+            m[6 + j] = u[j]
+        }
+        ref = Quat.fromMatrix(m)
     }
 
     /** Rotazione regolare solo attorno alla verticale: è il giroscopio, vedi [YawDrift]. */
@@ -264,7 +357,7 @@ class HeadPose : PoseSource {
         filter.q.toMatrix(mr)
         val deg = Math.toDegrees(1.0).toFloat()
         val e = drift.add(around, wx * deg - around * mr[6], wy * deg - around * mr[7], wz * deg - around * mr[8], dt)
-        if (e != 0f && !compass.turning(t, YawDrift.SEEN_S)) {
+        if (e != 0f && !north.on) {
             for (i in 0..2) bias[i] += e / deg * mr[6 + i]
             owed -= e * minOf(YawDrift.SEEN_S, (t - centeredT) / 1e9f)
             drifts++
@@ -316,6 +409,9 @@ class HeadPose : PoseSource {
     }
 
     companion object {
+        private const val LOW_MIN = 0.026f // 1,5 gradi
+        private const val LOW_MAX = 0.26f // 15: di più è un'altra posizione, per esempio sdraiati
+
         /**
          * Riferimento del ricentro: dritto davanti a dove si guarda, ma con l'orizzonte secondo la gravità.
          * Se si copiasse la posa così com'è, ricentrando con la testa piegata di lato lo schermo resterebbe storto.

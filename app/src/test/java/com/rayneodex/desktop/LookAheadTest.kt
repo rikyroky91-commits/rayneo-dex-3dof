@@ -27,4 +27,15 @@ class LookAheadTest {
         // testa che non si ferma mai
         assertTrue(play(true) { if (it / 200 % 2 == 0L) 2f else -2f }.first <= 6000)
     }
+
+    private fun rise(lift: (Long) -> Float) = LookAhead.Rise().let { r -> (0L..10_000L step 50).firstOrNull { r.up(it + 5000, lift(it), 0f) } }
+
+    /** Letto il 2026-12-30: dopo la V la testa risale di 5,4 gradi e resta lì. */
+    @Test
+    fun laTestaCheSiRialzaAlzaIlCentro() {
+        assertTrue(rise { if (it < 1000) 0f else 5.4f }!! in 2200..2400)
+        assertEquals(null, rise { 1.5f })
+        assertEquals(null, rise { if (it < 1000) 0f else 20f }) // guarda lo schermo di sopra
+        assertEquals(null, rise { 6f + if (it / 400 % 2 == 0L) 2f else -2f })
+    }
 }

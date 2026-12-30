@@ -763,3 +763,5 @@ The phone isn't on Wi-Fi	Le téléphone n'est pas sur le Wi-Fi
 I can't listen: turn it off and on again	Écoute impossible : désactivez puis réactivez
 Watch connected, %s readings per second	Montre connectée, %s mesures par seconde
 Waiting for the watch	En attente de la montre
+Screen height	Hauteur des écrans
+If they stay too low after recentering, raise them a few degrees. It applies at once and stays that way.	S'ils restent trop bas après le recentrage, relevez-les de quelques degrés. Effet immédiat et conservé.

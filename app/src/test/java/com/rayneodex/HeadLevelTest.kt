@@ -150,6 +150,54 @@ class HeadLevelTest {
         assertEquals(0.0, rollDeg(later), 0.5)
     }
 
+    private fun pitchDeg(m: FloatArray) = Math.toDegrees(asin(-m[5].toDouble().coerceIn(-1.0, 1.0)))
+
+    /** Facendo la V si guarda la mano: il centro non deve scendere. Chi insiste, o si sdraia, ottiene quello che vuole. */
+    @Test
+    fun ricentrandoGuardandoUnPoInBassoIlCentroNonScende() {
+        val h = HeadPose()
+        still(h, 0.0, 300, 22.0)
+        h.recenter()
+        still(h, 0.0, 6000, 22.0)
+        assertEquals(0.0, pitchDeg(head(h)), 0.5)
+        val sign = run { still(h, 0.0, 6000, 28.0); if (pitchDeg(head(h)) < 0) 1.0 else -1.0 }
+        h.recenter()
+        still(h, 0.0, 1000, 28.0)
+        assertEquals(-6.0, sign * pitchDeg(head(h)), 1.0)
+        assertEquals(0.0, rollDeg(head(h)), 0.5)
+        h.recenter()
+        still(h, 0.0, 1000, 28.0)
+        assertEquals(0.0, pitchDeg(head(h)), 1.0)
+        still(h, 0.0, 8000, 55.0)
+        h.recenter()
+        still(h, 0.0, 1000, 55.0)
+        assertEquals(0.0, pitchDeg(head(h)), 1.0)
+    }
+
+    /** Alzando il centro o gli schermi, destra e sinistra e orizzonte restano dov'erano. */
+    @Test
+    fun alzareNonGira() {
+        val h = HeadPose()
+        still(h, 0.0, 300, 28.0)
+        h.recenter()
+        still(h, 0.0, 6000, 28.0)
+        val down = run { still(h, 0.0, 6000, 22.0); pitchDeg(head(h)) }
+        assertEquals(6.0, Math.abs(down), 1.0)
+        assertEquals(6.0, h.liftDeg.toDouble(), 1.0)
+        h.raise()
+        still(h, 0.0, 200, 22.0)
+        assertEquals(0.0, pitchDeg(head(h)), 1.0)
+        assertEquals(0.0, yawDeg(head(h)), 0.3)
+        try {
+            Prefs.screenHeight = 5f
+            still(h, 0.0, 200, 22.0)
+            // schermi più in alto: guardando dritto si vede sotto al loro centro
+            assertEquals(-5.0, pitchDeg(head(h)) * Math.signum(down), 1.0)
+            assertEquals(0.0, yawDeg(head(h)), 0.3)
+            assertEquals(0.0, rollDeg(head(h)), 0.3)
+        } finally { Prefs.screenHeight = 0f }
+    }
+
     @Test
     fun recenterWithLevelHeadIsIdentity() {
         val h = HeadPose()

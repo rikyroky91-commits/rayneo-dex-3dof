@@ -763,3 +763,5 @@ The phone isn't on Wi-Fi	O telefone não está no Wi-Fi
 I can't listen: turn it off and on again	Não consigo escutar: desligue e ligue de novo
 Watch connected, %s readings per second	Relógio conectado, %s leituras por segundo
 Waiting for the watch	Aguardando o relógio
+Screen height	Altura das telas
+If they stay too low after recentering, raise them a few degrees. It applies at once and stays that way.	Se depois de recentralizar ficarem baixas demais, suba alguns graus. Vale na hora e permanece.

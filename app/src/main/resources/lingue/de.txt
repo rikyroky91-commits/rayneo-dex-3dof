@@ -763,3 +763,5 @@ The phone isn't on Wi-Fi	Das Telefon ist nicht im WLAN
 I can't listen: turn it off and on again	Empfang nicht möglich: aus- und wieder einschalten
 Watch connected, %s readings per second	Uhr verbunden, %s Messwerte pro Sekunde
 Waiting for the watch	Warte auf die Uhr
+Screen height	Höhe der Bildschirme
+If they stay too low after recentering, raise them a few degrees. It applies at once and stays that way.	Wenn sie nach dem Zentrieren zu tief bleiben, heb sie um ein paar Grad an. Gilt sofort und bleibt so.

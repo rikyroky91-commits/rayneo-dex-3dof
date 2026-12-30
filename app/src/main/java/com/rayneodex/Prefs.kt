@@ -128,8 +128,10 @@ object Prefs {
     @Volatile var headAim = true
     /** Con [headAim]: mira la mano e la testa aiuta, invece del contrario. Chiesto dall'utente il 2026-12-29, di serie anche per chi aggiorna. */
     @Volatile var handFirst = true
-    /** Quanto cambia il campo magnetico per ogni grado, imparato dalla bussola degli occhiali (pose/Compass). Non è una scelta di nessuno. */
-    @Volatile var compassUnit = 0f
+    /** Ferro degli occhiali imparato dalla bussola (pose/North). Non è una scelta di nessuno. */
+    @Volatile var northIron: FloatArray? = null
+    /** Di quanti gradi alzare gli schermi rispetto a dove si guarda ricentrando. */
+    @Volatile var screenHeight = 0f
     /** Col telefono addosso e le mani spente il puntatore va dove si guarda. */
     @Volatile var headPointer = true
     @Volatile var handGain = 1f
@@ -226,7 +228,8 @@ object Prefs {
         handMouse = p.getBoolean("handMouse", handMouse)
         headAim = p.getBoolean("headHand", headAim)
         handFirst = p.getBoolean("handFirst", handFirst)
-        compassUnit = p.getFloat("compassUnit", compassUnit).coerceAtLeast(0f)
+        northIron = p.getString("northIron", null)?.split(' ')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 && it.all { v -> v.isFinite() } }?.toFloatArray()
+        screenHeight = p.getFloat("screenHeight", screenHeight).coerceIn(-10f, 15f)
         headPointer = p.getBoolean("headPointer", headPointer)
         handGain = p.getFloat("handGain", handGain).coerceIn(0.3f, 3f)
         wristScroll = p.getBoolean("wristScroll", wristScroll)
@@ -295,7 +298,8 @@ object Prefs {
             ?.putBoolean("handMouse", handMouse)
             ?.putBoolean("headHand", headAim)
             ?.putBoolean("handFirst", handFirst)
-            ?.putFloat("compassUnit", compassUnit)
+            ?.putString("northIron", northIron?.joinToString(" "))
+            ?.putFloat("screenHeight", screenHeight)
             ?.putBoolean("headPointer", headPointer)
             ?.putFloat("handGain", handGain)
             ?.putBoolean("wristScroll", wristScroll)
