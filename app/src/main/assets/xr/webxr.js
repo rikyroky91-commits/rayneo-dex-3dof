@@ -135,7 +135,14 @@
     }
   }
 
-  class XRRenderState { constructor(o) { Object.assign(this, { depthNear: 0.1, depthFar: 1000, inlineVerticalFieldOfView: null, baseLayer: null }, o); } }
+  // sul prototipo, come nei browser veri: la libreria dei livelli di Meta, usata da molti giochi, li cerca e li sostituisce lì
+  class XRRenderState {
+    constructor(o) { this._v = Object.assign({ depthNear: 0.1, depthFar: 1000, inlineVerticalFieldOfView: null, baseLayer: null }, o); }
+    get depthNear() { return this._v.depthNear; }
+    get depthFar() { return this._v.depthFar; }
+    get inlineVerticalFieldOfView() { return this._v.inlineVerticalFieldOfView; }
+    get baseLayer() { return this._v.baseLayer; }
+  }
 
   class XRWebGLLayer extends EventTarget {
     constructor(session, gl, o) {
@@ -197,7 +204,7 @@
       // setup: occhi, larghezza, altezza, tangenti di mezzo campo visivo, distanza fra gli occhi
       [this._eyes, this._width, this._height, this._tx, this._ty, this._ipd] = setup;
       this._mode = mode;
-      this.renderState = new XRRenderState();
+      this._st = new XRRenderState();
       this._pending = null;
       this.enabledFeatures = features;
       this.environmentBlendMode = mode === 'immersive-ar' ? 'additive' : 'opaque';
@@ -217,9 +224,10 @@
       raf(t => this._tick(t));
     }
 
+    get renderState() { return this._st; }
     updateRenderState(o) {
       if (this._ended) throw fail('InvalidStateError', 'session ended');
-      if (o && o.layers) throw fail('NotSupportedError', 'layers');
+      if (o && o.layers && !o.baseLayer) throw fail('NotSupportedError', 'layers');
       this._pending = Object.assign(this._pending || {}, o);
     }
     async requestReferenceSpace(type) {
@@ -244,7 +252,7 @@
     }
 
     _projection() {
-      const s = this.renderState, n = s.depthNear, f = s.depthFar, m = new Float32Array(16);
+      const s = this._st, n = s.depthNear, f = s.depthFar, m = new Float32Array(16);
       m[0] = 1 / this._tx;
       m[5] = 1 / this._ty;
       m[10] = isFinite(f) ? -(f + n) / (f - n) : -1;
@@ -359,10 +367,10 @@
       if (this._pending) {
         const p = this._pending;
         this._pending = null;
-        this.renderState = new XRRenderState(Object.assign({}, this.renderState, p));
+        this._st = new XRRenderState(Object.assign({}, this._st._v, p));
         if (p.baseLayer !== undefined && !p.baseLayer) this._release();
       }
-      const layer = this.renderState.baseLayer;
+      const layer = this._st.baseLayer;
       if (layer) { this._show(layer); this._fit(layer); }
       const frame = new XRFrame(this, time);
       this._input(v, frame);
