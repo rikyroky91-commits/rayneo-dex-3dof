@@ -382,7 +382,6 @@ Side by side, 32:9	Côte à côte, 32:9
 Top and bottom	Haut et bas
 Head movement	Mouvements de la tête
 Leaning, getting closer, smoothness	Se pencher, s'approcher, fluidité
-Lean and the screens stay where they are. Uses the camera only to know where your face is: nothing is saved.	Penchez-vous et les écrans restent en place. La caméra sert seulement à savoir où est votre visage : rien n'est enregistré.
 Phone in hand	Téléphone en main
 For 6DoF while the phone is your trackpad or mouse: tells the phone's movements from your head's. Off: phone resting in front of you. Not used while hands are on.	Pour le 6DoF quand le téléphone sert de pavé tactile ou de souris : distingue ses mouvements de ceux de la tête. Désactivé : téléphone posé devant vous. Sans effet quand les mains sont actives.
 Depth when turning your head	Relief en tournant la tête
@@ -758,11 +757,9 @@ Address: %s, port %s	Adresse : %s, port %s
 The phone isn't on Wi-Fi	Le téléphone n'est pas sur le Wi-Fi
 I can't listen: turn it off and on again	Écoute impossible : désactivez puis réactivez
 Watch connected, %s readings per second	Montre connectée, %s mesures par seconde
-Waiting for the watch	En attente de la montre
 Screen height	Hauteur des écrans
 If they stay too low after recentering, raise them a few degrees. It applies at once and stays that way.	S'ils restent trop bas après le recentrage, relevez-les de quelques degrés. Effet immédiat et conservé.
 Uncorrected	Sans correction
-Normal: matched to the glasses panel, which on its own shows them too strong and too warm. Vivid: more contrast and colour. HDR: keeps the glasses in HDR mode outside videos too, with corrected colours. Strong HDR: no correction, very saturated (experimental). Uncorrected: as the phone sends them, to compare.	Normales : adaptées à la dalle des lunettes, qui seule les montre trop fortes et trop chaudes. Vives : plus de contraste et de couleur. HDR : garde les lunettes en mode HDR même hors des vidéos, avec des couleurs corrigées. HDR fort : sans correction, très saturé (expérimental). Sans correction : telles que le téléphone les envoie, pour comparer.
 Like stepping closer or back. Also with three fingers on the phone, by pulling two fists in front of the camera, with + and − in the menu or with the watch crown.	Comme s'approcher ou reculer. Aussi avec trois doigts sur le téléphone, en écartant deux poings devant la caméra, avec + et − dans le menu ou avec la couronne de la montre.
 Two fists moving apart or together: bigger or smaller screens	Deux poings qui s'écartent ou se rapprochent : écrans plus grands ou plus petits
 Experimental: the crown changes the size of the screens. Your wrist movements are only recorded for now, they don't move the pointer. You need the TDInput app open on your iPhone and watch, on the same Wi-Fi: enter the address below in it. Your heart rate is not read.	Expérimental : la couronne change la taille des écrans. Les mouvements du poignet sont seulement enregistrés pour l'instant, ils ne déplacent pas le pointeur. Il faut l'app TDInput ouverte sur l'iPhone et la montre, sur le même Wi-Fi : saisissez-y l'adresse ci-dessous. Le rythme cardiaque n'est pas lu.
@@ -773,3 +770,9 @@ Up makes them smaller	Vers le haut réduit
 Bigger screens	Écrans plus grands
 Smaller screens	Écrans plus petits
 Lost the pointer? Look straight ahead and hold both fists: it returns to the centre. If you move them apart or together instead, the screens grow or shrink.	Pointeur perdu ? Regardez droit devant et gardez les deux poings fermés : il revient au centre. Si vous les écartez ou les rapprochez, les écrans grandissent ou rétrécissent.
+Move your fists apart to enlarge, together to shrink	Écartez les poings pour agrandir, rapprochez-les pour réduire
+6DoF (experimental)	6DoF (expérimental)
+Watch: nothing is arriving. Open TDInput on your iPhone and watch	Montre : rien n'arrive. Ouvrez TDInput sur l'iPhone et la montre
+Nothing is arriving: open TDInput on your iPhone and watch, on the same Wi-Fi, and check the address	Rien n'arrive : ouvrez TDInput sur l'iPhone et la montre, sur le même Wi-Fi, et vérifiez l'adresse
+Normal: matched to the glasses panel, which on its own shows them too strong and too warm. Vivid: more contrast and colour. HDR and Strong HDR (experimental): keep the glasses in HDR mode outside videos too, but colours are not accurate. Uncorrected: as the phone sends them, to compare.	Normales : adaptées à la dalle des lunettes, qui seule les montre trop fortes et trop chaudes. Vives : plus de contraste et de couleur. HDR et HDR fort (expérimental) : gardent les lunettes en mode HDR même hors des vidéos, mais les couleurs ne sont pas fidèles. Sans correction : telles que le téléphone les envoie, pour comparer.
+Experimental: lean and the screens stay where they are, but the camera measures your face's distance poorly and the picture may move by itself. Off = 3DoF, the steadiest. The camera only looks at where your face is: nothing is saved.	Expérimental : vous vous penchez et les écrans restent en place, mais la caméra mesure mal la distance du visage et l'image peut bouger toute seule. Désactivé = 3DoF, le plus stable. La caméra regarde seulement où est le visage : rien n'est enregistré.

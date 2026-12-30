@@ -130,7 +130,7 @@ object WatchLink {
             !Prefs.watchMotion -> tr("Spento", "Off")
             failed -> tr("Non riesco ad ascoltare: spegni e riaccendi", "I can't listen: turn it off and on again")
             rate > 0 -> tr("Orologio collegato, %s letture al secondo", "Watch connected, %s readings per second").format(rate)
-            else -> tr("In attesa dell'orologio", "Waiting for the watch")
+            else -> tr("Non arriva niente: apri TDInput su iPhone e orologio, sulla stessa rete Wi-Fi, e controlla l'indirizzo", "Nothing is arriving: open TDInput on your iPhone and watch, on the same Wi-Fi, and check the address")
         }
     }
 }

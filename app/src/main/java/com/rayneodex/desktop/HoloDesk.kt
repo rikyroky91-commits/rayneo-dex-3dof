@@ -351,6 +351,9 @@ object HoloDesk {
 
     internal fun showPage(i: Int) { page = i }
 
+    /** L'avviso [text] si sta vedendo. */
+    fun noted(text: String) = soft && message == text
+
     /** Avviso in basso, dove si sta guardando; null = toglilo. Con un menu aperto o l'allineamento delle mani si aspetta. */
     fun note(text: String?, down: Float = NOTE_DOWN) {
         if (text == null) return if (soft) hint(null) else Unit

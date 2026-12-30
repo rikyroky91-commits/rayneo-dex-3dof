@@ -5,7 +5,8 @@ import com.rayneodex.Prefs
 /**
  * Colori adattati al pannello degli occhiali. Il telefono manda valori sRGB e nessuno li converte: SurfaceFlinger li passa come sono. Il pannello però ha primari molto
  * più carichi (dai dati che gli occhiali dichiarano: rosso 0,675/0,321, verde 0,240/0,716, blu 0,146/0,050), quindi rossi e arancioni uscivano troppo forti e
- * l'immagine sembrava calda (segnalato tre volte dall'utente, 2026-12-29 e 30). Bianco e grigi non cambiano. Solo conti.
+ * l'immagine sembrava calda (segnalato tre volte dall'utente, 2026-12-29 e 30). Bianco e grigi non cambiano. Confermato dal vivo il 2026-12-30: con [PANEL] i colori
+ * «inizialmente erano giusti», passando per sbaglio in HDR «si sono sballati». Solo conti.
  */
 object Gamut {
     /** Per colonne, in luce lineare: da sRGB ai primari del pannello, tenendo fermo il bianco. */
@@ -17,7 +18,7 @@ object Gamut {
     /** Quale conversione usare; null = nessuna. [lit] = gli occhiali sono tenuti in HDR ([HdrVeil]). */
     fun of(colors: Int, lit: Boolean): FloatArray? = when (colors) {
         Prefs.COLORS_HDR -> if (lit) HDR else PANEL
-        0 -> PANEL
+        0, Prefs.COLORS_VIVID -> PANEL
         else -> null
     }
 

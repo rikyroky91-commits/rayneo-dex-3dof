@@ -989,6 +989,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
             FaceCamera.freshWalk()
             steps = false
         }
+        ui.removeCallbacks(watchQuiet)
+        if (Prefs.watchMotion) { watchAsked = 0; ui.postDelayed(watchQuiet, 8000) }
         worn = true // se la camera scelta non è quella addosso, lockPad lo toglie
         lockPad()
         updateFaceCamera()
@@ -999,6 +1001,19 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
      * e al loro posto partiva il 6DoF col telefono in mano, che portava via gli schermi.
      */
     private var handsAway = false
+
+    /** L'orologio è acceso nelle impostazioni ma non manda niente: due prove intere sono passate così, senza che si vedesse (2026-12-30). */
+    private var watchAsked = 0
+    private val watchQuiet = object : Runnable {
+        override fun run() {
+            if (!running || !HandInput.enabled || !Prefs.watchMotion || com.rayneodex.hands.WatchLink.rate > 0) return
+            val text = tr("Orologio: non arriva niente. Apri TDInput su iPhone e orologio", "Watch: nothing is arriving. Open TDInput on your iPhone and watch")
+            HoloDesk.note(text)
+            // con un menu aperto o durante l'allineamento non si vede: si riprova
+            if (HoloDesk.noted(text)) { Log.i(TAG, "orologio: non arriva niente"); ui.postDelayed({ if (HoloDesk.noted(text)) HoloDesk.note(null) }, 6000) }
+            else if (++watchAsked < 6) ui.postDelayed(this, 8000)
+        }
+    }
     private val handsBack = Runnable { if (handsAway && running && resumed && tab == 0 && !padOpen && Prefs.cameraSpot >= 0) { Log.i(TAG, "mani: riprendono"); startHands() } }
     /** Si aspetta che le dita lascino il telefono: magari si tocca altro. */
     private fun handsSoon() {

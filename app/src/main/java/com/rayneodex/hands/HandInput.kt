@@ -29,10 +29,6 @@ import kotlin.math.abs
  */
 object HandInput {
     private class One(val key: String) {
-        /** Da quando è chiusa a pugno; 0 = non lo è. */
-        var fistAt = 0L
-        /** Ha già tirato gli schermi ([fists]): fino a quando non si riapre non fa altro. */
-        var spent = false
         val pose = HandPose()
         val touch = PinchTouch(slop = 60f, backNs = 90_000_000L)
         val mouse = HandMouse()
@@ -204,7 +200,7 @@ object HandInput {
         synchronized(this) {
             hands.clear()
             grip = null
-            pull = null
+            two.reset(); pulling = false; hinted = false
             aim.reset()
             enabled = true
             tipUntil = 0L
@@ -439,6 +435,8 @@ object HandInput {
                 }
                 toys?.release(o.key, t, false)
                 hands.remove(o.key)
+                two.drop(o.key)
+                fistsNow()
                 if (o.y < -0.4f) tooHigh(t)
                 goneAt = o.t; goneX = o.x; goneY = o.y; goneOld = o.t - o.since > SETTLE_NS
             }
@@ -519,7 +517,7 @@ object HandInput {
                 return
             }
         }
-        if (fists(o, t)) return
+        if (fists(o, h, t)) return
         if (toy(o, h, rot, focal, z, turn, front, t, !was)) return
         if (o.pose.fired != HandPose.Sign.NONE) Log.i("RayNeoDesk", "mani: gesto ${o.pose.fired}")
         // cominciando un gesto la mano si muove: vale dove si mirava prima
@@ -534,7 +532,7 @@ object HandInput {
                 advise(if (z < 0.08f) tr("Mano troppo vicina al telefono", "Your hand is too close to the phone") else tr("Mano troppo lontana dal telefono", "Your hand is too far from the phone"))
             } else {
                 folded++
-                if (folded % 3 == 0) com.rayneodex.pose.Trace.add("f,%d,%s,%.2f,%s,%.2f,%.2f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.curl(h.world), o.pose.sign, o.pose.hold, z))
+                if (folded % 3 == 0) com.rayneodex.pose.Trace.add("f,%d,%s,%.2f,%s,%.2f,%.2f,%.3f,%.3f".format(java.util.Locale.US, t / 1_000_000, o.key.takeLast(3), o.pose.curl(h.world), o.pose.sign, o.pose.hold, z, o.x, o.y))
                 advise(if (Prefs.handMouse) tr("Mano vista: apri un po' le dita", "I see your hand: open your fingers a little")
                     else tr("Mano vista: stendi l'indice verso il cerchio", "I see your hand: point your index finger at the circle"))
             }
@@ -780,42 +778,34 @@ object HandInput {
         return o === g.a || o === g.b
     }
 
-    private var pull: Grip? = null
+    private val two = TwoFists(Prefs.PANEL_MIN, Prefs.PANEL_MAX)
+    private var pulling = false
+    private var hinted = false
 
-    /**
-     * Due pugni, e si allontanano o si avvicinano le mani: tutti gli schermi crescono o si stringono, come tirando un telo (chiesto dall'utente, 2026-12-30). Il pizzico
-     * con due mani resta lo zoom del contenuto. Finché i pugni stanno fermi vale il gesto di prima, che riallinea la mira. Vero = la mano è impegnata qui.
-     */
-    private fun fists(o: One, t: Long): Boolean {
-        fun far(a: One, b: One) = kotlin.math.hypot(a.x - b.x, a.y - b.y)
-        val shut = o.pose.sign == HandPose.Sign.FIST
-        if (!shut) { o.fistAt = 0L; o.spent = false } else if (o.fistAt == 0L) o.fistAt = t
-        val g = pull
-        if (g == null) {
-            // la mano rimasta chiusa dopo aver tirato non deve aprire il menu
-            if (o.spent) return true
-            if (!shut || calibrating || drill != null || HoloDesk.keyboard || toys?.holds(o.key) == true) return false
-            val b = hands.values.firstOrNull { it !== o && it.fistAt != 0L && !it.spent && t - it.t < 200_000_000L && toys?.holds(it.key) != true } ?: return false
-            // chiuse insieme: un pugno lasciato lì mentre l'altra mano lavora non conta
-            if (kotlin.math.abs(o.fistAt - b.fistAt) > 900_000_000L) return false
-            pull = Grip(b, o, Stretch(far(o, b), Prefs.shownDeg, Prefs.PANEL_MIN, Prefs.PANEL_MAX, Stretch.FISTS))
-            return false
-        }
-        val both = g.a.fistAt != 0L && g.b.fistAt != 0L && hands[g.a.key] === g.a && hands[g.b.key] === g.b
-        if (both) {
-            if (o !== g.a && o !== g.b) return false
-            val deg = g.size.at(far(g.a, g.b))
-            if (!g.size.live) return false
-            for (x in listOf(g.a, g.b)) { if (x.touch.down) release(x); x.spent = true; x.mouse.lift() }
+    /** Due pugni che si allontanano o si avvicinano ([TwoFists]). Il pizzico con due mani resta lo zoom del contenuto; tenuti fermi riallineano la mira. Vero = la mano è impegnata qui. */
+    private fun fists(o: One, h: HandTracker.Hand, t: Long): Boolean {
+        val free = !calibrating && drill == null && !HoloDesk.keyboard && toys?.holds(o.key) != true && !o.pose.dragging
+        val deg = two.step(o.key, o.pose.curl(h.world) < 1.1f, o.x, o.y, t, free, Prefs.shownDeg)
+        if (deg != null) {
+            pulling = true
+            for (x in hands.values.filter { two.busy(it.key) }) { if (x.touch.down) release(x); x.mouse.lift() }
             Prefs.zoomTo(deg)
-            return true
         }
-        pull = null
-        if (g.size.live) {
+        fistsNow()
+        return two.busy(o.key)
+    }
+
+    /** Si vede che i pugni sono stati presi, e a presa finita la grandezza resta. */
+    private fun fistsNow() {
+        if (two.paired != hinted) {
+            hinted = two.paired
+            HoloDesk.note(if (hinted) tr("Allontana i pugni per ingrandire, avvicinali per rimpicciolire", "Move your fists apart to enlarge, together to shrink") else null)
+        }
+        if (pulling && !two.live) {
+            pulling = false
             Prefs.save()
             Log.i("RayNeoDesk", "mani: due pugni, schermi a %.0f°".format(Prefs.shownDeg))
         }
-        return o.spent
     }
 
     private val snapLevel get() = if (headLed && Prefs.snapLevel == SnapTargets.MEDIUM) SnapTargets.HEAD else Prefs.snapLevel
@@ -955,7 +945,7 @@ object HandInput {
         when (o.pose.fired) {
             HandPose.Sign.FIST ->
                 // tutti e due chiusi: mira persa, si ricomincia da dove si guarda (si può fare anche quando non si centra più niente)
-                if (hands.values.count { it.pose.sign == HandPose.Sign.FIST } > 1) {
+                if (two.paired || hands.values.count { it.pose.sign == HandPose.Sign.FIST } > 1) {
                     if (System.nanoTime() - alignedAt < 2_000_000_000L) return
                     alignedAt = System.nanoTime()
                     releaseAll()

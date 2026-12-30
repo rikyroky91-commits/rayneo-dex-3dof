@@ -719,3 +719,10 @@ azzerano `autoMount` (tornano agli assi manuali).
    ~~clic col secondo dito e colpetto sul retro~~ fatti, opzionali, da provare a mano. HDR: non possibile sul desktop (vedi sopra).
 4. Modalità cinema: prova con gli occhiali (HDR, mirroring, cursore).
 5. Rifiniture: risoluzione del desktop legata alla dimensione del pannello, profili.
+
+## Prova dell'utente della 0.1.174 (2026-12-30, 12:46-12:58)
+- **3DoF buono**: con la bussola l'imbardata resta entro 1-2 gradi per dieci minuti. **6DoF da seduti no**: la distanza presa dal rettangolo del viso salta fino a 12-14 cm in mezzo secondo mentre
+  l'accelerometro degli occhiali sente la testa ferma. Non è un problema di filtri: serve un'altra misura della distanza. Deciso dall'utente: si parte in 3DoF, il 6DoF è «in prova» e fuori dalle impostazioni rapide.
+- **Colori**: «Normali» (`Gamut.PANEL`) giusti; HDR sbagliati. Il tasto rapido alterna solo Normali e Vivaci.
+- **Pugni**: il gesto non può dipendere dall'aver visto prima la mano aperta (`TwoFists`).
+- **Orologio**: porta aperta, zero pacchetti in due prove. Ora lo dice negli occhiali.

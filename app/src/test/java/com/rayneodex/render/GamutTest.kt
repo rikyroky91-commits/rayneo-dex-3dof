@@ -25,6 +25,7 @@ class GamutTest {
     @Test
     fun ogniModoHaLaSua() {
         assertTrue(Gamut.of(0, false) === Gamut.PANEL)
+        assertTrue(Gamut.of(Prefs.COLORS_VIVID, false) === Gamut.PANEL)
         // chiesto l'HDR ma il collegamento non ci è andato: vale il pannello
         assertTrue(Gamut.of(Prefs.COLORS_HDR, false) === Gamut.PANEL)
         assertNull(Gamut.of(Prefs.COLORS_RAW, false))
