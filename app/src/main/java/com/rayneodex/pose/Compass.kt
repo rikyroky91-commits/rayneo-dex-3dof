@@ -89,11 +89,12 @@ class Compass {
         val mid = blocks.sumOf { (it.t - from) / 1e9 } / BLOCKS
         var den = 0.0
         val slope = DoubleArray(3)
+        val lean = DoubleArray(3)
         var rough = 0f
         for (b in blocks) {
             val x = (b.t - from) / 1e9 - mid
             den += x * x
-            for (i in 0..2) { slope[i] += x * b.m[i]; rough = maxOf(rough, abs(b.w[i] - g[i])) }
+            for (i in 0..2) { slope[i] += x * b.m[i]; lean[i] += x * b.a[i]; rough = maxOf(rough, abs(b.w[i] - g[i])) }
         }
         val turn = (sqrt(slope.sumOf { it * it }) / den).toFloat() / unit
         speed = turn
@@ -102,6 +103,9 @@ class Compass {
         val a2 = FloatArray(3) { i -> blocks.drop(BLOCKS / 2).sumOf { it.a[i].toDouble() }.toFloat() }
         val cross = floatArrayOf(a1[1] * a2[2] - a1[2] * a2[1], a1[2] * a2[0] - a1[0] * a2[2], a1[0] * a2[1] - a1[1] * a2[0])
         val tilt = Math.toDegrees(asin((norm(cross) / (norm(a1) * norm(a2)).coerceAtLeast(1e-6f)).coerceAtMost(1f).toDouble()))
+        // girandosi attorno alla direzione del campo, il campo non cambia: quella rotazione però inclina la testa di metà, e lo dice la gravità
+        val leaning = Math.toDegrees(sqrt(lean.sumOf { it * it }) / den / 9.81)
+        if (leaning > 0.3 * size + 0.05) { proof = null; return null }
         if (size !in MIN..MAX || rough > 1.8f || tilt > 0.5 || turn > 0.3f * size + 0.05f) { proof = null; return null }
         val p = proof
         proof = g

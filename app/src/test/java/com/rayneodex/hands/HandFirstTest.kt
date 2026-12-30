@@ -125,8 +125,14 @@ class HandFirstTest {
     @Test
     fun manoETestaInsiemeNonPassanoOltre() {
         go(0.4f, { 0f })
+        // da che parte va il puntatore quando la mano si sposta così
+        val from = Cursor.x
+        val right = go(0.5f, { minOf(it / 0.2f, 1f) * 12f }).last() > from
+        go(0.4f, { 12f - minOf(it / 0.2f, 1f) * 12f })
+        val start = (Cursor.x - 960) / deg
+        assertTrue("$start", abs(start) < 1.5f)
         tour("0:0:0,0.6:10:0,600:10:0")
-        go(1.4f, { minOf(it / 0.6f, 1f) * 60f })
+        go(1.4f, { minOf(it / 0.6f, 1f) * if (right) 60f else -60f })
         val at = (Cursor.x - 960) / deg
         println("testa girata di 10 gradi e mano di 3,5 cm: puntatore a %.1f".format(at))
         assertTrue("$at", at in 7f..15f)

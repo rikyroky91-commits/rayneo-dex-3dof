@@ -82,7 +82,8 @@ object LookAhead {
                     if (mine != turn || t - start > 12_000 || done > 1 || FaceCamera.walking) return
                     val a = PoseHub.angles()
                     if (a != null && done == 1) {
-                        if (a[1] < 5f || abs(a[0]) > 25f || abs(a[0] - y) > 1.2f || abs(a[1] - p) > 1.2f) { since = t; y = a[0]; p = a[1] }
+                        if (a[1] < 5f || abs(a[0]) > 25f || abs(a[0] - y) > 3f || abs(a[1] - p) > 1.2f) { // di lato di più: può esserci deriva
+                            since = t; y = a[0]; p = a[1] }
                         else if (t - since > 1200) {
                             Log.i("RayNeoDesk", "ricentro: testa rialzata di %.1f gradi".format(a[1]))
                             return PoseHub.recenter()

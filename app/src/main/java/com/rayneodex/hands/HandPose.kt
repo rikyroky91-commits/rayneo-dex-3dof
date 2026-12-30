@@ -219,8 +219,8 @@ class HandPose {
     }
 
     /**
-     * Lasciando la V il pollice, che era lontanissimo, torna di colpo verso l'indice: per l'immagine è un pizzico. Il 2026-12-30 tutti i clic e i trascinamenti
-     * partiti da soli (7 su 7) venivano dopo una V. Le sue misure non contano nemmeno come apertura solita.
+     * Lasciando la V il pollice, che era lontanissimo, torna di colpo verso l'indice: per l'immagine è un pizzico. Il 2026-12-30 dopo ognuna
+     * delle 6 V tenute a lungo è partito un clic o un trascinamento. Le sue misure non contano nemmeno come apertura solita.
      */
     private fun vSign(w: FloatArray, t: Long) {
         if (!pinched && extended(w, 6, 8) && read(w) == Sign.V) {

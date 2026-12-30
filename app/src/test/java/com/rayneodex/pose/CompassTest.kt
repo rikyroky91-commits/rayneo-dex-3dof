@@ -71,8 +71,8 @@ class CompassTest {
         for (seed in 1L..5L) {
             val r = run(32, seed, true, { none }, ::slow)
             println("seme $seed: girata lenta, scarto %.1f, correzioni ${r.pose.compass.fixes} e ${r.pose.drifts}".format(r.off(18).last()))
-            assertEquals(0, r.pose.compass.fixes)
-            assertEquals(0, r.pose.drifts)
+            assertEquals("bussola, seme $seed", 0, r.pose.compass.fixes)
+            assertEquals("deriva, seme $seed", 0, r.pose.drifts)
             assertTrue("${r.off(18).last()}", abs(r.off(18).last()) < 1.5)
         }
     }
