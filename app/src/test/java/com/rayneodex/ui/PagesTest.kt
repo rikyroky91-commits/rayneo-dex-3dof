@@ -351,7 +351,14 @@ class PagesTest {
         HoloDesk.move(-9000f, 0f)
         assertEquals("lasciata, non si muove più", 1f, volume, 0f)
 
-        val stop = DashLayout.dock(6, 8) // tre comandi, tre finestre, ferma, chiudi
+        // cinque comandi, tre finestre, ferma, chiudi
+        val deg = Prefs.panelDeg
+        press(DashLayout.dock(3, 10))
+        assertEquals("schermi più grandi", deg * 1.15f, Prefs.panelDeg, 0.01f)
+        assertTrue("si può premere più volte", HoloDesk.open)
+        press(DashLayout.dock(4, 10))
+        assertEquals("e più piccoli", deg, Prefs.panelDeg, 0.01f)
+        val stop = DashLayout.dock(8, 10)
         press(stop)
         assertEquals("un tocco solo non ferma il desktop", 0, stopped)
         assertTrue(HoloDesk.open)
@@ -360,7 +367,7 @@ class PagesTest {
         HoloDesk.show()
         press(DashLayout.section(3, HoloDesk.pages.size))
         assertTrue("una sezione non chiude il menu", HoloDesk.open)
-        press(DashLayout.dock(7, 8))
+        press(DashLayout.dock(9, 10))
         assertTrue(!HoloDesk.open)
         HoloDesk.visible = false
     }
