@@ -431,9 +431,15 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val focusScreen = if (inPlaceId >= 0) list.firstOrNull { it.screen.displayId == inPlaceId }?.screen ?: active else active
         val alone = inPlaceId >= 0 || DesktopWindows.isFullscreen(active.displayId)
         fun turnTo(p: Panel) {
-            val place = p.screen.place
-            Matrix.setRotateM(model, 0, -place.col * stepX, 0f, 1f, 0f)
-            if (place.row != 0) Matrix.rotateM(model, 0, place.row * stepY, 1f, 0f, 0f)
+            // In «Cinema sul posto» o fullscreen singolo lo schermo del gioco viene portato al centro (0°, 0°),
+            // così anche se il gioco era su uno schermo laterale (es. sinistra) ricentrando resta davanti agli occhi.
+            if (alone && p.screen === focusScreen) {
+                Matrix.setIdentityM(model, 0)
+            } else {
+                val place = p.screen.place
+                Matrix.setRotateM(model, 0, -place.col * stepX, 0f, 1f, 0f)
+                if (place.row != 0) Matrix.rotateM(model, 0, place.row * stepY, 1f, 0f, 0f)
+            }
             Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
         }
         for (p in list) {

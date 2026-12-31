@@ -24,11 +24,9 @@ class SpatialPresentation(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setCancelable(false) // «Indietro» (anche il tasto B di un joypad) chiuderebbe il 3DoF
-        // FLAG_NOT_FOCUSABLE: evita che la finestra 3D sugli occhiali rubi il fuoco (e i tasti del joypad) al gioco.
-        window?.addFlags(
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-        )
+        // Non usare FLAG_NOT_FOCUSABLE: su One UI 8.5 lascia il display degli occhiali in NO_WINDOW e
+        // InputDispatcher scarta tutti gli eventi del joypad. I tasti arrivati qui sono girati da Gamepad.forwardKey.
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Frequenza di aggiornamento più alta disponibile a parità di risoluzione.
         val current = display.mode
         val best = display.supportedModes

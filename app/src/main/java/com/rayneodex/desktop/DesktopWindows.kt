@@ -174,6 +174,10 @@ object DesktopWindows {
         return top(screens[DesktopSession.activeId]) ?: screens.values.firstNotNullOfOrNull { top(it) }
     }
 
+    /** Display virtuale su cui si trova la finestra [taskId], o -1 se non trovata. */
+    fun displayOf(taskId: Int): Int =
+        screens.entries.firstOrNull { (_, s) -> s.windows.any { it.taskId == taskId } }?.key ?: -1
+
     /** Affianca le finestre dello schermo in cui si trova il cursore. */
     fun tileAll() {
         screens[DesktopSession.activeId]?.tileAll()

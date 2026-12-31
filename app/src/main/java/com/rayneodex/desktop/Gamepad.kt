@@ -40,7 +40,10 @@ object Gamepad {
     else DesktopWindows.topTask()
 
     /** Display a cui girare un tasto arrivato per sbaglio alla nostra finestra. */
-    fun targetDisplayId(): Int = if (Cinema.active) Cinema.displayId else DesktopSession.activeId
+    fun targetDisplayId(): Int = when {
+        Cinema.active -> Cinema.displayId
+        else -> target()?.let { DesktopWindows.displayOf(it) }?.takeIf { it >= 0 } ?: DesktopSession.activeId
+    }
 
     /**
      * Un tasto del joypad è finito sulla nostra finestra invece che sul gioco: lo contiamo e, se il joypad è
@@ -62,20 +65,23 @@ object Gamepad {
         }
     }
 
-    /** Dà il fuoco al gioco. Falso se non c'è nessuna finestra. Dal thread dell'interfaccia. */
+    /** Dà il fuoco al gioco (sia al display che alla finestra). Falso se non c'è nessuna finestra. Dal thread dell'interfaccia. */
     fun handOver(why: String): Boolean {
         val task = target() ?: return false
+        val disp = if (Cinema.active) Cinema.displayId else DesktopWindows.displayOf(task).takeIf { it >= 0 } ?: DesktopSession.activeId
         val now = System.nanoTime()
         if (now - lastHandOver < 700_000_000L) return true
         lastHandOver = now
         worker.execute {
             try {
                 val svc = ShizukuBridge.service ?: return@execute
+                if (disp >= 0) svc.focusDisplay(disp)
                 svc.focusTask(task)
                 // al primo cambio di fuoco Samsung riporta davanti il display degli occhiali: il secondo resta
                 Thread.sleep(200)
+                if (disp >= 0) svc.focusDisplay(disp)
                 svc.focusTask(task)
-                Log.i("RayNeoDesk", "joypad alla finestra $task ($why)")
+                Log.i("RayNeoDesk", "joypad alla finestra $task su display $disp ($why)")
             } catch (t: Throwable) {
                 Log.w("RayNeoDesk", "joypad: $t")
             }

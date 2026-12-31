@@ -1510,6 +1510,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                 cinemaOn = true
                 Cinema.startInPlace(from, task, name, isGame = true)
                 Gamepad.resetStray()
+                Gamepad.handOver("cinema sul posto")
                 if (aside) {
                     ui.removeCallbacks(cinemaRecenter)
                     ui.postDelayed(cinemaRecenter, 300)

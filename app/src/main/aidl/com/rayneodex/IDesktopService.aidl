@@ -107,4 +107,6 @@ interface IDesktopService {
     oneway void holdPad(boolean on) = 49;
     // Quello che c'è scritto nella barra dell'indirizzo del browser su quello schermo, o null.
     String pageAddress(int displayId) = 50;
+    // Porta il display [displayId] in primo piano per il fuoco di input (joypad/tastiera).
+    boolean focusDisplay(int displayId) = 51;
 }

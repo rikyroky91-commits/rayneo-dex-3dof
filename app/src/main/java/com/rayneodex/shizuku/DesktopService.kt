@@ -856,6 +856,28 @@ class DesktopService : IDesktopService.Stub {
         }
     }
 
+    override fun focusDisplay(displayId: Int): Boolean {
+        if (displayId < 0) return false
+        return try {
+            val sm = Class.forName("android.os.ServiceManager")
+            val binder = sm.getMethod("getService", String::class.java).invoke(null, "window") as? IBinder ?: return false
+            val stub = Class.forName("android.view.IWindowManager\$Stub")
+            val wm = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder) ?: return false
+            var ok = false
+            for (name in arrayOf("moveDisplayToTop", "setFocusedDisplay")) {
+                try {
+                    wm.javaClass.getMethod(name, Int::class.java).invoke(wm, displayId)
+                    ok = true
+                } catch (_: Throwable) {
+                }
+            }
+            ok
+        } catch (t: Throwable) {
+            error = "focusDisplay: ${t.cause ?: t}"
+            false
+        }
+    }
+
     override fun removeTask(taskId: Int): Boolean {
         return try {
             atmCall("removeTask", taskId) as? Boolean ?: true
