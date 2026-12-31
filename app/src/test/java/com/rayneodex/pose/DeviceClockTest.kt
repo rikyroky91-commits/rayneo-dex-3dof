@@ -74,4 +74,27 @@ class DeviceClockTest {
         val c = DeviceClock()
         for (i in 1..50) assertEquals(i * 2_000_000L, c.stamp(7, i * 2_000_000L))
     }
+
+    /** Quarzo con deriva di 200 ppm per 2 minuti: prima accumulava 64 ms e andava in fail, ora resta agganciato. */
+    @Test
+    fun reggeDerivaQuarzoSenzaRitardoFisso() {
+        val c = DeviceClock()
+        val r = Random(7)
+        val base = 50_000_000_000L
+        var worstLagMs = 0.0
+        for (i in 0 until 60_000) {
+            // Il telefono avanza di 200 ppm più velocemente rispetto ai 100 µs nominali degli occhiali
+            val real = base + (i * 2_000_400L)
+            val tick = 10_000L + i * 20L
+            val host = real + 300_000L + (r.nextDouble() * 3.0 * 1e6).toLong()
+            val t = c.stamp(tick, host)
+            if (i > 2000) {
+                val lagMs = abs(host - t) / 1e6
+                if (lagMs > worstLagMs) worstLagMs = lagMs
+            }
+        }
+        assertEquals("", c.reason)
+        assertEquals(1e5, c.tickNs, 1e-6)
+        assertTrue("ritardo accumulato $worstLagMs ms", worstLagMs < 6.0)
+    }
 }

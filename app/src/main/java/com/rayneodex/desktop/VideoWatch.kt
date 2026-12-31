@@ -53,6 +53,8 @@ object VideoWatch {
         if (!Prefs.autoCinema || onVideo == null || Cinema.active) return
         val top = list.firstOrNull { it.visible && it.type == 1 } ?: return
         if (top.pkg == OWN) return
+        // Non avviare il Cinema mentre c'è una richiesta di permesso davanti (altrimenti il cambio display riavvia l'app).
+        if (CinemaSafety.isPermissionDialog(top.pkg, DesktopWindows.concealed)) return
         val video = top.pkg in VIDEO
         val game = isGame(top.pkg)
         // un gioco in finestra resta dov'è: si evita anche di leggere l'elenco lungo per ogni app

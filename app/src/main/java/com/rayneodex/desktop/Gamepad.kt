@@ -18,6 +18,11 @@ object Gamepad {
 
     /** Avvisa la schermata che un tasto del joypad è arrivato a noi e non al gioco. */
     @Volatile var onStray: (() -> Unit)? = null
+    /** Quanti tasti del joypad sono arrivati per sbaglio alla nostra app in questa sessione (telemetria). */
+    @Volatile var strayCount = 0
+        private set
+
+    fun resetStray() { strayCount = 0 }
 
     fun isFrom(e: InputEvent): Boolean =
         isPad(e.source) || (e is KeyEvent && KeyEvent.isGamepadButton(e.keyCode))
@@ -33,6 +38,29 @@ object Gamepad {
     /** La finestra che deve ricevere il joypad: l'app del Cinema, o quella più in alto sullo schermo col cursore. */
     fun target(): Int? = if (Cinema.active) Cinema.taskId.takeIf { it >= 0 } ?: DesktopWindows.topTask()
     else DesktopWindows.topTask()
+
+    /** Display a cui girare un tasto arrivato per sbaglio alla nostra finestra. */
+    fun targetDisplayId(): Int = if (Cinema.active) Cinema.displayId else DesktopSession.activeId
+
+    /**
+     * Un tasto del joypad è finito sulla nostra finestra invece che sul gioco: lo contiamo e, se il joypad è
+     * destinato al gioco (non al desktop), lo giriamo subito al display del gioco prima che vada perso.
+     */
+    fun forwardKey(event: KeyEvent) {
+        if (event.action == KeyEvent.ACTION_DOWN) strayCount++
+        if (PadMouse.pointing) return
+        val displayId = targetDisplayId()
+        if (displayId < 0) return
+        val action = event.action
+        val keyCode = event.keyCode
+        val meta = event.metaState
+        worker.execute {
+            try {
+                ShizukuBridge.service?.injectKey(displayId, action, keyCode, meta)
+            } catch (_: Throwable) {
+            }
+        }
+    }
 
     /** Dà il fuoco al gioco. Falso se non c'è nessuna finestra. Dal thread dell'interfaccia. */
     fun handOver(why: String): Boolean {

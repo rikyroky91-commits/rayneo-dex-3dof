@@ -48,6 +48,7 @@ import com.rayneodex.Prefs
 import com.rayneodex.Temps
 import com.rayneodex.desktop.AirMouse
 import com.rayneodex.desktop.Cinema
+import com.rayneodex.desktop.CinemaSafety
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
@@ -1384,8 +1385,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         scheduleTickIfNeeded()
     }
 
-    /** Il renderer 3DoF serve, tranne quando la modalità cinema occupa gli occhiali. */
-    private fun wantRenderer() = running && presentation == null && !leavingCinema && !(cinemaOn && Cinema.onGlasses)
+    /** Il renderer 3DoF serve, tranne quando la modalità cinema occupa gli occhiali o si stanno preparando le misure. */
+    private fun wantRenderer() = running && presentation == null && !leavingCinema && !fittingGlasses && !(cinemaOn && Cinema.onGlasses)
 
     // ------------------------------------------------------------------ modalità cinema
 
@@ -1481,6 +1482,8 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private var cinemaHome = -1
     private var cinemaPkg = ""
     private var leave = VideoWatch.Leave()
+    /** Vero mentre [fitGlasses] sta adeguando risoluzione/DPI degli occhiali: impedisce a [showRenderer] di annullarle. */
+    @Volatile private var fittingGlasses = false
 
     private fun glassesIn3d() = findGlassesDisplay()?.mode?.let { Stereo.isSideBySide(it.physicalWidth, it.physicalHeight) } == true
 
@@ -1488,13 +1491,33 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun startCinemaFromDesktop(pkg: String, task: Int, from: Int) {
         val glasses = findGlassesDisplay()
         // in 3D ogni occhio vede metà schermo: il video resta sul desktop, che sa dividerlo
-        if (!running || cinemaOn || leavingCinema || imeVisible || glasses == null || glassesIn3d()) return VideoWatch.rearm(task)
+        if (!running || cinemaOn || leavingCinema || fittingGlasses || imeVisible || glasses == null || glassesIn3d()) return VideoWatch.rearm(task)
         val name = try {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         } catch (_: Throwable) { pkg }
-        Log.i(TAG, "$name a schermo intero (finestra $task, display $from): Cinema")
         val aside = DesktopSession.active.place != Place.CENTER
         cancelPendingCinema()
+        // Per i giochi: se l'attività non dichiara di reggere le differenze tra desktop e occhiali (es. fontScale,
+        // screenLayout), spostarla causerebbe un wm_relaunch perdendo lo streaming. Resta sul desktop («Cinema sul posto»).
+        if (VideoWatch.isGame(pkg)) {
+            val topComp = DesktopWindows.windows.firstOrNull { it.taskId == task }?.top ?: ""
+            val missing = CinemaSafety.checkMove(this, pkg, topComp, displays.getDisplay(from), glasses, sizeMatched = true)
+            if (missing != 0) {
+                Log.i(TAG, "$name a schermo intero (finestra $task, display $from): Cinema sul posto (non regge ${CinemaSafety.describe(missing)})")
+                cinemaHome = from
+                cinemaPkg = pkg
+                leave = VideoWatch.Leave()
+                cinemaOn = true
+                Cinema.startInPlace(from, task, name, isGame = true)
+                Gamepad.resetStray()
+                if (aside) {
+                    ui.removeCallbacks(cinemaRecenter)
+                    ui.postDelayed(cinemaRecenter, 300)
+                }
+                return
+            }
+        }
+        Log.i(TAG, "$name a schermo intero (finestra $task, display $from): Cinema")
         cinemaHome = from
         cinemaPkg = pkg
         leave = VideoWatch.Leave()
@@ -1518,6 +1541,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         val game = VideoWatch.isGame(pkg)
         Cinema.game = game
         if (!game && Prefs.glassesDpi < 0) return then(true, glasses)
+        fittingGlasses = true
         val screens = DesktopSession.screens.mapNotNull { x -> displays.getDisplay(x.displayId) }
         keyWorker.execute {
             val ok = try {
@@ -1532,7 +1556,10 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
                     else GlassesSize.match(svc, glasses.displayId, if (Prefs.game1440) 2560 else 1920, if (Prefs.game1440) 1440 else 1080, dpi)
                 }
             } catch (t: Throwable) { Log.w(TAG, "misure degli occhiali: $t"); false }
-            ui.postDelayed({ then(ok, findGlassesDisplay()) }, 300)
+            ui.postDelayed({
+                fittingGlasses = false
+                then(ok, findGlassesDisplay())
+            }, 300)
         }
     }
 
@@ -1548,9 +1575,9 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         if (aside) ui.postDelayed(cinemaRecenter, 300)
     }
 
-    /** Chiuso lo schermo intero nel lettore, il video partito dal desktop ci torna. */
+    /** Chiuso lo schermo intero nel lettore o nel gioco, si torna al desktop normale. */
     private fun watchCinemaEnd() {
-        if (!cinemaOn || cinemaHome < 0 || !Cinema.onGlasses) return
+        if (!cinemaOn || cinemaHome < 0 || (!Cinema.onGlasses && !Cinema.inPlace)) return
         val id = Cinema.displayId
         val pkg = cinemaPkg
         if (Cinema.failed) return exitCinema()
@@ -1596,11 +1623,18 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
         cancelPendingCinema()
         if (!cinemaOn) return
         ui.removeCallbacks(cinemaRecenter)
+        val wasInPlace = Cinema.inPlace
         CinemaSpatial.stop()
         val home = cinemaHome
         cinemaHome = -1
         val shown = Cinema.displayId
         if (home >= 0) VideoWatch.disarm(Cinema.taskId)
+        if (wasInPlace) {
+            Cinema.stop(-1)
+            cinemaOn = false
+            cinemaBar.visibility = View.GONE
+            return
+        }
         // lo schermo da cui veniva può essere stato tolto nel frattempo
         Cinema.stop(if (home < 0) -1 else DesktopSession.screens.firstOrNull { it.displayId == home }?.displayId ?: DesktopSession.displayId)
         if (Prefs.glassesDpi >= 0 && shown >= 0) Cinema.restoreSize(shown)
@@ -1646,6 +1680,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // B = Indietro e A = OK: chiudevano il mouse e premevano «Ferma desktop»
         if (running && Gamepad.isFrom(event)) {
+            Gamepad.forwardKey(event)
             strayGamepad()
             return true
         }
@@ -1881,6 +1916,7 @@ class MainActivity : Activity(), MenuHost, HomePage.Actions {
     private fun findGlassesDisplay(): Display? = GlassesDisplay.find(displays)
 
     private fun showRenderer() {
+        if (fittingGlasses) return
         hideRenderer()
         val glasses = findGlassesDisplay()
         if (glasses == null) {

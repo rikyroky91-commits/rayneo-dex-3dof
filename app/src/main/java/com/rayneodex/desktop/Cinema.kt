@@ -29,8 +29,11 @@ object Cinema {
     @Volatile var displayId = -1
         private set
     val active get() = displayId >= 0
-    /** true = sullo schermo fisico degli occhiali; false = ripiego sul desktop virtuale. */
+    /** true = sullo schermo fisico degli occhiali; false = ripiego sul desktop virtuale o Cinema sul posto. */
     @Volatile var onGlasses = false
+        private set
+    /** true = «Cinema sul posto»: la finestra resta sul desktop virtuale per evitare wm_relaunch, cambia solo il disegno. */
+    @Volatile var inPlace = false
         private set
     /** Finestra dell'app aperta, -1 se non si sa. */
     @Volatile var taskId = -1
@@ -54,6 +57,7 @@ object Cinema {
         val id = target.displayId
         displayId = id
         onGlasses = glasses
+        inPlace = false
         PcControl.aim()
         appName = name
         taskId = -1
@@ -95,6 +99,23 @@ object Cinema {
         }
     }
 
+    /**
+     * «Cinema sul posto»: la finestra resta sul suo display virtuale [deskDisplayId] (nessuno spostamento né cambio
+     * di configurazione, quindi nessun `wm_relaunch`), mentre il renderer mostra solo quello schermo in ambiente scuro.
+     */
+    fun startInPlace(deskDisplayId: Int, task: Int, name: String, isGame: Boolean) {
+        displayId = deskDisplayId
+        onGlasses = false
+        inPlace = true
+        game = isGame
+        taskId = task
+        appName = name
+        failed = false
+        status = "$name (sul posto)"
+        PcControl.aim()
+        Log.i("RayNeoDesk", "cinema sul posto: $name (finestra $task, display $deskDisplayId)")
+    }
+
     /** Rimette le misure degli occhiali, in coda ai comandi già dati: prima il gioco deve essere tornato sul desktop. */
     fun restoreSize(display: Int) = worker.execute {
         val svc = ShizukuBridge.service ?: return@execute
@@ -113,14 +134,18 @@ object Cinema {
         val oldId = displayId
         val task = taskId
         val onDesktop = !onGlasses
+        val wasInPlace = inPlace
         if (oldId < 0) return
         // Stato azzerato subito sul chiamante: evita corse con wantRenderer() in MainActivity.exitCinema().
         displayId = -1
         onGlasses = false
+        inPlace = false
+        game = false
         status = ""
         DesktopWindows.setPaused(false)
         Cursor.setArea(DesktopSession.WIDTH, DesktopSession.HEIGHT)
         PcControl.aim()
+        if (wasInPlace) return
 
         val wm = cursorWm
         val v = cursorView

@@ -24,7 +24,11 @@ class SpatialPresentation(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setCancelable(false) // «Indietro» (anche il tasto B di un joypad) chiuderebbe il 3DoF
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // FLAG_NOT_FOCUSABLE: evita che la finestra 3D sugli occhiali rubi il fuoco (e i tasti del joypad) al gioco.
+        window?.addFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+        )
         // Frequenza di aggiornamento più alta disponibile a parità di risoluzione.
         val current = display.mode
         val best = display.supportedModes
@@ -62,6 +66,7 @@ class SpatialPresentation(
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!Gamepad.isFrom(event)) return super.dispatchKeyEvent(event)
+        Gamepad.forwardKey(event)
         Gamepad.onStray?.invoke()
         return true
     }

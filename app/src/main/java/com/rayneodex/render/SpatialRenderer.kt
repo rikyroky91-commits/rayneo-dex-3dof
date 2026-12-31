@@ -10,10 +10,13 @@ import android.opengl.GLUtils
 import android.opengl.Matrix
 import android.view.Surface
 import com.rayneodex.Prefs
+import com.rayneodex.desktop.Cinema
 import com.rayneodex.desktop.Cursor
 import com.rayneodex.desktop.DesktopSession
 import com.rayneodex.desktop.DesktopWindows
+import com.rayneodex.desktop.GameLook
 import com.rayneodex.desktop.HoloDesk
+import com.rayneodex.desktop.PcControl
 import com.rayneodex.desktop.Place
 import com.rayneodex.hands.HandInput
 import com.rayneodex.math.Mat3
@@ -118,6 +121,8 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val gamut get() = if (refreshHz > 0f) HdrVeil.gamut else null
     private var room: RoomScene? = null
     private var meter: FrameMeter? = null
+    private val gameStats = GameStats()
+    private var gameStatsDisplay = -1
     private val intro = RoomIntro()
     private var introAt = 0L
 
@@ -220,10 +225,23 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // si aspetta qui: anche le immagini dei desktop saranno le più recenti
         val present = pacer?.begin() ?: 0L
         val list: List<Panel>
+        val inPlaceId = if (Cinema.inPlace) Cinema.displayId else -1
+        val gameDisplayId = when {
+            inPlaceId >= 0 -> inPlaceId
+            PcControl.gaming || GameLook.active -> DesktopSession.active.displayId
+            else -> -1
+        }
+        val frameTickNs = System.nanoTime()
+        if (gameDisplayId != gameStatsDisplay) {
+            gameStatsDisplay = gameDisplayId
+            gameStats.reset()
+        }
         synchronized(surfaceLock) {
             if (released) return
             list = panels
             for (p in list) {
+                // In modalità gioco aggiorniamo solo la texture dello schermo del gioco, lasciando fermi gli altri 4 display.
+                if (gameDisplayId >= 0 && p.screen.displayId != gameDisplayId) continue
                 if (!p.frameAvailable) continue
                 p.frameAvailable = false
                 p.changed = true
@@ -232,16 +250,20 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
                     p.surfaceTexture.getTransformMatrix(p.texMatrix)
                     p.at = p.surfaceTexture.timestamp
                     p.fresh = true
+                    if (gameDisplayId >= 0 && p.screen.displayId == gameDisplayId) {
+                        gameStats.onFrame(frameTickNs)
+                    }
                 } catch (_: Throwable) {
                 }
             }
         }
+        if (gameDisplayId >= 0) gameStats.pollAndLog(context, frameTickNs)
 
-        estimateDepth(list)
+        if (inPlaceId < 0) estimateDepth(list)
         // entrando si resta sul nero finché la stanza è pronta, uscendo la si tiene finché è sfumata ([RoomIntro])
         val xr = WebXr.view
         val site = if (xr == null) null else list.firstOrNull { it.screen.displayId == xr.displayId }
-        val wantRoom = Prefs.vrRoom && refreshHz > 0f && site == null
+        val wantRoom = Prefs.vrRoom && refreshHz > 0f && site == null && inPlaceId < 0
         if (wantRoom && room == null) room = RoomScene(context, intro)
         val tick = System.nanoTime()
         intro.step(wantRoom, room?.loaded ?: 1f, Prefs.panelDeg, ((tick - introAt) / 1e9f).coerceIn(0f, 0.1f))
@@ -405,7 +427,9 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val stepX = Place.stepX(intro.deg)
         val stepY = Place.stepY(intro.deg, Prefs.curved, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT)
         val active = DesktopSession.active
-        val alone = DesktopWindows.isFullscreen(active.displayId)
+        val inPlaceId = if (Cinema.inPlace) Cinema.displayId else -1
+        val focusScreen = if (inPlaceId >= 0) list.firstOrNull { it.screen.displayId == inPlaceId }?.screen ?: active else active
+        val alone = inPlaceId >= 0 || DesktopWindows.isFullscreen(active.displayId)
         fun turnTo(p: Panel) {
             val place = p.screen.place
             Matrix.setRotateM(model, 0, -place.col * stepX, 0f, 1f, 0f)
@@ -413,7 +437,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
             Matrix.multiplyMM(panelMvp, 0, mvp, 0, model, 0)
         }
         for (p in list) {
-            if (alone && p.screen !== active) continue
+            if (alone && p.screen !== focusScreen) continue
             turnTo(p)
             // un video 3D ha due immagini in una: ogni occhio vede la sua (senza 3D negli occhiali, solo la sinistra)
             Stereo.crop(if (alone) Prefs.video3d else Stereo.FLAT, side, crop)
@@ -432,7 +456,7 @@ class SpatialRenderer(private val context: Context) : GLSurfaceView.Renderer {
         scene?.room(mvp, eye, intro.deg, DesktopSession.WIDTH.toFloat() / DesktopSession.HEIGHT, gamut)
         // mani e puntatore dopo la stanza: possono sporgere dal bordo dello schermo
         for (p in list) {
-            if (alone && p.screen !== active) continue
+            if (alone && p.screen !== focusScreen) continue
             turnTo(p)
             val hand = roam == null
             if (hand && !HoloDesk.takes && !HoloDesk.blocking) for ((i, g) in hands.ghosts.withIndex()) {

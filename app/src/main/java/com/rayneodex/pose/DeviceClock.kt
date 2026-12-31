@@ -22,6 +22,7 @@ class DeviceClock {
     private var failures = 0
     private var gaveUpAt = 0L
     private var late = 0
+    private var minLateC = Double.POSITIVE_INFINITY
     private var skip = SETTLE
     private var n = 0
     private var firstTick = 0L
@@ -46,6 +47,7 @@ class DeviceClock {
         tickNs = 0.0
         synced = false
         late = 0
+        minLateC = Double.POSITIVE_INFINITY
         skip = SETTLE
     }
 
@@ -92,14 +94,27 @@ class DeviceClock {
         dev += step * tickNs
         val c = host - dev
         if (synced && c - offset > JUMP_NS) {
-            // letto tardi perché il telefono era occupato: l'ora del contatore resta giusta. Solo se dura è un salto vero
-            if (++late > MAX_LATE) return fail(host, "ritardo di ${((c - offset) / 1e6).toInt()} ms che non passa")
+            // letto tardi perché il telefono era occupato: l'ora del contatore resta giusta.
+            // Se il ritardo dura oltre MAX_LATE campioni, invece di buttare la taratura riallineiamo al minimo visto:
+            // evita il reset ciclico ("ritardo di 64 ms che non passa") quando il quarzo o l'USB si spostano.
+            if (c < minLateC) minLateC = c
+            if (++late > MAX_LATE) {
+                offset = minLateC
+                late = 0
+                minLateC = Double.POSITIVE_INFINITY
+                return (dev + offset).toLong()
+            }
             return (dev + offset).toLong()
         }
         late = 0
+        minLateC = Double.POSITIVE_INFINITY
         if (synced && offset - c > JUMP_NS) return fail(host, "salto in avanti di ${((offset - c) / 1e6).toInt()} ms")
         if (!synced || c < offset) offset = c // il pacchetto che ha aspettato meno dice l'ora giusta
-        else offset += minOf(c - offset, if (snapped) 100.0 else 2000.0)
+        else {
+            // passo proporzionale fino a 500 ppm (1 µs a 500 Hz): insegue qualunque quarzo reale senza accumulare ritardo
+            val driftStep = maxOf(if (snapped) 100.0 else 2000.0, step * tickNs * 5e-4)
+            offset += minOf(c - offset, driftStep)
+        }
         synced = true
         return (dev + offset).toLong()
     }

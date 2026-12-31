@@ -113,13 +113,25 @@ object PadMouse {
     /** Si vogliono le mani anche col joypad acceso: torna lui al primo pulsante. */
     fun giveWay() = worker.post { if (on) take(false) }
 
+    private val delayedDrop = Runnable { drop() }
+
     private val scan: Runnable = Runnable {
         if (!started) return@Runnable
         val now = if (Prefs.padMouse) present() else emptySet()
+        if (now.isNotEmpty()) worker.removeCallbacks(delayedDrop)
         if (now == seen && (now.isEmpty() || count > 0)) return@Runnable
         val fresh = (now - seen).isNotEmpty()
         seen = now
-        if (now.isEmpty()) return@Runnable drop()
+        if (now.isEmpty()) {
+            // In piena partita una micro-disconnessione Bluetooth non deve riaccendere subito mani e camera.
+            if (on && playing) {
+                worker.removeCallbacks(delayedDrop)
+                worker.postDelayed(delayedDrop, DROP_GRACE_MS)
+                Log.i("RayNeoDesk", "joypad scollegato in partita: aspetto ${DROP_GRACE_MS / 1000} s prima di riaccendere le mani")
+                return@Runnable
+            }
+            return@Runnable drop()
+        }
         val svc = ShizukuBridge.service ?: run { seen = emptySet(); return@Runnable }
         val r = try { svc.padInput(listener) } catch (t: Throwable) { "$t" }
         count = r.substringBefore(' ').toIntOrNull() ?: 0
@@ -132,6 +144,7 @@ object PadMouse {
     }
 
     private fun drop() {
+        worker.removeCallbacks(delayedDrop)
         worker.removeCallbacks(watch)
         if (count > 0) try { ShizukuBridge.service?.padInput(null) } catch (_: Throwable) {}
         count = 0
@@ -292,4 +305,6 @@ object PadMouse {
     /** Pixel e scatti di rotella al secondo, a levetta tutta spinta. */
     private const val POINTER = 1500f
     private const val WHEEL = 14f
+    /** Attesa prima di riattivare le mani se il joypad si scollega durante una partita. */
+    private const val DROP_GRACE_MS = 15_000L
 }

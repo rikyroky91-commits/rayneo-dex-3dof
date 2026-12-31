@@ -370,7 +370,9 @@ class ScreenWindows(private val app: Context) {
         override fun run() {
             if (!running || paused) return
             refreshNow()
-            main.postDelayed(this, 400)
+            val gamingElsewhere = (Cinema.inPlace && Cinema.displayId != displayId) ||
+                ((PcControl.gaming || GameLook.active) && DesktopSession.activeId != displayId)
+            main.postDelayed(this, if (gamingElsewhere) 2000L else 400L)
         }
     }
 
