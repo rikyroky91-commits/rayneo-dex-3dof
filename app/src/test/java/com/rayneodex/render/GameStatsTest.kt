@@ -10,11 +10,11 @@ class GameStatsTest {
     fun misuraFpsBuchiETastiPersi() {
         val stats = GameStats(windowNs = 5_000_000_000L, gapThresholdNs = 50_000_000L)
         val start = 10_000_000_000L
-        // 60 fps regolari per 4 secondi (240 frame a 16.67 ms) + 2 buchi da 80 ms + altri frame fino a 5 s
+        // 60 fps regolari per 4 secondi (240 frame a 16.67 ms) + 2 buchi da 80 ms + chiusura a 5 s
         var t = start
         for (i in 0 until 240) {
+            if (i > 0) t += 16_666_667L
             stats.onFrame(t)
-            t += 16_666_667L
         }
         assertNull(stats.poll(t, totalStrayKeys = 2))
         // Due buchi da 80 ms
